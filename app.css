@@ -123,6 +123,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 
 /* ---------- detail ---------- */
 .detail{min-height:100dvh;background:var(--film)}
+/* the browser may only pan the movement page up and down; sideways movement is ours, for swiping between movements */
+.detail .body,.detail .bar{touch-action:pan-y}
 .bar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:2px;padding:calc(6px + env(safe-area-inset-top)) 6px 6px;background:color-mix(in srgb,var(--film) 92%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--rule2)}
 .bar .b{width:44px;height:44px;display:grid;place-items:center;border-radius:22px}
 .bar .b:active{background:var(--press)}

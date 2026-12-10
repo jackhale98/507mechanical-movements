@@ -311,10 +311,12 @@
     let x0 = 0, y0 = 0, t0 = 0, dx = 0, on = false, dead = false;
     const ok = e => !e.target.closest('#stage, #stage3d, .plate, .controls, .vtabs, input, button, a');
     el.addEventListener('touchstart', e => { if (!current || e.touches.length > 1 || !ok(e)) { dead = true; return; } dead = false; on = false; const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); dx = 0; }, { passive: true });
+    // once a gesture is read as sideways it owns the touch: the page stops scrolling up and down until the finger lifts
     el.addEventListener('touchmove', e => { if (dead) return; const t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
-      if (!on) { if (Math.abs(ddx) > 12 && Math.abs(ddx) > Math.abs(ddy) * 1.4) on = true; else if (Math.abs(ddy) > 12) { dead = true; return; } else return; }
+      if (!on) { if (Math.abs(ddx) > 8 && Math.abs(ddx) > Math.abs(ddy) * 1.2) on = true; else if (Math.abs(ddy) > 8) { dead = true; return; } else return; }
+      if (e.cancelable) e.preventDefault();
       const k = current - Math.sign(ddx), edge = k < 1 || k > 507; dx = edge ? ddx * 0.25 : ddx;
-      el.style.transition = 'none'; el.style.transform = `translateX(${dx}px)`; el.style.opacity = String(1 - Math.min(0.35, Math.abs(dx) / innerWidth)); }, { passive: true });
+      el.style.transition = 'none'; el.style.transform = `translateX(${dx}px)`; el.style.opacity = String(1 - Math.min(0.35, Math.abs(dx) / innerWidth)); }, { passive: false });
     el.addEventListener('touchend', () => { if (dead || !on) return; on = false;
       const v = Math.abs(dx) / Math.max(1, Date.now() - t0), k = current - Math.sign(dx);
       if (k >= 1 && k <= 507 && (Math.abs(dx) > innerWidth * 0.28 || (v > 0.45 && Math.abs(dx) > 40))) {
@@ -361,7 +363,7 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v11';
+  const VERSION = 'mm507-v12';
   // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
   async function shareLink(n, title) {
     const url = location.href.split('#')[0] + '#no-' + n, text = `No. ${n}: ${title}`;
