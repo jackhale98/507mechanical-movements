@@ -162,7 +162,8 @@
     go(m.n);
   }
   $('#random').onclick = randomPick;
-  const go = n => { location.hash = '#no-' + n; };
+  let navHint = null; // 'next' | 'prev' | 'fade': how the next route change should animate
+  const go = (n, hint) => { navHint = hint || null; location.hash = '#no-' + n; };
 
   /* ---------- today's movement (one animated scene per day) ---------- */
   let featurePlayer = null;
@@ -224,7 +225,7 @@
         <section class="near"><h2>Related</h2><ol>${near(m).map(x => `<li><a href="#no-${x.n}"><b>${x.n}</b><span>${esc(x.t)}</span>${SC[x.n] ? '<i>animated</i>' : ''}</a></li>`).join('')}</ol></section>
       </article>`;
     detail.querySelectorAll('.plate').forEach(bindPlate);
-    $('#prevB').onclick = () => go(n - 1); $('#nextB').onclick = () => go(n + 1); $('#randB').onclick = randomPick;
+    $('#prevB').onclick = () => go(n - 1, 'prev'); $('#nextB').onclick = () => go(n + 1, 'next'); $('#randB').onclick = () => { navHint = 'fade'; randomPick(); };
     detail.querySelector('.head .star').onclick = () => toggleStar(n);
     detail.querySelector('.head .share').onclick = () => shareLink(n, m.t);
     detail.querySelector('.meta').addEventListener('click', e => {
@@ -235,7 +236,7 @@
     if (anim) mountPlayer(n);
     if (anim || has3) bindControls();
     if (has3) detail.querySelector('.vtabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setView3(b.dataset.v === '3d', n, anim); });
-    swipe($('#body'), d => { const k = n + d; if (k >= 1 && k <= 507) go(k); });
+    swipe(detail, n);
     if (!wide.matches) window.scrollTo(0, 0); else detail.scrollTop = 0;
     document.title = `No. ${n}, ${m.t} · 507 Mechanical Movements`;
     markCurrent();
@@ -303,29 +304,51 @@
     dl.innerHTML = ms.map(([k, f]) => `<dt>${esc(k)}</dt><dd>${esc(f())}</dd>`).join('');
   }
   function togglePlay() { ctl.playing = !ctl.playing; syncCtl(); }
-  function swipe(el, cb) {
-    let x0 = 0, y0 = 0, t0 = 0;
-    el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); }, { passive: true });
-    el.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; if (Date.now() - t0 < 600 && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) cb(dx < 0 ? 1 : -1); }, { passive: true });
+  // swipe between movements: the page follows the finger, and a long enough or quick enough swipe carries on to the next one
+  let swipeBound = false;
+  function swipe(el) {
+    if (swipeBound) return; swipeBound = true;
+    let x0 = 0, y0 = 0, t0 = 0, dx = 0, on = false, dead = false;
+    const ok = e => !e.target.closest('#stage, #stage3d, .plate, .controls, .vtabs, input, button, a');
+    el.addEventListener('touchstart', e => { if (!current || e.touches.length > 1 || !ok(e)) { dead = true; return; } dead = false; on = false; const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); dx = 0; }, { passive: true });
+    el.addEventListener('touchmove', e => { if (dead) return; const t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
+      if (!on) { if (Math.abs(ddx) > 12 && Math.abs(ddx) > Math.abs(ddy) * 1.4) on = true; else if (Math.abs(ddy) > 12) { dead = true; return; } else return; }
+      const k = current - Math.sign(ddx), edge = k < 1 || k > 507; dx = edge ? ddx * 0.25 : ddx;
+      el.style.transition = 'none'; el.style.transform = `translateX(${dx}px)`; el.style.opacity = String(1 - Math.min(0.35, Math.abs(dx) / innerWidth)); }, { passive: true });
+    el.addEventListener('touchend', () => { if (dead || !on) return; on = false;
+      const v = Math.abs(dx) / Math.max(1, Date.now() - t0), k = current - Math.sign(dx);
+      if (k >= 1 && k <= 507 && (Math.abs(dx) > innerWidth * 0.28 || (v > 0.45 && Math.abs(dx) > 40))) {
+        document.documentElement.style.setProperty('--swipe-dx', dx + 'px'); el.style.transform = ''; el.style.opacity = '';
+        go(k, dx < 0 ? 'next' : 'prev');
+      } else { el.style.transition = 'transform .28s cubic-bezier(.2,.8,.2,1), opacity .28s'; el.style.transform = ''; el.style.opacity = ''; } }, { passive: true });
   }
   function markCurrent() { document.querySelectorAll('.row.current').forEach(r => r.classList.remove('current')); if (current) { const r = document.querySelector(`.row[data-n="${current}"]`); if (r) r.classList.add('current'); } }
 
   /* ---------- routing ---------- */
   let listScroll = 0;
   function route() {
-    const mm = location.hash.match(/^#(?:no-|\/)(\d{1,3})$/);
-    if (mm && +mm[1] >= 1 && +mm[1] <= 507) {
-      if (!wide.matches && !current) listScroll = window.scrollY;
-      if (!wide.matches) $('#index').hidden = true;
-      showDetail(+mm[1]);
-    } else {
-      stopPlayer(); current = 0; document.title = '507 Mechanical Movements';
-      $('#index').hidden = false;
-      if (wide.matches) { detail.hidden = false; detail.innerHTML = `<div class="welcome"><big>507</big><p>Pick a movement from the list, search by name or number, or press Random. Star the ones you use; they stay on this device.</p></div>`; }
-      else { detail.hidden = true; detail.innerHTML = ''; requestAnimationFrame(() => window.scrollTo(0, listScroll)); if (featurePlayer && !reduced) featurePlayer.start(); }
-      markCurrent();
-    }
+    const mm = location.hash.match(/^#(?:no-|\/)(\d{1,3})$/), to = mm && +mm[1] >= 1 && +mm[1] <= 507 ? +mm[1] : 0;
+    const kind = navHint || (to && current ? (to > current ? 'next' : 'prev') : to ? 'open' : current ? 'back' : 'fade'); navHint = null;
+    const update = () => {
+      if (to) {
+        if (!wide.matches && !current) listScroll = window.scrollY;
+        if (!wide.matches) $('#index').hidden = true;
+        showDetail(to);
+      } else {
+        stopPlayer(); current = 0; document.title = '507 Mechanical Movements';
+        $('#index').hidden = false;
+        if (wide.matches) { detail.hidden = false; detail.innerHTML = `<div class="welcome"><big>507</big><p>Pick a movement from the list, search by name or number, or press Random. Star the ones you use; they stay on this device.</p></div>`; }
+        else { detail.hidden = true; detail.innerHTML = ''; window.scrollTo(0, listScroll); if (featurePlayer && !reduced) featurePlayer.start(); }
+        markCurrent();
+      }
+    };
+    const root = document.documentElement;
+    if (!document.startViewTransition || reduced || !routed) { update(); routed = true; root.style.removeProperty('--swipe-dx'); return; }
+    root.dataset.nav = wide.matches ? 'wide' : kind;
+    const vt = document.startViewTransition(update);
+    vt.finished.finally(() => { delete root.dataset.nav; root.style.removeProperty('--swipe-dx'); });
   }
+  let routed = false;
   window.addEventListener('hashchange', route);
   wide.addEventListener('change', route);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { player && player.stop(); featurePlayer && featurePlayer.stop(); } else if (player) player.start(); });
@@ -338,7 +361,7 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v9';
+  const VERSION = 'mm507-v10';
   // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
   async function shareLink(n, title) {
     const url = location.href.split('#')[0] + '#no-' + n, text = `No. ${n}: ${title}`;

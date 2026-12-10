@@ -212,3 +212,31 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
   .row.current .no{color:var(--brass)}
 }
 @media (prefers-reduced-motion:reduce){.sheet-panel{animation:none}}
+
+/* page transitions (View Transitions API): next slides in from the right, previous from the left, a movement opens over the list and
+   slides away to reveal it again. The detail bar stays put and only its text changes. */
+.detail .bar{view-transition-name:dbar}
+@media (min-width:900px){.detail{view-transition-name:detail}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.34s;animation-timing-function:cubic-bezier(.2,.75,.2,1);animation-fill-mode:both}
+::view-transition-group(dbar){animation-duration:.34s}
+html[data-nav=next]::view-transition-old(root){animation-name:vt-away-left}
+html[data-nav=next]::view-transition-new(root){animation-name:vt-from-right}
+html[data-nav=prev]::view-transition-old(root){animation-name:vt-away-right}
+html[data-nav=prev]::view-transition-new(root){animation-name:vt-from-left}
+html[data-nav=open]::view-transition-old(root){animation-name:vt-sink}
+html[data-nav=open]::view-transition-new(root){animation-name:vt-from-right;box-shadow:-12px 0 32px rgba(0,0,0,.12)}
+html[data-nav=back]::view-transition-old(root){animation-name:vt-to-right;z-index:2;box-shadow:-12px 0 32px rgba(0,0,0,.12)}
+html[data-nav=back]::view-transition-new(root){animation-name:vt-rise}
+html[data-nav=fade]::view-transition-old(root){animation-name:vt-fade-out}
+html[data-nav=fade]::view-transition-new(root){animation-name:vt-fade-in}
+html[data-nav=wide]::view-transition-old(root),html[data-nav=wide]::view-transition-new(root){animation:none}
+@keyframes vt-away-left{from{transform:translateX(var(--swipe-dx,0px))}to{transform:translateX(-35%);opacity:0}}
+@keyframes vt-away-right{from{transform:translateX(var(--swipe-dx,0px))}to{transform:translateX(35%);opacity:0}}
+@keyframes vt-from-right{from{transform:translateX(100%)}to{transform:none}}
+@keyframes vt-from-left{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes vt-to-right{to{transform:translateX(100%)}}
+@keyframes vt-sink{to{transform:translateX(-18%);opacity:.6}}
+@keyframes vt-rise{from{transform:translateX(-18%);opacity:.6}}
+@keyframes vt-fade-out{to{opacity:0}}
+@keyframes vt-fade-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}

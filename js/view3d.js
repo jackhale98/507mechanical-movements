@@ -84,7 +84,8 @@ S3[26] = (k, scene) => { // crown wheel: teeth cut on the face of a disk, meshin
   const pin = k.spur(zp, m, 2.8, 'brass'); const P = new k.THREE.Group(); P.add(pin); const ps = k.shaft(18); ps.rotation.x = Math.PI / 2; ps.position.z = -6; P.add(ps);
   P.rotation.y = Math.PI / 2; P.position.set(Rc, 0.8 + 1.25 * m + rp, 0); scene.add(P);
   // phase: crown tooth at angle 0 under the pinion; pinion gap at its bottom
-  return ang => { g.rotation.y = ang; pin.rotation.z = -ang * z / zp + Math.PI / zp + Math.PI / 2; };
+  // the crown teeth under the pinion move towards -z; the pinion turns about +x so its lowest teeth move with them
+  return ang => { g.rotation.y = ang; pin.rotation.z = ang * z / zp + Math.PI / zp + Math.PI / 2; };
 };
 // 31: worm and worm wheel
 S3[31] = (k, scene) => { // worm with a cut thread; the wheel advances one tooth per turn of the worm
@@ -144,18 +145,43 @@ const hooke = (beta, style) => (k, scene) => { // Hooke's joint: two forked yoke
 S3[50] = hooke(0.5, 'cross');
 S3[51] = hooke(0.42, 'ring');
 // 53: double clutch between two bevel gears on a horizontal shaft
-S3[53] = (k, scene) => {
-  const top = k.bevel(18, 6, 3, Math.PI / 4), L = k.bevel(18, 6, 3, Math.PI / 4), Rr = k.bevel(18, 6, 3, Math.PI / 4);
-  const T = new k.THREE.Group(); T.add(top); const ts = k.shaft(16); ts.position.y = 10; T.add(ts); T.rotation.z = Math.PI; T.position.y = 6; scene.add(T);
-  const GL = new k.THREE.Group(); GL.add(L); GL.rotation.z = -Math.PI / 2; GL.position.x = -6; const GR = new k.THREE.Group(); GR.add(Rr); GR.rotation.z = Math.PI / 2; GR.position.x = 6; scene.add(GL, GR);
-  const sh = k.shaft(46, 0.9); sh.rotation.z = Math.PI / 2; scene.add(sh);
-  const cl = k.cyl(2.4, 4, 'iron'); cl.rotation.z = Math.PI / 2; scene.add(cl);
-  const marks = k.box(0.4, 4.6, 0.6, 'steel'); cl.add(marks);
-  return (ang, t) => {
-    top.rotation.y = ang; L.rotation.y = ang; Rr.rotation.y = ang;
-    const st = ((t / 3.5) % 2 + 2) % 2 < 1 ? -1 : 1; cl.position.x = st * 2.4;
-    sh.rotation.x = st * ang; cl.rotation.x = 0; marks.rotation.y = st * ang;
-  };
+S3[53] = (k, scene) => { // the upright bevel drives the two loose bevels opposite ways; the double clutch between them, on a feather,
+  // locks the shaft to one or the other. Same timing as the 2D view: middle, left, middle, right.
+  const T = k.THREE, z = 18, top = k.bevel(z, 6, 3, Math.PI / 4), L = k.bevel(z, 6, 3, Math.PI / 4), Rr = k.bevel(z, 6, 3, Math.PI / 4);
+  const Tg = new T.Group(); Tg.add(top); const ts = k.shaft(16); ts.position.y = -10; Tg.add(ts); Tg.rotation.z = Math.PI; Tg.position.y = 6; scene.add(Tg);
+  const jaws = (g, y, dir, off) => { for (let i = 0; i < 4; i++) { const j = k.box(0.9, 0.6, 0.9, 'brass'); const a = i * Math.PI / 2 + off; j.position.set(1.25 * Math.cos(a), y + dir * 0.3, 1.25 * Math.sin(a)); g.add(j); } };
+  for (const g of [L, Rr]) { const hub = k.cyl(1.7, 2.2, 'brass'); hub.position.y = 6 - 2.2 - 1.1; g.add(hub); jaws(g, 6 - 2.2, 1, 0); }
+  const GL = new T.Group(); GL.add(L); GL.rotation.z = -Math.PI / 2; GL.position.x = -6; const GR = new T.Group(); GR.add(Rr); GR.rotation.z = Math.PI / 2; GR.position.x = 6; scene.add(GL, GR);
+  const sh = new T.Group(); const shaft = k.shaft(46, 0.6); sh.add(shaft); sh.rotation.z = Math.PI / 2; scene.add(sh);
+  const cl = new T.Group(), body = k.cyl(1.7, 1.8, 'iron'); cl.add(body); jaws(cl, 0.9, 1, Math.PI / 4); jaws(cl, -0.9, -1, Math.PI / 4);
+  const Cl = new T.Group(); Cl.add(cl); Cl.rotation.z = -Math.PI / 2; scene.add(Cl); // clutch axis along +x
+  const u = 0.8, P = Math.PI / 2, w = P / u, C = 12 * u, sm = x => x * x * (3 - 2 * x);
+  return (ang, t) => { const c = Math.floor(t / C), v = t - c * C, gam = w * t;
+    const x = v < 2 * u ? 0 : v < 3 * u ? -2 * sm(v - 2 * u) : v < 5 * u ? -2 : v < 6 * u ? -2 + 2 * sm(v - 5 * u) : v < 8 * u ? 0 : v < 9 * u ? 2 * sm(v - 8 * u) : v < 11 * u ? 2 : 2 - 2 * sm(v - 11 * u);
+    const psi = v < 3 * u ? 0 : v < 6 * u ? w * (v - 3 * u) : v < 9 * u ? 3 * P : 3 * P - w * (v - 9 * u);
+    // at each pitch point the surfaces must move together: with these mountings both loose bevels take -gam about their own axes
+    top.rotation.y = gam; L.rotation.y = -gam; Rr.rotation.y = -gam;
+    Cl.position.x = x * 0.35; cl.rotation.y = -psi; shaft.rotation.y = -psi; };
+};
+// 28: brush wheels: the small wheel's shaft lies along a radius of the disk; sliding it outward makes it turn faster
+S3[28] = (k, scene) => {
+  const T = k.THREE, RD = 14, rw = 3, A = 8.5, B = 4, c = 0.12;
+  const D = new T.Group(); D.add(k.cyl(RD, 1.6, 'wood', 64)); const mark = k.box(3, 1.7, 0.8, 'iron'); mark.position.set(RD - 2, 0, 0); D.add(mark); scene.add(D);
+  const ds = k.shaft(14, 0.8); ds.position.y = -7.5; scene.add(ds);
+  const sh = k.shaft(22, 0.5); sh.rotation.z = Math.PI / 2; sh.position.set(11, 0.8 + rw, 0); scene.add(sh);
+  const brg = k.box(2, 3, 2.4, 'iron'); brg.position.set(21, 0.8 + rw, 0); scene.add(brg);
+  const W = new T.Group(), wheel = new T.Group(); const wc = k.cyl(rw, 1.2, 'brass', 32); wc.rotation.z = Math.PI / 2; wheel.add(wc); const wm = k.box(1.3, 0.8, 0.8, 'iron'); wm.position.set(0, rw - 0.3, 0); wheel.add(wm); W.add(wheel); scene.add(W);
+  return ang => { const r = A + B * Math.sin(c * ang), wa = (A * ang - B / c * (Math.cos(c * ang) - 1)) / rw;
+    D.rotation.y = ang; W.position.set(r, 0.8 + rw, 0); wheel.rotation.x = wa; };
+};
+// 29: spiral thread on the face of a disk; the gear's shaft lies across the disk and its lowest teeth sit in the thread like a rack
+S3[29] = (k, scene) => {
+  const T = k.THREE, RD = 15, p = 2.6, r0 = 3.5, turns = 3.8, z = 12, mm = p / Math.PI, rw = mm * z / 2, xc = 9;
+  const D = new T.Group(); D.add(k.cyl(RD, 1.4, 'iron', 64)); const pts = []; for (let i = 0; i <= 300; i++) { const u = i / 300 * turns * 2 * Math.PI, r = r0 + p * u / (2 * Math.PI); pts.push([r * Math.cos(u), 0.95, -r * Math.sin(u)]); }
+  D.add(k.tube(pts, 0.38, 'brass')); scene.add(D); const ds = k.shaft(12, 0.8); ds.position.y = -6.5; scene.add(ds);
+  const gear = k.spur(z, mm, 1.6, 'brass'); const G = new T.Group(); G.add(gear); G.position.set(xc, 0.7 + 0.38 + rw - 0.4, 0); scene.add(G);
+  const gs = k.shaft(34, 0.45); gs.rotation.x = Math.PI / 2; G.add(gs);
+  return ang => { D.rotation.y = ang; gear.rotation.z = -ang * (p / (2 * Math.PI)) / rw; };
 };
 // 95: swash plate
 S3[95] = (k, scene) => {
