@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>507 Mechanical Movements</title>
+<meta name="claude:search" content="A pocket reference to Henry T. Brown's 1868 book Five Hundred and Seven Mechanical Movements. Browse, search and filter all 507 numbered mechanisms by kind and motion, star favourites, open a random one, and watch dozens of them run as engraving-style animations you can turn by hand. Pale drafting-film pages with slate ink and brass, in light and dark.">
+<meta name="description" content="Henry T. Brown's 507 Mechanical Movements (1868) as an offline pocket reference, with working animations.">
+<meta name="theme-color" content="#e6ebe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151c1f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="507">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="shell" id="shell">
+  <section class="index" id="index" aria-label="Movements">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-num" aria-hidden="true">507</span>
+        <span class="brand-text"><b>Mechanical Movements</b><span>Henry T. Brown, 1868</span></span>
+      </div>
+      <button class="iconbtn" id="random" type="button" aria-label="Open a random movement" title="Random movement">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.4"/><circle cx="15.5" cy="15.5" r="1.4"/><circle cx="15.5" cy="8.5" r="1.4"/><circle cx="8.5" cy="15.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/></svg>
+        <span>Random</span>
+      </button>
+    </header>
+
+    <a class="feature" id="feature" href="#list">
+      <canvas class="mech" id="featureCanvas" aria-hidden="true"></canvas>
+      <span class="feature-cap"><span class="feature-kicker">Today’s movement</span><span id="featureTitle"></span></span>
+    </a>
+
+    <div class="finder" id="finder">
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+        <input id="q" type="search" inputmode="search" autocomplete="off" spellcheck="false" placeholder="Search, or type a number" aria-label="Search movements by name, use or number">
+      </label>
+      <div class="views" role="tablist" aria-label="Show">
+        <button role="tab" data-view="all" aria-selected="true">All</button>
+        <button role="tab" data-view="moving" aria-selected="false">Animated <span class="n" id="nMoving"></span></button>
+        <button role="tab" data-view="starred" aria-selected="false">Starred <span class="n" id="nStarred"></span></button>
+        <button class="filterbtn" id="filterBtn" type="button" aria-haspopup="dialog" aria-expanded="false">Filter<span class="dot" id="filterDot" hidden></span></button>
+      </div>
+      <div class="active" id="active"></div>
+    </div>
+
+    <p class="count" id="count" aria-live="polite"></p>
+    <ol class="list" id="list"></ol>
+    <footer class="foot">
+      <p>Text and figures numbering from Henry T. Brown’s <i>Five Hundred and Seven Mechanical Movements</i> (1868), public domain. Short titles and summaries are new plain-English paraphrases. Animations are built on <a href="https://github.com/piqnt/planck.js" rel="noopener">Planck.js</a>.</p>
+      <p id="offlineNote">Works offline once loaded.</p>
+    </footer>
+  </section>
+
+  <section class="detail" id="detail" aria-label="Movement" hidden></section>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-head"><h2 id="sheetTitle">Filter</h2><button class="textbtn" id="clearFilters" type="button">Clear</button><button class="textbtn strong" id="closeSheet" type="button">Done</button></div>
+    <h3>Motion</h3>
+    <div class="chips" id="tagChips"></div>
+    <h3>Kind of mechanism</h3>
+    <div class="chips" id="famChips"></div>
+  </div>
+</div>
+
+<script src="js/planck.min.js"></script>
+<script src="js/mech.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

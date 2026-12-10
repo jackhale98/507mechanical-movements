@@ -1,0 +1,295 @@
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const MV = window.MOVEMENTS, FAM = window.FAMILIES, TAGS = window.TAGS, SC = window.SCENES || {};
+  const famName = Object.fromEntries(FAM.map(f => [f.k, f.name]));
+  const tagName = Object.fromEntries(TAGS.map(t => [t.k, t.name]));
+  const byN = n => MV[n - 1];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wide = matchMedia('(min-width: 920px)');
+
+  /* ---------- saved state ---------- */
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('mm507.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('mm507.' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  const stars = new Set(store.get('stars', []));
+  const saveStars = () => { store.set('stars', [...stars]); $('#nStarred').textContent = stars.size || ''; };
+  const st = Object.assign({ q: '', view: 'all', fam: null, tags: [] }, store.get('filters', {}));
+  st.q = '';
+  const saveFilters = () => store.set('filters', { view: st.view, fam: st.fam, tags: st.tags });
+
+  /* ---------- icons ---------- */
+  const I = {
+    star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l1.5 2.4 2.8-.6.6 2.8 2.4 1.5-1.3 2.6 1.3 2.6-2.4 1.5-.6 2.8-2.8-.6L12 21.2l-1.5-2.4-2.8.6-.6-2.8-2.4-1.5L6 12.5 4.7 9.9l2.4-1.5.6-2.8 2.8.6z"/><circle cx="12" cy="12" r="3"/></svg>',
+    back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1"/></svg>',
+    rev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>',
+    list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>',
+    reset: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M9 12l10-7v14z"/></svg>',
+    dice: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>'
+  };
+
+  /* ---------- search and filters ---------- */
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const hay = MV.map(m => norm(`${m.t} ${m.s} ${famName[m.f]} ${m.g.map(g => tagName[g]).join(' ')} ${m.b || ''}`));
+  function filtered() {
+    const q = norm(st.q.trim());
+    let rows = MV.filter(m => {
+      if (st.view === 'moving' && !SC[m.n]) return false;
+      if (st.view === 'starred' && !stars.has(m.n)) return false;
+      if (st.fam && m.f !== st.fam) return false;
+      for (const t of st.tags) if (!m.g.includes(t)) return false;
+      return true;
+    });
+    if (q) {
+      const num = /^\d{1,3}$/.test(q) ? +q : 0;
+      const words = q.split(/\s+/).filter(Boolean);
+      const scored = [];
+      for (const m of rows) {
+        let s = 0;
+        if (num) { if (m.n === num) s = 1000; else if (String(m.n).startsWith(q)) s = 100 - String(m.n).length; else continue; }
+        else {
+          const h = hay[m.n - 1], t = norm(m.t); let ok = true;
+          for (const w of words) { if (!h.includes(w)) { ok = false; break; } s += t.includes(w) ? 10 : 1; if (t.startsWith(w)) s += 5; }
+          if (!ok) continue;
+        }
+        scored.push([s, m]);
+      }
+      scored.sort((a, b) => b[0] - a[0] || a[1].n - b[1].n);
+      rows = scored.map(x => x[1]);
+    }
+    return rows;
+  }
+
+  function rowHTML(m) {
+    const on = stars.has(m.n);
+    return `<li class="row${SC[m.n] ? ' moving' : ''}" data-n="${m.n}"><a href="#no-${m.n}"><span class="no">${m.n}</span><span class="tx"><span class="tt">${esc(m.t)}${SC[m.n] ? `<span class="mv" title="Animated">${I.gear}</span>` : ''}</span><span class="ss">${esc(m.s)}</span></span></a><button class="star" type="button" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${m.n}" data-star="${m.n}">${I.star}</button></li>`;
+  }
+  let lastRows = MV;
+  function renderList() {
+    const rows = filtered(); lastRows = rows;
+    const list = $('#list');
+    if (!rows.length) {
+      list.innerHTML = '';
+      const why = st.view === 'starred' && !stars.size ? 'Nothing starred yet. Tap the star on any movement to keep it here, on this device.' : 'No movements match.';
+      $('#count').innerHTML = '';
+      list.innerHTML = `<li class="empty">${why} ${(st.q || st.fam || st.tags.length || st.view !== 'all') ? '<button type="button" id="resetAll">Show all 507</button>' : ''}</li>`;
+      const r = $('#resetAll'); if (r) r.onclick = () => { st.q = ''; $('#q').value = ''; st.view = 'all'; st.fam = null; st.tags = []; syncControls(); renderList(); };
+    } else {
+      list.innerHTML = rows.map(rowHTML).join('');
+      const nm = rows.filter(m => SC[m.n]).length;
+      $('#count').textContent = rows.length === 507 ? `507 movements, ${nm} animated` : `${rows.length} of 507${nm && st.view !== 'moving' ? `, ${nm} animated` : ''}`;
+    }
+    markCurrent();
+  }
+  function syncControls() {
+    document.querySelectorAll('.views [role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.view === st.view));
+    const act = [];
+    if (st.fam) act.push(`<button type="button" data-clear="fam" aria-label="Remove filter ${esc(famName[st.fam])}">${esc(famName[st.fam])}</button>`);
+    for (const t of st.tags) act.push(`<button type="button" data-clear="tag:${t}" aria-label="Remove filter ${esc(tagName[t])}">${esc(tagName[t])}</button>`);
+    $('#active').innerHTML = act.join('');
+    $('#filterDot').hidden = !(st.fam || st.tags.length);
+    buildChips();
+    saveFilters();
+  }
+  function counts(kind) {
+    const base = MV.filter(m => (st.view !== 'moving' || SC[m.n]) && (st.view !== 'starred' || stars.has(m.n)));
+    const c = {};
+    if (kind === 'tag') for (const m of base) { if (st.fam && m.f !== st.fam) continue; if (!st.tags.every(t => m.g.includes(t))) continue; for (const g of m.g) c[g] = (c[g] || 0) + 1; }
+    else for (const m of base) { if (!st.tags.every(t => m.g.includes(t))) continue; c[m.f] = (c[m.f] || 0) + 1; }
+    return c;
+  }
+  function buildChips() {
+    const tc = counts('tag'), fc = counts('fam');
+    $('#tagChips').innerHTML = TAGS.map(t => `<button type="button" data-tag="${t.k}" aria-pressed="${st.tags.includes(t.k)}">${esc(t.name)}<small>${tc[t.k] || 0}</small></button>`).join('');
+    $('#famChips').innerHTML = FAM.map(f => `<button type="button" data-fam="${f.k}" aria-pressed="${st.fam === f.k}">${esc(f.name)}<small>${fc[f.k] || 0}</small></button>`).join('');
+  }
+
+  /* ---------- index events ---------- */
+  let qTimer = 0;
+  $('#q').addEventListener('input', e => { st.q = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(renderList, 60); });
+  $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const r = lastRows[0]; if (r) { location.hash = '#no-' + r.n; e.target.blur(); } } });
+  document.querySelector('.views').addEventListener('click', e => {
+    const b = e.target.closest('[role=tab]'); if (!b) return; st.view = b.dataset.view; syncControls(); renderList();
+  });
+  $('#active').addEventListener('click', e => {
+    const b = e.target.closest('[data-clear]'); if (!b) return; const c = b.dataset.clear;
+    if (c === 'fam') st.fam = null; else st.tags = st.tags.filter(t => 'tag:' + t !== c);
+    syncControls(); renderList();
+  });
+  $('#list').addEventListener('click', e => {
+    const b = e.target.closest('[data-star]'); if (!b) return; e.preventDefault(); toggleStar(+b.dataset.star);
+  });
+  function toggleStar(n) {
+    if (stars.has(n)) stars.delete(n); else stars.add(n); saveStars();
+    document.querySelectorAll(`[data-star="${n}"]`).forEach(b => { const on = stars.has(n); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', `${on ? 'Unstar' : 'Star'} No. ${n}`); });
+    if (st.view === 'starred') renderList();
+  }
+  // filter sheet
+  const sheet = $('#sheet');
+  const openSheet = () => { buildChips(); sheet.hidden = false; $('#filterBtn').setAttribute('aria-expanded', 'true'); $('#closeSheet').focus(); };
+  const closeSheet = () => { sheet.hidden = true; $('#filterBtn').setAttribute('aria-expanded', 'false'); $('#filterBtn').focus(); };
+  $('#filterBtn').onclick = openSheet; $('#closeSheet').onclick = closeSheet;
+  sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
+  $('#clearFilters').onclick = () => { st.fam = null; st.tags = []; syncControls(); renderList(); };
+  sheet.addEventListener('click', e => {
+    const t = e.target.closest('[data-tag]'), f = e.target.closest('[data-fam]');
+    if (t) { const k = t.dataset.tag; st.tags = st.tags.includes(k) ? st.tags.filter(x => x !== k) : st.tags.concat(k); }
+    else if (f) { st.fam = st.fam === f.dataset.fam ? null : f.dataset.fam; }
+    else return;
+    syncControls(); renderList();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !sheet.hidden) closeSheet();
+    if (e.target.matches('input,textarea')) return;
+    if (current && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const n = current + (e.key === 'ArrowRight' ? 1 : -1); if (n >= 1 && n <= 507) go(n); }
+    if (current && e.key === ' ' && player) { e.preventDefault(); togglePlay(); }
+    if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
+  });
+
+  /* ---------- random ---------- */
+  function randomPick() {
+    const pool = (lastRows && lastRows.length ? lastRows : MV).filter(m => m.n !== current);
+    const m = pool[Math.floor(Math.random() * pool.length)] || MV[0];
+    go(m.n);
+  }
+  $('#random').onclick = randomPick;
+  const go = n => { location.hash = '#no-' + n; };
+
+  /* ---------- today's movement (one animated scene per day) ---------- */
+  let featurePlayer = null;
+  function feature() {
+    const ns = Object.keys(SC).map(Number).sort((a, b) => a - b);
+    const day = Math.floor(Date.now() / 864e5), n = ns[(day * 37) % ns.length], m = byN(n);
+    $('#feature').href = '#no-' + n;
+    $('#featureTitle').innerHTML = `<b>${n}</b>${esc(m.t)}`;
+    try { featurePlayer = new MechKit.Player($('#featureCanvas'), SC[n], { reduced }); featurePlayer.cv.style.pointerEvents = 'none'; } catch (e) { console.error(e); $('#feature').hidden = true; return; }
+    const io = new IntersectionObserver(es => { for (const en of es) { if (en.isIntersecting && !location.hash.match(/^#(no-|\/)\d/)) featurePlayer.start(); else featurePlayer.stop(); } });
+    io.observe($('#feature'));
+    if (reduced) featurePlayer.renderOnce();
+  }
+
+  /* ---------- detail ---------- */
+  let current = 0, player = null;
+  const detail = $('#detail');
+  function stopPlayer() { if (player) { player.destroy(); player = null; } }
+  function speedsHTML(cur) { return [0.25, 0.5, 1, 2].map(s => `<button type="button" data-speed="${s}" aria-pressed="${s === cur}" aria-label="Speed ${s} times">${s === 0.25 ? '¼' : s === 0.5 ? '½' : s}×</button>`).join(''); }
+  let prefs = Object.assign({ speed: 1 }, store.get('prefs', {}));
+  function near(m) {
+    const same = MV.filter(x => x.n !== m.n && x.f === m.f);
+    const moving = same.filter(x => SC[x.n]), rest = same.filter(x => !SC[x.n]);
+    const close = rest.sort((a, b) => Math.abs(a.n - m.n) - Math.abs(b.n - m.n)).slice(0, 4);
+    return moving.slice(0, 5).concat(close).slice(0, 8).sort((a, b) => a.n - b.n);
+  }
+  function showDetail(n) {
+    const m = byN(n); if (!m) return;
+    current = n; stopPlayer();
+    if (featurePlayer) featurePlayer.stop();
+    const on = stars.has(n), anim = !!SC[n];
+    detail.hidden = false;
+    detail.innerHTML = `
+      <div class="bar">
+        <a class="b back" href="#list" aria-label="Back to the list">${I.list}</a>
+        <button class="b" type="button" id="prevB" aria-label="Previous, No. ${n - 1}" ${n === 1 ? 'disabled' : ''}>${I.prev}</button>
+        <span class="where">No. ${n} <span style="opacity:.55">of 507</span></span>
+        <button class="b" type="button" id="nextB" aria-label="Next, No. ${n + 1}" ${n === 507 ? 'disabled' : ''}>${I.next}</button>
+        <button class="b" type="button" id="randB" aria-label="Random movement">${I.dice}</button>
+      </div>
+      <div class="stage${anim ? '' : ' flat'}" id="stage">${anim ? '<canvas class="mech" id="cv" aria-label="Animated drawing of the movement. Drag a part to turn it."></canvas>' : `<div class="still">${I.gear}Not animated yet. The description and Brown’s text are below${near(m).some(x => SC[x.n]) ? ', and related movements that do move are listed further down' : ''}.</div>`}</div>
+      ${anim ? `<div class="controls">
+        <button class="play" type="button" id="playB" aria-label="Pause">${I.pause}</button>
+        <button class="sec" type="button" id="revB" aria-pressed="false" aria-label="Run backwards">${I.rev}</button>
+        <button class="sec" type="button" id="resetB" aria-label="Back to start">${I.reset}</button>
+        <div class="speeds" role="group" aria-label="Speed">${speedsHTML(prefs.speed)}</div>
+      </div>
+      <p class="hint">Drag a part to turn it by hand.</p>` : ''}
+      <article class="body" id="body">
+        <div class="head"><span class="bigno">${n}</span><h1>${esc(m.t)}</h1><button class="star" type="button" data-star="${n}" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${n}">${I.star}</button></div>
+        <p class="summary">${esc(m.s)}</p>
+        <div class="meta"><a class="fam" href="#list" data-gofam="${m.f}">${esc(famName[m.f])}</a>${m.g.map(g => `<a href="#list" data-gotag="${g}">${esc(tagName[g])}</a>`).join('')}</div>
+        <dl class="reads" id="reads"></dl>
+        <section class="brown"><h2>In Brown’s words, 1868</h2>${m.b ? `<blockquote>${esc(m.b)}</blockquote><p class="note">Machine-read from a scan of the book, so expect the odd misread word.</p>` : '<p class="note">The original text for this number hasn’t been transcribed here yet. The summary above is taken from it.</p>'}</section>
+        <section class="near"><h2>Related</h2><ol>${near(m).map(x => `<li><a href="#no-${x.n}"><b>${x.n}</b><span>${esc(x.t)}</span>${SC[x.n] ? '<i>animated</i>' : ''}</a></li>`).join('')}</ol></section>
+      </article>`;
+    $('#prevB').onclick = () => go(n - 1); $('#nextB').onclick = () => go(n + 1); $('#randB').onclick = randomPick;
+    detail.querySelector('.head .star').onclick = () => toggleStar(n);
+    detail.querySelector('.meta').addEventListener('click', e => {
+      const f = e.target.closest('[data-gofam]'), t = e.target.closest('[data-gotag]');
+      if (f) { st.fam = f.dataset.gofam; st.tags = []; } else if (t) { st.tags = [t.dataset.gotag]; st.fam = null; } else return;
+      st.view = 'all'; st.q = ''; $('#q').value = ''; syncControls(); renderList();
+    });
+    if (anim) mountPlayer(n);
+    swipe($('#body'), d => { const k = n + d; if (k >= 1 && k <= 507) go(k); });
+    if (!wide.matches) window.scrollTo(0, 0); else detail.scrollTop = 0;
+    document.title = `No. ${n}, ${m.t} · 507 Mechanical Movements`;
+    markCurrent();
+  }
+  function mountPlayer(n) {
+    const cv = $('#cv');
+    try { player = new MechKit.Player(cv, SC[n], { reduced }); }
+    catch (e) { console.error(e); $('#stage').innerHTML = '<div class="still">This animation failed to load.</div>'; return; }
+    const m = player.m; m.speed = prefs.speed;
+    const playB = $('#playB'), revB = $('#revB');
+    const syncPlay = () => { playB.innerHTML = m.playing ? I.pause : I.play; playB.setAttribute('aria-label', m.playing ? 'Pause' : 'Play'); };
+    syncPlay();
+    playB.onclick = togglePlay;
+    revB.onclick = () => { player.m.dir *= -1; revB.setAttribute('aria-pressed', player.m.dir < 0); };
+    $('#resetB').onclick = () => { const s = { speed: player.m.speed, dir: player.m.dir, playing: player.m.playing }; player._state = s; player.reset(); buildReads(); };
+    detail.querySelector('.speeds').addEventListener('click', e => { const b = e.target.closest('[data-speed]'); if (!b) return; prefs.speed = +b.dataset.speed; store.set('prefs', prefs); player.m.speed = prefs.speed; detail.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    player.syncPlay = syncPlay;
+    buildReads();
+    player.start();
+    if (reduced) player.renderOnce();
+  }
+  function buildReads() {
+    const dl = $('#reads'); if (!dl || !player) return;
+    const ms = player.m.measures; dl.hidden = !ms.length;
+    dl.innerHTML = ms.map(([k, f]) => `<dt>${esc(k)}</dt><dd>${esc(f())}</dd>`).join('');
+  }
+  function togglePlay() { if (!player) return; player.m.playing = !player.m.playing; player.syncPlay && player.syncPlay(); }
+  function swipe(el, cb) {
+    let x0 = 0, y0 = 0, t0 = 0;
+    el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); }, { passive: true });
+    el.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; if (Date.now() - t0 < 600 && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) cb(dx < 0 ? 1 : -1); }, { passive: true });
+  }
+  function markCurrent() { document.querySelectorAll('.row.current').forEach(r => r.classList.remove('current')); if (current) { const r = document.querySelector(`.row[data-n="${current}"]`); if (r) r.classList.add('current'); } }
+
+  /* ---------- routing ---------- */
+  let listScroll = 0;
+  function route() {
+    const mm = location.hash.match(/^#(?:no-|\/)(\d{1,3})$/);
+    if (mm && +mm[1] >= 1 && +mm[1] <= 507) {
+      if (!wide.matches && !current) listScroll = window.scrollY;
+      if (!wide.matches) $('#index').hidden = true;
+      showDetail(+mm[1]);
+    } else {
+      stopPlayer(); current = 0; document.title = '507 Mechanical Movements';
+      $('#index').hidden = false;
+      if (wide.matches) { detail.hidden = false; detail.innerHTML = `<div class="welcome"><big>507</big><p>Pick a movement from the list, search by name or number, or press Random. Star the ones you use; they stay on this device.</p></div>`; }
+      else { detail.hidden = true; detail.innerHTML = ''; requestAnimationFrame(() => window.scrollTo(0, listScroll)); if (featurePlayer && !reduced) featurePlayer.start(); }
+      markCurrent();
+    }
+  }
+  window.addEventListener('hashchange', route);
+  wide.addEventListener('change', route);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { player && player.stop(); featurePlayer && featurePlayer.stop(); } else if (player) player.start(); });
+  const recolor = () => { player && player.R.readColors(); featurePlayer && featurePlayer.R.readColors(); if (reduced) { player && player.renderOnce(); featurePlayer && featurePlayer.renderOnce(); } };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolor);
+  new MutationObserver(recolor).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  /* ---------- start ---------- */
+  $('#nMoving').textContent = Object.keys(SC).length;
+  saveStars(); syncControls(); renderList(); feature(); route();
+
+  /* ---------- offline ---------- */
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    try { navigator.serviceWorker.register('sw.js').then(() => { $('#offlineNote').textContent = 'Saved for offline use. You can add it to your home screen from the browser menu.'; }).catch(() => { $('#offlineNote').textContent = 'Offline mode needs the app on its own web address; this preview can’t install it.'; });
+    } catch (e) { $('#offlineNote').textContent = 'Offline mode needs the app on its own web address; this preview can’t install it.'; }
+  }
+})();
