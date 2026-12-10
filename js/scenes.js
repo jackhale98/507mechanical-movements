@@ -116,11 +116,14 @@
     m.setView(-46, -28, 42, 28);
     m.measure('Ratio', () => '32 : 18');
   };
-  S[34] = m => {
-    const ring = m.gear({ x: 0, y: 0, z: 48, m: 1.3, internal: true, ro: 36, fill: 'iron' });
-    const p = m.meshGear(ring, { z: 18, fill: 'brass' }, deg(-30));
-    m.drive(ring, 0.6);
+  S[34] = m => { // internal gear and pinion: both turn on fixed shafts, in the same direction; Brown shows the pinion's shaft as the driver
+    const ring = m.gear({ x: 0, y: 0, z: 48, m: 1.3, internal: true, ro: 36, fill: 'iron', noMount: true });
+    const p = m.meshGear(ring, { z: 18, fill: 'brass', noMount: true }, PI);
+    m.drive(p, 1.6);
+    m.drawOver(R => { const q = p.body.getPosition(); for (const [x, y] of [[0, 0], [q.x, q.y]]) { R.circle(x, y, 2.6, 'paper', 1.2); R.hatchPoly(window.MechKit.circlePts(2.4, 24, x, y), 0.9); R.circle(x, y, 2.6, null, 1.2); } });
     m.setView(-42, -40, 42, 40);
+    m.measure('Both shafts', () => 'fixed; both gears turn the same way');
+    m.measure('Ring turns per turn of the pinion', () => (18 / 48).toFixed(3));
   };
   S[39] = m => { // sun and planet: planet fixed to connecting rod (no rotation relative to beam), sun on flywheel shaft
     const sun = m.gear({ x: 0, y: 0, z: 22, m: 1.4, fill: 'brass' });
