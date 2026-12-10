@@ -18,6 +18,13 @@
     m.drawOver(R => { const phi = m.phase(), a = S1(phi), b = S2(phi), k = (L + P) / L, p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; R.circle(p[0], p[1], 1.6, 'accent', 1); });
     m.trail(bar, L + P, 0, { max: 900 });
     m.drive(crank, 0.8);
+    bar.label = 'traverse bar';
+    // checks, from the bar's own pose: its stud at 0 stays in the horizontal groove, its stud at L in the upright groove, and the pencil
+    // at L + P lies on the ellipse with semi-axes P (across) and L + P (up)
+    const on = s => { const q = bar.body.getPosition(), a = bar.body.getAngle(); return [q.x + s * Math.cos(a), q.y + s * Math.sin(a)]; };
+    m.touch('stud A in the horizontal groove', () => on(0)[1], 0.01);
+    m.touch('stud B in the upright groove', () => on(L)[0], 0.01);
+    m.touch('pencil on the ellipse x²/P² + y²/(L+P)² = 1', () => { const [x, y] = on(L + P); return Math.sqrt((x / P) ** 2 + (y / (L + P)) ** 2) - 1; }, 0.002);
     m.setView(-50, -40, 50, 40);
   };
 })();

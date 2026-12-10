@@ -2,19 +2,29 @@
 (function () {
   'use strict';
   const { S, PI, TAU } = window.SceneKit;
-  S[474] = m => { // aeolipile: the ball turns on the two side pivots, a horizontal axis across the page; the bent arms on its top and
-    // bottom jet steam tangentially, so in this view they swing up and down through the page
-    m.baseSpeed = 2;
-    m.drawUnder(R => { R.rect(-22, -30, 44, 14, 'iron', 1.2); R.rect(-20, -16, 3, 22, 'iron', 1); R.rect(17, -16, 3, 22, 'iron', 1); R.line(-17, 6, -12, 6, 2.4); R.line(17, 6, 12, 6, 2.4); });
-    m.drawOver(R => { const phi = m.phase(), g = R.g;
-      const arm = (a, front) => { const c = Math.cos(a), sn = Math.sin(a), y1 = 6 + 12 * c, y2 = 6 + 17 * c, yt = y2 - 4 * sn; // radial stub, then the nozzle bent along the turning direction
-        if ((sn > 0) !== front) return; R.line(0, y1, 0, y2, 2.4); R.line(0, y2, 0, yt, 2.4);
-        g.save(); g.globalAlpha = 0.35; g.fillStyle = R.colors.faint; g.beginPath(); g.ellipse(0, yt - 3 * sn, 2.2, 2.6 + 2 * Math.abs(sn), 0, 0, TAU); g.fill(); g.restore(); };
-      for (const k of [0, PI]) arm(phi + k, false);
-      R.circle(0, 6, 12, 'brass', 1.2); R.dash(-14, 6, 14, 6);
-      for (let i = 0; i < 6; i++) { const a = phi + i * PI / 3, y = 6 + 12 * Math.cos(a); if (Math.sin(a) > 0) R.line(-Math.sqrt(Math.max(0, 144 - (y - 6) ** 2)), y, Math.sqrt(Math.max(0, 144 - (y - 6) ** 2)), y, 0.5); }
-      for (const k of [0, PI]) arm(phi + k, true);
+  S[474] = m => { // aeolipile (Hero's engine). Brown draws it in perspective, the ball turning on the two steam pipes that rise from the
+    // boiler at its sides. Here we look along that pivot axis so the turning shows: the near pipe comes up from the boiler and enters the
+    // ball at its centre; the bent arms lie in the plane of the page and blow steam backwards, so the ball turns the other way.
+    m.baseSpeed = 1.6;
+    const C = [0, 8], Rb = 12, n = 4, stub = 5, noz = 4.5;
+    // arm k: radial out to Rb + stub at angle th, then the nozzle bent back against the turning (anticlockwise): direction (sin th, -cos th)
+    const th = (ph, k) => ph + k * TAU / n;
+    const tipAt = (ph, k) => { const t = th(ph, k); return [C[0] + (Rb + stub) * Math.cos(t), C[1] + (Rb + stub) * Math.sin(t)]; };
+    const nozDir = (ph, k) => { const t = th(ph, k); return [Math.sin(t), -Math.cos(t)]; };
+    m.drawUnder(R => { // the boiler on its legs, and the far pipe (hidden behind the near one)
+      R.line(-14, -30, -18, -38, 2.4); R.line(14, -30, 18, -38, 2.4); R.line(0, -30, 0, -38, 2.4); R.ground(-24, -38, 24, -38);
+      R.poly([[-20, -14], [20, -14], [18, -24], [10, -31], [-10, -31], [-18, -24]], 'iron', 1.2); R.rect(-22, -15.5, 44, 3, 'iron', 1.1); });
+    m.drawOver(R => { const ph = m.phase(), g = R.g;
+      R.circle(C[0], C[1], Rb, 'brass', 1.2); R.circle(C[0], C[1], Rb * 0.72, null, 0.5);
+      for (let k = 0; k < n; k++) { const t = th(ph, k), c = Math.cos(t), s = Math.sin(t), [x, y] = tipAt(ph, k), [dx, dy] = nozDir(ph, k);
+        R.line(C[0] + Rb * c, C[1] + Rb * s, x, y, 2.6); R.line(x, y, x + noz * dx, y + noz * dy, 2.6);
+        g.save(); g.fillStyle = R.colors.faint; for (let j = 1; j <= 3; j++) { g.globalAlpha = 0.45 - 0.1 * j; g.beginPath(); g.arc(x + (noz + 2.2 * j) * dx, y + (noz + 2.2 * j) * dy, 0.9 + 0.6 * j, 0, TAU); g.fill(); } g.restore(); }
+      R.rect(-1.6, -14, 3.2, 14 + C[1], 'steel', 1); R.circle(C[0], C[1], 2.4, 'steel', 1.1); R.circle(C[0], C[1], R.lw(1.4), 'ink', 0.5); // the near pipe and pivot
     });
-    m.setView(-34, -34, 34, 32);
+    // checks: every jet leaves against its arm's motion (cosine of the angle between them is -1), and the ball keeps turning one way
+    m.touch('each jet points against its arm’s motion', mm => { const ph = mm.phase(), e = 1e-3; let w = 0;
+      for (let k = 0; k < n; k++) { const a = tipAt(ph - e, k), b = tipAt(ph + e, k), v = [b[0] - a[0], b[1] - a[1]], vl = Math.hypot(v[0], v[1]), d = nozDir(ph, k);
+        w = Math.max(w, (v[0] * d[0] + v[1] * d[1]) / vl + 1); } return w; }, 0.001);
+    m.setView(-34, -40, 34, 30);
   };
 })();

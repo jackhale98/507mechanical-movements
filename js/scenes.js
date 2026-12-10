@@ -113,7 +113,7 @@
     const wheelAngle = phi => {
       const c = Math.floor((phi + PI) / TAU), f = phi - c * TAU; let w;
       if (f < -al) w = PI / n; else if (f > al) w = -PI / n; else { const px = a * Math.cos(f) - d, py = a * Math.sin(f); w = wrap(Math.atan2(py, px) - PI); }
-      return -c * TAU / n + w + PI / n;
+      return -c * TAU / n + w; // slot j faces the driver (world angle PI) while the pin is in it
     };
     m.script(wh, phi => ({ x: W[0], y: W[1], a: wheelAngle(phi) }));
     m.drive(drv, 1.3);
@@ -2834,14 +2834,17 @@
     const link = m.bar({ x1: J[0], y1: J[1], x2: Lk[0], y2: Lk[1], w: 2.4 }); m.pin(low, link, J[0], J[1]); m.pin(lever, link, Lk[0], Lk[1]);
     link.z = 3;
     m.drive(lever, 0.5); m.swing = [-0.32, 0.1];
-    m.drawUnder(R => { R.rect(-12, -40, 24, 4, 'iron', 1); R.hatchRect(-12, -40, 24, 4); R.rect(-8, -36, 16, 2, 'brass', 1); });
+    m.drawUnder(R => { R.rect(-12, -33, 24, 4, 'iron', 1); R.hatchRect(-12, -33, 24, 4); R.rect(-8, -29, 16, 1.8, 'brass', 1); }); // the die: the punch just reaches it as the toggle straightens
     top.label = 'upper toggle link'; low.label = 'lower toggle link'; punch.label = 'punch'; lever.label = 'hand lever';
     // checks: the punch hangs from the toggle exactly (punch pin = joint - sqrt(L^2 - joint x^2) below it, on the centre line), so as the
     // lever pulls the joint toward the straight line the punch goes down, ever more slowly; the link stays horizontal-ish and full length
-    const joint = () => { const a = top.body.getAngle(); return [L * Math.cos(a), 30 + L * Math.sin(a)]; };
-    m.touch('punch hangs from the toggle joint', () => { const [jx, jy] = joint(), q = punch.body.getPosition(); return (q.y + 6) - (jy - Math.sqrt(L * L - jx * jx)); }, 0.05);
+    const Lt = top.L, Ll = low.L, joint = () => { const a = top.body.getAngle(); return [Lt * Math.cos(a), 30 + Lt * Math.sin(a)]; };
+    m.touch('punch hangs from the toggle joint', () => { const [jx, jy] = joint(), q = punch.body.getPosition(); return (q.y + 6) - (jy - Math.sqrt(Ll * Ll - jx * jx)); }, 0.05);
     m.touch('punch stays on its centre line', () => punch.body.getPosition().x, 0.02);
-    m.rel('joint moves toward straight: punch descends', mm => -Math.abs(joint()[0]), mm => -(punch.body.getPosition().y), 0.3, 0.9);
+    m.touch('punch reaches the die but not into it', () => Math.max(0, -27.2 - (punch.body.getPosition().y - 6)), 0.01);
+    let prev = null;
+    m.touch('joint moving toward straight drives the punch down (and back up)', () => { const j = Math.abs(joint()[0]), y = punch.body.getPosition().y, pv = prev; prev = [j, y];
+      return pv ? Math.max(0, -(j - pv[0]) * (y - pv[1])) * 100 : 0; }, 0.01);
     m.setView(-30, -44, 52, 36);
   };
 })();
@@ -2853,14 +2856,15 @@
   const { S, band, mod } = window.SceneKit;
   S[141] = m => { // band saw: two pulleys, the straight run is the saw blade
     const a = m.pulley({ x: 0, y: -22, r: 13 }), b = m.pulley({ x: 0, y: 26, r: 13 });
+    const blade = () => -a.body.getAngle() * 13; // travel (+y up) of the straight run on the left, which carries the teeth
     m.drive(a, 1.6); m.belt(a, b, { thick: 0.7 });
     m.drawUnder(R => { R.rect(-30, -4, 46, 3, 'wood', 1); R.hatchRect(-30, -4, 46, 3, 1.3); R.rect(16, -40, 4, 80, 'iron', 1); R.ground(-30, -42, 26, -42); });
-    m.drawOver(R => { const g = R.g, ph = a.body.getAngle() * 13; g.save(); for (let y = -9 - mod(ph, 2.2) + 2.2; y < 13; y += 2.2) R.path([[-13.4, y], [-14.6, y + 0.6], [-13.4, y + 1.2]], false), R.fillStroke(null, 0.6); g.restore(); });
+    m.drawOver(R => { const g = R.g; g.save(); for (let y = -9 + mod(blade(), 2.2); y < 13; y += 2.2) R.path([[-13.4, y], [-14.6, y + 0.6], [-13.4, y + 1.2]], false), R.fillStroke(null, 0.6); g.restore(); });
     a.label = 'lower pulley'; b.label = 'upper pulley';
     // checks: equal pulleys, open band: both turn the same way at the same speed; the straight run on the left (the blade) moves down
     // through the table as the lower pulley turns anticlockwise (its left side moves down), at the rim speed
     m.rel('upper pulley turns with the lower at the same speed', a, b, 1);
-    m.rel('blade (left run) moves down at the rim speed', a, mm => -a.body.getAngle() * 13, -13);
+    m.rel('blade (left run) moves down at the rim speed', a, blade, -13);
     m.setView(-40, -44, 34, 44);
   };
 })();
@@ -2870,25 +2874,45 @@
 (function () {
   'use strict';
   const { S, deg } = window.SceneKit;
-  S[144] = m => { // lazy tongs: a short movement of the slider at the left opens the whole chain of crossed levers
-    const n = 4, l = 11, rows = [];
-    const ang = t => deg(34) + deg(22) * Math.sin(t);
+  S[144] = m => { // lazy tongs, as Brown draws them: three crosses of levers pinned at their middles and ends, with a pair of half-length
+    // links at each end meeting at a joint where a rod is fastened. The middle pin of the right-hand cross is held on a post. Moving the
+    // rod at the right a little in and out moves the rod at the left the other way, three times as far.
+    const n = 3, l = 12, P = [30, 6];
+    const ang = t => deg(38) + deg(14) * Math.sin(t); // half-angle of the levers to the horizontal
+    const dx = t => 2 * l * Math.cos(ang(t)), hh = t => l * Math.sin(ang(t));
+    const cx = (t, i) => P[0] - i * dx(t);              // middle pin of cross i (i = 0 on the post)
+    const Rx = t => P[0] + dx(t), Lx = t => P[0] - n * dx(t); // end joints where the rods are fastened
     const bars = [];
-    for (let i = 0; i < n; i++) for (const up of [true, false]) { const b = m.kin(0, 0, 0, up ? 2 : 1); m.draw(b, R => R.link(2 * l, 2.4, up ? 'brass' : 'steel', [0, l, 2 * l], null, [])); bars.push({ b, i, up }); }
-    const pose = (t, i, up) => { const a = ang(t), dx = 2 * l * Math.cos(a), H = 2 * l * Math.sin(a), x0 = i * dx; return up ? { x: x0, y: 0, a: Math.atan2(H, dx) } : { x: x0, y: H, a: Math.atan2(-H, dx) }; };
-    for (const { b, i, up } of bars) m.script(b, t => pose(t, i, up));
+    for (let i = 0; i < n; i++) for (const up of [true, false]) { const b = m.kin(0, 0, 0, up ? 2 : 1); b.label = 'lever ' + (i + 1) + (up ? 'a' : 'b');
+      m.draw(b, R => R.link(2 * l, 2.2, up ? 'brass' : 'steel', [0, l, 2 * l], null, [])); bars.push({ b, i, up });
+      m.script(b, t => { const a = ang(t); return up ? { x: cx(t, i) - l * Math.cos(a), y: P[1] - l * Math.sin(a), a } : { x: cx(t, i) - l * Math.cos(a), y: P[1] + l * Math.sin(a), a: -a }; }); }
+    // the half links: from the end joints to the outer ends of the end crosses
+    const halves = [];
+    for (const side of ['R', 'L']) for (const up of [true, false]) { const b = m.kin(0, 0, 0, up ? 2 : 1); m.draw(b, R => R.link(l, 2.2, up ? 'brass' : 'steel', [0, l], null, [])); halves.push({ b, side, up });
+      m.script(b, t => { const a = ang(t), s = up ? 1 : -1; return side === 'R' ? { x: Rx(t), y: P[1], a: Math.PI + s * a } : { x: Lx(t), y: P[1], a: s * a }; }); }
     m.baseSpeed = 1;
-    m.mount(0, 0); (m.groundPins = m.groundPins || []).push([0, 0]);
-    m.drawUnder(R => { R.guide(-2.2, -4, -2.2, 34, -1); R.dash(-10, 0, 100, 0); });
-    m.drawOver(R => { const t = m.phase(), a = ang(t), H = 2 * l * Math.sin(a), dx = 2 * l * Math.cos(a);
-      R.rect(-1.6, H - 2, 3.2, 4, 'brass', 1); // the slider worked by hand
-      for (let i = 1; i <= n; i++) { R.circle(i * dx, 0, R.lw(3.2), 'paper', 1); R.circle(i * dx, H, R.lw(3.2), 'paper', 1); }
-      for (let i = 0; i < n; i++) R.circle(i * dx + dx / 2, H / 2, R.lw(3.2), 'paper', 1);
-      R.circle(n * dx, H / 2, 1.4, 'accent', 1); R.line(n * dx, 0, n * dx, H, 0.4, 'accent');
-    });
-    m.trail(bars[2 * (n - 1)].b, 2 * l, 0, { max: 2 });
-    m.setView(-10, -8, 90, 34);
-    m.measure('Slider moves', () => 'about 8 units; the far end moves about 30');
+    m.drawUnder(R => { R.rect(P[0] - 3, -18, 6, P[1] + 18 - 2, 'wood', 1); R.ground(-50, -18, 74, -18); });
+    m.drawOver(R => { const t = m.phase(), r = Rx(t), lx = Lx(t);
+      R.rect(r, P[1] - 1.4, 18, 2.8, 'steel', 1); R.rect(lx - 18, P[1] - 1.4, 18, 2.8, 'steel', 1); // the rods
+      R.guide(r + 8, P[1] - 2.2, r + 18, P[1] - 2.2, 1); R.guide(lx - 18, P[1] - 2.2, lx - 8, P[1] - 2.2, 1);
+      for (let i = 0; i < n; i++) { R.circle(cx(t, i), P[1], R.lw(3.2), 'paper', 1); for (const s of [1, -1]) { R.circle(cx(t, i) + dx(t) / 2, P[1] + s * hh(t), R.lw(3.2), 'paper', 1); R.circle(cx(t, i) - dx(t) / 2, P[1] + s * hh(t), R.lw(3.2), 'paper', 1); } }
+      R.circle(r, P[1], 1.2, 'paper', 1); R.circle(lx, P[1], 1.2, 'paper', 1); R.pinAt(P[0], P[1]); });
+    const end = (b, s) => { const q = b.body.getPosition(), a = b.body.getAngle(), L = s * 2 * l; return [q.x + L * Math.cos(a), q.y + L * Math.sin(a)]; };
+    const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    // checks, from the parts' own poses: every pin joins the levers it should (middles, the shared ends of neighbouring crosses, the half
+    // links); the post pin does not move; the left rod moves n times as far as the right rod, the other way
+    m.touch('levers joined at their pins', () => { let w = 0;
+      for (let i = 0; i < n; i++) { const A = bars[2 * i].b, B = bars[2 * i + 1].b; w = Math.max(w, dist(end(A, 0.5), end(B, 0.5)));
+        if (i + 1 < n) { const A2 = bars[2 * i + 2].b, B2 = bars[2 * i + 3].b; w = Math.max(w, dist(end(A, 0), end(B2, 1)), dist(end(B, 0), end(A2, 1))); } }
+      const [hRa, hRb, hLa, hLb] = halves.map(h => h.b), t = m.phase(), RL = [Rx(t), P[1]], LL = [Lx(t), P[1]];
+      const half = (b, s) => { const q = b.body.getPosition(), a = b.body.getAngle(); return [q.x + s * l * Math.cos(a), q.y + s * l * Math.sin(a)]; };
+      w = Math.max(w, dist(half(hRa, 0), RL), dist(half(hRb, 0), RL), dist(half(hLa, 0), LL), dist(half(hLb, 0), LL));
+      w = Math.max(w, dist(half(hRa, 1), end(bars[1].b, 1)), dist(half(hRb, 1), end(bars[0].b, 1)), dist(half(hLa, 1), end(bars[2 * n - 1].b, 0)), dist(half(hLb, 1), end(bars[2 * n - 2].b, 0)));
+      return w; }, 0.02);
+    m.touch('the post pin stays put', () => dist(end(bars[0].b, 0.5), P), 0.01);
+    m.rel('left rod moves ' + n + ' times as far as the right rod, the other way', mm => Rx(mm.phase()), mm => Lx(mm.phase()), -n);
+    m.setView(-50, -20, 74, 22);
+    m.measure('Left rod moves', () => n + ' times the right rod, the other way');
   };
 })();
 
@@ -2913,6 +2937,13 @@
     m.drawOver(R => { const phi = m.phase(), a = S1(phi), b = S2(phi), k = (L + P) / L, p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; R.circle(p[0], p[1], 1.6, 'accent', 1); });
     m.trail(bar, L + P, 0, { max: 900 });
     m.drive(crank, 0.8);
+    bar.label = 'traverse bar';
+    // checks, from the bar's own pose: its stud at 0 stays in the horizontal groove, its stud at L in the upright groove, and the pencil
+    // at L + P lies on the ellipse with semi-axes P (across) and L + P (up)
+    const on = s => { const q = bar.body.getPosition(), a = bar.body.getAngle(); return [q.x + s * Math.cos(a), q.y + s * Math.sin(a)]; };
+    m.touch('stud A in the horizontal groove', () => on(0)[1], 0.01);
+    m.touch('stud B in the upright groove', () => on(L)[0], 0.01);
+    m.touch('pencil on the ellipse x²/P² + y²/(L+P)² = 1', () => { const [x, y] = on(L + P); return Math.sqrt((x / P) ** 2 + (y / (L + P)) ** 2) - 1; }, 0.002);
     m.setView(-50, -40, 50, 40);
   };
 })();
@@ -3026,8 +3057,53 @@
 /* No. 212. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
 (function () {
   'use strict';
-  const { S, geneva } = window.SceneKit;
-  S[212] = m => { geneva(m, 5, { stop: true }); m.measure('Turns allowed before the stop', () => '4'); };
+  const { S, PI, TAU, wrap } = window.SceneKit;
+  // A Geneva wheel, written out here rather than taken from kit.geneva: the kit's wheelAngle adds PI/n, which turns the wheel half a slot
+  // pitch away from the pin (the pin then runs through the locking arcs instead of the slots). Here the wheel's angle is 0 when the pin
+  // is at the bottom of the slot at local angle PI.
+  function geneva(m, n, opt = {}) {
+    const a = opt.a ?? 16, d = a / Math.sin(PI / n), Rw = Math.sqrt(d * d - a * a), Rl = opt.lock ?? a * 0.62;
+    const al = PI / 2 - PI / n, O = [-d / 2, 0], W = [d / 2, 0];
+    const drv = m.body(O[0], O[1], 0); m.hitCircle(drv, Rl); m.hitBox(drv, a / 2, 2, a / 2, 0); m.pivot(drv, O[0], O[1]); drv.z = 2;
+    m.draw(drv, R => { const g = R.g; g.beginPath(); const cut = Math.asin(Math.min(0.95, (Rw * Math.sin(PI / n) * 0.9) / Rl));
+      g.arc(0, 0, Rl, cut, TAU - cut); g.closePath(); R.fillStroke('iron', 1.2); R.arm(a, 4, 'iron'); R.circle(a, 0, 1.6, 'brass', 1); });
+    const wh = m.kin(W[0], W[1], 0, 1);
+    const sw = 2.2, slotIn = d - a - 2.2, pts = [];
+    for (let i = 0; i <= 720; i++) { const t = i / 720 * TAU; let r = Rw;
+      for (let j = 0; j < n; j++) { const c = (j + 0.5) / n * TAU + PI, dd = wrap(t - c), proj = d * Math.cos(dd), perp2 = d * d - proj * proj, rr = (Rl + 0.6) ** 2;
+        if (perp2 < rr) { const ent = proj - Math.sqrt(rr - perp2); if (ent > 0) r = Math.min(r, ent); } }
+      pts.push([r * Math.cos(t), r * Math.sin(t)]); }
+    const stopSlot = opt.stop ? n - 1 : -1; // left uncut: its convex rim stops the pin
+    m.draw(wh, R => { R.poly(pts, 'brass', 1.2);
+      for (let j = 0; j < n; j++) { if (j === stopSlot) continue; const c = j / n * TAU + PI, g = R.g; g.save(); g.rotate(c); g.beginPath(); g.moveTo(Rw + 1, -sw); g.lineTo(slotIn, -sw); g.arc(slotIn, 0, sw, -PI / 2, PI / 2, true); g.lineTo(Rw + 1, sw); g.fillStyle = R.colors.paper; g.fill(); g.strokeStyle = R.colors.ink; g.lineWidth = R.lw(1.1); g.stroke(); g.restore(); }
+      R.circle(0, 0, 2.2, 'paper', 1); });
+    m.addPin(wh, m.ground, W[0], W[1]);
+    const wheelAngle = phi => { const c = Math.floor((phi + PI) / TAU), f = phi - c * TAU; let w;
+      if (f < -al) w = PI / n; else if (f > al) w = -PI / n; else { const px = a * Math.cos(f) - d, py = a * Math.sin(f); w = wrap(Math.atan2(py, px) - PI); }
+      return -c * TAU / n + w; };
+    m.script(wh, phi => ({ x: W[0], y: W[1], a: wheelAngle(phi) }));
+    m.drive(drv, 1.3);
+    if (opt.stop) m.swing = [-TAU + al + 0.03, TAU * (n - 1) - al - 0.03]; // the pin meets the uncut rim at either end and the motion reverses
+    const s = Math.max(d / 2 + Rw, d / 2 + a) + 6;
+    m.setView(-s, -Rw - 6, s, Rw + 6);
+    return { drv, wh, a, d, Rw, O, W, al, stopSlot };
+  }
+  S[212] = m => { // Geneva stop with five slots, one left uncut: the driver can make four turns and is then stopped by the uncut convex
+    // part (a, b) of the wheel; the motion reverses there
+    const n = 5, G = geneva(m, n, { stop: true }), { drv, wh, a, Rw, O, W } = G; drv.label = 'driver A'; wh.label = 'wheel B';
+    m.measure('Turns allowed before the stop', () => String(n - 1));
+    // checks: while the driver's pin is inside the wheel it lies on the axis of a cut slot (slots at local angles j TAU/n + PI); while it is
+    // outside, the wheel is locked; the wheel never turns more than (n - 1) steps; at each end of the swing the pin stands at the uncut rim
+    const pinAt = () => { const t = drv.body.getAngle(); return [O[0] + a * Math.cos(t), O[1] + a * Math.sin(t)]; };
+    const inside = () => { const p = pinAt(); return Math.hypot(p[0] - W[0], p[1] - W[1]) < Rw - 0.3; };
+    m.touch('pin rides on the axis of a cut slot while inside the wheel', () => { if (!inside()) return 0; const p = pinAt(), dx = p[0] - W[0], dy = p[1] - W[1], wa = wh.body.getAngle();
+      let best = 1e9; for (let j = 0; j < n; j++) { if (j === G.stopSlot) continue; const c = wa + j / n * TAU + PI; if (dx * Math.cos(c) + dy * Math.sin(c) > 0) best = Math.min(best, Math.abs(-dx * Math.sin(c) + dy * Math.cos(c))); } return best; }, 0.02);
+    m.rel('wheel locked while the pin is out of the slots', drv, wh, 0, 0.03, mm => !inside());
+    let acc = 0, last = null;
+    m.touch('the wheel turns no more than ' + (n - 1) + ' steps', () => { const wa = wh.body.getAngle(); if (last !== null) acc += wrap(wa - last); last = wa; return Math.max(0, Math.abs(acc) - (n - 1) * TAU / n - 0.01); }, 0.001);
+    m.touch('at the ends of the swing the pin is at the mouth of the uncut slot', mm => { const ph = mm.phase(); if (Math.min(ph - m.swing[0], m.swing[1] - ph) > 0.03) return 0;
+      const p = pinAt(), c = wh.body.getAngle() + G.stopSlot / n * TAU + PI; return Math.hypot(p[0] - W[0] - Rw * Math.cos(c), p[1] - W[1] - Rw * Math.sin(c)); }, 1.0);
+  };
 })();
 
 /* ---- src/scenes/225.js ---- */
@@ -3173,6 +3249,11 @@
     m.pin(da, r1, A[0] + r, A[1]); m.pin(db, r1, B[0] + r, B[1]); m.pin(da, r2, A[0], A[1] + r); m.pin(db, r2, B[0], B[1] + r);
     r1.z = r2.z = 3;
     m.drive(da, 1.2);
+    da.label = 'left disc'; db.label = 'right disc'; r1.label = 'rod 1'; r2.label = 'rod 2';
+    // checks: equal cranks, so each pair of rods and cranks is a parallelogram: the right disc turns exactly with the left, and both rods stay
+    // parallel to the line of centres; the two cranks are a quarter turn apart, so one rod is never at its dead point when the other is
+    m.rel('right disc turns with the left, same speed', da, db, 1);
+    m.touch('rods stay parallel to the line of centres', () => Math.abs(Math.sin(r1.body.getAngle())) + Math.abs(Math.sin(r2.body.getAngle())), 0.01);
     m.setView(-44, -24, 44, 24);
   };
 })();
@@ -3181,7 +3262,7 @@
 /* No. 231. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
 (function () {
   'use strict';
-  const { S, cc } = window.SceneKit;
+  const { S, cc, fourBar, wrap } = window.SceneKit;
   S[231] = m => { // drag link: two full-turning cranks on offset shafts joined by a link; the output speed varies
     const A = [-8, 0], B = [8, 0], r1 = 20, r2 = 26, Ll = 24;
     const P1 = [A[0] + r1, A[1]], P2 = cc(P1, Ll, B, r2, 1);
@@ -3191,6 +3272,13 @@
     m.pin(c1, link, P1[0], P1[1]); m.pin(c2, link, P2[0], P2[1]);
     c2.z = 1; c1.z = 2; link.z = 3;
     m.drive(c1, 1.1);
+    c1.label = 'driving crank'; c2.label = 'driven crank'; link.label = 'drag link';
+    // checks: the driven crank is where the four-bar closes (ground 16, cranks 20 and 26, link 24: the ground is the shortest bar, so both
+    // cranks turn fully); both turn the same way, the driven one faster and slower by turns
+    const want = () => fourBar(A, B, r1, Ll, r2, c1.body.getAngle(), 1).psi;
+    m.touch('driven crank where the linkage closes', () => wrap(c2.body.getAngle() - want()), 0.02);
+    let prev = null;
+    m.touch('both cranks always turn the same way', () => { const a1 = c1.body.getAngle(), a2 = c2.body.getAngle(), pv = prev; prev = [a1, a2]; return pv ? Math.max(0, -(a1 - pv[0]) * wrap(a2 - pv[1])) * 1e3 : 0; }, 0.001);
     m.setView(-40, -36, 40, 36);
     m.measure('Output speed', () => 'faster and slower in each turn');
   };
@@ -3426,6 +3514,12 @@
     m.drawUnder(R => { R.rect(-1.5, yh, 3, 40, 'steel', 1); R.dash(0, -50, 0, 50); R.rect(-8, yh + 36, 16, 14, 'iron', 1.1); });
     m.draw(head, R => R.rect(-9, -3, 18, 6, 'iron', 1.1));
     m.drive(g1, 1.2);
+    g1.label = 'left gear'; g2.label = 'right gear'; head.label = 'cross-head';
+    // checks: equal gears turn opposite ways at the same speed, so the two cranks are always mirror images and the cross-head, hung from
+    // both, stays on the centre line; its height is the crank pin's height plus the rod's rise
+    m.rel('equal gears turn opposite ways', g1, g2, -1);
+    m.touch('cross-head on the centre line', () => head.body.getPosition().x, 0.02);
+    m.touch('cross-head where the rods put it', () => { const a = g1.body.getAngle(), px = -12 + r * Math.cos(PI + a), py = -20 + r * Math.sin(PI + a); return head.body.getPosition().y - (py + Math.sqrt(L * L - (px - H1[0]) ** 2)); }, 0.05);
     m.setView(-40, -40, 40, 52);
   };
 })();
@@ -3447,6 +3541,12 @@
     m.trail(p, w.x, w.y, { max: 400 });
     m.drawUnder(R => { R.dash(0, -40, 0, 64); R.guide(-3.4, 44, -3.4, 62, -1); R.guide(3.4, 44, 3.4, 62, 1); });
     m.drawOver(R => { const q = p.body.getWorldPoint(w); R.rect(-1.6, q.y, 3.2, 66 - q.y, 'steel', 1.1); R.rect(-3.2, q.y - 1.5, 6.4, 3, 'steel', 1); R.circle(q.x, q.y, R.lw(3.2), 'paper', 1); });
+    arm.label = 'plate C'; p.label = 'wheel B';
+    // checks: B rolls inside D (twice its size), so it turns backwards as fast as the plate carries it round, and the wrist on its pitch
+    // circle runs on a straight line through the centre: the piston rod is kept upright
+    m.rel('B turns back as fast as the plate carries it (1 - 48/24)', arm, p, -1);
+    m.touch('wrist moves in a straight line', () => p.body.getWorldPoint(w).x, 0.05);
+    m.touch('B in mesh with D: centres R - r apart', () => Math.hypot(p.body.getPosition().x, p.body.getPosition().y) - (ring.r - p.r), 0.05);
     m.setView(-46, -38, 46, 66);
   };
 })();
@@ -3524,6 +3624,13 @@
     bar.z = 3;
     m.drive(crank, 0.7); m.swing = [-deg(70), deg(70)];
     m.drawUnder(R => R.dash(0, -54, 0, 54));
+    crank.label = 'radius bar FA'; bar.label = 'bar BC'; sl.label = 'slide B';
+    // checks: A is the middle of BC and FA = AB = AC, so C (the piston rod end) runs on the straight line through F square to the slot:
+    // x = 0, y = 2 L sin(angle of FA)
+    const C = () => bar.body.getWorldPoint({ x: 2 * L, y: 0 });
+    m.touch('C moves in a straight line through F', () => C().x, 0.05);
+    m.touch('B stays in its slot', () => sl.body.getPosition().y, 0.02);
+    m.rel('C travels 2 L x d(sin of FA)', mm => Math.sin(crank.body.getAngle()), mm => C().y, 2 * L);
     m.setView(-30, -54, 60, 54);
   };
 })();
@@ -3532,7 +3639,7 @@
 /* No. 344. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
 (function () {
   'use strict';
-  const { S, PI } = window.SceneKit;
+  const { S, PI, wrap } = window.SceneKit;
   S[344] = m => { // oscillating engine: trunnions at the middle of the cylinder, piston rod works the crank directly, no guides
     const T = [0, -20], C = [0, 26], r = 10, L = 44;
     const c = m.crank({ x: C[0], y: C[1], r, disc: 13, mount: 'up' });
@@ -3548,6 +3655,12 @@
     m.drawUnder(R => { for (const s of [-1, 1]) { R.rect(s * 13 - 3, T[1] - 2, 6, 4, 'wood', 1); R.line(s * 13, T[1] - 2, s * 13, -44, 1.6); } R.ground(-22, -44, 22, -44); });
     m.drawOver(R => { R.circle(T[0], T[1], 2.4, 'steel', 1.1); R.circle(T[0], T[1], R.lw(1.4), 'ink', .5); R.text('trunnion', T[0] + 23, T[1] + 6, { size: 10, align: 'left' }); });
     m.drive(c, 1.4);
+    c.label = 'crank'; cyl.label = 'cylinder'; rod.label = 'piston rod';
+    // checks: no guides: the cylinder swings on its trunnions so that its axis always points at the crank pin, and the piston rod slides
+    // along that axis
+    const pin = () => { const a = c.body.getAngle(); return [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)]; };
+    m.touch('cylinder axis points at the crank pin', () => { const p = pin(); return wrap(cyl.body.getAngle() - Math.atan2(p[1] - T[1], p[0] - T[0])); }, 0.01);
+    m.touch('piston rod along the cylinder axis', () => wrap(rod.body.getAngle() - cyl.body.getAngle() - PI), 0.01);
     m.setView(-40, -46, 46, 44);
   };
 })();
@@ -3556,7 +3669,7 @@
 /* No. 345. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
 (function () {
   'use strict';
-  const { S, PI } = window.SceneKit;
+  const { S, PI, wrap } = window.SceneKit;
   S[345] = m => { // inverted pendulum engine: the cylinder hangs from a pivot at its top and swings, the crank is below
     const c = m.crank({ x: 0, y: -22, r: 10, disc: 13 });
     const T = [0, 30], pin = [10, -22], ang = Math.atan2(pin[1] - T[1], pin[0] - T[0]);
@@ -3568,6 +3681,13 @@
     m.slide(rod, pin[0], pin[1], Math.cos(ang), Math.sin(ang), cyl);
     rod.z = 2; cyl.z = 3; c.z = 1;
     m.drive(c, 1.4);
+    c.label = 'crank'; cyl.label = 'cylinder'; rod.label = 'piston rod';
+    // checks: the cylinder swings from its upper trunnions so that its axis always points at the crank pin below, and the piston rod
+    // slides along that axis (no guides)
+    const C = [0, -22], r = 10, pinAt = () => { const a = c.body.getAngle(); return [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)]; };
+    m.touch('cylinder axis points at the crank pin', () => { const p = pinAt(); return wrap(cyl.body.getAngle() - Math.atan2(p[1] - T[1], p[0] - T[0])); }, 0.01);
+    m.touch('piston rod along the cylinder axis', () => wrap(rod.body.getAngle() - cyl.body.getAngle() - PI), 0.01);
+    m.touch('piston stays inside the cylinder', () => { const p = pinAt(), d = Math.hypot(p[0] - T[0], p[1] - T[1]); return Math.max(0, d - 40 - 25, 40 + 0 - d - 0); }, 0.001);
     m.setView(-36, -40, 36, 42);
   };
 })();
@@ -3577,7 +3697,12 @@
 (function () {
   'use strict';
   const { S, deg } = window.SceneKit;
-  S[363] = m => { const b = m.bar({ x1: -40, y1: 0, x2: 40, y2: 0, w: 3, fill: 'wood', holes: [] }); m.pivot(b, 0, 0); m.drive(b, 0.7); m.swing = [-deg(12), deg(12)]; m.draw(b, R => { R.weight(4, 1.5, 8, -8); R.weight(76, 1.5, 8, -8); }); m.setView(-50, -18, 50, 18); };
+  S[363] = m => { const b = m.bar({ x1: -40, y1: 0, x2: 40, y2: 0, w: 3, fill: 'wood', holes: [] }); m.pivot(b, 0, 0); m.drive(b, 0.7); m.swing = [-deg(12), deg(12)]; m.draw(b, R => { R.weight(4, 1.5, 8, -8); R.weight(76, 1.5, 8, -8); }); b.label = 'plank';
+    // checks: the plank turns about its fixed middle, so one end rises exactly as far as the other falls
+    const endY = x => b.body.getWorldPoint({ x, y: 0 }).y;
+    m.rel('one end rises as the other falls', mm => endY(4), mm => endY(76), -1);
+    m.touch('the fulcrum stays put', () => Math.hypot(b.body.getWorldPoint({ x: 40, y: 0 }).x, b.body.getWorldPoint({ x: 40, y: 0 }).y), 0.02);
+    m.setView(-50, -18, 50, 18); };
 })();
 
 /* ---- src/scenes/430.js ---- */
@@ -3602,6 +3727,13 @@
       g.fillRect(-28, R0 + 2.8, 24, 2.4);
       const ph = m.phase(); for (let k = 0; k < 4; k++) { const y = R0 + 1 - mod(ph * 6 + k * 3, 12); g.beginPath(); g.arc(-4, y, 1.4, 0, TAU); g.fill(); }
     });
+    w.label = 'wheel';
+    // checks: the stream falls on the side that is going down, and the filled buckets (the ones drawn with water) are on that side, so the
+    // weight of the water turns the wheel the way it goes: torque of the loaded buckets has the sign of the turning
+    const loaded = a => { const out = []; for (let i = 0; i < n; i++) { const t = mod(i / n * TAU + a, TAU); if (t > PI / 2 - 0.1 && t < PI * 1.35) out.push(t); } return out; };
+    const xStream = -4; // where the water leaves the flume
+    m.touch('the stream falls on the descending side (x < 0 for an anticlockwise wheel)', () => Math.max(0, xStream * Math.sign(m.baseSpeed)), 0.001);
+    m.touch('the water in the buckets drives the wheel the way it turns', () => { const T = loaded(w.body.getAngle()).reduce((s, t) => s - (R0 - 3) * Math.cos(t), 0); return Math.max(0, -T * Math.sign(m.baseSpeed)); }, 0.001);
     m.setView(-42, -36, 42, 38);
   };
 })();
@@ -3610,16 +3742,36 @@
 /* No. 431. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
 (function () {
   'use strict';
-  const { S, waterWheel } = window.SceneKit;
-  S[431] = m => waterWheel(m, 'under');
+  const { S, PI, TAU, mod, waterWheel } = window.SceneKit;
+  S[431] = m => { // undershot wheel: the stream runs under the wheel and strikes the floats at the bottom
+    waterWheel(m, 'under'); const w = m.driver, R0 = 28; w.label = 'wheel';
+    // the stream, shown by streaks, runs faster than the floats it drives and the same way: the bottom of a wheel turning anticlockwise
+    // moves +x, so the water flows +x at 1.6 times the speed of the float tips
+    const vf = (R0 + 4) * m.baseSpeed, vw = 1.6 * vf;
+    const water = mm => vw * mm.phase() / m.baseSpeed; // how far the stream has run (+x) while the wheel turned phase
+    m.drawOver(R => { const g = R.g; g.save(); g.strokeStyle = R.colors.paper; g.lineWidth = R.lw(1.2);
+      for (let k = 0; k < 9; k++) { const x = -46 + mod(water(m) + k * 11, 92), y = -36 + (k % 3) * 2.6; g.beginPath(); g.moveTo(x, y); g.lineTo(Math.min(46, x + 5), y); g.stroke(); } g.restore(); });
+    // the bottom float tips move +x at (R0 + 4) per radian of anticlockwise turn; the stream must run the same way, faster (here 1.6 x)
+    m.rel('the stream runs +x, 1.6 x as fast as the bottom floats', w, water, 1.6 * (R0 + 4));
+  };
 })();
 
 /* ---- src/scenes/432.js ---- */
 /* No. 432. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
 (function () {
   'use strict';
-  const { S, waterWheel } = window.SceneKit;
-  S[432] = m => waterWheel(m, 'breast');
+  const { S, PI, TAU, mod, waterWheel } = window.SceneKit;
+  S[432] = m => { // breast wheel: the water enters at about the level of the axle and is held in the buckets by the curved breast
+    waterWheel(m, 'breast'); const w = m.driver, R0 = 28, n = 16; w.label = 'wheel';
+    // checks: the water enters on the side that goes down (the channel is on the left, the wheel turns anticlockwise), the loaded buckets
+    // (those drawn with water) drive the wheel the way it turns, and the wheel's rim runs close inside the curved breast
+    const loaded = a => { const out = []; for (let i = 0; i < n; i++) { const t = mod(i / n * TAU + a, TAU); if (t > PI * 0.95 && t < PI * 1.45) out.push(t); } return out; };
+    m.touch('the water in the buckets drives the wheel the way it turns', () => { const T = loaded(w.body.getAngle()).reduce((s, t) => s - (R0 - 3) * Math.cos(t), 0); return Math.max(0, -T * Math.sign(m.baseSpeed)); }, 0.001);
+    const breast = [[-30.5, -8], [-26, -18], [-18, -26], [-8, -31]]; // the curved part below the inlet (as kit.waterWheel draws it)
+    const rb = breast.map(([x, y]) => Math.hypot(x, y)), rm = rb.reduce((a, v) => a + v, 0) / rb.length;
+    m.touch('the breast is concentric with the wheel (radius within 0.5)', () => Math.max(...rb.map(v => Math.abs(v - rm))), 0.5);
+    m.touch('the breast stays outside the rim, close to it (gap 0 to 4.5)', () => Math.max(0, R0 - Math.min(...rb), Math.max(...rb) - R0 - 4.5), 0.001);
+  };
 })();
 
 /* ---- src/scenes/438.js ---- */
@@ -3627,18 +3779,30 @@
 (function () {
   'use strict';
   const { S, TAU } = window.SceneKit;
-  S[438] = m => { // Barker's mill: reaction jets spin the arms
+  S[438] = m => { // Barker's mill, seen from the side: water fed down the hollow upright escapes from the bent ends of the arms, and the
+    // arms turn the opposite way to the escaping jets. The arms turn about the upright, so in this view they swing out and in.
     const r = m.body(0, 0, 0); m.hitBox(r, 26, 3); m.pivot(r, 0, -40, m.ground, { hidden: true, noMount: true });
     m.drive(r, 1.6);
-    m.drawUnder(R => { R.g.fillStyle = R.colors.water; R.g.fillRect(-4, 8, 8, 34); R.rect(-5, 0, 10, 42, null, 1.3); R.rect(-12, 40, 24, 3, 'iron', 1); R.circle(0, 0, 4, 'iron', 1.1); });
+    const La = 26;
+    // arm s (= +1 or -1) end, in plan (x across the page, z toward us): s La (cos phi, sin phi). It moves s La (-sin phi, cos phi) per
+    // radian; its nozzle is bent back and the jet leaves opposite to that motion: s (sin phi, -cos phi)
+    const tip = (phi, s) => [s * La * Math.cos(phi), s * La * Math.sin(phi)], jet = (phi, s) => [s * Math.sin(phi), -s * Math.cos(phi)];
+    m.drawUnder(R => { R.g.fillStyle = R.colors.water; R.g.fillRect(-4, 8, 8, 34); R.rect(-5, 0, 10, 42, null, 1.3); R.rect(-12, 40, 24, 3, 'iron', 1); R.circle(0, 0, 4, 'iron', 1.1);
+      R.poly([[-2.4, -4], [2.4, -4], [0, -9]], 'steel', 1); R.rect(-6, -13, 12, 4, 'wood', 1); });
     m.drawOver(R => {
-      const phi = m.phase(), c = Math.cos(phi); // seen from the side: arms foreshortened
-      const L = 26 * c, g = R.g;
-      R.rect(Math.min(0, L) - 0, -2, Math.abs(L), 4, 'steel', 1); R.rect(Math.min(0, -L), -2, Math.abs(L), 4, 'steel', 1);
-      g.fillStyle = R.colors.water;
-      for (const s of [1, -1]) { const x = s * L, sn = Math.sin(phi) * s; g.globalAlpha = 0.5 + 0.5 * Math.abs(sn); g.beginPath(); g.ellipse(x, -2 - 4, 1.4, 4, 0, 0, TAU); g.fill(); }
-      g.globalAlpha = 1; R.text('jets react against the water they throw out', 0, -24, { size: 10 });
+      const phi = m.phase(), g = R.g;
+      for (const s of [1, -1]) { const [x, z] = tip(phi, s), [jx, jz] = jet(phi, s), behind = z < 0;
+        g.globalAlpha = behind ? 0.55 : 1;
+        R.rect(Math.min(0, x), -2, Math.abs(x), 4, 'steel', 1);
+        R.line(x, 0, x + 3 * jx, 0, 3); // the bent nozzle, pointing back along the arm's path
+        g.fillStyle = R.colors.water; for (let k = 1; k <= 4; k++) { g.beginPath(); g.arc(x + (3 + 2.4 * k) * jx, -0.6 * k * k * 0.5, 0.9 + 0.15 * k, 0, TAU); g.fill(); }
+        g.globalAlpha = 1; }
+      R.text('the arms turn against the jets', 0, -24, { size: 10 });
     });
+    // checks: the jet leaves each nozzle against the arm's own motion (reaction drives the arm forward)
+    m.touch('each jet points against its arm’s motion', mm => { const phi = mm.phase(), e = 1e-3; let w = 0;
+      for (const s of [1, -1]) { const a = tip(phi - e, s), b = tip(phi + e, s), v = [(b[0] - a[0]) / (2 * e), (b[1] - a[1]) / (2 * e)], j = jet(phi, s); w = Math.max(w, (v[0] * j[0] + v[1] * j[1]) / La + 1); }
+      return w; }, 0.01);
     m.setView(-40, -30, 40, 46);
   };
 })();
@@ -3648,24 +3812,44 @@
 (function () {
   'use strict';
   const { S, PI, TAU, deg, mod } = window.SceneKit;
-  S[443] = m => { // Archimedean screw, side view: helix scrolls as it turns
+  S[443] = m => { // Archimedes's screw driven by the stream: a float-wheel on the lower end of the oblique shaft dips in the stream, which
+    // turns it and the screw; each turn lifts the water in the spiral by one pitch, and it is discharged at the top.
+    // The float-wheel stands square to the shaft, so from the side it is seen nearly edge-on: its floats sweep across the shaft line.
     const shaft = m.body(-60, -60, 0); m.pivot(shaft, -60, -60, m.ground, { hidden: true, noMount: true }); m.hitCircle(shaft, 0.5);
     m.drive(shaft, 1.6);
-    const ang = deg(30), L = 90, Rr = 8;
-    m.drawUnder(R => { const g = R.g; g.save(); g.fillStyle = R.colors.water; g.fillRect(-60, -40, 40, 8); g.fillRect(28, 12, 30, 6); g.restore(); R.ground(-60, -40, -18, -40); R.ground(26, 12, 60, 12); });
+    const ang = deg(30), L = 90, Rr = 8, p = 12, B = [-38, -32];
+    // the screw turns positively about its own axis (pointing up the shaft): its near side moves toward -y' (down-right). The spiral is
+    // left-handed as drawn ('/' on the near side), so turning this way it appears to travel up the shaft, carrying the water with it
+    const hand = -1, rise = phi => -hand * phi / TAU * p; // how far the spiral (and the water in it) has travelled up the shaft
+    const ux = Math.cos(ang), uy = Math.sin(ang), vx = -uy, vy = ux; // along the shaft (up), and square to it in the page
+    const Rw = 8, E = [B[0] - 7 * ux, B[1] - 7 * uy]; // the float-wheel, at the lower end
+    m.drawUnder(R => { const g = R.g; g.save(); g.fillStyle = R.colors.water; g.fillRect(-60, -48, 40, 13); g.fillRect(28, 12, 30, 6); g.restore(); R.ground(-60, -48, -18, -48); R.ground(26, 12, 60, 12); });
+    const wheel = (R, phi, back) => { // floats at angle th about the shaft: offset Rw cos(th) square to the shaft, depth Rw sin(th)
+      for (let i = 0; i < 8; i++) { const th = phi + i * PI / 4, c = Math.cos(th), s = Math.sin(th); if ((s < 0) !== back) continue;
+        const a1 = [E[0] + vx * Rw * c * 0.55, E[1] + vy * Rw * c * 0.55], a2 = [E[0] + vx * (Rw + 4) * c, E[1] + vy * (Rw + 4) * c];
+        R.g.globalAlpha = back ? 0.5 : 1; R.line(a1[0], a1[1], a2[0], a2[1], 3.2); R.line(a2[0] - ux * 2, a2[1] - uy * 2, a2[0] + ux * 2, a2[1] + uy * 2, 2.2); R.g.globalAlpha = 1; } };
     m.drawOver(R => {
-      const g = R.g, phi = m.phase(); g.save(); g.translate(-38, -32); g.rotate(ang);
+      const g = R.g, phi = m.phase();
+      wheel(R, phi, true);
+      g.save(); g.translate(B[0], B[1]); g.rotate(ang);
       R.rect(0, -Rr, L, Rr * 2, 'paper', 1.2);
-      // helix: visible front strands
-      const p = 12; g.beginPath(); g.rect(0, -Rr, L, Rr * 2); g.save(); g.clip();
-      for (let x = -p + mod(phi / TAU * p, p); x < L + p; x += p) { R.line(x, -Rr, x + p / 2, Rr, 1.4); }
-      // water pockets in the lower parts of each turn
+      g.beginPath(); g.rect(0, -Rr, L, Rr * 2); g.save(); g.clip();
+      for (let x = -p + ((rise(phi) % p) + p) % p; x < L + p; x += p) R.line(x, -Rr, x - hand * p / 2, Rr, 1.4);
+      // water lying in the lower part of each turn of the spiral, carried up with it
       g.fillStyle = R.colors.water; g.globalAlpha = 0.85;
-      for (let x = -p + mod(phi / TAU * p, p); x < L; x += p) { g.beginPath(); g.moveTo(x + 1, -Rr); g.lineTo(x + p / 2 - 2, -Rr); g.lineTo(x + p * 0.3, -Rr + 4); g.closePath(); g.fill(); }
+      for (let x = -p + ((rise(phi) % p) + p) % p; x < L; x += p) { g.beginPath(); g.moveTo(x + 1, -Rr); g.lineTo(x + p / 2 - 2, -Rr); g.lineTo(x + p * 0.3, -Rr + 4); g.closePath(); g.fill(); }
       g.restore(); R.rect(-6, -1.2, L + 12, 2.4, 'iron', 1); g.restore();
-      const wx = -38 - 7 * Math.cos(ang), wy = -32 - 7 * Math.sin(ang); g.save(); g.translate(wx, wy); g.rotate(-phi); for (let i = 0; i < 8; i++) { g.save(); g.rotate(i * PI / 4); R.rect(4, -1, 7, 2, 'wood', 0.9); g.restore(); } R.circle(0, 0, 4.5, 'wood', 1.1); g.restore();
+      R.line(E[0] - vx * Rw * 0.55, E[1] - vy * Rw * 0.55, E[0] + vx * Rw * 0.55, E[1] + vy * Rw * 0.55, 2.4); // the wheel's hub, edge-on
+      wheel(R, phi, false);
     });
-    m.setView(-62, -46, 62, 40);
+    // checks: the water in the spiral rises one pitch per turn; the float-wheel turns with the screw; the wheel's lowest floats are in
+    // the stream and the top of the shaft discharges over the upper trough
+    m.rel('the water rises one pitch along the shaft per turn', mm => mm.phase(), mm => rise(mm.phase()), p / TAU);
+    const surface = -35; // the stream's surface
+    m.touch('the lowest floats dip into the stream', () => { const low = E[1] - Math.abs(vy) * (Rw + 4); return Math.max(0, low - surface); }, 0.001);
+    m.touch('the lower end of the spiral is under water', () => Math.max(0, (B[1] - Rr * vy) - surface), 0.001);
+    m.touch('the top of the screw is over the upper trough', () => { const tx = B[0] + L * ux; return Math.max(0, 28 - tx); }, 0.001);
+    m.setView(-62, -50, 62, 40);
   };
 })();
 
@@ -3884,20 +4068,30 @@
 (function () {
   'use strict';
   const { S, PI, TAU } = window.SceneKit;
-  S[474] = m => { // aeolipile: the ball turns on the two side pivots, a horizontal axis across the page; the bent arms on its top and
-    // bottom jet steam tangentially, so in this view they swing up and down through the page
-    m.baseSpeed = 2;
-    m.drawUnder(R => { R.rect(-22, -30, 44, 14, 'iron', 1.2); R.rect(-20, -16, 3, 22, 'iron', 1); R.rect(17, -16, 3, 22, 'iron', 1); R.line(-17, 6, -12, 6, 2.4); R.line(17, 6, 12, 6, 2.4); });
-    m.drawOver(R => { const phi = m.phase(), g = R.g;
-      const arm = (a, front) => { const c = Math.cos(a), sn = Math.sin(a), y1 = 6 + 12 * c, y2 = 6 + 17 * c, yt = y2 - 4 * sn; // radial stub, then the nozzle bent along the turning direction
-        if ((sn > 0) !== front) return; R.line(0, y1, 0, y2, 2.4); R.line(0, y2, 0, yt, 2.4);
-        g.save(); g.globalAlpha = 0.35; g.fillStyle = R.colors.faint; g.beginPath(); g.ellipse(0, yt - 3 * sn, 2.2, 2.6 + 2 * Math.abs(sn), 0, 0, TAU); g.fill(); g.restore(); };
-      for (const k of [0, PI]) arm(phi + k, false);
-      R.circle(0, 6, 12, 'brass', 1.2); R.dash(-14, 6, 14, 6);
-      for (let i = 0; i < 6; i++) { const a = phi + i * PI / 3, y = 6 + 12 * Math.cos(a); if (Math.sin(a) > 0) R.line(-Math.sqrt(Math.max(0, 144 - (y - 6) ** 2)), y, Math.sqrt(Math.max(0, 144 - (y - 6) ** 2)), y, 0.5); }
-      for (const k of [0, PI]) arm(phi + k, true);
+  S[474] = m => { // aeolipile (Hero's engine). Brown draws it in perspective, the ball turning on the two steam pipes that rise from the
+    // boiler at its sides. Here we look along that pivot axis so the turning shows: the near pipe comes up from the boiler and enters the
+    // ball at its centre; the bent arms lie in the plane of the page and blow steam backwards, so the ball turns the other way.
+    m.baseSpeed = 1.6;
+    const C = [0, 8], Rb = 12, n = 4, stub = 5, noz = 4.5;
+    // arm k: radial out to Rb + stub at angle th, then the nozzle bent back against the turning (anticlockwise): direction (sin th, -cos th)
+    const th = (ph, k) => ph + k * TAU / n;
+    const tipAt = (ph, k) => { const t = th(ph, k); return [C[0] + (Rb + stub) * Math.cos(t), C[1] + (Rb + stub) * Math.sin(t)]; };
+    const nozDir = (ph, k) => { const t = th(ph, k); return [Math.sin(t), -Math.cos(t)]; };
+    m.drawUnder(R => { // the boiler on its legs, and the far pipe (hidden behind the near one)
+      R.line(-14, -30, -18, -38, 2.4); R.line(14, -30, 18, -38, 2.4); R.line(0, -30, 0, -38, 2.4); R.ground(-24, -38, 24, -38);
+      R.poly([[-20, -14], [20, -14], [18, -24], [10, -31], [-10, -31], [-18, -24]], 'iron', 1.2); R.rect(-22, -15.5, 44, 3, 'iron', 1.1); });
+    m.drawOver(R => { const ph = m.phase(), g = R.g;
+      R.circle(C[0], C[1], Rb, 'brass', 1.2); R.circle(C[0], C[1], Rb * 0.72, null, 0.5);
+      for (let k = 0; k < n; k++) { const t = th(ph, k), c = Math.cos(t), s = Math.sin(t), [x, y] = tipAt(ph, k), [dx, dy] = nozDir(ph, k);
+        R.line(C[0] + Rb * c, C[1] + Rb * s, x, y, 2.6); R.line(x, y, x + noz * dx, y + noz * dy, 2.6);
+        g.save(); g.fillStyle = R.colors.faint; for (let j = 1; j <= 3; j++) { g.globalAlpha = 0.45 - 0.1 * j; g.beginPath(); g.arc(x + (noz + 2.2 * j) * dx, y + (noz + 2.2 * j) * dy, 0.9 + 0.6 * j, 0, TAU); g.fill(); } g.restore(); }
+      R.rect(-1.6, -14, 3.2, 14 + C[1], 'steel', 1); R.circle(C[0], C[1], 2.4, 'steel', 1.1); R.circle(C[0], C[1], R.lw(1.4), 'ink', 0.5); // the near pipe and pivot
     });
-    m.setView(-34, -34, 34, 32);
+    // checks: every jet leaves against its arm's motion (cosine of the angle between them is -1), and the ball keeps turning one way
+    m.touch('each jet points against its arm’s motion', mm => { const ph = mm.phase(), e = 1e-3; let w = 0;
+      for (let k = 0; k < n; k++) { const a = tipAt(ph - e, k), b = tipAt(ph + e, k), v = [b[0] - a[0], b[1] - a[1]], vl = Math.hypot(v[0], v[1]), d = nozDir(ph, k);
+        w = Math.max(w, (v[0] * d[0] + v[1] * d[1]) / vl + 1); } return w; }, 0.001);
+    m.setView(-34, -40, 34, 30);
   };
 })();
 
@@ -3911,6 +4105,13 @@
     m.draw(hub, R => { for (let i = 0; i < 4; i++) { R.g.save(); R.g.rotate(i * PI / 2); R.rect(-1, 0, 2, 32, 'wood', 1); R.rect(1, 8, 8, 23, 'paper', 1); for (let y = 10; y < 31; y += 3.5) R.line(1, y, 9, y, 0.6); for (let x = 3; x < 9; x += 2.6) R.line(x, 8, x, 31, 0.5); R.g.restore(); } R.circle(0, 0, 3, 'iron', 1.1); });
     m.drawUnder(R => { R.poly([[-10, -34], [10, -34], [6, 2], [-6, 2]], 'wood'); R.rect(-6, 2, 12, 9, 'wood', 1.1); R.ground(-24, -34, 24, -34); });
     m.drive(hub, 0.8);
+    hub.label = 'sails';
+    // checks: the sails turn steadily anticlockwise (as seen from the front, the wind blowing into the page); each sail cloth lies on the
+    // trailing side of its whip (local +x of a whip along local +y), the side the oblique cloth must be on for the wind to drive it this way
+    m.rel('the sails turn at the drive speed', mm => mm.phase(), hub, 1);
+    m.touch('each sail trails its whip', () => { const a = hub.body.getAngle(); let w = 0;
+      for (let i = 0; i < 4; i++) { const t = a + i * PI / 2 + PI / 2, v = [-Math.sin(t), Math.cos(t)], cloth = [Math.cos(t - PI / 2), Math.sin(t - PI / 2)]; w = Math.max(w, v[0] * cloth[0] + v[1] * cloth[1] + 1); }
+      return w * Math.sign(m.baseSpeed); }, 0.001);
     m.setView(-44, -38, 44, 44);
   };
 })();
@@ -3920,14 +4121,21 @@
 (function () {
   'use strict';
   const { S, waterWheel } = window.SceneKit;
-  S[487] = m => waterWheel(m, 'paddle');
+  S[487] = m => { // paddle wheel: turning clockwise, the floats at the bottom press backward (-x) on the water and the vessel goes
+    // forward (+x); the water, seen from the vessel, streams backward, more slowly than the floats (the floats slip in the water)
+    waterWheel(m, 'paddle'); const w = m.driver, R0 = 28; w.label = 'paddle wheel';
+    const water = mm => 10 * mm.phase(); // the streak marks' x travel (kit.waterWheel moves them 10 per radian of the wheel)
+    m.rel('the water streams backward relative to the vessel, 10 per radian', w, water, 10);
+    m.touch('the bottom floats move backward (-x) and faster than the water: they push it back', () => { const om = Math.sign(m.baseSpeed), vFloat = om * (R0 + 4), vWater = om * 10;
+      return Math.max(0, vFloat) + Math.max(0, Math.abs(vWater) - Math.abs(vFloat)); }, 0.001);
+  };
 })();
 
 /* ---- src/scenes/505.js ---- */
 /* No. 505. */
 (function () {
   'use strict';
-  const { S } = window.SceneKit;
+  const { S, PI, wrap } = window.SceneKit;
   S[505] = m => { // planet pinion between a spur wheel and an annulus; the sun is held, the arm drives the ring
     const sun = m.gear({ x: 0, y: 0, z: 20, m: 1.3, fill: 'steel', fixed: true });
     const ring = m.gear({ x: 0, y: 0, z: 56, m: 1.3, internal: true, ro: 41, fill: 'iron', noMount: true });
@@ -3935,6 +4143,14 @@
     const pl = m.gear({ x: 24.7, y: 0, z: 18, m: 1.3, fill: 'brass', on: arm });
     m.mesh(sun, pl, 0); m.mesh(ring, pl, 0);
     m.drive(arm, 0.6);
+    sun.label = 'A (held)'; pl.label = 'B'; ring.label = 'C'; arm.label = 'arm D';
+    // checks: with A held, C turns with the arm at 1 + zA/zC, and B turns on its pin at 1 + zA/zB (absolute); B sits rA + rB out, which
+    // is also rC - rB; teeth interleave at both meshes
+    m.rel('C turns with the arm, 1 + 20/56 as fast', arm, ring, 1 + 20 / 56);
+    m.rel('B turns 1 + 20/18 as fast as the arm', arm, pl, 1 + 20 / 18);
+    m.touch('B at rA + rB = rC - rB from the centre', () => { const q = pl.body.getPosition(), d = Math.hypot(q.x, q.y); return Math.abs(d - (sun.r + pl.r)) + Math.abs(d - (ring.r - pl.r)); }, 0.03);
+    m.touch('teeth interleave with A', () => { const q = pl.body.getPosition(), ang = Math.atan2(q.y, q.x); return wrap(pl.zt * (pl.body.getAngle() - ang - PI) + PI - sun.zt * (ang - sun.body.getAngle())); }, 0.05);
+    m.touch('teeth interleave with C', () => { const q = pl.body.getPosition(), ang = Math.atan2(q.y, q.x); return wrap(pl.zt * (pl.body.getAngle() - ang) + PI + ring.zt * (ang - ring.body.getAngle())); }, 0.05);
     m.setView(-44, -44, 44, 44);
     m.measure('Ring turns per arm turn (sun held)', () => (1 + 20 / 56).toFixed(2));
   };

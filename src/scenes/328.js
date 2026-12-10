@@ -17,6 +17,12 @@
     m.drawUnder(R => { R.rect(-1.5, yh, 3, 40, 'steel', 1); R.dash(0, -50, 0, 50); R.rect(-8, yh + 36, 16, 14, 'iron', 1.1); });
     m.draw(head, R => R.rect(-9, -3, 18, 6, 'iron', 1.1));
     m.drive(g1, 1.2);
+    g1.label = 'left gear'; g2.label = 'right gear'; head.label = 'cross-head';
+    // checks: equal gears turn opposite ways at the same speed, so the two cranks are always mirror images and the cross-head, hung from
+    // both, stays on the centre line; its height is the crank pin's height plus the rod's rise
+    m.rel('equal gears turn opposite ways', g1, g2, -1);
+    m.touch('cross-head on the centre line', () => head.body.getPosition().x, 0.02);
+    m.touch('cross-head where the rods put it', () => { const a = g1.body.getAngle(), px = -12 + r * Math.cos(PI + a), py = -20 + r * Math.sin(PI + a); return head.body.getPosition().y - (py + Math.sqrt(L * L - (px - H1[0]) ** 2)); }, 0.05);
     m.setView(-40, -40, 40, 52);
   };
 })();

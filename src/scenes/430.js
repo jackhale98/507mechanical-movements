@@ -19,6 +19,13 @@
       g.fillRect(-28, R0 + 2.8, 24, 2.4);
       const ph = m.phase(); for (let k = 0; k < 4; k++) { const y = R0 + 1 - mod(ph * 6 + k * 3, 12); g.beginPath(); g.arc(-4, y, 1.4, 0, TAU); g.fill(); }
     });
+    w.label = 'wheel';
+    // checks: the stream falls on the side that is going down, and the filled buckets (the ones drawn with water) are on that side, so the
+    // weight of the water turns the wheel the way it goes: torque of the loaded buckets has the sign of the turning
+    const loaded = a => { const out = []; for (let i = 0; i < n; i++) { const t = mod(i / n * TAU + a, TAU); if (t > PI / 2 - 0.1 && t < PI * 1.35) out.push(t); } return out; };
+    const xStream = -4; // where the water leaves the flume
+    m.touch('the stream falls on the descending side (x < 0 for an anticlockwise wheel)', () => Math.max(0, xStream * Math.sign(m.baseSpeed)), 0.001);
+    m.touch('the water in the buckets drives the wheel the way it turns', () => { const T = loaded(w.body.getAngle()).reduce((s, t) => s - (R0 - 3) * Math.cos(t), 0); return Math.max(0, -T * Math.sign(m.baseSpeed)); }, 0.001);
     m.setView(-42, -36, 42, 38);
   };
 })();

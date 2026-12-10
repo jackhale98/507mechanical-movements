@@ -14,6 +14,12 @@
     m.trail(p, w.x, w.y, { max: 400 });
     m.drawUnder(R => { R.dash(0, -40, 0, 64); R.guide(-3.4, 44, -3.4, 62, -1); R.guide(3.4, 44, 3.4, 62, 1); });
     m.drawOver(R => { const q = p.body.getWorldPoint(w); R.rect(-1.6, q.y, 3.2, 66 - q.y, 'steel', 1.1); R.rect(-3.2, q.y - 1.5, 6.4, 3, 'steel', 1); R.circle(q.x, q.y, R.lw(3.2), 'paper', 1); });
+    arm.label = 'plate C'; p.label = 'wheel B';
+    // checks: B rolls inside D (twice its size), so it turns backwards as fast as the plate carries it round, and the wrist on its pitch
+    // circle runs on a straight line through the centre: the piston rod is kept upright
+    m.rel('B turns back as fast as the plate carries it (1 - 48/24)', arm, p, -1);
+    m.touch('wrist moves in a straight line', () => p.body.getWorldPoint(w).x, 0.05);
+    m.touch('B in mesh with D: centres R - r apart', () => Math.hypot(p.body.getPosition().x, p.body.getPosition().y) - (ring.r - p.r), 0.05);
     m.setView(-46, -38, 46, 66);
   };
 })();

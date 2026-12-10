@@ -11,6 +11,11 @@
     m.pin(da, r1, A[0] + r, A[1]); m.pin(db, r1, B[0] + r, B[1]); m.pin(da, r2, A[0], A[1] + r); m.pin(db, r2, B[0], B[1] + r);
     r1.z = r2.z = 3;
     m.drive(da, 1.2);
+    da.label = 'left disc'; db.label = 'right disc'; r1.label = 'rod 1'; r2.label = 'rod 2';
+    // checks: equal cranks, so each pair of rods and cranks is a parallelogram: the right disc turns exactly with the left, and both rods stay
+    // parallel to the line of centres; the two cranks are a quarter turn apart, so one rod is never at its dead point when the other is
+    m.rel('right disc turns with the left, same speed', da, db, 1);
+    m.touch('rods stay parallel to the line of centres', () => Math.abs(Math.sin(r1.body.getAngle())) + Math.abs(Math.sin(r2.body.getAngle())), 0.01);
     m.setView(-44, -24, 44, 24);
   };
 })();

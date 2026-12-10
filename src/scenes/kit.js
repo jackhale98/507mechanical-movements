@@ -111,7 +111,7 @@
     const wheelAngle = phi => {
       const c = Math.floor((phi + PI) / TAU), f = phi - c * TAU; let w;
       if (f < -al) w = PI / n; else if (f > al) w = -PI / n; else { const px = a * Math.cos(f) - d, py = a * Math.sin(f); w = wrap(Math.atan2(py, px) - PI); }
-      return -c * TAU / n + w + PI / n;
+      return -c * TAU / n + w; // slot j faces the driver (world angle PI) while the pin is in it
     };
     m.script(wh, phi => ({ x: W[0], y: W[1], a: wheelAngle(phi) }));
     m.drive(drv, 1.3);

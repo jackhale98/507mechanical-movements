@@ -1,7 +1,7 @@
 /* No. 344. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
 (function () {
   'use strict';
-  const { S, PI } = window.SceneKit;
+  const { S, PI, wrap } = window.SceneKit;
   S[344] = m => { // oscillating engine: trunnions at the middle of the cylinder, piston rod works the crank directly, no guides
     const T = [0, -20], C = [0, 26], r = 10, L = 44;
     const c = m.crank({ x: C[0], y: C[1], r, disc: 13, mount: 'up' });
@@ -17,6 +17,12 @@
     m.drawUnder(R => { for (const s of [-1, 1]) { R.rect(s * 13 - 3, T[1] - 2, 6, 4, 'wood', 1); R.line(s * 13, T[1] - 2, s * 13, -44, 1.6); } R.ground(-22, -44, 22, -44); });
     m.drawOver(R => { R.circle(T[0], T[1], 2.4, 'steel', 1.1); R.circle(T[0], T[1], R.lw(1.4), 'ink', .5); R.text('trunnion', T[0] + 23, T[1] + 6, { size: 10, align: 'left' }); });
     m.drive(c, 1.4);
+    c.label = 'crank'; cyl.label = 'cylinder'; rod.label = 'piston rod';
+    // checks: no guides: the cylinder swings on its trunnions so that its axis always points at the crank pin, and the piston rod slides
+    // along that axis
+    const pin = () => { const a = c.body.getAngle(); return [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)]; };
+    m.touch('cylinder axis points at the crank pin', () => { const p = pin(); return wrap(cyl.body.getAngle() - Math.atan2(p[1] - T[1], p[0] - T[0])); }, 0.01);
+    m.touch('piston rod along the cylinder axis', () => wrap(rod.body.getAngle() - cyl.body.getAngle() - PI), 0.01);
     m.setView(-40, -46, 46, 44);
   };
 })();
