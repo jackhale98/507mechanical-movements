@@ -188,7 +188,8 @@ S3[95] = (k, scene) => {
   const sh = k.shaft(30, 1); scene.add(sh);
   const plate = new k.THREE.Group(); plate.add(k.cyl(10, 1.4, 'brass', 40)); plate.rotation.x = 0.35; const P = new k.THREE.Group(); P.add(plate); scene.add(P);
   const rod = k.shaft(18, 0.8, 'steel'); scene.add(rod); const foot = k.cyl(1.4, 1, 'iron'); scene.add(foot);
-  return ang => { P.rotation.y = ang; const y = 7 * Math.tan(0.35) * Math.cos(ang) + 0.7; rod.position.set(7, y + 9 + 0.7, 0); foot.position.set(7, y + 0.5, 0); };
+  // the tilted plate's surface under the rod (x = 7, z = 0): its normal turns with the shaft, so the height there is -7·tan(tilt)·sin(angle)
+  return ang => { P.rotation.y = ang; const y = -7 * Math.tan(0.35) * Math.sin(ang) + 0.7 / Math.cos(0.35); rod.position.set(7, y + 9 + 0.7, 0); foot.position.set(7, y + 0.5, 0); };
 };
 
 export const has3d = new Set(Object.keys(S3).map(Number));
