@@ -52,6 +52,12 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .iconbtn svg{width:20px;height:20px}
 .iconbtn svg circle{fill:currentColor;stroke:none}
 .iconbtn:active{background:var(--press)}
+.mastbtns{display:flex;gap:6px;flex:none}
+.iconbtn.round{width:40px;padding:0;justify-content:center}
+.iconbtn.spin svg{animation:spin 0.9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);padding:8px 8px 8px 16px;background:var(--ink);color:var(--film);border-radius:24px;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.toast .textbtn.strong{color:var(--film);border-color:color-mix(in srgb,var(--film) 40%,transparent)}
 
 .feature{display:flex;flex-direction:column;position:relative;margin:4px var(--pad) 14px;height:clamp(190px,52vw,270px);background:var(--sheet);border:1px solid var(--rule);border-radius:6px;text-decoration:none;overflow:hidden;
   background-image:linear-gradient(var(--rule2) 1px,transparent 1px),linear-gradient(90deg,var(--rule2) 1px,transparent 1px);background-size:16px 16px;background-position:-1px -1px}

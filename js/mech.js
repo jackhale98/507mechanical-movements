@@ -261,7 +261,7 @@
       let n = 0;
       while (this.acc >= H && n < 8) {
         this.applyScripts(H);
-        this.world.step(H, 16, 8);
+        this.world.step(H, 24, 12);
         this.acc -= H; n++;
         if (this.playing && !this.driver) this.t += H * this.speed * this.dir * this.baseSpeed;
       }
@@ -275,7 +275,7 @@
       for (const s of this.scripts) {
         const p = s.fn(phiN, this), b = s.part.body, c = b.getPosition();
         const vx = p.x != null ? (p.x - c.x) / h : 0, vy = p.y != null ? (p.y - c.y) / h : 0;
-        let da = p.a != null ? p.a - b.getAngle() : 0;
+        let da = p.a != null ? p.a - b.getAngle() : 0; da = Math.atan2(Math.sin(da), Math.cos(da));
         b.setLinearVelocity(V(vx, vy)); b.setAngularVelocity(da / h);
       }
     }

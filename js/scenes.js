@@ -62,7 +62,7 @@
   };
   S[8] = m => { // speed pulleys: the belt is shifted from step to step to change the speed
     const steps = [5, 7.5, 10, 12.5], w = 7, x0 = -14, yT = 22, yB = -22;
-    const top = m.body(0, yT, 0); m.pivot(top, -60, 60, m.ground, { hidden: true, noMount: true }); m.hitCircle(top, 1);
+    const top = m.body(-60, 60, 0); m.pivot(top, -60, 60, m.ground, { hidden: true, noMount: true }); m.hitCircle(top, 1);
     m.drive(top, 2);
     const idx = t => Math.floor(mod(t / 5, 4));
     m.drawOver(R => {
@@ -144,7 +144,7 @@
   S[31] = m => { // worm and wheel, side view: in section the worm's thread is a rack, so it meshes with the wheel tooth for tooth
     const z = 30, mm = 1.6, r = mm * z / 2, pitch = PI * mm, W0 = [0, -6];
     const wheel = m.gear({ x: W0[0], y: W0[1], z, m: mm, fill: 'brass' });
-    const worm = m.body(0, 40, 0); m.pivot(worm, -70, 50, m.ground, { hidden: true, noMount: true }); m.hitCircle(worm, 0.5);
+    const worm = m.body(-70, 50, 0); m.pivot(worm, -70, 50, m.ground, { hidden: true, noMount: true }); m.hitCircle(worm, 0.5);
     m.drive(worm, 3);
     m.gearJoint(worm, worm.pivotJ, wheel, wheel.pivotJ, -z); // one wheel tooth per turn of the worm
     const wy = W0[1] + r; // pitch line of the worm sits on the wheel's pitch circle
@@ -242,33 +242,37 @@
   S[100] = m => { // crank pin in the slot of a lever pivoted beyond the crank circle: the lever swings slowly one way, quickly back
     const O = [-18, 0], r = 9, Q = [24, -4];
     const c = m.crank({ x: O[0], y: O[1], r, disc: 14, fill: 'iron' });
-    const P0 = [O[0] + r, O[1]], a0 = Math.atan2(P0[1] - Q[1], P0[0] - Q[0]);
-    const lever = m.body(Q[0], Q[1], a0); m.hitBox(lever, 40, 3, 22, 0, 0, 0.6);
+    const pin = phi => [O[0] + r * Math.cos(phi), O[1] + r * Math.sin(phi)];
+    const la = phi => { const p = pin(phi); return Math.atan2(p[1] - Q[1], p[0] - Q[0]); };
+    const lever = m.kin(Q[0], Q[1], la(0), 3);
     m.draw(lever, R => { R.link(62, 6, 'steel', [0], [22, 56], [R => { const g = R.g; g.save(); g.rotate(PI); R.link(20, 4, 'steel', [], null, []); R.poly([[20, -2], [26, 0], [20, 2]], 'steel'); g.restore(); }]); });
-    m.pivot(lever, Q[0], Q[1]); lever.z = 3; c.z = 1;
-    m.pinSlot(c, lever, P0[0], P0[1], Math.cos(a0), Math.sin(a0), { bw: 5, bh: 3.4 });
+    m.script(lever, phi => ({ x: Q[0], y: Q[1], a: la(phi) }));
+    const blk = m.kin(pin(0)[0], pin(0)[1], la(0), 4); m.draw(blk, R => R.block(5, 3.4));
+    m.script(blk, phi => { const p = pin(phi); return { x: p[0], y: p[1], a: la(phi) }; });
+    m.addPin(lever, m.ground, Q[0], Q[1]); m.mount(Q[0], Q[1]);
+    c.z = 1;
     m.trail(lever, -26, 0, { max: 300 });
     m.drive(c, 1.3);
     m.setView(-40, -26, 54, 30);
     m.measure('Swing', () => 'one way slowly, back quickly');
   };
-  S[152] = m => { // ellipsograph (trammel)
-    const L = 30, P = 18; // stud spacing, pencil beyond
-    m.drawUnder(R => { R.rect(-46, -2.5, 92, 5, 'wood', 1); R.rect(-2.5, -36, 5, 72, 'wood', 1); R.rect(-46, -0.9, 92, 1.8, 'paper', 0.7); R.rect(-0.9, -36, 1.8, 72, 'paper', 0.7); });
-    const crank = m.crank({ x: 0, y: 0, r: L / 2, w: 2.4, noMount: true, fill: 'iron' }); crank.z = 4;
-    const bar = m.bar({ x1: L, y1: 0, x2: -P, y2: 0, w: 3, fill: 'brass', holes: [0, L, L + P] });
-    bar.z = 3;
-    const sx = m.body(L, 0, 0); m.hitBox(sx, 1.5, 1, 0, 0, 0, 0.1); m.slide(sx, L, 0, 1, 0); m.pin(sx, bar, L, 0);
-    const sy = m.body(0, 0, 0); m.hitBox(sy, 1, 1.5, 0, 0, 0, 0.1); m.slide(sy, 0, 0, 0, 1); m.pin(sy, bar, 0, 0);
+  S[152] = m => { // ellipsograph: studs on the bar slide in crossed grooves; a point on the bar beyond them draws an ellipse
+    const L = 30, P = 18;
+    m.drawUnder(R => { R.rect(-50, -2.5, 100, 5, 'wood', 1); R.rect(-2.5, -40, 5, 80, 'wood', 1); R.rect(-50, -0.9, 100, 1.8, 'paper', 0.7); R.rect(-0.9, -40, 1.8, 80, 'paper', 0.7); });
+    const S1 = phi => [L * Math.cos(phi), 0], S2 = phi => [0, L * Math.sin(phi)];
+    const bar = m.kin(L, 0, PI, 3);
+    m.draw(bar, R => R.link(L + P, 3, 'brass', [0, L, L + P], null, []));
+    m.script(bar, phi => { const a = S1(phi), b = S2(phi); return { x: a[0], y: a[1], a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; });
+    const sx = m.kin(L, 0, 0, 2), sy = m.kin(0, 0, 0, 2);
     m.draw(sx, R => R.block(3.6, 2.2)); m.draw(sy, R => R.block(2.2, 3.6));
-    sx.mini = sy.mini = true; sx.z = sy.z = 2;
-    m.pin(crank, bar, L / 2, 0, { hidden: true });
-    // the crank is a construction aid: draw it faint
+    m.script(sx, phi => ({ x: S1(phi)[0], y: 0, a: 0 })); m.script(sy, phi => ({ x: 0, y: S2(phi)[1], a: 0 }));
+    // the driving crank turns about the crossing point and carries the middle of the bar (a construction aid, drawn faint)
+    const crank = m.crank({ x: 0, y: 0, r: L / 2, w: 2.4, noMount: true, fill: 'iron' }); crank.z = 4;
     crank.draws = [R => { R.g.globalAlpha = 0.35; R.arm(L / 2, 2.4, 'iron'); }];
-    m.drawOver(R => { const p = bar.body.getWorldPoint({ x: L + P, y: 0 }); R.circle(p.x, p.y, 1.6, 'accent', 1); });
+    m.drawOver(R => { const phi = m.phase(), a = S1(phi), b = S2(phi), k = (L + P) / L, p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; R.circle(p[0], p[1], 1.6, 'accent', 1); });
     m.trail(bar, L + P, 0, { max: 900 });
     m.drive(crank, 0.8);
-    m.setView(-50, -38, 50, 38);
+    m.setView(-50, -40, 50, 40);
   };
   S[96] = m => { // heart cam, uniform rise and fall
     const R0 = 8, lift = 18;
@@ -565,7 +569,7 @@
 
   /* ================= governors ================= */
   S[161] = m => { // Watt governor: arms open with speed (speed varies slowly so the arms rise and fall)
-    const spindle = m.body(0, 0, 0); m.pivot(spindle, 0, -40, m.ground, { hidden: true, noMount: true }); m.hitCircle(spindle, 1);
+    const spindle = m.body(0, -40, 0); m.pivot(spindle, 0, -40, m.ground, { hidden: true, noMount: true }); m.hitCircle(spindle, 1);
     m.drive(spindle, 3);
     const pivotY = 30, Larm = 34, Llink = 16, armAt = 16;
     m.drawUnder(R => { R.rect(-1.5, -40, 3, 74, 'steel', 1); R.rect(-8, -44, 16, 4, 'iron', 1); R.hatchRect(-8, -44, 16, 4); });
@@ -647,7 +651,7 @@
     m.setView(-44, -38, 44, 44);
   };
   S[443] = m => { // Archimedean screw, side view: helix scrolls as it turns
-    const shaft = m.body(0, 0, 0); m.pivot(shaft, -60, -60, m.ground, { hidden: true, noMount: true }); m.hitCircle(shaft, 0.5);
+    const shaft = m.body(-60, -60, 0); m.pivot(shaft, -60, -60, m.ground, { hidden: true, noMount: true }); m.hitCircle(shaft, 0.5);
     m.drive(shaft, 1.6);
     const ang = deg(30), L = 90, Rr = 8;
     m.drawUnder(R => { const g = R.g; g.save(); g.fillStyle = R.colors.water; g.fillRect(-60, -40, 40, 8); g.fillRect(28, 12, 30, 6); g.restore(); R.ground(-60, -40, -18, -40); R.ground(26, 12, 60, 12); });
@@ -780,7 +784,7 @@
     m.setView(-44, -24, 44, 24);
   };
   S[102] = m => { // screw turning in a fixed bearing moves the nut along
-    const sh = m.body(0, 0, 0); m.pivot(sh, -70, -60, m.ground, { hidden: true, noMount: true }); m.hitCircle(sh, .5);
+    const sh = m.body(-70, -60, 0); m.pivot(sh, -70, -60, m.ground, { hidden: true, noMount: true }); m.hitCircle(sh, .5);
     m.drive(sh, 2.4); m.swing = [-9, 9];
     const pitch = 4;
     m.drawUnder(R => { R.rect(-50, -14, 6, 28, 'iron', 1.1); R.hatchRect(-50, -18, 60, 4); R.ground(-50, -14, 52, -14); });
@@ -981,7 +985,7 @@
   };
   function cones(m, shape) {
     const T = 22, Bt = -22, L = 40;
-    const top = m.body(0, T, 0); m.pivot(top, -70, 70, m.ground, { hidden: true, noMount: true }); m.hitCircle(top, 1); m.drive(top, 2);
+    const top = m.body(-70, 70, 0); m.pivot(top, -70, 70, m.ground, { hidden: true, noMount: true }); m.hitCircle(top, 1); m.drive(top, 2);
     const rT = u => shape === 'curve' ? 6 + 8 * Math.sqrt(u) : 6 + 8 * u, rB = u => shape === 'curve' ? 14 - 8 * u * u : 14 - 8 * u;
     m.drawOver(R => {
       const phi = m.phase(), u = 0.5 - 0.42 * Math.cos(phi / 7), bx = -L / 2 + u * L, rt = rT(u), rb = rB(u);
@@ -1141,7 +1145,7 @@
     m.setView(-44, -36, 44, 30);
   };
   function bevelPair(m, kind) { // seen edge-on: a horizontal wheel above, an upright wheel to the left
-    const drv = m.body(0, 0, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 1.2);
+    const drv = m.body(-80, 80, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 1.2);
     m.drawOver(R => {
       const a = m.phase();
       if (kind === 'crown') { drumSide(R, 10, 18, 40, 5, a * 20 / 3, { r: 3, fill: 'brass', teeth: true, pitch: 2.6 }); drumSide(R, 30, -10, 46, 5, -a * 20 / 3, { vertical: true, r: 3, fill: 'iron', teeth: true, pitch: 2.6 }); R.rect(30 - 1.4, -33, 2.8, -10 + 33 - 23, 'steel', 1); R.rect(8.6, 20.5, 2.8, 12, 'steel', 1); }
@@ -1203,7 +1207,7 @@
     const Wf = ph => { const k = Math.floor(ph / (TAU * 6)), f = (ph - k * TAU * 6) / (TAU * 6) * N, i = Math.min(N - 1, Math.floor(f)), u = f - i; return k * per + tab[i] * (1 - u) + tab[i + 1] * u; };
     const ell = []; for (let i = 0; i < 160; i++) { const t = i / 160 * TAU; ell.push([a * Math.cos(t), bb * Math.sin(t)]); }
     const E = m.kin(0, 0, 0, 1); m.draw(E, R => { toothed(R, ell, 'brass', 2.4); R.circle(0, 0, 2.4, 'steel', 1); }); m.addPin(E, m.ground, 0, 0); m.mount(0, 0);
-    const drv = m.body(0, 0, 0); m.pivot(drv, -90, 90, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 0.5); m.drive(drv, 2.2);
+    const drv = m.body(-90, 90, 0); m.pivot(drv, -90, 90, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 0.5); m.drive(drv, 2.2);
     m.script(E, ph => ({ x: 0, y: 0, a: Wf(ph) }));
     m.drawOver(R => { const ph = m.phase(), w = Wf(ph), rr = rE(dir - w) + rp, cx = rr * Math.cos(dir), cy = rr * Math.sin(dir), g = R.g;
       g.save(); g.rotate(dir); R.link(30, 4.4, 'iron', [0], [12, 28], []); g.restore();
@@ -1235,7 +1239,7 @@
     m.setView(-36, -22, 36, 22);
   };
   function pairSide(m, pattern) { // two gears seen edge-on, one above the other
-    const drv = m.body(0, 0, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 1);
+    const drv = m.body(-80, 80, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 1);
     m.drawOver(R => { const a = m.phase(); const o = { r: 6, fill: 'brass', teeth: true, pitch: 2.4, slant: pattern === 'oblique' ? 3 : pattern === 'chevron' ? 3 : 0, pattern };
       drumSide(R, 0, 13, 12, 26, a * 13 / 6, Object.assign({}, o, { r: 6, shaft: true })); drumSide(R, 0, -13, 12, 26, -a * 13 / 6, Object.assign({}, o, { slant: -o.slant }));
       for (const y of [13, -13]) { R.rect(-22, y - 1.6, 10, 3.2, 'steel', 1); R.rect(12, y - 1.6, 10, 3.2, 'steel', 1); } });
@@ -1244,13 +1248,13 @@
   S[40] = m => pairSide(m, 'chevron');
   S[41] = m => pairSide(m, 'oblique');
   S[44] = m => { // stepped gearing: several spur gears side by side, the teeth stepped so one is always in full contact
-    const drv = m.body(0, 0, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 0.8);
+    const drv = m.body(-80, 80, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 0.8);
     m.drawOver(R => { const a = m.phase(); for (let k = 0; k < 4; k++) { drumSide(R, -12 + k * 8, 13, 7.6, 26, a * 13 / 6 + k * 0.25 * 2.6 / 6, { r: 6, fill: 'brass', teeth: true, pitch: 2.6, shaft: false }); drumSide(R, -12 + k * 8, -13, 7.6, 26, -a * 13 / 6 - k * 0.25 * 2.6 / 6, { r: 6, fill: 'brass', teeth: true, pitch: 2.6, shaft: false }); }
       for (const y of [13, -13]) { R.rect(-28, y - 1.6, 12, 3.2, 'steel', 1); R.rect(16, y - 1.6, 12, 3.2, 'steel', 1); } });
     m.setView(-32, -30, 32, 30);
   };
   S[45] = m => { // grooved friction gearing: V ridges of one wheel wedge into the grooves of the other
-    const drv = m.body(0, 0, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 1);
+    const drv = m.body(-80, 80, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 1);
     m.drawOver(R => { const a = m.phase(), g = R.g;
       for (const [y, s2] of [[12, 1], [-12, -1]]) { drumSide(R, 0, y, 20, 22, s2 * a * 12 / 5, { r: 5, fill: 'iron', pitch: 3, shaft: false }); R.rect(-22, y - 1.6, 12, 3.2, 'steel', 1); R.rect(10, y - 1.6, 12, 3.2, 'steel', 1); }
       const zz = []; for (let i = 0; i <= 8; i++) zz.push([-10 + i * 2.5, i % 2 ? 2 : -2]); R.polyline(zz, 'ink', 1.4); });
@@ -1338,7 +1342,7 @@
     m.measure('A turns', () => (11 / 18).toFixed(2) + ' per turn of D'); m.measure('C turns', () => (11 / 40).toFixed(2) + ' per turn of D, the other way');
   };
   S[56] = m => { // lowering the lever draws the large wheel's shaft back along its eccentric slot, out of gear
-    const P = m.body(14, 10, 0); m.pivot(P, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(P, 1); m.drive(P, 1.4);
+    const P = m.body(-80, 80, 0); m.pivot(P, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(P, 1); m.drive(P, 1.4);
     const zP = 10, zW = 34, mm = 1.2, rP = zP * mm / 2, rW = zW * mm / 2;
     const oP = window.MechKit.gearOutline(zP, rP, mm, false), oW = window.MechKit.gearOutline(zW, rW, mm, false);
     m.drawOver(R => {

@@ -23,10 +23,13 @@
         <span class="brand-num" aria-hidden="true">507</span>
         <span class="brand-text"><b>Mechanical Movements</b><span>Henry T. Brown, 1868</span></span>
       </div>
+      <span class="mastbtns"><button class="iconbtn round" id="refresh" type="button" aria-label="Check for a new version and reload" title="Check for updates">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>
+      </button>
       <button class="iconbtn" id="random" type="button" aria-label="Open a random movement" title="Random movement">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.4"/><circle cx="15.5" cy="15.5" r="1.4"/><circle cx="15.5" cy="8.5" r="1.4"/><circle cx="8.5" cy="15.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/></svg>
         <span>Random</span>
-      </button>
+      </button></span>
     </header>
 
     <a class="feature" id="feature" href="#list">
@@ -58,6 +61,8 @@
 
   <section class="detail" id="detail" aria-label="Movement" hidden></section>
 </div>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" class="textbtn strong" id="toastBtn">Reload</button></div>
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="sheet-panel">

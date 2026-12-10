@@ -335,9 +335,33 @@
   $('#nMoving').textContent = Object.keys(SC).length;
   saveStars(); syncControls(); renderList(); feature(); route();
 
-  /* ---------- offline ---------- */
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    try { navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { $('#offlineNote').textContent = 'Saved for offline use, plates included. You can add it to your home screen from the browser menu.'; if (r.active) r.active.postMessage('warm'); }).catch(() => { $('#offlineNote').textContent = 'Offline mode needs the app on its own web address; this preview can’t install it.'; });
+  /* ---------- offline and updates ---------- */
+  const VERSION = 'mm507-v6';
+  const toast = (text, btn, onBtn) => { $('#toastText').textContent = text; const b = $('#toastBtn'); b.hidden = !btn; b.textContent = btn || ''; b.onclick = onBtn; $('#toast').hidden = false; if (!btn) setTimeout(() => { $('#toast').hidden = true; }, 2600); };
+  let reloading = false;
+  const reloadNow = () => { if (reloading) return; reloading = true; location.reload(); };
+  const swOK = 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost');
+  let reg = null;
+  if (swOK) {
+    try {
+      navigator.serviceWorker.register('sw.js').then(r => { reg = r; return navigator.serviceWorker.ready; }).then(r => { $('#offlineNote').textContent = 'Saved for offline use, plates included. You can add it to your home screen from the browser menu.'; if (r.active) r.active.postMessage('warm'); })
+        .catch(() => { $('#offlineNote').textContent = 'Offline mode needs the app on its own web address; this preview can’t install it.'; });
+      // a new version took over while the page was open: offer to load it
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloading) toast('A new version is ready.', 'Reload', reloadNow); });
     } catch (e) { $('#offlineNote').textContent = 'Offline mode needs the app on its own web address; this preview can’t install it.'; }
   }
+  // the refresh button: look for a new version now, install it and reload; with nothing new, just reload
+  $('#refresh').onclick = async () => {
+    const b = $('#refresh'); b.classList.add('spin');
+    if (!reg) { reloadNow(); return; }
+    try {
+      await reg.update();
+      const nw = reg.installing || reg.waiting;
+      if (!nw) { b.classList.remove('spin'); toast('You have the latest version.'); return; }
+      navigator.serviceWorker.addEventListener('controllerchange', reloadNow, { once: true });
+      setTimeout(reloadNow, 15000); // whatever happens, don't leave the person waiting
+    } catch (e) { reloadNow(); }
+  };
+  $('#offlineNote').insertAdjacentHTML('afterend', `<p class="ver">Version ${VERSION.replace('mm507-', '')}</p>`);
 })();
