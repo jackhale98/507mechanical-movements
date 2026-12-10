@@ -1,5 +1,4 @@
-/* scenes-fixes-a.js: see scene-files.js. */
+/* scenes-fixes-a.js: merged into src/scenes. */
 (function () {
   'use strict';
-  const K = window.SceneKit, S = K.S;
 })();
