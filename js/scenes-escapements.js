@@ -1,5 +1,4 @@
-/* scenes-escapements.js: see scene-files.js. */
+/* scenes-escapements.js: merged into src/scenes. */
 (function () {
   'use strict';
-  const K = window.SceneKit, S = K.S;
 })();
