@@ -1,6 +1,6 @@
 /* Offline cache: everything the app needs is precached on install, then served cache-first. */
-const VERSION = 'mm507-v3';
-const PLATES = 'mm507-plates-v1';
+const VERSION = 'mm507-v4';
+const PLATES = 'mm507-plates-v2';
 const FILES = [
   './', 'index.html', 'app.css', 'manifest.webmanifest',
   'js/planck.min.js', 'js/mech.js', 'js/scenes.js', 'js/data.js', 'js/app.js',

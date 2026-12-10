@@ -69,7 +69,7 @@
 
   function rowHTML(m) {
     const on = stars.has(m.n);
-    const th = m.c ? `<img class="th" src="plates/fig/${String(m.n).padStart(3, '0')}.webp" alt="" loading="lazy" decoding="async">` : '<span class="th"></span>';
+    const th = m.q ? `<span class="th" data-fig="${m.n}"></span>` : '<span class="th"></span>';
     return `<li class="row${SC[m.n] ? ' moving' : ''}" data-n="${m.n}"><a href="#no-${m.n}"><span class="no">${m.n}</span>${th}<span class="tx"><span class="tt">${esc(m.t)}${SC[m.n] ? `<span class="mv" title="Animated">${I.gear}</span>` : ''}</span><span class="ss">${esc(m.s)}</span></span></a><button class="star" type="button" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${m.n}" data-star="${m.n}">${I.star}</button></li>`;
   }
   let lastRows = MV;
@@ -83,7 +83,7 @@
       list.innerHTML = `<li class="empty">${why} ${(st.q || st.fam || st.tags.length || st.view !== 'all') ? '<button type="button" id="resetAll">Show all 507</button>' : ''}</li>`;
       const r = $('#resetAll'); if (r) r.onclick = () => { st.q = ''; $('#q').value = ''; st.view = 'all'; st.fam = null; st.tags = []; syncControls(); renderList(); };
     } else {
-      list.innerHTML = rows.map(rowHTML).join('');
+      list.innerHTML = rows.map(rowHTML).join(''); watchThumbs();
       const nm = rows.filter(m => SC[m.n]).length;
       $('#count').textContent = rows.length === 507 ? `507 movements, ${nm} animated` : `${rows.length} of 507${nm && st.view !== 'moving' ? `, ${nm} animated` : ''}`;
     }
@@ -233,18 +233,28 @@
     document.title = `No. ${n}, ${m.t} · 507 Mechanical Movements`;
     markCurrent();
   }
+  // a figure is a window onto its plate page: one image per page serves every figure on it
+  const pageURL = p => `plates/p${String(p).padStart(3, '0')}.webp`;
+  function figStyle(m) {
+    const [x, y, w, h] = m.q, PW = window.PAGES.w, PH = window.PAGES.h[m.p];
+    return `--ar:${(w / h).toFixed(4)};aspect-ratio:${w}/${h};background-image:url(${pageURL(m.p)});background-size:${(PW / w * 100).toFixed(3)}% auto;background-position:${(x / Math.max(1, PW - w) * 100).toFixed(3)}% ${(y / Math.max(1, PH - h) * 100).toFixed(3)}%`;
+  }
   function plateHTML(m, lead) {
-    const n3 = String(m.n).padStart(3, '0'), page = m.p ? `plates/page/p${String(m.p).padStart(3, '0')}.webp` : '';
-    const src = m.c ? `plates/fig/${n3}.webp` : page;
-    if (!src) return lead ? `<div class="stage flat"><div class="still">${I.gear}No figure for this number.</div></div>` : '';
-    return `<figure class="plate${lead ? ' lead' : ''}${m.c ? '' : ' whole'}" data-fig="${m.c ? `plates/fig/${n3}.webp` : ''}" data-page="${page}">
-      <div class="pl"><img src="${src}" alt="Brown’s engraving${m.c ? '' : 's on the page'} for No. ${m.n}" decoding="async"></div>
-      <figcaption>${lead ? '<span>Not animated yet. This is Brown’s original engraving.</span>' : '<span>From the 1908 printing of the book.</span>'}${m.c && page ? '<button type="button" class="textbtn pagebtn" aria-pressed="false">Whole page</button>' : ''}</figcaption></figure>`;
+    if (!m.p) return lead ? `<div class="stage flat"><div class="still">${I.gear}No figure for this number.</div></div>` : '';
+    const one = !!m.q;
+    return `<figure class="plate${lead ? ' lead' : ''}${one ? '' : ' whole'}" data-n="${m.n}">
+      <div class="pl">${one ? `<div class="figimg" role="img" aria-label="Brown’s engraving for No. ${m.n}" style="${figStyle(m)}"></div>` : ''}<img class="pageimg" src="${one ? '' : pageURL(m.p)}" alt="The plate page with No. ${m.n}" ${one ? 'hidden' : ''} decoding="async"></div>
+      <figcaption>${lead ? '<span>Not animated yet. This is Brown’s original engraving.</span>' : '<span>From the 1908 printing of the book.</span>'}${one ? '<button type="button" class="textbtn pagebtn" aria-pressed="false">Whole page</button>' : ''}</figcaption></figure>`;
   }
   function bindPlate(f) {
     const b = f.querySelector('.pagebtn'); if (!b) return;
-    b.onclick = () => { const whole = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', whole); f.classList.toggle('whole', whole); f.querySelector('img').src = whole ? f.dataset.page : f.dataset.fig; b.textContent = whole ? 'Just this figure' : 'Whole page'; };
+    const m = byN(+f.dataset.n), fig = f.querySelector('.figimg'), img = f.querySelector('.pageimg');
+    b.onclick = () => { const whole = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', whole); f.classList.toggle('whole', whole); if (whole && !img.getAttribute('src')) img.src = pageURL(m.p); img.hidden = !whole; fig.hidden = whole; b.textContent = whole ? 'Just this figure' : 'Whole page'; };
   }
+  // list thumbnails load as rows scroll into view
+  const thumbIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const el = e.target, m = byN(+el.dataset.fig); thumbStyle(el, m); thumbIO.unobserve(el); } }, { rootMargin: '300px' }) : null;
+  function watchThumbs() { document.querySelectorAll('#list .th[data-fig]').forEach(el => { if (thumbIO) thumbIO.observe(el); else thumbStyle(el, byN(+el.dataset.fig)); }); }
+  function thumbStyle(el, m) { const [, , w, h] = m.q, k = 56 / Math.max(w, h); el.setAttribute('style', figStyle(m) + `;width:${Math.round(w * k)}px;height:${Math.round(h * k)}px`); }
   function mountPlayer(n) {
     const cv = $('#cv');
     try { player = new MechKit.Player(cv, SC[n], { reduced }); }
