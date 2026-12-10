@@ -336,7 +336,7 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v7';
+  const VERSION = 'mm507-v8';
   const toast = (text, btn, onBtn) => { $('#toastText').textContent = text; const b = $('#toastBtn'); b.hidden = !btn; b.textContent = btn || ''; b.onclick = onBtn; $('#toast').hidden = false; if (!btn) setTimeout(() => { $('#toast').hidden = true; }, 2600); };
   let reloading = false;
   const reloadNow = () => { if (reloading) return; reloading = true; location.reload(); };
