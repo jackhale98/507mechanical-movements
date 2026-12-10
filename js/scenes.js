@@ -2412,6 +2412,101 @@
   };
 })();
 
+/* ---- src/scenes/091.js ---- */
+/* No. 91. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  /* ---------- small shared helpers ---------- */
+  const rotP = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ================= 91: triangular eccentric ================= */
+  // A curved triangle of constant breadth (each side an arc struck from the opposite corner) turns about one corner, which is rounded
+  // into the hub, between the two flat faces of a yoke. Breadth w + 2 rho is the same in every direction, so both faces always touch:
+  // the yoke stands while the arc about the shaft (or the hub) bears, and moves while a corner sweeps across.
+  const triEccentric = (o = {}) => m => {
+    const w = o.w ?? 20, rho = o.rho ?? 3.2, H = w + 2 * rho, s3 = Math.sqrt(3) / 2;
+    const V = [[0, 0], [-w / 2, w * s3], [w / 2, w * s3]];
+    const inWedge = (u, i) => { const j = (i + 1) % 3, k = (i + 2) % 3, a = [V[j][0] - V[i][0], V[j][1] - V[i][1]], b = [V[k][0] - V[i][0], V[k][1] - V[i][1]];
+      const cr = (p, q) => p[0] * q[1] - p[1] * q[0]; return cr(a, u) * cr(a, b) >= 0 && cr(b, u) * cr(b, a) >= 0; };
+    const supPt = u => { let best = null, hb = -1e9; // the outline point whose outward normal is u
+      for (let i = 0; i < 3; i++) { const d = V[i][0] * u[0] + V[i][1] * u[1];
+        if (inWedge(u, i) && d + w > hb) { hb = d + w; best = [V[i][0] + (w + rho) * u[0], V[i][1] + (w + rho) * u[1]]; }
+        if (inWedge([-u[0], -u[1]], i) && d > hb) { hb = d; best = [V[i][0] + rho * u[0], V[i][1] + rho * u[1]]; } }
+      return { p: best, h: hb + rho }; };
+    const prof = []; for (let i = 0; i < 720; i++) { const t = i / 720 * TAU; prof.push(supPt([Math.cos(t), Math.sin(t)]).p); }
+    const O = [0, 0];
+    const cam = m.body(O[0], O[1], 0); m.hitCircle(cam, w * 0.6, 0, w * 0.5); m.pivot(cam, O[0], O[1], m.ground, { hidden: true, noMount: true });
+    m.draw(cam, R => { R.poly(prof, 'iron', 1.2); R.circle(0, 0, rho * 0.62, 'steel', 1); R.hatchPoly(K.arcPts(0, 0, rho * 0.62, 0, TAU, 24), 1.2); R.line(0, rho * 0.7, 0, w * 0.55, 0.7); });
+    const hUp = ph => supPt(rotP([0, 1], -ph)).h; // height of the cam's top above the shaft
+    const Y = ph => O[1] + hUp(ph) - H / 2;        // the yoke's centre
+    const hw = w + rho + 1.8, th = 3.2, rodW = 3.4, rodL = w + 12;
+    const yoke = m.kin(0, Y(0), 0, 3); yoke.label = 'yoke';
+    m.draw(yoke, R => {
+      const g = R.g, bx = hw + th, by = H / 2 + th;
+      g.beginPath(); g.moveTo(-bx, -by); g.quadraticCurveTo(-bx - 2.5, 0, -bx, by); g.lineTo(bx, by); g.quadraticCurveTo(bx + 2.5, 0, bx, -by); g.closePath();
+      g.moveTo(-hw, -H / 2); g.lineTo(hw, -H / 2); g.lineTo(hw, H / 2); g.lineTo(-hw, H / 2); g.closePath(); R.fillStroke('steel', 1.2);
+      R.rect(-hw + 2, H / 2 - 1.1, 2 * hw - 4, 1.1, 'brass', 0.8); R.rect(-hw + 2, -H / 2, 2 * hw - 4, 1.1, 'brass', 0.8); // wearing strips: the faces the cam bears on
+      R.rect(-rodW / 2, by, rodW, rodL, 'steel', 1.1); R.rect(-rodW / 2, -by - rodL, rodW, rodL, 'steel', 1.1);
+    });
+    m.script(yoke, ph => ({ x: 0, y: Y(ph), a: 0 }));
+    const gy = H / 2 + th + w / 2 + 1; // guides: the rods stay in them over the whole stroke
+    m.drawUnder(R => { for (const s of [1, -1]) { R.guide(-rodW / 2 - 0.6, s * gy, -rodW / 2 - 0.6, s * (gy + rodL - w - 2), -1); R.guide(rodW / 2 + 0.6, s * gy, rodW / 2 + 0.6, s * (gy + rodL - w - 2), 1); } });
+    m.drawOver(R => R.pinAt(O[0], O[1]));
+    m.drive(cam, 1.0);
+    // checks: both faces bear on the outline (measured from the drawn outline, not from the support formula)
+    const ext = (ph, s) => { let b = -1e9; for (const q of prof) { const p = rotP(q, ph); b = Math.max(b, s * p[1]); } return b; };
+    m.touch('cam bears on the upper face', mm => { const ph = mm.phase(); return ext(ph, 1) - (yoke.body.getPosition().y + H / 2); }, 0.03);
+    m.touch('cam bears on the lower face', mm => { const ph = mm.phase(); return -ext(ph, -1) - (yoke.body.getPosition().y - H / 2); }, 0.03);
+    const yy = mm => yoke.body.getPosition().y, inDwell = (c, half) => mm => Math.abs(K.wrap(mm.phase() - c)) < half;
+    m.rel('yoke stands at the top while the arc about the shaft bears', mm => mm.phase(), yy, 0, 0.02, inDwell(0, deg(28)));
+    m.rel('yoke stands at the bottom while the hub bears', mm => mm.phase(), yy, 0, 0.02, inDwell(PI, deg(28)));
+    m.measure('Yoke', () => 'stands 60°, moves 120°, stands 60°, returns 120° (stroke ' + w + ')');
+    m.setView(-hw - th - 6, -(H / 2 + th + rodL + w / 2 - 6), hw + th + 6, H / 2 + th + rodL + w / 2 - 6);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[91] = triEccentric();
+})();
+
 /* ---- src/scenes/092.js ---- */
 /* No. 92. */
 (function () {
@@ -2455,6 +2550,99 @@
     m.rel('yoke travel = crank pin travel (x = r cos a)', mm => r * Math.cos(mm.phase()), mm => yoke.body.getPosition().x, 1, 0.02);
     m.setView(-44, -24, 50, 24);
   };
+})();
+
+/* ---- src/scenes/094.js ---- */
+/* No. 94. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  /* ---------- small shared helpers ---------- */
+  const rotP = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ================= 94: variable crank ================= */
+  // Two plates on one centre. The front plate (drawn solid) has six radial slots; the plate behind it (its groove drawn dashed, as Brown
+  // draws it) has a spiral groove r = r0 + k t. The bolt passes through both, so turning the spiral plate slides it along its slot,
+  // changing the throw of the crank. Here the slotted plate is held and the spiral plate is turned to and fro.
+  const variableCrank = (o = {}) => m => {
+    const Rp = o.R ?? 27, r0 = o.r0 ?? 6.5, k = (o.pitch ?? 4.6) / TAU, turns = o.turns ?? 3.2, gw = o.gw ?? 1.25, slots = o.slots ?? 6;
+    const gam = o.slotAt ?? deg(240); // the slot the bolt is in (lower left, as Brown draws it)
+    const amp = o.amp ?? 1.05 * TAU; // the spiral plate's swing
+    m.baseSpeed = 0.55;
+    const psi = t => amp * Math.sin(t); // spiral plate angle
+    const t0 = (turns / 2) * TAU;       // spiral parameter at the bolt when psi = 0 (half way out)
+    const n0 = Math.round((t0 - gam) / TAU);
+    const boltR = ps => r0 + k * (gam - ps + n0 * TAU);
+    const spiral = []; for (let i = 0; i <= 400; i++) { const t = i / 400 * turns * TAU; spiral.push([(r0 + k * t) * Math.cos(t), (r0 + k * t) * Math.sin(t)]); }
+    const back = m.kin(0, 0, 0, 0); back.label = 'spiral plate';
+    m.draw(back, R => { R.circle(0, 0, Rp + 1.6, 'iron', 1.2); R.rect(Rp, -1.6, 4.5, 3.2, 'iron', 1); });
+    m.script(back, t => ({ x: 0, y: 0, a: psi(t) }));
+    const sIn = r0 + 1.8, sOut = Rp - 4;
+    m.drawUnder(R => R.centre(0, 0, Rp + 6));
+    m.drawOver(R => {
+      const t = m.phase(), ps = psi(t), g = R.g;
+      // the slotted front plate
+      g.beginPath(); g.arc(0, 0, Rp, 0, TAU); R.fillStroke('steel', 1.2);
+      // the spiral groove behind, in hidden lines
+      g.save(); g.rotate(ps); g.setLineDash([R.lw(4), R.lw(3)]);
+      for (const s of [1, -1]) { const off = []; for (let i = 0; i < spiral.length; i++) { const a = spiral[Math.max(0, i - 1)], b = spiral[Math.min(spiral.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); off.push([spiral[i][0] - s * gw * dy / L, spiral[i][1] + s * gw * dx / L]); }
+        R.path(off, false); g.strokeStyle = R.colors.ink; g.lineWidth = R.lw(0.8); g.stroke(); }
+      g.restore();
+      for (let i = 0; i < slots; i++) { const a = gam + i * TAU / slots; g.save(); g.rotate(a); g.beginPath(); g.arc(sIn, 0, gw, PI / 2, 3 * PI / 2); g.lineTo(sOut, -gw); g.arc(sOut, 0, gw, -PI / 2, PI / 2); g.closePath(); R.fillStroke('paper', 1); g.restore(); }
+      R.circle(0, 0, r0 - 1.2, 'steel', 1.1); R.circle(0, 0, r0 - 3.2, 'iron', 1); R.hatchPoly(K.arcPts(0, 0, r0 - 3.2, 0, TAU, 24), 1.2);
+      // the bolt and its washer
+      const rb = boltR(ps), bx = rb * Math.cos(gam), by = rb * Math.sin(gam);
+      R.circle(bx, by, gw + 1.2, 'brass', 1.1); R.circle(bx, by, gw - 0.25, 'steel', 1); R.circle(bx, by, R.lw(1.3), 'ink', 0.5);
+    });
+    const bolt = () => { const rb = boltR(psi(m.phase())); return [rb * Math.cos(gam), rb * Math.sin(gam)]; };
+    m.touch('bolt stays on the centre line of its slot', mm => { const p = bolt(); return -p[0] * Math.sin(gam) + p[1] * Math.cos(gam); }, 0.01);
+    m.touch('bolt stays in the spiral groove', mm => { const a = back.body.getAngle(); return distPoly(rotP(bolt(), -a), spiral, false); }, 0.03);
+    m.touch('bolt stays within the slot ends', mm => { const r = Math.hypot(...bolt()); return Math.max(0, sIn - r, r - sOut); }, 0.01);
+    m.rel('turning the spiral plate anticlockwise draws the bolt in (pitch / turn)', back, mm => Math.hypot(...bolt()), -k, 0.01);
+    m.measure('Throw of the crank', () => Math.hypot(...bolt()).toFixed(1));
+    m.setView(-Rp - 8, -Rp - 4, Rp + 8, Rp + 4);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[94] = variableCrank();
 })();
 
 /* ---- src/scenes/095.js ---- */
@@ -2528,6 +2716,256 @@
   };
 })();
 
+/* ---- src/scenes/097.js ---- */
+/* No. 97. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  /* ---------- small shared helpers ---------- */
+  const rotP = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ================= 97: grooved heart cam ================= */
+  // The groove's centre line is the heart of uniform motion r = r0 + lift * u (u rising and falling linearly with the angle); the
+  // groove is that line swept by the roller, so the roller touches both walls. The follower rod lies to the right, as Brown draws it.
+  const groovedHeart = (o = {}) => m => {
+    const Rd = o.R ?? 31, r0 = o.r0 ?? 8.5, lift = o.lift ?? 15, rho = o.rho ?? 1.9, N = 720;
+    const rr = t => { const u = mod(t, TAU); return r0 + lift * (u < PI ? u / PI : 2 - u / PI); };
+    const centre = []; for (let i = 0; i < N; i++) { const t = i / N * TAU; centre.push([rr(t) * Math.cos(t), rr(t) * Math.sin(t)]); }
+    const cam = m.body(0, 0, 0); m.hitCircle(cam, Rd); m.pivot(cam, 0, 0, m.ground, { hidden: true, noMount: true });
+    m.draw(cam, R => { R.circle(0, 0, Rd, 'iron', 1.2); groove(R, centre, rho, true); R.circle(0, 0, 4.2, 'steel', 1.1); R.circle(0, 0, 1.8, 'paper', 1); R.line(0, 4.2, 0, r0 - rho - 1, 1.4); });
+    const X = ph => rr(-ph); // the roller sits on the centre line where it crosses the follower's line (angle 0)
+    const L = 30, fol = m.kin(X(0), 0, 0, 4); fol.label = 'follower';
+    m.draw(fol, R => { R.rect(0, -1.6, L + Rd, 3.2, 'steel', 1.1); R.circle(0, 0, rho + 0.7, 'steel', 1.1); R.circle(0, 0, rho - 0.15, 'brass', 1); R.circle(0, 0, R.lw(1.3), 'ink', 0.5); });
+    m.script(fol, ph => ({ x: X(ph), y: 0, a: 0 }));
+    m.drawUnder(R => { R.guide(Rd + 3, 2.2, Rd + 15, 2.2, -1); R.guide(Rd + 3, -2.2, Rd + 15, -2.2, 1); });
+    m.drawOver(R => R.pinAt(0, 0));
+    m.drive(cam, 0.9);
+    const fx = mm => fol.body.getPosition().x;
+    m.touch('roller centre stays on the groove centre line', mm => distPoly(rotP([fx(mm), 0], -cam.body.getAngle()), centre), 0.03);
+    const t = mm => mod(-mm.phase(), TAU), away = (a, b) => mm => { const u = t(mm); return u > a && u < b; };
+    m.rel('follower moves out uniformly (lift per half turn)', mm => mm.phase(), fx, lift / PI, 0.01, away(PI + 0.05, TAU - 0.05));
+    m.rel('follower returns uniformly', mm => mm.phase(), fx, -lift / PI, 0.01, away(0.05, PI - 0.05));
+    m.measure('Follower', () => 'uniform speed out and back, stroke ' + lift);
+    m.setView(-Rd - 3, -Rd - 3, Rd + 17, Rd + 3);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[97] = groovedHeart();
+})();
+
+/* ---- src/scenes/098.js ---- */
+/* No. 98. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  /* ---------- small shared helpers ---------- */
+  const rotP = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ================= 98: crank pin in an endless groove ================= */
+  // The crank pin on the disk runs in an endless groove cut in the back of the arm (dashed, as Brown draws it). The groove is an oblong
+  // whose ends lie exactly at the pin's nearest and farthest distances from the arm's pivot, so the pin goes out along one side and back
+  // along the other: the arm swings by a different law on each half turn.
+  const endlessGroove = (o = {}) => m => {
+    const r = o.r ?? 13, Rd = o.R ?? 23, D = o.D ?? 34, b = o.b ?? 4.2, gw = o.gw ?? 1.3;
+    const O = [0, 0], Q = [D, 2], Lq = Math.hypot(Q[0] - O[0], Q[1] - O[1]), a = r - b, L = Lq; // stadium centre at the pivot-to-shaft distance
+    const P = ph => [O[0] + r * Math.cos(ph + PI * 0.5), O[1] + r * Math.sin(ph + PI * 0.5)];
+    // the angle (in the arm's frame, about the pivot, from the arm's axis) of the point at distance d on the upper (+1) or lower (-1) side
+    const along = (d, side) => {
+      const c1 = L - a, c2 = L + a; let x, y;
+      if (d * d < c1 * c1 + b * b) { x = (d * d - b * b + c1 * c1) / (2 * c1); y = Math.sqrt(Math.max(0, d * d - x * x)); }
+      else if (d * d > c2 * c2 + b * b) { x = (d * d - b * b + c2 * c2) / (2 * c2); y = Math.sqrt(Math.max(0, d * d - x * x)); }
+      else { y = b; x = Math.sqrt(d * d - b * b); }
+      return Math.atan2(side * y, x);
+    };
+    // the arm's axis points from Q towards the groove (local +x). The pin goes out on one side and back on the other.
+    const psi = ph => { const p = P(ph), dx = p[0] - Q[0], dy = p[1] - Q[1], d = Math.hypot(dx, dy), beta = Math.atan2(dy, dx);
+      const out = dx * -Math.sin(ph + PI * 0.5) + dy * Math.cos(ph + PI * 0.5); // sign of dd/dphi: going out or coming back
+      return beta - along(clamp(d, L - r, L + r), out >= 0 ? 1 : -1); };
+    const stad = []; for (let i = 0; i <= 40; i++) { const t = -PI / 2 + i / 40 * PI; stad.push([L + a + b * Math.cos(t), b * Math.sin(t)]); }
+    for (let i = 0; i <= 40; i++) { const t = PI / 2 + i / 40 * PI; stad.push([L - a + b * Math.cos(t), b * Math.sin(t)]); }
+    const disk = m.body(O[0], O[1], 0); m.hitCircle(disk, Rd); m.pivot(disk, O[0], O[1], m.ground, { hidden: true, noMount: true });
+    m.draw(disk, R => { R.circle(0, 0, Rd, 'iron', 1.2); R.circle(0, 0, 3.4, 'steel', 1); R.line(0, 3.4, 0, r - 2.5, 1.4); });
+    const arm = m.kin(Q[0], Q[1], psi(0), 3); arm.label = 'vibrating arm';
+    m.draw(arm, R => {
+      const g = R.g, w = b + gw + 2.6;
+      g.beginPath(); g.arc(L + a, 0, w, -PI / 2, PI / 2); g.arc(L - a, 0, w, PI / 2, 3 * PI / 2); g.closePath(); R.fillStroke('steel', 1.2);
+      R.poly([[0, -2.4], [L - a - w + 1, -3.6], [L - a - w + 1, 3.6], [0, 2.4]], 'steel', 1.1);
+      R.rect(-2, -2.2, -8, 4.4, 'steel', 1.1);
+      R.circle(0, 0, 4, 'steel', 1.2); R.circle(0, 0, 2.6, 'iron', 1); R.hatchPoly(K.arcPts(0, 0, 2.6, 0, TAU, 20), 1.1);
+      groove(R, stad, gw, true, 'steel', true); // cut in the back face: hidden lines
+    });
+    m.script(arm, ph => ({ x: Q[0], y: Q[1], a: psi(ph) }));
+    m.drawOver(R => { const p = P(m.phase()); R.circle(p[0], p[1], gw - 0.1, 'brass', 1); R.circle(p[0], p[1], R.lw(1.2), 'ink', 0.5);
+      R.g.save(); R.g.setLineDash([R.lw(3), R.lw(2)]); R.circle(O[0], O[1], 3.4, null, 0.8); R.g.restore(); });
+    m.drive(disk, 0.9);
+    m.trail(arm, -10, 0, { max: 500 });
+    m.touch('crank pin stays on the centre line of the endless groove', mm => { const p = P(mm.phase()), A = arm.body.getAngle(), q = rotP([p[0] - Q[0], p[1] - Q[1]], -A);
+      const sx = clamp(q[0], L - a, L + a); return Math.hypot(q[0] - sx, q[1]) - b; }, 0.02);
+    m.measure('Arm', () => 'out along one side of the groove, back along the other');
+    let y0 = -Rd - 3, y1 = Rd + 3; const wv = b + gw + 2.6; // the view takes in the arm's whole swing
+    for (let i = 0; i < 360; i++) { const A = psi(i / 360 * TAU); for (const q of [[L + a + wv, 0], [L - a - wv, 0], [L + a, wv], [L + a, -wv], [L - a, wv], [L - a, -wv]]) { const p = rotP(q, A); y0 = Math.min(y0, Q[1] + p[1] - 2); y1 = Math.max(y1, Q[1] + p[1] + 2); } }
+    m.setView(-Rd - 3, y0, D + 16, y1);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[98] = endlessGroove();
+})();
+
+/* ---- src/scenes/099.js ---- */
+/* No. 99. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  /* ---------- small shared helpers ---------- */
+  const rotP = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ================= 99: spiral feed guide ================= */
+  // An Archimedean spiral rib on the face of the disk; the follower's stud lies between two turns, so each turn of the disk
+  // moves it one pitch along its guide (the drill's feed). The disk turns several times one way, then back.
+  const spiralFeed = (o = {}) => m => {
+    const Rd = o.R ?? 30, r0 = o.r0 ?? 6, pf = o.pitch ?? 4.4, rw = o.rib ?? 0.55, turns = o.turns ?? 5.2;
+    const k = pf / TAU, pin = pf / 2 - rw - 0.08;
+    const spiral = []; for (let i = 0; i <= 900; i++) { const t = i / 900 * turns * TAU; spiral.push([(r0 + k * t) * Math.cos(t), (r0 + k * t) * Math.sin(t)]); }
+    const disk = m.body(0, 0, 0); m.hitCircle(disk, Rd); m.pivot(disk, 0, 0, m.ground, { hidden: true, noMount: true });
+    m.draw(disk, R => { R.circle(0, 0, Rd, 'iron', 1.2); R.circle(0, 0, Rd - 1.6, null, 0.6); rib(R, spiral, rw, 'steel'); R.circle(0, 0, 3.6, 'steel', 1.1); R.hatchPoly(K.arcPts(0, 0, 3.6, 0, TAU, 24), 1.1); });
+    // the stud is at the bottom (world angle -90°); material angle there is -pi/2 - phi
+    const tMid = turns * TAU * 0.5, n0 = Math.round((tMid + PI / 2) / TAU);
+    const rf = ph => r0 + k * (-PI / 2 - ph + n0 * TAU) + pf / 2;
+    const fol = m.kin(0, -rf(0), 0, 4); fol.label = 'feed slide';
+    const yb = -Rd - 7;
+    m.draw(fol, R => { R.circle(0, 0, pin + 1.6, 'brass', 1.1); R.circle(0, 0, pin, 'steel', 1); R.circle(0, 0, R.lw(1.3), 'ink', 0.5); R.rect(-1.4, -pin - 1.6, 2.8, -10, 'steel', 1); });
+    m.script(fol, ph => ({ x: 0, y: -rf(ph), a: 0 }));
+    m.drawOver(R => { const y = -rf(m.phase()); R.rect(-1.4, y - pin - 11.6, 2.8, 0, 'steel', 1); R.rect(-1.4, yb - 6, 2.8, y - pin - 11.6 - (yb - 6), 'steel', 1); R.rect(-6, y - pin - 11.6 - 5.5, 12, 5.5, 'iron', 1.1); R.hatchRect(-6, y - pin - 11.6 - 5.5, 12, 5.5, 1.5); });
+    m.drawUnder(R => { R.guide(-6.6, yb + 8, -6.6, -Rd - 26, -1); R.guide(6.6, yb + 8, 6.6, -Rd - 26, 1); R.pinAt(0, 0); });
+    m.drive(disk, 2.2); const sw = 1.9 * TAU; m.swing = [-sw, sw];
+    const fy = mm => fol.body.getPosition().y;
+    m.rel('stud moves one pitch per turn of the disk, towards the centre as the disk turns anticlockwise', disk, fy, k, 0.01);
+    m.touch('stud bears between two turns of the rib', mm => { const p = rotP([0, fy(mm)], -disk.body.getAngle()); return distPoly(p, spiral, false) - (pf / 2); }, 0.05);
+    m.measure('Feed', () => pf + ' per turn');
+    m.setView(-Rd - 4, -Rd - 28, Rd + 4, Rd + 3);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // gear outline with only some teeth (keep(i) for tooth i, whose centre is at i * 2pi/z); the rest cut down to the root circle
+  function mutilated(z, r, mm, keep) { const pts = MK.gearOutline(z, r, mm, false), rf = r - 1.25 * mm;
+    return pts.map((q, j) => { const i = Math.floor(j / 7); if (keep(i)) return q; const a = Math.atan2(q[1], q[0]); return [rf * Math.cos(a), rf * Math.sin(a)]; }); }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[99] = spiralFeed();
+})();
+
 /* ---- src/scenes/100.js ---- */
 /* No. 100. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
 (function () {
@@ -2559,6 +2997,43 @@
     m.measure('Time forward : return', () => ((PI + 2 * half) / (PI - 2 * half)).toFixed(2) + ' : 1');
     m.measure('Swing', () => 'one way slowly, back quickly');
   };
+})();
+
+/* ---- src/scenes/101.js ---- */
+/* No. 101. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  /* ================= 101: hanging slotted lever ================= */
+  // The lever hangs from a fixed pivot and is swung to and fro; its slot works on a pin in the horizontal bar, which slides in two
+  // fixed guides. Bar travel = h tan(angle), h the drop from the pivot to the bar.
+  const hangingLever = (o = {}) => m => {
+    const h = o.h ?? 26, Ll = o.L ?? 56, A = o.amp ?? deg(30), Q = [0, h];
+    m.baseSpeed = 1.1;
+    const ang = t => A * Math.sin(t); // from the downward vertical, positive to the right
+    const lever = m.kin(Q[0], Q[1], -PI / 2, 3); lever.label = 'lever';
+    const s0 = h - 6, s1 = h / Math.cos(A) + 6;
+    m.draw(lever, R => { R.link(Ll, 5, 'steel', [0], [s0, s1], []); R.circle(Ll, 0, 3, 'steel', 1.1); });
+    m.script(lever, t => ({ x: Q[0], y: Q[1], a: -PI / 2 + ang(t) }));
+    const bar = m.kin(0, 0, 0, 2); bar.label = 'bar';
+    m.draw(bar, R => { R.rect(-40, -2.2, 80, 4.4, 'steel', 1.1); });
+    m.script(bar, t => ({ x: h * Math.tan(ang(t)), y: 0, a: 0 }));
+    const blk = m.kin(0, 0, 0, 5); m.draw(blk, R => R.block(5, 3)); blk.mini = true;
+    m.script(blk, t => ({ x: h * Math.tan(ang(t)), y: 0, a: -PI / 2 + ang(t) }));
+    m.drawUnder(R => { R.ground(-34, h + 2.2, 34, h + 2.2); R.rect(-2.5, h, 5, 2.2, 'iron', 1); });
+    m.drawOver(R => { for (const x of [-28, 28]) { R.rect(x - 3.5, -7, 7, 14, 'iron', 1.1); R.rect(x - 3.5, -2.4, 7, 4.8, 'paper', 0.8); R.circle(x, 5, 0.9, 'paper', 0.8); R.circle(x, -5, 0.9, 'paper', 0.8); } R.pinAt(Q[0], Q[1]); });
+    const bx = mm => bar.body.getPosition().x, la = mm => lever.body.getAngle() + PI / 2;
+    m.touch('pin stays on the centre line of the slot', mm => { const a = lever.body.getAngle(), dx = bx(mm) - Q[0], dy = 0 - Q[1]; return -dx * Math.sin(a) + dy * Math.cos(a); }, 0.01);
+    m.touch('pin stays within the slot', mm => { const d = Math.hypot(bx(mm) - Q[0], Q[1]); return Math.max(0, s0 - d, d - s1); }, 0.01);
+    m.rel('bar travel = drop × tan(lever angle), the way the lower end swings', mm => Math.tan(la(mm)), bx, h, 0.01);
+    m.measure('Bar travel', () => 'drop × tan(swing)');
+    m.setView(-44, -36, 44, h + 6);
+  };
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[101] = hangingLever();
 })();
 
 /* ---- src/scenes/102.js ---- */
@@ -2595,6 +3070,1158 @@
   };
 })();
 
+/* ---- src/scenes/103.js ---- */
+/* No. 103. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* a threaded rod seen from the side, axis along local +x from x0 to x1 at height y. r: outer radius, d: thread depth, p: pitch,
+     lead: axial advance per turn (starts x pitch), hand: +1 right-hand, -1 left-hand, ang: the rod's turn about +x (right-handed),
+     xr: where a crest crosses the top silhouette when ang = 0. A crest at angular position s (0 top, pi bottom, through the near side)
+     sits at x = xr + hand * lead * (s - ang) / 2pi (mod p). Near-face crest lines are the true projections of the helix.
+     prof: 'v' (vee) or 'rack' (the gear-rack profile, so a wheel can mesh with the bottom silhouette). */
+  function screwH(R, o) {
+    const { x0, x1, y, r, d, p } = o, lead = o.lead ?? p, h = o.hand ?? 1, ang = o.ang ?? 0, xr = o.xr ?? 0, g = R.g;
+    const top = xr - h * lead * ang / TAU, bot = top + h * lead / 2;
+    const prof = u => { u = mod(u + p / 2, p) - p / 2; const a = Math.abs(u) / p; // 0 at a crest, 0.5 at a root
+      if (o.prof === 'rack') { const tw = 0.155, hw = 0.25, rw = 0.305, dd = d / 2.25; return a < tw ? r : a < hw ? r - dd * (a - tw) / (hw - tw) : a < rw ? r - dd - 1.25 * dd * (a - hw) / (rw - hw) : r - d; }
+      if (o.prof === 'square') return a < 0.25 ? r : r - d;
+      return r - d * 2 * a; };
+    const N = Math.max(8, Math.ceil((x1 - x0) / p * 24)), pts = [];
+    for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y + prof(x - top)]); }
+    for (let i = N; i >= 0; i--) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y - prof(x - bot)]); }
+    R.poly(pts, o.fill || 'steel', 1.1);
+    g.save(); g.beginPath(); g.rect(x0, y - r - 1, x1 - x0, 2 * r + 2); g.clip();
+    const k0 = Math.floor((x0 - top) / p) - 2, k1 = Math.ceil((x1 - top) / p) + 2, rc = r - d * 0.15, rr = r - d * 0.85;
+    for (let k = k0; k <= k1; k++) for (const [off, rad, w] of [[0, rc, 0.9], [p / 2, rr, 0.5]]) {
+      const c = []; for (let j = 0; j <= 12; j++) { const sg = j / 12 * PI; c.push([top + k * p + off + h * lead * sg / TAU, y + rad * Math.cos(sg)]); }
+      R.polyline(c, 'ink', w); }
+    g.restore();
+  }
+  // a square shaft end seen from the side, turned by ang about the axis (local +x): its outline and the edges on the near side
+  function squareEnd(R, x0, x1, y, s, ang) {
+    const c = [0, 1, 2, 3].map(k => { const t = ang + PI / 4 + k * PI / 2; return [s * Math.SQRT2 * Math.cos(t), s * Math.SQRT2 * Math.sin(t)]; });
+    const ys = c.map(q => q[0]), lo = Math.min(...ys), hi = Math.max(...ys);
+    R.rect(x0, y + lo, x1 - x0, hi - lo, 'steel', 1.1);
+    for (const q of c) if (q[1] > 0.05 * s && q[0] > lo + 0.01 && q[0] < hi - 0.01) R.line(x0, y + q[0], x1, y + q[0], 0.7);
+  }
+  /* ================= 103: screw-driven slide ================= */
+  // The screw turns in the upright of the frame and cannot move endways; the T-shaped slide's nut is on it, and its foot runs on the bed.
+  // Right-hand thread: a positive turn (about the screw's axis, pointing right) draws the slide to the left, one lead per turn.
+  const screwSlide = (o = {}) => m => {
+    const rs = o.r ?? 3.6, pt = o.pitch ?? 4.2, hand = o.hand ?? 1, Ys = 14, xl = -40, xe = 44;
+    const drv = m.body(-90, -90, 0); m.pivot(drv, -90, -90, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 0.5);
+    m.drive(drv, 2.4); m.swing = [-2.6 * TAU, 2.6 * TAU];
+    const nutX = ph => 2 - hand * pt * ph / TAU;
+    const slide = m.kin(nutX(0), 0, 0, 3); slide.label = 'slide';
+    m.draw(slide, R => { R.rect(-6, Ys - rs - 1.2, 12, 2 * rs + 2.4, 'brass', 1.2); R.rect(-2.4, -6, 4.8, Ys - rs - 1.2 + 6, 'brass', 1.1); R.rect(-9, -9, 18, 3.6, 'brass', 1.1); });
+    m.script(slide, ph => ({ x: nutX(ph), y: 0, a: 0 }));
+    m.drawUnder(R => {
+      R.rect(xl - 8, -16, 8, Ys + rs + 12, 'iron', 1.2); R.rect(xl - 8, -16, xe + 12 - xl, 6.6, 'iron', 1.2); R.hatchRect(xl - 8, -16, xe + 12 - xl, 6.6, 1.8);
+      R.line(xl, -9.4, xe + 4, -9.4, 1.2); R.rect(xl, -9.4 - 0.01, xe + 4 - xl, 0.01, null, 0.6);
+    });
+    m.drawOver(R => {
+      const ph = m.phase(), x = nutX(ph);
+      screwH(R, { x0: xl, x1: x - 6, y: Ys, r: rs, d: 1.5, p: pt, hand, ang: ph });
+      screwH(R, { x0: x + 6, x1: xe, y: Ys, r: rs, d: 1.5, p: pt, hand, ang: ph });
+      R.rect(xl - 8, Ys - rs - 1, 8, 2 * rs + 2, 'iron', 1.1); R.rect(xl - 10, Ys - rs + 0.6, 2, 2 * rs - 1.2, 'steel', 1); // collar
+      squareEnd(R, xl - 16, xl - 10, Ys, 2.2, ph);
+    });
+    const sx = mm => slide.body.getPosition().x;
+    m.rel('slide moves one lead per turn, to the left for a positive turn of the right-hand screw', drv, sx, -hand * pt / TAU, 0.01);
+    m.touch('slide stays on the bed', mm => slide.body.getPosition().y, 0.001);
+    m.touch('nut stays on the threaded length', mm => Math.max(0, xl + 6 - sx(mm), sx(mm) - (xe - 6)), 0.01);
+    m.measure('Slide travel per turn', () => pt + ' (one lead)');
+    m.setView(xl - 18, -20, xe + 6, Ys + rs + 8);
+  };
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[103] = screwSlide();
+})();
+
+/* ---- src/scenes/104.js ---- */
+/* No. 104. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* a threaded rod seen from the side, axis along local +x from x0 to x1 at height y. r: outer radius, d: thread depth, p: pitch,
+     lead: axial advance per turn (starts x pitch), hand: +1 right-hand, -1 left-hand, ang: the rod's turn about +x (right-handed),
+     xr: where a crest crosses the top silhouette when ang = 0. A crest at angular position s (0 top, pi bottom, through the near side)
+     sits at x = xr + hand * lead * (s - ang) / 2pi (mod p). Near-face crest lines are the true projections of the helix.
+     prof: 'v' (vee) or 'rack' (the gear-rack profile, so a wheel can mesh with the bottom silhouette). */
+  function screwH(R, o) {
+    const { x0, x1, y, r, d, p } = o, lead = o.lead ?? p, h = o.hand ?? 1, ang = o.ang ?? 0, xr = o.xr ?? 0, g = R.g;
+    const top = xr - h * lead * ang / TAU, bot = top + h * lead / 2;
+    const prof = u => { u = mod(u + p / 2, p) - p / 2; const a = Math.abs(u) / p; // 0 at a crest, 0.5 at a root
+      if (o.prof === 'rack') { const tw = 0.155, hw = 0.25, rw = 0.305, dd = d / 2.25; return a < tw ? r : a < hw ? r - dd * (a - tw) / (hw - tw) : a < rw ? r - dd - 1.25 * dd * (a - hw) / (rw - hw) : r - d; }
+      if (o.prof === 'square') return a < 0.25 ? r : r - d;
+      return r - d * 2 * a; };
+    const N = Math.max(8, Math.ceil((x1 - x0) / p * 24)), pts = [];
+    for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y + prof(x - top)]); }
+    for (let i = N; i >= 0; i--) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y - prof(x - bot)]); }
+    R.poly(pts, o.fill || 'steel', 1.1);
+    g.save(); g.beginPath(); g.rect(x0, y - r - 1, x1 - x0, 2 * r + 2); g.clip();
+    const k0 = Math.floor((x0 - top) / p) - 2, k1 = Math.ceil((x1 - top) / p) + 2, rc = r - d * 0.15, rr = r - d * 0.85;
+    for (let k = k0; k <= k1; k++) for (const [off, rad, w] of [[0, rc, 0.9], [p / 2, rr, 0.5]]) {
+      const c = []; for (let j = 0; j <= 12; j++) { const sg = j / 12 * PI; c.push([top + k * p + off + h * lead * sg / TAU, y + rad * Math.cos(sg)]); }
+      R.polyline(c, 'ink', w); }
+    g.restore();
+  }
+  // a square shaft end seen from the side, turned by ang about the axis (local +x): its outline and the edges on the near side
+  function squareEnd(R, x0, x1, y, s, ang) {
+    const c = [0, 1, 2, 3].map(k => { const t = ang + PI / 4 + k * PI / 2; return [s * Math.SQRT2 * Math.cos(t), s * Math.SQRT2 * Math.sin(t)]; });
+    const ys = c.map(q => q[0]), lo = Math.min(...ys), hi = Math.max(...ys);
+    R.rect(x0, y + lo, x1 - x0, hi - lo, 'steel', 1.1);
+    for (const q of c) if (q[1] > 0.05 * s && q[0] > lo + 0.01 && q[0] < hi - 0.01) R.line(x0, y + q[0], x1, y + q[0], 0.7);
+  }
+  /* ================= 104: screw and wheel ================= */
+  // The screw lies along the bed; the wheel, on a standard fixed to the slide, gears with it (its mid-plane section is a rack).
+  // First the screw turns while the slide is held: the wheel turns, one tooth per turn of the screw. Then the screw stands and the
+  // wheel is turned: it rolls along the screw like a pinion on a rack and carries the slide.
+  const screwWheel = (o = {}) => m => {
+    const mm = o.module ?? 1.6, z = o.z ?? 18, hand = o.hand ?? 1, pt = PI * mm, rw = mm * z / 2, rsp = o.rsp ?? 4.2, Ys = 18;
+    const rs = rsp + mm, dth = 2.25 * mm, yc = Ys - rsp - rw, xl = -52, xe = 52;
+    m.baseSpeed = 1;
+    const D = [3.2, 0.6, 3.2, 0.6, 3.2, 0.6, 3.2, 0.6], ws = 1.9, wb = 0.42;
+    const th = t => K.piecewise(t, D, [ws, 0, 0, 0, -ws, 0, 0, 0]);  // screw
+    const be = t => K.piecewise(t, D, [0, 0, wb, 0, 0, 0, -wb, 0]);  // wheel turned by hand
+    const stage = t => K.stages(t, D)[0];
+    const xc = t => -10 + rw * be(t);
+    const xb0 = 0 + hand * pt * 0.5; // a crest of the screw's bottom silhouette at ang 0 (xr = 0)
+    const a0 = (-10 - xb0) / rw + PI / 2 - PI / z;
+    const wa = t => a0 + hand * th(t) / z + be(t);
+    const wheel = m.kin(xc(0), yc, wa(0), 3); wheel.label = 'wheel';
+    m.draw(wheel, R => { R.gearBody(gearPts(z, rw, mm), rw, mm, 'brass', 'holes', 1.6); });
+    m.script(wheel, t => ({ x: xc(t), y: yc, a: wa(t) }));
+    const slide = m.kin(xc(0), 0, 0, 2); slide.label = 'slide';
+    const yb = yc - rw - 9;
+    m.draw(slide, R => { R.poly([[-3.4, yc], [3.4, yc], [6, yb + 3.5], [-6, yb + 3.5]], 'iron', 1.1); R.circle(0, yc, 3.6, 'iron', 1.1); R.rect(-14, yb, 28, 3.5, 'iron', 1.2); });
+    m.script(slide, t => ({ x: xc(t), y: 0, a: 0 }));
+    m.drawUnder(R => { R.rect(xl - 2, yb - 5, xe - xl + 4, 5, 'iron', 1.1); R.hatchRect(xl - 2, yb - 5, xe - xl + 4, 5, 1.8); R.rect(xl - 6, yb - 5, 4, Ys + rs + 4 - yb + 5, 'iron', 1.1); R.rect(xe + 2, yb - 5, 4, Ys + rs + 4 - yb + 5, 'iron', 1.1); });
+    m.drawOver(R => { const t = m.phase();
+      screwH(R, { x0: xl - 2, x1: xe + 2, y: Ys, r: rs, d: dth, p: pt, hand, ang: th(t), xr: 0, prof: 'rack' });
+      squareEnd(R, xe + 6, xe + 12, Ys, 2.4, th(t)); R.circle(0, yc, 0, null, 0);
+      const st = stage(t); R.text(st === 0 || st === 4 ? 'the screw turns: the wheel turns, the slide stands' : st === 2 || st === 6 ? 'the wheel is turned: it runs along the screw with the slide' : '', 0, Ys + rs + 7, { size: 10.5 });
+      const p = wheel.body.getPosition(); R.pinAt(p.x, p.y); });
+    const tt = mm => mm.phase(), sx = mm => slide.body.getPosition().x, ang = mm => wheel.body.getAngle();
+    m.rel('screw turning: wheel turns one tooth per turn of the screw', mm => th(tt(mm)), mm => wa(tt(mm)), hand / z, 0.01, mm => stage(tt(mm)) % 4 === 0);
+    m.rel('screw turning: the slide stands', mm => th(tt(mm)), sx, 0, 0.01, mm => stage(tt(mm)) % 4 === 0);
+    m.rel('wheel turned anticlockwise: slide moves right by the pitch radius per radian', mm => be(tt(mm)), sx, rw, 0.01, mm => stage(tt(mm)) % 4 === 2);
+    m.touch('wheel pitch circle touches the screw pitch line', mm => (Ys - rsp) - (wheel.body.getPosition().y + rw), 0.001);
+    m.touch('wheel teeth stay in the thread spaces', mm => { const t = tt(mm), xb = 0 - hand * pt * th(t) / TAU + hand * pt / 2;
+      const gap = wheel.body.getPosition().x - rw * (ang(mm) + PI / z - PI / 2); const e = mod(gap - xb + pt / 2, pt) - pt / 2; return e; }, 0.02);
+    m.setView(xl - 8, yb - 8, xe + 14, Ys + rs + 11);
+  };
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[104] = screwWheel();
+})();
+
+/* ---- src/scenes/105.js ---- */
+/* No. 105. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* a threaded rod seen from the side, axis along local +x from x0 to x1 at height y. r: outer radius, d: thread depth, p: pitch,
+     lead: axial advance per turn (starts x pitch), hand: +1 right-hand, -1 left-hand, ang: the rod's turn about +x (right-handed),
+     xr: where a crest crosses the top silhouette when ang = 0. A crest at angular position s (0 top, pi bottom, through the near side)
+     sits at x = xr + hand * lead * (s - ang) / 2pi (mod p). Near-face crest lines are the true projections of the helix.
+     prof: 'v' (vee) or 'rack' (the gear-rack profile, so a wheel can mesh with the bottom silhouette). */
+  function screwH(R, o) {
+    const { x0, x1, y, r, d, p } = o, lead = o.lead ?? p, h = o.hand ?? 1, ang = o.ang ?? 0, xr = o.xr ?? 0, g = R.g;
+    const top = xr - h * lead * ang / TAU, bot = top + h * lead / 2;
+    const prof = u => { u = mod(u + p / 2, p) - p / 2; const a = Math.abs(u) / p; // 0 at a crest, 0.5 at a root
+      if (o.prof === 'rack') { const tw = 0.155, hw = 0.25, rw = 0.305, dd = d / 2.25; return a < tw ? r : a < hw ? r - dd * (a - tw) / (hw - tw) : a < rw ? r - dd - 1.25 * dd * (a - hw) / (rw - hw) : r - d; }
+      if (o.prof === 'square') return a < 0.25 ? r : r - d;
+      return r - d * 2 * a; };
+    const N = Math.max(8, Math.ceil((x1 - x0) / p * 24)), pts = [];
+    for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y + prof(x - top)]); }
+    for (let i = N; i >= 0; i--) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y - prof(x - bot)]); }
+    R.poly(pts, o.fill || 'steel', 1.1);
+    g.save(); g.beginPath(); g.rect(x0, y - r - 1, x1 - x0, 2 * r + 2); g.clip();
+    const k0 = Math.floor((x0 - top) / p) - 2, k1 = Math.ceil((x1 - top) / p) + 2, rc = r - d * 0.15, rr = r - d * 0.85;
+    for (let k = k0; k <= k1; k++) for (const [off, rad, w] of [[0, rc, 0.9], [p / 2, rr, 0.5]]) {
+      const c = []; for (let j = 0; j <= 12; j++) { const sg = j / 12 * PI; c.push([top + k * p + off + h * lead * sg / TAU, y + rad * Math.cos(sg)]); }
+      R.polyline(c, 'ink', w); }
+    g.restore();
+  }
+  // the same, drawn along any axis: (cx, cy) is the local origin, dir the axis angle (PI/2 for an upright rod)
+  function screwAt(R, cx, cy, dir, o) { const g = R.g; g.save(); g.translate(cx, cy); g.rotate(dir); screwH(R, Object.assign({ y: 0 }, o)); g.restore(); }
+  /* ================= 105: screw press ================= */
+  // The screw turns in a nut fixed in the frame, so it moves endways one lead per turn and drives the ram below it (the ram is guided
+  // and does not turn). The cross-bar with its balls is seen edge on; its ends swing towards and away from us as it turns.
+  const screwPress = (o = {}) => m => {
+    const rs = o.r ?? 3.4, pt = o.pitch ?? 5, hand = o.hand ?? 1, Lh = o.bar ?? 30, A = o.amp ?? 1.4 * TAU;
+    m.baseSpeed = 0.7;
+    const th = t => -A * (0.5 - 0.5 * Math.cos(t)); // turned down and back
+    const Y = t => hand * pt * th(t) / TAU;      // screw rise
+    const yN = 4, yTop = 26, yBot = -10, work = -36, Ymin = Math.min(Y(0), Y(PI)); // nut, screw top and bottom at Y = 0; the work's top face
+    m.drawUnder(R => {
+      // the frame: a bent standard from the base up and over to the nut, with a lower arm guiding the ram
+      R.poly([[16, -40], [24, -40], [24, yN + 4], [4, yN + 4], [4, yN - 3], [16, yN - 3]], 'iron', 1.2);
+      R.poly([[16, -24], [24, -24], [24, -19], [8, -19], [8, -24]], 'iron', 1.1);
+      R.rect(-28, -46, 60, 6, 'iron', 1.2); R.hatchRect(-28, -46, 60, 6, 1.8);
+      R.rect(-10, -40, 20, 4, 'steel', 1.1); // the work on the bed
+    });
+    m.drawOver(R => {
+      const t = m.phase(), y = Y(t), a = th(t);
+      // the ram hangs from the screw's foot (a swivel) and slides in the lower arm without turning
+      const rb = work + (y - Ymin); R.rect(-5, rb, 10, yBot + y - rb, 'steel', 1.2); R.rect(-6.5, rb, 13, 2.4, 'iron', 1); R.circle(0, yBot + y, 2.2, 'brass', 1);
+      R.rect(-8, -24, 3, 5, 'iron', 1.1); R.rect(5, -24, 3, 5, 'iron', 1.1); R.hatchRect(-8, -24, 3, 5, 1.2); R.hatchRect(5, -24, 3, 5, 1.2);
+      screwAt(R, 0, 0, PI / 2, { x0: yBot + y, x1: yTop + y, r: rs, d: 1.4, p: pt, hand, ang: a, xr: 0 });
+      R.rect(-7, yN - 3, 14, 7, 'iron', 1.2); R.hatchRect(-7, yN - 3, 14, 7, 1.6); // the nut
+      // the cross-bar: ends at x = +-Lh cos a, depth -+Lh sin a (the end nearer us drawn last)
+      const yb = yTop + y + 3, c = Math.cos(a), s = Math.sin(a), ends = [[Lh * c, -Lh * s], [-Lh * c, Lh * s]].sort((p, q) => p[1] - q[1]);
+      R.circle(ends[0][0], yb, 4.2, 'iron', 1.1);
+      R.rect(Math.min(-Lh * c, Lh * c), yb - 1.1, Math.abs(2 * Lh * c) + 0.01, 2.2, 'steel', 1);
+      R.rect(-4, yb - 2.5, 8, 5, 'steel', 1.1);
+      R.circle(ends[1][0], yb, 4.2, 'iron', 1.1);
+    });
+    const ry = mm => Y(mm.phase()), ta = mm => th(mm.phase());
+    m.rel('screw (and ram) moves one lead per turn of the bar; a clockwise turn (from above) lowers it', ta, ry, hand * pt / TAU, 0.01);
+    m.touch('ram comes down onto the work and never into it', mm => Math.max(0, work - (work + ry(mm) - Ymin)), 0.001);
+    m.touch('ram stays in its guide', mm => { const top = yBot + ry(mm), bot = work + ry(mm) - Ymin; return Math.max(0, -19 - top, bot - (-24)); }, 0.001);
+    m.measure('Ram travel per turn', () => pt + ' (one lead)');
+    m.setView(-36, -48, 36, 40);
+  };
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[105] = screwPress();
+})();
+
+/* ---- src/scenes/106.js ---- */
+/* No. 106. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  // a drum seen side on (axis along x), its face cut with a groove x = f(s) (s = angle round the drum); the near face moves down for a
+  // positive turn. Returns helpers. The groove is the developed centre line offset by rho each side, mapped to the view.
+  function drumGroove(R, o, th) {
+    const { Rd, W, f, rho } = o, g = R.g, x0 = -W / 2, x1 = W / 2;
+    R.rect(x0, -Rd, W, 2 * Rd, o.fill || 'iron', 1.2);
+    // a few faint lines running round the drum show it turning
+    g.save(); g.beginPath(); g.rect(x0, -Rd, W, 2 * Rd); g.clip();
+    for (let k = 0; k < 24; k++) { const sg = mod(k / 24 * TAU + th, TAU); if (sg > PI) continue; const y = Rd * Math.cos(sg); R.line(x0, y, x0 + 1.6, y, 0.5); R.line(x1 - 1.6, y, x1, y, 0.5); }
+    const N = 260, walls = [[], []], cen = [];
+    for (let i = 0; i <= N; i++) { const sg = i / N * PI, sm = sg - th, [x, dx] = f(sm), nrm = Math.hypot(Rd, dx);
+      cen.push([x, Rd * Math.cos(sg)]);
+      for (const [k, sd] of [[0, 1], [1, -1]]) { const u = Rd * sm - sd * rho * dx / nrm, xx = x + sd * rho * Rd / nrm, sv = u / Rd + th; if (sv >= 0 && sv <= PI) walls[k].push([xx, Rd * Math.cos(sv)]); } }
+    const poly = walls[0].concat(walls[1].slice().reverse());
+    R.poly(poly, 'paper', 0.01); R.polyline(walls[0], 'ink', 1.1); R.polyline(walls[1], 'ink', 1.1);
+    g.restore();
+    R.rect(x0 - 12, -1.6, 12, 3.2, 'steel', 1); R.rect(x1, -1.6, 12, 3.2, 'steel', 1);
+    return cen;
+  }
+  // a follower pin in the groove at the top of the drum, carried by a slider on a rod hung from the ceiling (Brown's 106 and 107)
+  const grooveCam = (o = {}) => m => {
+    const n = o.n ?? 1, A = o.A ?? 8, e = o.e ?? 0.07, Rd = o.R ?? 18, rho = o.rho ?? 1.5, W = o.W ?? 2 * A + 4 * rho + 6;
+    const f = s => { const [v, dv] = triR(s * n / TAU, A, e); return [v, dv * n / TAU]; };
+    const drv = m.body(-90, -90, 0); m.pivot(drv, -90, -90, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 0.5);
+    m.drive(drv, o.speed ?? 0.8);
+    const X = th => f(-th)[0], yRod = Rd + 9, yC = yRod + 12;
+    const fol = m.kin(X(0), 0, 0, 4); fol.label = 'follower';
+    m.draw(fol, R => { R.rect(-rho + 0.15, Rd - 2, 2 * rho - 0.3, yRod - Rd + 2, 'steel', 1.1); R.rect(-4, yRod - 3.4, 8, 6.8, 'brass', 1.2); R.circle(0, yRod, 1.9, 'paper', 1); });
+    m.script(fol, th => ({ x: X(th), y: 0, a: 0 }));
+    let cen = null;
+    m.drawUnder(R => { const th = m.phase(); cen = drumGroove(R, { Rd, W, f, rho }, th); R.dash(-W / 2 - 14, 0, W / 2 + 14, 0); });
+    m.drawOver(R => {
+      const xa = A + 10;
+      R.rect(-xa - 6, yRod - 1.4, 2 * xa + 12, 2.8, 'steel', 1.1);
+      for (const x of [-xa, xa]) { R.rect(x - 2, yRod - 4, 4, yC - yRod + 4, 'iron', 1.1); }
+      R.rect(-xa - 10, yC, 2 * xa + 20, 5, 'paper', 0.01); R.hatchRect(-xa - 10, yC, 2 * xa + 20, 5, 1.6); R.line(-xa - 10, yC, xa + 10, yC, 1.3);
+    });
+    const fx = mm => fol.body.getPosition().x;
+    // the groove centre where it crosses the top (computed from the drawn centre line, s = -th there)
+    m.touch('follower pin sits in the groove at the top of the drum', mm => { const th = mm.phase(), [x] = f(-th); return fx(mm) - x; }, 0.001);
+    const lin = sgn => mm => { const u = mod(-mm.phase() * n / TAU, 1); return sgn > 0 ? (u > e + 0.01 && u < 0.5 - e - 0.01) : (u > 0.5 + e + 0.01 && u < 1 - e - 0.01); };
+    m.rel('follower travels at uniform speed one way (stroke per ' + (n > 1 ? '1/' + n + ' ' : '') + 'half turn)', mm => mm.phase(), fx, -4 * A * n / TAU, 0.01, lin(1));
+    m.rel('and at the same uniform speed back', mm => mm.phase(), fx, 4 * A * n / TAU, 0.01, lin(-1));
+    m.measure('Strokes per turn of the cam', () => String(2 * n));
+    m.setView(-W / 2 - 16, -Rd - 4, W / 2 + 16, yC + 6);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[106] = grooveCam({ n: 1, A: 9, Rd: 17 });
+})();
+
+/* ---- src/scenes/107.js ---- */
+/* No. 107. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  // a drum seen side on (axis along x), its face cut with a groove x = f(s) (s = angle round the drum); the near face moves down for a
+  // positive turn. Returns helpers. The groove is the developed centre line offset by rho each side, mapped to the view.
+  function drumGroove(R, o, th) {
+    const { Rd, W, f, rho } = o, g = R.g, x0 = -W / 2, x1 = W / 2;
+    R.rect(x0, -Rd, W, 2 * Rd, o.fill || 'iron', 1.2);
+    // a few faint lines running round the drum show it turning
+    g.save(); g.beginPath(); g.rect(x0, -Rd, W, 2 * Rd); g.clip();
+    for (let k = 0; k < 24; k++) { const sg = mod(k / 24 * TAU + th, TAU); if (sg > PI) continue; const y = Rd * Math.cos(sg); R.line(x0, y, x0 + 1.6, y, 0.5); R.line(x1 - 1.6, y, x1, y, 0.5); }
+    const N = 260, walls = [[], []], cen = [];
+    for (let i = 0; i <= N; i++) { const sg = i / N * PI, sm = sg - th, [x, dx] = f(sm), nrm = Math.hypot(Rd, dx);
+      cen.push([x, Rd * Math.cos(sg)]);
+      for (const [k, sd] of [[0, 1], [1, -1]]) { const u = Rd * sm - sd * rho * dx / nrm, xx = x + sd * rho * Rd / nrm, sv = u / Rd + th; if (sv >= 0 && sv <= PI) walls[k].push([xx, Rd * Math.cos(sv)]); } }
+    const poly = walls[0].concat(walls[1].slice().reverse());
+    R.poly(poly, 'paper', 0.01); R.polyline(walls[0], 'ink', 1.1); R.polyline(walls[1], 'ink', 1.1);
+    g.restore();
+    R.rect(x0 - 12, -1.6, 12, 3.2, 'steel', 1); R.rect(x1, -1.6, 12, 3.2, 'steel', 1);
+    return cen;
+  }
+  // a follower pin in the groove at the top of the drum, carried by a slider on a rod hung from the ceiling (Brown's 106 and 107)
+  const grooveCam = (o = {}) => m => {
+    const n = o.n ?? 1, A = o.A ?? 8, e = o.e ?? 0.07, Rd = o.R ?? 18, rho = o.rho ?? 1.5, W = o.W ?? 2 * A + 4 * rho + 6;
+    const f = s => { const [v, dv] = triR(s * n / TAU, A, e); return [v, dv * n / TAU]; };
+    const drv = m.body(-90, -90, 0); m.pivot(drv, -90, -90, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 0.5);
+    m.drive(drv, o.speed ?? 0.8);
+    const X = th => f(-th)[0], yRod = Rd + 9, yC = yRod + 12;
+    const fol = m.kin(X(0), 0, 0, 4); fol.label = 'follower';
+    m.draw(fol, R => { R.rect(-rho + 0.15, Rd - 2, 2 * rho - 0.3, yRod - Rd + 2, 'steel', 1.1); R.rect(-4, yRod - 3.4, 8, 6.8, 'brass', 1.2); R.circle(0, yRod, 1.9, 'paper', 1); });
+    m.script(fol, th => ({ x: X(th), y: 0, a: 0 }));
+    let cen = null;
+    m.drawUnder(R => { const th = m.phase(); cen = drumGroove(R, { Rd, W, f, rho }, th); R.dash(-W / 2 - 14, 0, W / 2 + 14, 0); });
+    m.drawOver(R => {
+      const xa = A + 10;
+      R.rect(-xa - 6, yRod - 1.4, 2 * xa + 12, 2.8, 'steel', 1.1);
+      for (const x of [-xa, xa]) { R.rect(x - 2, yRod - 4, 4, yC - yRod + 4, 'iron', 1.1); }
+      R.rect(-xa - 10, yC, 2 * xa + 20, 5, 'paper', 0.01); R.hatchRect(-xa - 10, yC, 2 * xa + 20, 5, 1.6); R.line(-xa - 10, yC, xa + 10, yC, 1.3);
+    });
+    const fx = mm => fol.body.getPosition().x;
+    // the groove centre where it crosses the top (computed from the drawn centre line, s = -th there)
+    m.touch('follower pin sits in the groove at the top of the drum', mm => { const th = mm.phase(), [x] = f(-th); return fx(mm) - x; }, 0.001);
+    const lin = sgn => mm => { const u = mod(-mm.phase() * n / TAU, 1); return sgn > 0 ? (u > e + 0.01 && u < 0.5 - e - 0.01) : (u > 0.5 + e + 0.01 && u < 1 - e - 0.01); };
+    m.rel('follower travels at uniform speed one way (stroke per ' + (n > 1 ? '1/' + n + ' ' : '') + 'half turn)', mm => mm.phase(), fx, -4 * A * n / TAU, 0.01, lin(1));
+    m.rel('and at the same uniform speed back', mm => mm.phase(), fx, 4 * A * n / TAU, 0.01, lin(-1));
+    m.measure('Strokes per turn of the cam', () => String(2 * n));
+    m.setView(-W / 2 - 16, -Rd - 4, W / 2 + 16, yC + 6);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[107] = grooveCam({ n: 4, A: 6, Rd: 20, e: 0.1, rho: 1.3, speed: 0.4 });
+})();
+
+/* ---- src/scenes/108.js ---- */
+/* No. 108. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  /* ================= 108: right- and left-hand grooves ================= */
+  // An upright cylinder cut with a right-hand and a left-hand groove that run into each other at the ends: one endless groove that
+  // rises over `revs` turns and comes back down over as many. The follower's pointed shoe (long enough to pass the crossings) is on a
+  // carriage sliding on the upright rod at the left; it bears in the groove at the cylinder's left edge. A wheel at the foot drives it.
+  const rlThread = (o = {}) => m => {
+    const Rc = o.R ?? 10, H = o.H ?? 44, revs = o.revs ?? 3.5, rho = o.rho ?? 1.2, e = o.e ?? 0.035, P = 2 * revs * TAU;
+    const lead = H / revs, yB = -H / 2 - 7, yT = H / 2 + 7, xg = -Rc - 16;
+    const F = s => { const [v, dv] = triR(s / P, H / 2, e); return [v, dv / P]; };
+    const drv = m.body(-90, -90, 0); m.pivot(drv, -90, -90, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 0.5);
+    m.drive(drv, 2.0);
+    const sf = th => -PI / 2 - th, Yf = th => F(sf(th))[0];
+    const car = m.kin(xg, Yf(0), 0, 4); car.label = 'follower';
+    m.draw(car, R => { R.rect(-3, -4, 6, 8, 'brass', 1.2); R.poly([[3, -1.4], [-xg - Rc - 4, -0.9], [-xg - Rc + 1.1, 0], [-xg - Rc - 4, 0.9], [3, 1.4]], 'steel', 1.1); });
+    m.script(car, th => ({ x: xg, y: Yf(th), a: 0 }));
+    m.drawUnder(R => {
+      const th = m.phase(), g = R.g;
+      R.rect(xg - 1.2, yB, 2.4, yT - yB, 'steel', 1.1);                                 // the guide rod
+      R.rect(-1.4, yB - 3, 2.8, yT - yB + 6, 'steel', 1);                               // the spindle
+      R.rect(xg - 4, yT, -xg + Rc + 8, 3.4, 'iron', 1.2); R.rect(xg - 4, yB - 3.4, -xg + Rc + 8, 3.4, 'iron', 1.2);
+      // the cylinder and its grooves: near face only (x = Rc sin(sigma), sigma = s + th)
+      R.rect(-Rc, -H / 2 - 4, 2 * Rc, H + 8, 'iron', 1.2);
+      g.save(); g.beginPath(); g.rect(-Rc, -H / 2 - 4, 2 * Rc, H + 8); g.clip();
+      for (let j = 0; j < 2 * revs + 1; j++) {
+        const walls = [[], []];
+        for (let i = 0; i <= 120; i++) { const sg = -PI / 2 + i / 120 * PI, s0 = sg - th - j * TAU, [y, dy] = F(s0), nrm = Math.hypot(Rc, dy);
+          for (const [k, sd] of [[0, 1], [1, -1]]) { const u = Rc * s0 + sd * rho * dy / nrm, yy = y - sd * rho * Rc / nrm, sv = u / Rc + th + j * TAU; if (sv >= -PI / 2 && sv <= PI / 2) walls[k].push([Rc * Math.sin(sv), yy]); } }
+        if (walls[0].length > 1 && walls[1].length > 1) { R.poly(walls[0].concat(walls[1].slice().reverse()), 'paper', 0.01); R.polyline(walls[0], 'ink', 0.9); R.polyline(walls[1], 'ink', 0.9); }
+      }
+      g.restore();
+      const rw = Rc + 4; K.drumSide(R, 0, yB + 3.4, 3.4, 2 * rw, th, { vertical: true, r: rw, teeth: true, pitch: 1.8, fill: 'brass', shaft: false });
+    });
+    const fy = mm => car.body.getPosition().y;
+    // the groove, sampled once round its whole length, in (developed angle, height); the shoe tip must lie on it
+    const gpts = []; for (let i = 0; i <= 2000; i++) { const s = i / 2000 * P; gpts.push([s, F(s)[0]]); }
+    m.touch('shoe bears in the groove at the left edge of the cylinder', mm => { const th = mm.phase(), s = mod(sf(th), P), y = fy(mm);
+      let best = 1e9; for (let i = 0; i < gpts.length; i++) { const d = Math.abs(gpts[i][1] - y); if (Math.abs(gpts[i][0] - s) < 0.02 || Math.abs(gpts[i][0] - s - P) < 0.02) best = Math.min(best, d); } return best; }, 0.08);
+    const u = mm => mod(sf(mm.phase()) / P, 1), lin = sgn => mm => sgn > 0 ? (u(mm) > e + 0.005 && u(mm) < 0.5 - e - 0.005) : (u(mm) > 0.5 + e + 0.005 && u(mm) < 1 - e - 0.005);
+    m.rel('carriage moves at uniform speed one way, one lead per turn', mm => mm.phase(), fy, -lead / TAU, 0.01, lin(1));
+    m.rel('and at the same speed back', mm => mm.phase(), fy, lead / TAU, 0.01, lin(-1));
+    m.measure('Turns of the cylinder per stroke', () => String(revs));
+    m.setView(xg - 8, yB - 8, Rc + 10, yT + 6);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[108] = rlThread();
+})();
+
+/* ---- src/scenes/109.js ---- */
+/* No. 109. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* a threaded rod seen from the side, axis along local +x from x0 to x1 at height y. r: outer radius, d: thread depth, p: pitch,
+     lead: axial advance per turn (starts x pitch), hand: +1 right-hand, -1 left-hand, ang: the rod's turn about +x (right-handed),
+     xr: where a crest crosses the top silhouette when ang = 0. A crest at angular position s (0 top, pi bottom, through the near side)
+     sits at x = xr + hand * lead * (s - ang) / 2pi (mod p). Near-face crest lines are the true projections of the helix.
+     prof: 'v' (vee) or 'rack' (the gear-rack profile, so a wheel can mesh with the bottom silhouette). */
+  function screwH(R, o) {
+    const { x0, x1, y, r, d, p } = o, lead = o.lead ?? p, h = o.hand ?? 1, ang = o.ang ?? 0, xr = o.xr ?? 0, g = R.g;
+    const top = xr - h * lead * ang / TAU, bot = top + h * lead / 2;
+    const prof = u => { u = mod(u + p / 2, p) - p / 2; const a = Math.abs(u) / p; // 0 at a crest, 0.5 at a root
+      if (o.prof === 'rack') { const tw = 0.155, hw = 0.25, rw = 0.305, dd = d / 2.25; return a < tw ? r : a < hw ? r - dd * (a - tw) / (hw - tw) : a < rw ? r - dd - 1.25 * dd * (a - hw) / (rw - hw) : r - d; }
+      if (o.prof === 'square') return a < 0.25 ? r : r - d;
+      return r - d * 2 * a; };
+    const N = Math.max(8, Math.ceil((x1 - x0) / p * 24)), pts = [];
+    for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y + prof(x - top)]); }
+    for (let i = N; i >= 0; i--) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y - prof(x - bot)]); }
+    R.poly(pts, o.fill || 'steel', 1.1);
+    g.save(); g.beginPath(); g.rect(x0, y - r - 1, x1 - x0, 2 * r + 2); g.clip();
+    const k0 = Math.floor((x0 - top) / p) - 2, k1 = Math.ceil((x1 - top) / p) + 2, rc = r - d * 0.15, rr = r - d * 0.85;
+    for (let k = k0; k <= k1; k++) for (const [off, rad, w] of [[0, rc, 0.9], [p / 2, rr, 0.5]]) {
+      const c = []; for (let j = 0; j <= 12; j++) { const sg = j / 12 * PI; c.push([top + k * p + off + h * lead * sg / TAU, y + rad * Math.cos(sg)]); }
+      R.polyline(c, 'ink', w); }
+    g.restore();
+  }
+  // the same, drawn along any axis: (cx, cy) is the local origin, dir the axis angle (PI/2 for an upright rod)
+  function screwAt(R, cx, cy, dir, o) { const g = R.g; g.save(); g.translate(cx, cy); g.rotate(dir); screwH(R, Object.assign({ y: 0 }, o)); g.restore(); }
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  /* ================= 109: thread-cutting frame ================= */
+  // The leading screw (left) turns in the frame without moving endways; the cross-head's nut on it carries a cutter against the blank
+  // (right). The blank is turned from the leading screw by the change wheels at the foot, so the cutter traces a thread of pitch
+  // lead x z2 / z1, of the opposite hand (the wheels gear directly). Cut, withdraw the cutter, run back, a fresh blank, feed in.
+  const threadFrame = (o = {}) => m => {
+    const L1 = o.lead ?? 4, h1 = o.hand ?? 1, z1 = o.z1 ?? 20, z2 = o.z2 ?? 28, mm = o.module ?? 1.1, r1 = o.r1 ?? 3.2, rb = o.rb ?? 3.8, dep = 1.3;
+    const d = mm * (z1 + z2) / 2, xL = -d / 2, xB = d / 2, yG = -30, yT = 34, yS = 22, turns = o.turns ?? 6.5;
+    const Lb = L1 * z2 / z1, hb = -h1;
+    m.baseSpeed = 1;
+    const D = [7, 0.7, 3.5, 1.4, 0.7], w = turns * TAU / 7;
+    const th = t => K.piecewise(t, D, [w, 0, -2 * w, 0, 0]);
+    const st = t => K.stages(t, D);
+    const yc = t => yS - h1 * L1 * th(t) / TAU;      // the cross-head (cutter height)
+    const thB = t => -th(t) * z1 / z2;                  // the blank, geared from the leading screw
+    const out = t => { const [i, u] = st(t); return i === 1 ? smooth(u) : i === 2 || i === 3 ? 1 : i === 4 ? 1 - smooth(u) : 0; }; // cutter withdrawn
+    const yEnd = yS - h1 * L1 * turns;
+    const xr = yS - Lb / 2 + 0; // phase of the cut thread: a root passes the cutter (left edge of the blank, local top) at every moment
+    const head = m.kin(xL, yc(0), 0, 4); head.label = 'cross-head';
+    m.draw(head, R => { R.rect(-r1 - 2.5, -3.2, 2 * r1 + 5, 6.4, 'brass', 1.2); R.hatchRect(-r1 - 2.5, -3.2, 2 * r1 + 5, 6.4, 1.8); R.rect(r1 + 2.5, -2, d - r1 - rb - 2.5 - 6, 4, 'brass', 1.1); });
+    m.script(head, t => ({ x: xL, y: yc(t), a: 0 }));
+    const cut = m.kin(xB - rb - 6, yc(0), 0, 5); cut.label = 'cutter';
+    m.draw(cut, R => { R.rect(-3, -2.6, 3, 5.2, 'brass', 1.1); R.poly([[0, -1.3], [6 - 0.01, -0.0], [6 + dep, 0], [6 - 0.01, 0.0], [0, 1.3]].filter((q, i) => i !== 2), 'steel', 1); R.poly([[0, -1.2], [6 + dep, 0], [0, 1.2]], 'steel', 1); });
+    m.script(cut, t => ({ x: xB - rb - 6 - 1.8 * out(t), y: yc(t), a: 0 }));
+    m.drawUnder(R => {
+      const t = m.phase(), [i, u] = st(t);
+      R.rect(xL - 9, yT, d + 18, 4, 'iron', 1.2); R.rect(xL - 9, yG - 9, d + 18, 4, 'iron', 1.2);
+      // change wheels at the foot, edge on (their near faces move opposite ways)
+      K.drumSide(R, xL, yG, 4, 2 * mm * z1 / 2, th(t), { vertical: true, r: mm * z1 / 2, teeth: true, pitch: 1.6, fill: 'brass', shaft: false });
+      K.drumSide(R, xB, yG, 4, 2 * mm * z2 / 2, thB(t), { vertical: true, r: mm * z2 / 2, teeth: true, pitch: 1.6, fill: 'steel', shaft: false });
+      R.rect(xL - 1.2, yG - 5, 2.4, 3, 'steel', 1); R.rect(xB - 1.2, yG - 5, 2.4, 3, 'steel', 1);
+      // the leading screw and the blank
+      screwAt(R, xL, 0, PI / 2, { x0: yG + 2, x1: yT, r: r1, d: 1.2, p: L1, hand: h1, ang: th(t), xr: 0 });
+      R.rect(xB - rb, yG + 2, 2 * rb, yT - yG - 2, 'steel', 1.1);
+      const g = R.g; g.save(); g.beginPath(); g.rect(xB - rb - 1, yG, 2 * rb + 2, yT - yG); g.clip();
+      for (let k = 0; k < 12; k++) { const sg = mod(k / 12 * TAU - PI / 2 + thB(t), TAU); if (sg > PI) continue; const x = xB + rb * Math.sin(sg - PI / 2) * -1; R.line(x, yG + 2, x, yT, 0.35); }
+      g.restore();
+      // the thread already cut: from where the cut began down to the cutter (all of it once the pass is done), fading as a fresh blank goes in
+      const lo = i === 0 ? yc(t) : yEnd, alpha = i === 3 ? 1 - smooth(u) : i === 4 ? 0 : 1;
+      if (alpha > 0.01 && yS - lo > 0.05) { g.save(); g.globalAlpha = alpha; screwAt(R, xB, 0, PI / 2, { x0: lo, x1: yS, r: rb, d: dep, p: Lb, hand: hb, ang: thB(t), xr }); g.restore(); }
+      R.text(i === 0 ? 'cutting' : i === 1 ? 'cutter withdrawn' : i === 2 ? 'running back' : i === 3 ? 'a fresh blank' : 'cutter fed in', 0, yT + 8, { size: 10.5 });
+    });
+    const tt = mm2 => mm2.phase(), cy = mm2 => head.body.getPosition().y;
+    m.rel('cross-head moves one lead of the leading screw per turn', mm2 => th(tt(mm2)), cy, -h1 * L1 / TAU, 0.01);
+    m.rel('change wheels: the blank turns z1/z2 as fast, the other way', mm2 => th(tt(mm2)), mm2 => thB(tt(mm2)), -z1 / z2, 0.001);
+    m.touch('cutter point at the root of the thread it cuts while cutting', mm2 => { const t = tt(mm2); if (st(t)[0] !== 0) return 0;
+      // root at the blank's left edge (local top in the upright view) must pass through the cutter point
+      const top = xr - hb * Lb * thB(t) / TAU, root = top + Lb / 2, e = mod(cut.body.getPosition().y - root + Lb / 2, Lb) - Lb / 2;
+      return Math.abs(e) + Math.abs(cut.body.getPosition().x + 6 + dep - (xB - rb + dep)); }, 0.01);
+    m.measure('Pitch cut', () => (Lb).toFixed(2) + ' = lead × ' + z2 + '/' + z1 + (hb < 0 ? ' (left-hand)' : ''));
+    m.setView(xL - 12, yG - 12, xB + 12, yT + 11);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[109] = threadFrame();
+})();
+
+/* ---- src/scenes/110.js ---- */
+/* No. 110. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* a threaded rod seen from the side, axis along local +x from x0 to x1 at height y. r: outer radius, d: thread depth, p: pitch,
+     lead: axial advance per turn (starts x pitch), hand: +1 right-hand, -1 left-hand, ang: the rod's turn about +x (right-handed),
+     xr: where a crest crosses the top silhouette when ang = 0. A crest at angular position s (0 top, pi bottom, through the near side)
+     sits at x = xr + hand * lead * (s - ang) / 2pi (mod p). Near-face crest lines are the true projections of the helix.
+     prof: 'v' (vee) or 'rack' (the gear-rack profile, so a wheel can mesh with the bottom silhouette). */
+  function screwH(R, o) {
+    const { x0, x1, y, r, d, p } = o, lead = o.lead ?? p, h = o.hand ?? 1, ang = o.ang ?? 0, xr = o.xr ?? 0, g = R.g;
+    const top = xr - h * lead * ang / TAU, bot = top + h * lead / 2;
+    const prof = u => { u = mod(u + p / 2, p) - p / 2; const a = Math.abs(u) / p; // 0 at a crest, 0.5 at a root
+      if (o.prof === 'rack') { const tw = 0.155, hw = 0.25, rw = 0.305, dd = d / 2.25; return a < tw ? r : a < hw ? r - dd * (a - tw) / (hw - tw) : a < rw ? r - dd - 1.25 * dd * (a - hw) / (rw - hw) : r - d; }
+      if (o.prof === 'square') return a < 0.25 ? r : r - d;
+      return r - d * 2 * a; };
+    const N = Math.max(8, Math.ceil((x1 - x0) / p * 24)), pts = [];
+    for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y + prof(x - top)]); }
+    for (let i = N; i >= 0; i--) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y - prof(x - bot)]); }
+    R.poly(pts, o.fill || 'steel', 1.1);
+    g.save(); g.beginPath(); g.rect(x0, y - r - 1, x1 - x0, 2 * r + 2); g.clip();
+    const k0 = Math.floor((x0 - top) / p) - 2, k1 = Math.ceil((x1 - top) / p) + 2, rc = r - d * 0.15, rr = r - d * 0.85;
+    for (let k = k0; k <= k1; k++) for (const [off, rad, w] of [[0, rc, 0.9], [p / 2, rr, 0.5]]) {
+      const c = []; for (let j = 0; j <= 12; j++) { const sg = j / 12 * PI; c.push([top + k * p + off + h * lead * sg / TAU, y + rad * Math.cos(sg)]); }
+      R.polyline(c, 'ink', w); }
+    g.restore();
+  }
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  /* ================= 110: spooling roller with half-nuts ================= */
+  // Brown's plan view: the roller (left half a right-hand thread, right half a left-hand thread) between the frame ends; below it the
+  // spindle, whose two arms carry half-nuts, one over the roller and one under it. Rocking the spindle with the lever puts one nut in
+  // and takes the other out, and the spindle traverses one way or the other. The rocking happens out of the plane of the plan, so an
+  // end view (below, enlarged 1.6x) shows it. The roller turns steadily; each traverse lasts a whole number of its turns, so the nut
+  // going in always finds its thread.
+  const spoolingRoller = (o = {}) => m => {
+    const p = o.pitch ?? 2.6, r = o.r ?? 4.5, dep = 0.9, yR = 12, yS = -8, Dl = yR - yS, X = 36, TE = 4, Ts = 1.2, kTurns = o.turns ?? 11;
+    const w = kTurns * TAU / (2 * TE + 2 * Ts);    // the roller's speed: a whole number of turns per cycle
+    const a0 = 1.25 * dep / Dl;                     // rock angle: either nut is clear by 1.25 x thread depth at mid-rock, both in mid-way never
+    const alpha = (u, from) => from * a0 * (1 - 2 * smooth(u)); // -a0 (A in) to +a0 (B in), or back
+    const dispA = al => 2 * Dl * Math.sin(Math.abs(al + a0) / 2), dispB = al => 2 * Dl * Math.sin(Math.abs(al - a0) / 2);
+    const solve = fn => { let lo = 0, hi = 1; for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (fn(mid)) hi = mid; else lo = mid; } return (lo + hi) / 2; };
+    const uA = solve(u => dispA(alpha(u, -1)) >= dep), uB = solve(u => dispB(alpha(u, -1)) < dep); // A leaves, B arrives (A -> B shift)
+    const v = p * w / TAU;
+    const D = [TE, uA * Ts, (uB - uA) * Ts, (1 - uB) * Ts, TE, uA * Ts, (uB - uA) * Ts, (1 - uB) * Ts], V = [-v, -v, 0, v, v, v, 0, -v];
+    const travel = v * (TE + (uA + 1 - uB) * Ts);
+    m.baseSpeed = 1;
+    const th = t => w * t, xr = t => travel / 2 + K.piecewise(t, D, V);
+    const stage = t => K.stages(t, [TE, Ts, TE, Ts]);
+    const al = t => { const [i, u] = stage(t); return i === 0 ? -a0 : i === 1 ? alpha(u, -1) : i === 2 ? a0 : alpha(u, 1); };
+    const aIn = t => dispA(al(t)) < dep - 1e-9, bIn = t => dispB(al(t)) < dep - 1e-9;
+    const xa = -18, xb = 18, ex = 0, ey = -40, sc = 1.6; // arms on the spindle; end view centre and scale
+    const sp = m.kin(xr(0), yS, 0, 3); sp.label = 'spindle';
+    m.draw(sp, R => {
+      R.rect(-44, -1.6, 98, 3.2, 'steel', 1.1);
+      for (const [x, over] of [[xa, true], [xb, false]]) { R.rect(x - 3.5, -3.5, 7, 7, 'iron', 1.1); R.rect(x - 1.3, 3.5, 2.6, Dl - r - 4.5, 'iron', 1.1);
+        if (over) R.rect(x - 3.5, Dl - r - 1.5, 7, 2 * r + 3, 'iron', 1.2); else { R.rect(x - 3.5, Dl - r - 2.2, 7, 2, 'iron', 1); R.rect(x - 3.5, Dl + r + 0.2, 7, 2, 'iron', 1); } }
+      R.rect(50, -3, 4, 6, 'iron', 1.1); R.rect(51.2, -15, 1.6, 30, 'steel', 1); R.circle(52, 15.5, 1.6, 'steel', 1); R.circle(52, -15.5, 1.6, 'steel', 1);
+    });
+    m.script(sp, t => ({ x: xr(t), y: yS, a: 0 }));
+    sp.z = 2;
+    m.drawUnder(R => { const t = m.phase();
+      screwH(R, { x0: -X + 1, x1: -2.5, y: yR, r, d: dep, p, hand: 1, ang: th(t) });
+      R.rect(-2.5, yR - r + dep, 5, 2 * r - 2 * dep, 'steel', 1);
+      screwH(R, { x0: 2.5, x1: X - 1, y: yR, r, d: dep, p, hand: -1, ang: th(t) });
+      R.rect(X - 1, yR - 1.4, 10, 2.8, 'steel', 1); R.rect(-X - 9, yR - 1.4, 8, 2.8, 'steel', 1);
+    });
+    m.drawOver(R => { const t = m.phase();
+      for (const x of [-X - 6, X + 1]) R.rect(x, yS - 6, 5, yR + r + 3 - yS + 6, 'wood', 1.2);
+      // end view, looking along the roller from the right: roller section (turning), spindle, the two arms with their half-nuts, the lever
+      const g = R.g; g.save(); g.translate(ex, ey); g.scale(-sc, sc); // seen from the left end, so the lever (at the right end) is behind
+      const S0 = [-Dl / 2, 0], C = [Dl / 2, 0], a = al(t);
+      const arm = (rot, over) => { g.save(); g.translate(S0[0], S0[1]); g.rotate(rot); g.translate(-S0[0], -S0[1]);
+        const s = over ? 1 : -1, na = K.arcPts(C[0], C[1], r + 0.05, s > 0 ? PI * 0.97 : -PI * 0.97, s > 0 ? PI * 0.12 : -PI * 0.12, 18), nb = K.arcPts(C[0], C[1], r + 2.2, s > 0 ? PI * 0.12 : -PI * 0.12, s > 0 ? PI * 0.97 : -PI * 0.97, 18);
+        R.poly(na.concat(nb), 'iron', 1.1); R.poly([[S0[0], S0[1] + s * 1.2], [C[0] - r - 2.2, s * (0.6)], [C[0] - r - 2.2, s * 2.6], [S0[0], S0[1] + s * 3.4]], 'iron', 1); g.restore(); };
+      g.save(); g.translate(S0[0], S0[1]); g.rotate(a); R.rect(-15, -0.8, 30, 1.6, 'steel', 0.9); R.circle(15.5, 0, 1.1, 'steel', 0.9); R.circle(-15.5, 0, 1.1, 'steel', 0.9); g.restore();
+      R.circle(C[0], C[1], r, 'steel', 1.1); R.circle(C[0], C[1], r - dep, null, 0.5); R.line(C[0], C[1], C[0] + (r - dep) * Math.cos(th(t)), C[1] + (r - dep) * Math.sin(th(t)), 1.2); R.circle(C[0], C[1], 0.8, 'paper', 0.8);
+      arm(a + a0, true); arm(a - a0, false);
+      R.circle(S0[0], S0[1], 1.8, 'steel', 1.1); R.circle(S0[0], S0[1], 0.6, 'paper', 0.8);
+      g.restore();
+      R.text('end view from the left', ex + 30, ey + 11, { size: 10 });
+      R.text(aIn(t) ? 'upper half-nut in (right-hand thread): the spindle goes left' : bIn(t) ? 'lower half-nut in (left-hand thread): the spindle goes right' : 'rocking: both half-nuts clear', 4, 25, { size: 10.5 });
+    });
+    const tt = mm => mm.phase(), sx = mm => sp.body.getPosition().x;
+    const cA = xr(0) + p * th(0) / TAU, tb = TE + uB * Ts + 1e-6, cB = xr(tb) - p * th(tb) / TAU;
+    m.rel('upper nut in: one pitch to the left per turn of the roller', mm => th(tt(mm)), sx, -p / TAU, 0.01, mm => aIn(tt(mm)));
+    m.rel('lower nut in: one pitch to the right per turn', mm => th(tt(mm)), sx, p / TAU, 0.01, mm => bIn(tt(mm)));
+    m.rel('both nuts clear: the spindle stands', mm => th(tt(mm)), sx, 0, 0.01, mm => !aIn(tt(mm)) && !bIn(tt(mm)));
+    m.touch('never both half-nuts in at once', mm => aIn(tt(mm)) && bIn(tt(mm)) ? 1 : 0, 0.001);
+    m.touch('the nut that is in sits in its thread (and finds it on going in)', mm => { const t = tt(mm), x = sx(mm);
+      if (aIn(t)) return mod(x + p * th(t) / TAU - cA + p / 2, p) - p / 2; if (bIn(t)) return mod(x - p * th(t) / TAU - cB + p / 2, p) - p / 2; return 0; }, 0.005);
+    m.measure('Traverse', () => travel.toFixed(1) + ' each way');
+    m.setView(-X - 10, ey - 18, 62, yR + r + 6 + 9);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[110] = spoolingRoller();
+})();
+
+/* ---- src/scenes/111.js ---- */
+/* No. 111. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* a threaded rod seen from the side, axis along local +x from x0 to x1 at height y. r: outer radius, d: thread depth, p: pitch,
+     lead: axial advance per turn (starts x pitch), hand: +1 right-hand, -1 left-hand, ang: the rod's turn about +x (right-handed),
+     xr: where a crest crosses the top silhouette when ang = 0. A crest at angular position s (0 top, pi bottom, through the near side)
+     sits at x = xr + hand * lead * (s - ang) / 2pi (mod p). Near-face crest lines are the true projections of the helix.
+     prof: 'v' (vee) or 'rack' (the gear-rack profile, so a wheel can mesh with the bottom silhouette). */
+  function screwH(R, o) {
+    const { x0, x1, y, r, d, p } = o, lead = o.lead ?? p, h = o.hand ?? 1, ang = o.ang ?? 0, xr = o.xr ?? 0, g = R.g;
+    const top = xr - h * lead * ang / TAU, bot = top + h * lead / 2;
+    const prof = u => { u = mod(u + p / 2, p) - p / 2; const a = Math.abs(u) / p; // 0 at a crest, 0.5 at a root
+      if (o.prof === 'rack') { const tw = 0.155, hw = 0.25, rw = 0.305, dd = d / 2.25; return a < tw ? r : a < hw ? r - dd * (a - tw) / (hw - tw) : a < rw ? r - dd - 1.25 * dd * (a - hw) / (rw - hw) : r - d; }
+      if (o.prof === 'square') return a < 0.25 ? r : r - d;
+      return r - d * 2 * a; };
+    const N = Math.max(8, Math.ceil((x1 - x0) / p * 24)), pts = [];
+    for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y + prof(x - top)]); }
+    for (let i = N; i >= 0; i--) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y - prof(x - bot)]); }
+    R.poly(pts, o.fill || 'steel', 1.1);
+    g.save(); g.beginPath(); g.rect(x0, y - r - 1, x1 - x0, 2 * r + 2); g.clip();
+    const k0 = Math.floor((x0 - top) / p) - 2, k1 = Math.ceil((x1 - top) / p) + 2, rc = r - d * 0.15, rr = r - d * 0.85;
+    for (let k = k0; k <= k1; k++) for (const [off, rad, w] of [[0, rc, 0.9], [p / 2, rr, 0.5]]) {
+      const c = []; for (let j = 0; j <= 12; j++) { const sg = j / 12 * PI; c.push([top + k * p + off + h * lead * sg / TAU, y + rad * Math.cos(sg)]); }
+      R.polyline(c, 'ink', w); }
+    g.restore();
+  }
+  // the same, drawn along any axis: (cx, cy) is the local origin, dir the axis angle (PI/2 for an upright rod)
+  function screwAt(R, cx, cy, dir, o) { const g = R.g; g.save(); g.translate(cx, cy); g.rotate(dir); screwH(R, Object.assign({ y: 0 }, o)); g.restore(); }
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  // a cross-bar turning about an upright axis, seen from the front: its ends swing towards and away from us (the nearer ball drawn last)
+  function crossBar(R, x, y, L, ang, ball = 3.6) {
+    const c = Math.cos(ang), s = Math.sin(ang), ends = [[L * c, -L * s], [-L * c, L * s]].sort((p, q) => p[1] - q[1]);
+    R.circle(x + ends[0][0], y, ball, 'iron', 1.1);
+    R.rect(x - Math.abs(L * c), y - 1.1, Math.abs(2 * L * c) + 0.01, 2.2, 'steel', 1);
+    R.rect(x - 3.6, y - 2.4, 7.2, 4.8, 'steel', 1.1);
+    R.circle(x + ends[1][0], y, ball, 'iron', 1.1);
+  }
+  /* ================= 111: differential screw ================= */
+  // One piece with two threads of the same hand: the coarse one (pitch p1) turns in a fixed nut, the fine one (pitch p2) carries a die
+  // that is held from turning. Per turn the piece advances p1 and the die p1 - p2. (Brown says the threads "run in different
+  // directions"; with opposite hands the die would move p1 + p2, so to get the difference he describes the hands must be the same.)
+  const diffScrew = (o = {}) => m => {
+    const p1 = o.p1 ?? 6, p2 = o.p2 ?? 5, r1 = o.r1 ?? 5, r2 = o.r2 ?? 3, hand = o.hand ?? 1, A = o.amp ?? 1.2 * TAU;
+    m.baseSpeed = 0.6;
+    const th = t => A * Math.sin(t), Yp = t => hand * p1 * th(t) / TAU, Yd = t => hand * (p1 - p2) * th(t) / TAU;
+    const yN = 10, yD = -18, top = 30, bot = -30;
+    m.drawUnder(R => {
+      R.rect(-r1 - 9, yN, 2 * r1 + 18, 5, 'iron', 1.2); R.hatchRect(-r1 - 9, yN, 2 * r1 + 18, 5, 1.6);
+      R.rect(-r1 - 13, -42, 4, yN + 5 + 42, 'iron', 1.1); R.rect(r1 + 9, -42, 4, yN + 5 + 42, 'iron', 1.1); R.rect(-r1 - 17, -46, 2 * r1 + 34, 4, 'iron', 1.1); R.hatchRect(-r1 - 17, -46, 2 * r1 + 34, 4, 1.6); // the frame
+      for (const sx of [-1, 1]) R.guide(sx * (r2 + 7.6), yD - 8, sx * (r2 + 7.6), yD + 8, sx);
+    });
+    m.drawOver(R => {
+      const t = m.phase(), y = Yp(t), a = th(t);
+      screwAt(R, 0, 0, PI / 2, { x0: y - 2, x1: y + top, r: r1, d: 1.5, p: p1, hand, ang: a, xr: y });
+      R.poly([[-r2, y - 2], [r2, y - 2], [r1 - 1.5, y - 0.5], [-r1 + 1.5, y - 0.5]], 'steel', 1);
+      screwAt(R, 0, 0, PI / 2, { x0: y + bot, x1: y - 2, r: r2, d: 0.9, p: p2, hand, ang: a, xr: y });
+      R.rect(-r1 - 9, yN, 2 * r1 + 18, 5, 'iron', 1.2); R.hatchRect(-r1 - 9, yN, 2 * r1 + 18, 5, 1.6); // the fixed nut (in front)
+      const yd = yD + Yd(t); R.rect(-r2 - 7, yd - 4, 2 * r2 + 14, 8, 'brass', 1.2); R.hatchRect(-r2 - 7, yd - 4, 2 * r2 + 14, 8, 1.8);
+      crossBar(R, 0, y + top + 2.4, 18, a, 3);
+    });
+    const ta = mm => th(mm.phase());
+    m.rel('the piece advances the coarse pitch per turn', ta, mm => Yp(mm.phase()), hand * p1 / TAU, 0.01);
+    m.rel('the die advances only the difference of the pitches per turn', ta, mm => Yd(mm.phase()), hand * (p1 - p2) / TAU, 0.01);
+    m.touch('the fixed nut stays on the coarse thread', mm => { const y = Yp(mm.phase()); return Math.max(0, (y - 2) - yN, (yN + 5) - (y + top)); }, 0.001);
+    m.touch('the die stays on the fine thread', mm => { const y = Yp(mm.phase()), yd = yD + Yd(mm.phase()); return Math.max(0, (y + bot) - (yd - 4), (yd + 4) - (y - 2)); }, 0.001);
+    m.measure('Die travel per turn', () => (p1 - p2) + ' (= ' + p1 + ' - ' + p2 + ')');
+    m.setView(-30, -48, 30, 50);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[111] = diffScrew();
+})();
+
+/* ---- src/scenes/112.js ---- */
+/* No. 112. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* a threaded rod seen from the side, axis along local +x from x0 to x1 at height y. r: outer radius, d: thread depth, p: pitch,
+     lead: axial advance per turn (starts x pitch), hand: +1 right-hand, -1 left-hand, ang: the rod's turn about +x (right-handed),
+     xr: where a crest crosses the top silhouette when ang = 0. A crest at angular position s (0 top, pi bottom, through the near side)
+     sits at x = xr + hand * lead * (s - ang) / 2pi (mod p). Near-face crest lines are the true projections of the helix.
+     prof: 'v' (vee) or 'rack' (the gear-rack profile, so a wheel can mesh with the bottom silhouette). */
+  function screwH(R, o) {
+    const { x0, x1, y, r, d, p } = o, lead = o.lead ?? p, h = o.hand ?? 1, ang = o.ang ?? 0, xr = o.xr ?? 0, g = R.g;
+    const top = xr - h * lead * ang / TAU, bot = top + h * lead / 2;
+    const prof = u => { u = mod(u + p / 2, p) - p / 2; const a = Math.abs(u) / p; // 0 at a crest, 0.5 at a root
+      if (o.prof === 'rack') { const tw = 0.155, hw = 0.25, rw = 0.305, dd = d / 2.25; return a < tw ? r : a < hw ? r - dd * (a - tw) / (hw - tw) : a < rw ? r - dd - 1.25 * dd * (a - hw) / (rw - hw) : r - d; }
+      if (o.prof === 'square') return a < 0.25 ? r : r - d;
+      return r - d * 2 * a; };
+    const N = Math.max(8, Math.ceil((x1 - x0) / p * 24)), pts = [];
+    for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y + prof(x - top)]); }
+    for (let i = N; i >= 0; i--) { const x = x0 + (x1 - x0) * i / N; pts.push([x, y - prof(x - bot)]); }
+    R.poly(pts, o.fill || 'steel', 1.1);
+    g.save(); g.beginPath(); g.rect(x0, y - r - 1, x1 - x0, 2 * r + 2); g.clip();
+    const k0 = Math.floor((x0 - top) / p) - 2, k1 = Math.ceil((x1 - top) / p) + 2, rc = r - d * 0.15, rr = r - d * 0.85;
+    for (let k = k0; k <= k1; k++) for (const [off, rad, w] of [[0, rc, 0.9], [p / 2, rr, 0.5]]) {
+      const c = []; for (let j = 0; j <= 12; j++) { const sg = j / 12 * PI; c.push([top + k * p + off + h * lead * sg / TAU, y + rad * Math.cos(sg)]); }
+      R.polyline(c, 'ink', w); }
+    g.restore();
+  }
+  // the same, drawn along any axis: (cx, cy) is the local origin, dir the axis angle (PI/2 for an upright rod)
+  function screwAt(R, cx, cy, dir, o) { const g = R.g; g.save(); g.translate(cx, cy); g.rotate(dir); screwH(R, Object.assign({ y: 0 }, o)); g.restore(); }
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  /* ================= 112: Persian drill ================= */
+  // The stock has a very quick (many-start) thread and turns freely in the head, which rests against the body. The button, held from
+  // turning in the hand, is pulled up and down the stock, turning it one way and then the other: lead per turn, so turn = 2 pi y / lead.
+  // The drill's flat point shows the turning: its width is its width x |cos(angle)| as seen from the front.
+  const persianDrill = (o = {}) => m => {
+    const lead = o.lead ?? 36, starts = o.starts ?? 6, rs = o.r ?? 1.9, hand = o.hand ?? 1, A = o.amp ?? 13;
+    m.baseSpeed = 1.6;
+    const yn = t => A * Math.sin(t), th = t => -hand * TAU * yn(t) / lead;
+    const yTop = 34, yBot = -30;
+    m.drawUnder(R => {
+      // the head (it rests against the body and does not turn)
+      R.poly([[-9, yTop + 5], [-6, yTop + 8.5], [6, yTop + 8.5], [9, yTop + 5], [5, yTop + 2.5], [2.6, yTop], [-2.6, yTop], [-5, yTop + 2.5]], 'wood', 1.2);
+      R.rect(-14, -46, 28, 6, 'wood', 1.1); R.hatchRect(-14, -46, 28, 6, 1.8); // the work
+    });
+    m.drawOver(R => {
+      const t = m.phase(), a = th(t), y = yn(t), g = R.g;
+      screwAt(R, 0, 0, PI / 2, { x0: yBot, x1: yTop, r: rs, d: 0.6, p: lead / starts, lead, hand, ang: a, xr: 0 });
+      R.rect(-2.6, yBot - 4, 5.2, 4, 'steel', 1.1); // ferrule
+      const wb = 3.2, c = Math.cos(a), hw = wb * Math.abs(c) + 0.25; // the flat drill point
+      R.poly([[-hw, yBot - 4], [hw, yBot - 4], [hw, -38], [0, -40.5], [-hw, -38]], 'steel', 1.1); R.line(0, yBot - 4, 0, -40.5, 0.5);
+      // the button, held in the hand
+      R.poly([[-6, y - 3.4], [6, y - 3.4], [6, y - 2], [3.6, y - 1.4], [3.6, y + 1.4], [6, y + 2], [6, y + 3.4], [-6, y + 3.4], [-6, y + 2], [-3.6, y + 1.4], [-3.6, y - 1.4], [-6, y - 2]], 'brass', 1.2);
+    });
+    m.rel('pulling the button up the stock turns the drill (one turn per lead of ' + lead + ')', mm => yn(mm.phase()), mm => th(mm.phase()), -hand * TAU / lead, 0.01);
+    m.touch('the button stays on the threaded stock', mm => { const y = yn(mm.phase()); return Math.max(0, yBot + 4 - y, y - (yTop - 4)); }, 0.001);
+    m.measure('Drill turns per stroke', () => (2 * A / lead).toFixed(2) + ' each way');
+    m.setView(-24, -48, 24, 46);
+  };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[112] = persianDrill();
+})();
+
 /* ---- src/scenes/113.js ---- */
 /* No. 113. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
 (function () {
@@ -2611,6 +4238,375 @@
     m.touch('rack stays level', () => rk.body.getAngle(), 0.002);
     m.setView(-60, -24, 60, 34);
   };
+})();
+
+/* ---- src/scenes/114.js ---- */
+/* No. 114. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  /* ---------- small shared helpers ---------- */
+  const rotP = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // gear outline with only some teeth (keep(i) for tooth i, whose centre is at i * 2pi/z); the rest cut down to the root circle
+  function mutilated(z, r, mm, keep) { const pts = MK.gearOutline(z, r, mm, false), rf = r - 1.25 * mm;
+    return pts.map((q, j) => { const i = Math.floor(j / 7); if (keep(i)) return q; const a = Math.atan2(q[1], q[0]); return [rf * Math.cos(a), rf * Math.sin(a)]; }); }
+  /* ================= 114: mutilated pinion and two racks ================= */
+  // Teeth on half the pinion: for half a turn they drive the upper rack (the frame goes left), for the other half the lower rack
+  // (it comes back). Uniform turning gives uniform travel each way. Rack teeth are placed so that every tooth meets a space.
+  const mutilatedRacks = (o = {}) => m => {
+    const z = o.z ?? 16, mm = o.module ?? 1.6, r = mm * z / 2, p = PI * mm, half = z / 2, x0 = r * PI / 2;
+    const step = TAU / z, cs = i => (i + 0.5) * step; // tooth centres over the first half turn
+    const outl = mutilated(z, r, mm, i => i < half).map(q => rotP(q, step / 2));
+    const pin = m.body(0, 0, 0); m.hitCircle(pin, r); m.pivot(pin, 0, 0, m.ground, { hidden: true, noMount: true });
+    m.draw(pin, R => { R.poly(outl, 'brass', 1.15); R.circle(0, 0, r * 0.45, 'brass', 0.8); R.circle(0, 0, 2.4, 'steel', 1); R.hatchPoly(K.arcPts(0, 0, 2.4, 0, TAU, 20), 1); R.line(0, 2.4, 0, r * 0.45, 1.2); });
+    const X = ph => { const q = mod(ph + PI / 2, TAU); return q < PI ? x0 - r * q : x0 - r * PI + r * (q - PI); };
+    const top = ph => mod(ph + PI / 2, TAU) < PI;
+    const a = x0 + 2 * p, b = r + 1.25 * mm + 2.2, th = 3.4;
+    const fr = m.kin(X(0), 0, 0, 2); fr.label = 'frame';
+    // top rack spaces (frame coordinates): x0 - r PI + r cs(i) ... see the derivation in the notes: X_T(c) = r PI - x0 - r c, X_B(c) = -x0 + r c
+    const gT = PI * r - x0 - r * cs(0), gB = -x0 + r * cs(0); // rack spaces where the pinion's teeth come
+    m.draw(fr, R => { oblongFrame(R, a, b, th, 12); rackAt(R, -a - 2, a + 2, r, -1, gT, mm, b - r, 'iron'); rackAt(R, -a - 2, a + 2, -r, 1, gB, mm, b - r, 'iron'); });
+    m.script(fr, ph => ({ x: X(ph), y: 0, a: 0 }));
+    m.drawOver(R => R.pinAt(0, 0));
+    m.drive(pin, 1.0);
+    const fx = mm2 => fr.body.getPosition().x, near = ph => { const q = mod(ph + PI / 2, PI); return q > 0.12 && q < PI - 0.12; };
+    m.rel('teeth on the upper rack: the frame goes left at the pitch radius per radian', pin, fx, -r, 0.01, mm2 => top(mm2.phase()) && near(mm2.phase()));
+    m.rel('teeth on the lower rack: it comes back at the same speed', pin, fx, r, 0.01, mm2 => !top(mm2.phase()) && near(mm2.phase()));
+    m.touch('the engaged rack rolls on the pitch circle without slip', mm2 => { const ph = pin.body.getAngle(), q = mod(ph + PI / 2, TAU), c = top(ph) ? PI / 2 - ph : -PI / 2 - ph;
+      const X0 = top(ph) ? PI * r - x0 - r * mod(c, TAU) : -x0 + r * mod(c, TAU); return (top(ph) ? 0 : 0) + (-fx(mm2) - X0) - (top(ph) ? 0 : 0); }, 0.02);
+    m.measure('Frame', () => 'left for half a turn, right for the other half');
+    m.setView(-a - b - th - 12 - x0, -b - th - 6, a + b + th + 12 + x0, b + th + 6);
+  };
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[114] = mutilatedRacks();
+})();
+
+/* ---- src/scenes/115.js ---- */
+/* No. 115. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  /* ================= 115: two equal wheels and a double rack ================= */
+  // Two equal wheels gear together; the upper drives the upper rack, the lower the lower rack. They turn opposite ways and so push
+  // both racks the same way with equal force and speed. The wheels are turned to and fro.
+  const doubleRack = (o = {}) => m => {
+    const z = o.z ?? 14, mm = o.module ?? 2, r = mm * z / 2, p = PI * mm, A = o.amp ?? 1.6;
+    m.baseSpeed = 0.7;
+    const th = t => A * Math.sin(t);
+    const up = m.kin(0, r, 0, 3), lo = m.kin(0, -r, 0, 3); up.label = 'upper wheel'; lo.label = 'lower wheel';
+    for (const g of [up, lo]) m.draw(g, R => { R.gearBody(gearPts(z, r, mm), r, mm, 'brass', 'solid', 2.2); R.hatchPoly(K.arcPts(0, 0, 2.2, 0, TAU, 20), 1); });
+    m.script(up, t => ({ x: 0, y: r, a: th(t) }));
+    m.script(lo, t => ({ x: 0, y: -r, a: -th(t) - PI / z }));
+    const a = r * A + 2 * p - 6, b = 2 * r + 1.25 * mm + 2, wt = 3.4;
+    const gT = r * PI / 2 - p / 2, gB = r * (PI / 2 - PI / z) - p / 2; // rack spaces (less p/2), from the wheels' tooth phases at rest
+    const fr = m.kin(0, 0, 0, 2); fr.label = 'double rack';
+    m.draw(fr, R => { oblongFrame(R, a, b, wt, 10); rackAt(R, -a - 4, a + 4, 2 * r, -1, gT + p / 2, mm, b - 2 * r, 'iron'); rackAt(R, -a - 4, a + 4, -2 * r, 1, gB + p / 2, mm, b - 2 * r, 'iron'); });
+    m.script(fr, t => ({ x: -r * th(t), y: 0, a: 0 }));
+    m.addPin(up, m.ground, 0, r); m.addPin(lo, m.ground, 0, -r);
+    const fx = mm2 => fr.body.getPosition().x;
+    m.rel('wheels gear together: equal and opposite turning', up, lo, -1, 0.001);
+    m.rel('the racks travel at the pitch radius per radian, to the left as the upper wheel turns anticlockwise', up, fx, -r, 0.001);
+    m.touch('upper wheel and upper rack: pitch circle on pitch line', mm2 => (2 * r) - (up.body.getPosition().y + r), 0.001);
+    m.touch('the wheels mesh at r1 + r2', mm2 => up.body.getPosition().y - lo.body.getPosition().y - 2 * r, 0.001);
+    m.measure('Force and speed', () => 'equal on both racks');
+    m.setView(-a - b - wt - 12 - r * A, -b - wt - 4, a + b + wt + 12 + r * A, b + wt + 4);
+  };
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[115] = doubleRack();
+})();
+
+/* ---- src/scenes/116.js ---- */
+/* No. 116. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  /* ---------- small shared helpers ---------- */
+  const rotP = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  /* ================= 116: two racks and two ratchet pinions as a substitute for the crank ================= */
+  // The frame carries two racks in different planes; a separate pinion, loose on the shaft, gears with each. Outside each pinion a
+  // ratchet wheel is fast on the shaft, and a pawl on the pinion engages it; the two ratchets are set opposite ways. Whichever way the
+  // frame moves, one pinion turns forwards and drives the shaft through its pawl, while the other runs back loose. Since the racks are
+  // in different planes they are drawn here as two sections one above the other (upper rack | lower rack), on the same shaft.
+  // The stroke is a whole number of ratchet teeth of relative turning, so each pawl drops onto a tooth face just as its stroke begins.
+  const rackRatchet = (o = {}) => m => {
+    const z = o.z ?? 24, mm = o.module ?? 1, r = mm * z / 2, p = PI * mm, zr = o.zr ?? 10, Rr = o.Rr ?? 6.4, hr = o.hr ?? 1.5, kT = o.teeth ?? 6, e = 0.06, T = o.T ?? 5;
+    const step = TAU / zr, Ap = kT * step * r / 4, A = Ap / (1 - 2 * e);
+    m.baseSpeed = 1;
+    const X = t => triR(t / T, A, e)[0];
+    const Sh = t => { const u = t / T, h = Math.floor(2 * u), xs = mod(h, 2) === 0 ? -Ap : Ap; return (h * 2 * Ap + Math.abs(X(t) - xs)) / r; };
+    const saw = tt => Rr - hr * mod(tt, step) / step; // ratchet radius at its own angle tt; faces at multiples of step
+    const ratchet = []; for (let k = 0; k < zr; k++) { ratchet.push([Rr * Math.cos(k * step), Rr * Math.sin(k * step)]); for (let j = 1; j <= 8; j++) { const a = k * step + j / 8 * step * 0.985, rr = saw(a); ratchet.push([rr * Math.cos(a), rr * Math.sin(a)]); } }
+    // the pawl, in the pinion's frame: pivot Pv, tip at angle gam on the root circle when driving
+    const gam = 0.35, Pv = [(Rr + 2.6) * Math.cos(gam - 0.95), (Rr + 2.6) * Math.sin(gam - 0.95)], tip0 = [(Rr - hr) * Math.cos(gam), (Rr - hr) * Math.sin(gam)], Lp = Math.hypot(tip0[0] - Pv[0], tip0[1] - Pv[1]);
+    const side = (() => { for (const sd of [1, -1]) { const q = K.cc(Pv, Lp, [0, 0], Rr - hr, sd); if (Math.hypot(q[0] - tip0[0], q[1] - tip0[1]) < 1e-6) return sd; } return 1; })();
+    const tipAt = rho => { let rr = Rr - hr, q = tip0; for (let i = 0; i < 8; i++) { q = K.cc(Pv, Lp, [0, 0], rr, side); rr = saw(Math.atan2(q[1], q[0]) + rho); } return q; };
+    const del = 0.03 * step;
+    // pinion angles: upper P = cT - x/r (drives while x falls), lower P = cB + x/r (drives while x rises); rho = P - shaft at drive = -del - gam
+    const cT = (-del - gam) + 3 * Ap / r, cB = (-del - gam) + Ap / r;
+    const PT = t => cT - X(t) / r, PB = t => cB + X(t) / r;
+    const drivesT = t => mod(t / T, 1) > 0.5, a = Ap + 2 * p, b = r + 1.25 * mm + 2.4, wt = 3, dy = b + wt + 6;
+    const secs = [{ y: dy, P: PT, top: true }, { y: -dy, P: PB, top: false }];
+    // rack spaces: from the pinion's tooth phase (tooth k at local angle 2 pi k / z) where it meets the rack
+    const gapT = -r * (cT - PI / 2), gapB = r * (cB + PI / 2);
+    const pins = secs.map(sc => { const pn = m.kin(0, sc.y, 0, 3); pn.label = sc.top ? 'upper pinion' : 'lower pinion';
+      m.draw(pn, R => { R.gearBody(gearPts(z, r, mm), r, mm, 'brass', 'solid', 1.5); });
+      m.script(pn, t => ({ x: 0, y: sc.y, a: sc.P(t) })); return pn; });
+    const shaft = m.kin(0, 0, 0, 1); shaft.label = 'shaft'; m.script(shaft, t => ({ x: 0, y: 0, a: Sh(t) }));
+    const frs = secs.map(sc => { const fr = m.kin(0, sc.y, 0, 2);
+      m.draw(fr, R => { oblongFrame(R, a, b, wt, 0); R.rect(-a - b - wt + 0.5, -1.8, -10, 3.6, 'steel', 1.1);
+        if (sc.top) rackAt(R, -a - 2, a + 2, r, -1, gapT, mm, b - r, 'iron'); else rackAt(R, -a - 2, a + 2, -r, 1, gapB, mm, b - r, 'iron'); });
+      m.script(fr, t => ({ x: X(t), y: sc.y, a: 0 })); return fr; });
+    const pawlTip = (sc, t) => { const P = sc.P(t), rho = P - Sh(t), q = tipAt(rho); return { q, P }; };
+    m.drawOver(R => { const t = m.phase(), S0 = Sh(t), g = R.g;
+      secs.forEach((sc, i) => {
+        g.save(); g.translate(0, sc.y);
+        g.save(); g.rotate(S0); R.poly(ratchet, 'steel', 1.1); R.circle(0, 0, 2.2, 'iron', 1); R.hatchPoly(K.arcPts(0, 0, 2.2, 0, TAU, 20), 1); g.restore();
+        const { q, P } = pawlTip(sc, t); g.save(); g.rotate(P);
+        const ang = Math.atan2(q[1] - Pv[1], q[0] - Pv[0]); g.save(); g.translate(Pv[0], Pv[1]); g.rotate(ang); R.poly([[-1, -1], [Lp - 0.6, -0.5], [Lp, 0], [Lp - 0.6, 0.5], [-1, 1]], 'iron', 1); g.restore();
+        R.circle(Pv[0], Pv[1], 0.9, 'paper', 0.9); g.restore();
+        const drv = sc.top ? drivesT(t) : !drivesT(t);
+        R.text((sc.top ? 'upper rack' : 'lower rack') + (drv ? ': this pinion drives the shaft' : ': this pinion runs back loose'), 0, sc.top ? b + wt + 3.2 : -b - wt - 3.2, { size: 10 });
+        g.restore(); });
+    });
+    const tt = mm2 => mm2.phase(), fx = mm2 => frs[0].body.getPosition().x;
+    m.rel('upper rack and pinion', fx, pins[0], -1 / r, 0.01);
+    m.rel('lower rack and pinion', fx, pins[1], 1 / r, 0.01);
+    m.rel('frame going left: the upper pinion drives the shaft forwards', pins[0], shaft, 1, 0.01, mm2 => drivesT(tt(mm2)) && Math.abs(X(tt(mm2))) < Ap * 0.9);
+    m.rel('frame going right: the lower pinion drives it, the same way', pins[1], shaft, 1, 0.01, mm2 => !drivesT(tt(mm2)) && Math.abs(X(tt(mm2))) < Ap * 0.9);
+    for (const [i, sc] of secs.entries()) m.touch((sc.top ? 'upper' : 'lower') + ' pawl tip on its ratchet', mm2 => { const t = tt(mm2), { q, P } = pawlTip(sc, t), w = rotP(q, P - Sh(t)); return distPoly(w, ratchet); }, 0.12);
+    m.measure('Shaft', () => 'turns one way: ' + (4 * Ap / r / TAU).toFixed(2) + ' turn per double stroke');
+    m.setView(-a - b - wt - 12 - Ap, -2 * dy, a + b + wt + 2 + Ap, 2 * dy);
+  };
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[116] = rackRatchet();
+})();
+
+/* ---- src/scenes/117.js ---- */
+/* No. 117. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  /* ---------- small shared helpers ---------- */
+  const rotP = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  /* ================= 117: cam acting between two rollers in a yoke ================= */
+  // The rollers' centres lie on the cam's pitch curve r(phi) = R0 + e f(phi) at opposite ends of a diameter; f(phi + pi) = -f(phi), so
+  // r(phi) + r(phi + pi) = 2 R0 and the two rollers, a fixed 2 R0 apart in the yoke, always both touch. The cam itself is the inner
+  // envelope of the roller. f dwells at +1 and -1 (valve open, valve shut) with harmonic travel between. Rollers roll without slip.
+  const camRollers = (o = {}) => m => {
+    const R0 = o.R0 ?? 15, e = o.e ?? 4, rho = o.rho ?? 4, rs = o.shaft ?? 4, dw = o.dwell ?? deg(35), kk = (PI / 2) / (PI / 2 - dw);
+    const g = u => { u = Math.abs(u); return u <= dw ? 1 : Math.cos(kk * (u - dw)); };
+    const f = ph => { const u = K.wrap(ph); return Math.abs(u) <= PI / 2 ? g(u) : -g(K.wrap(u - PI)); };
+    const rp = ph => R0 + e * f(ph), pitch = ph => [rp(ph) * Math.cos(ph), rp(ph) * Math.sin(ph)];
+    const N = 1440, prof = [];
+    for (let i = 0; i < N; i++) { const ph = i / N * TAU, a = pitch(ph - 1e-4), b = pitch(ph + 1e-4), tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty), c = pitch(ph); prof.push([c[0] - rho * ty / L, c[1] + rho * tx / L]); }
+    const cam = m.body(0, 0, 0); m.hitCircle(cam, R0); m.pivot(cam, 0, 0, m.ground, { hidden: true, noMount: true });
+    m.draw(cam, R => { R.poly(prof, 'iron', 1.2); R.circle(0, 0, rs, 'steel', 1.1); R.hatchPoly(K.arcPts(0, 0, rs, 0, TAU, 28), 1.4); R.line(rs, 0, R0 - e - rho - 0.8, 0, 1.2); });
+    const Y = th => e * f(PI / 2 - th); // the yoke's rise
+    // roller turning, tabulated once over a turn of the cam: d(psi) = ((k x Q) . t - vC . t) / rho, t = k x n, n from roller centre to contact
+    const rollTab = sgn => { const M = 2048, tab = new Float64Array(M + 1); let acc = 0;
+      const C = th => [0, sgn * R0 + Y(th)], Q = th => { const ph = sgn * PI / 2 - th, a = pitch(ph - 1e-4), b = pitch(ph + 1e-4), tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty);
+        const nw = rotP([ty / L, -tx / L], th), c = C(th); return [c[0] - rho * nw[0], c[1] - rho * nw[1]]; }; // contact: along the pitch curve's normal
+      for (let i = 0; i < M; i++) { const th = (i + 0.5) / M * TAU, dt = 1e-4, c = C(th), q = Q(th), n = [(q[0] - c[0]) / rho, (q[1] - c[1]) / rho], t = [-n[1], n[0]];
+        const vC = [(C(th + dt)[0] - C(th - dt)[0]) / (2 * dt), (C(th + dt)[1] - C(th - dt)[1]) / (2 * dt)], kq = [-q[1], q[0]];
+        acc += ((kq[0] * t[0] + kq[1] * t[1]) - (vC[0] * t[0] + vC[1] * t[1])) / rho * TAU / M; tab[i + 1] = acc; }
+      return th => { const k = Math.floor(th / TAU), fr = (th - k * TAU) / TAU * M, i = Math.min(M - 1, Math.floor(fr)), u = fr - i; return k * tab[M] + tab[i] * (1 - u) + tab[i + 1] * u; }; };
+    const yoke = m.kin(0, Y(0), 0, 3); yoke.label = 'yoke';
+    const W = R0 + e + 3, hT = R0 + rho + 2;
+    m.draw(yoke, R => {
+      for (const sx of [-1, 1]) R.rect(sx * W - 1.1, -hT - 2, 2.2, 2 * hT + 4, 'steel', 1);
+      for (const sy of [-1, 1]) { R.rect(-W - 3, sy * hT - (sy < 0 ? 3.4 : 0), 2 * W + 6, 3.4, 'iron', 1.2); R.poly([[-rho - 1, sy * hT], [rho + 1, sy * hT], [1.6, sy * R0], [-1.6, sy * R0]], 'iron', 1); }
+      R.rect(-2.2, hT + 3.4, 4.4, 14, 'steel', 1.1); R.rect(-2.2, -hT - 3.4, 4.4, -30, 'steel', 1.1); R.rect(-12, -hT - 37.4, 24, 4, 'brass', 1.2); // the rod to the valve
+    });
+    m.script(yoke, th => ({ x: 0, y: Y(th), a: 0 }));
+    const rolls = [1, -1].map(sg => { const ro = m.kin(0, sg * R0 + Y(0), 0, 4), tab = rollTab(sg); ro.label = sg > 0 ? 'upper roller' : 'lower roller';
+      m.draw(ro, R => { R.circle(0, 0, rho, 'steel', 1.2); R.circle(0, 0, rho * 0.55, null, 0.6); R.line(rho * 0.55, 0, rho - 0.4, 0, 1.2); R.circle(0, 0, 1, 'paper', 1); });
+      m.script(ro, th => ({ x: 0, y: sg * R0 + Y(th), a: tab(th) })); return ro; });
+    m.drawUnder(R => { const gy = 0; for (const sx of [-1, 1]) { R.rect(sx * W - 3, gy - 6, 6, 12, 'iron', 1.1); } });
+    m.drawOver(R => { for (const sx of [-1, 1]) { R.rect(sx * W - 3, -6, 6, 12, 'iron', 1.1); R.hatchRect(sx * W - 3, -6, 6, 12, 1.6); } R.guide(-2.8, -hT - 21, -2.8, -hT - 10, -1); R.guide(2.8, -hT - 21, 2.8, -hT - 10, 1); });
+    m.drive(cam, 0.9);
+    const yy = mm => yoke.body.getPosition().y;
+    for (const [i, sg] of [[0, 1], [1, -1]]) m.touch((sg > 0 ? 'upper' : 'lower') + ' roller touches the cam', mm => { const c = rolls[i].body.getPosition(), q = rotP([c.x, c.y], -cam.body.getAngle()); return distPoly(q, prof) - rho; }, 0.03);
+    const at = (c) => mm => Math.abs(K.wrap(PI / 2 - mm.phase() - c)) < dw - 0.05;
+    m.rel('valve held open (dwell) while the cam\'s high part passes', mm => mm.phase(), yy, 0, 0.01, at(0));
+    m.rel('valve held shut (dwell) while the low part passes', mm => mm.phase(), yy, 0, 0.01, at(PI));
+    m.measure('Yoke', () => 'dwell, rise, dwell, fall; stroke ' + (2 * e));
+    m.touch('the cam clears its shaft (its least radius exceeds the shaft)', mm => Math.max(0, rs + 0.5 - Math.min(...prof.map(q => Math.hypot(q[0], q[1])))), 0.001);
+    m.setView(-W - 16, -hT - 38 - e, W + 16, hT + 18 + e + 3);
+  };
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  S[117] = camRollers();
 })();
 
 /* ---- src/scenes/118.js ---- */
@@ -2672,6 +4668,208 @@
     m.setView(-66, -34, 60, 32);
     m.measure('Stroke', () => 'pinion centre ' + (2 * rc).toFixed(0) + ', upper rack ' + (4 * rc).toFixed(0) + ' (about; the pitman is not infinitely long)');
   };
+})();
+
+/* ---- src/scenes/119.js ---- */
+/* No. 119. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  /* ================= 119: oblong endless rack ================= */
+  // The bar carries an oblong rack with teeth all round its outside (straight sides, half-round ends). The pinion turns steadily;
+  // its shaft can only rise and fall in the fixed slotted bar. Above the rack it drives the bar one way, then it rolls round the end
+  // (the bar slows, stops and turns back smoothly while the shaft drops through the slot), drives it back from below, and so on.
+  // The rack is fixed on the face of the bar; the bar's end rods lie behind the rack, so the pinion passes in front of them.
+  const endlessRack = (o = {}) => m => {
+    const mm = o.module ?? 1.4, z = o.z ?? 12, ke = o.endTeeth ?? 5, ns = o.sideTeeth ?? 8;
+    const p = PI * mm, r = mm * z / 2, re = ke * mm, Ls = ns * p, Rr = re + r, Ltot = 2 * Ls + 2 * PI * re;
+    const segs = [Ls / r, PI * Rr / r, Ls / r, PI * Rr / r], Phi = segs.reduce((a, b) => a + b, 0);
+    const state = ph => { let q = mod(ph, Phi), i = 0; while (i < 3 && q >= segs[i]) { q -= segs[i]; i++; }
+      if (i === 0) return { xb: Ls / 2 - r * q, Y: Rr, side: 1 };
+      if (i === 1) { const al = PI / 2 - q * r / Rr; return { xb: -Ls / 2 - Rr * Math.cos(al), Y: Rr * Math.sin(al), side: 0 }; }
+      if (i === 2) return { xb: -Ls / 2 + r * q, Y: -Rr, side: -1 };
+      const al = -PI / 2 - q * r / Rr; return { xb: Ls / 2 - Rr * Math.cos(al), Y: Rr * Math.sin(al), side: 0 }; };
+    // the pitch line of the rack, by arc length from the left end of the top side, going clockwise (rack frame)
+    const pitchAt = u => { u = mod(u, Ltot);
+      if (u < Ls) return [[-Ls / 2 + u, re], [0, 1]]; u -= Ls;
+      if (u < PI * re) { const b = PI / 2 - u / re; return [[Ls / 2 + re * Math.cos(b), re * Math.sin(b)], [Math.cos(b), Math.sin(b)]]; } u -= PI * re;
+      if (u < Ls) return [[Ls / 2 - u, -re], [0, -1]]; u -= Ls;
+      const b = -PI / 2 - u / re; return [[-Ls / 2 + re * Math.cos(b), re * Math.sin(b)], [Math.cos(b), Math.sin(b)]]; };
+    const NP = Math.round(Ltot / 0.05), loop = [], outline = [];
+    for (let i = 0; i < NP; i++) { const u = i / NP * Ltot, [P, n] = pitchAt(u), h = toothH(u, mm); loop.push(P); outline.push([P[0] + h * n[0], P[1] + h * n[1]]); }
+    const psi = ph => -ph - PI / 2 - PI / z; // the pinion turns clockwise; a space at its lowest point when it starts on the top side
+    const st0 = state(0);
+    const bar = m.kin(st0.xb, 0, 0, 1); bar.label = 'rack bar';
+    m.draw(bar, R => { R.rect(-140, -2, 280, 4, 'steel', 1.1); R.poly(outline, 'iron', 1.1);
+      R.rect(-Ls / 2 - re + 4, -re + 2.6, Ls + 2 * re - 8, 2 * re - 5.2, 'steel', 0.9); for (const x of [-Ls / 2 + 2, Ls / 2 - 2]) { R.circle(x, 2.2, 0.8, 'paper', 0.8); R.circle(x, -2.2, 0.8, 'paper', 0.8); } });
+    m.script(bar, ph => ({ x: state(ph).xb, y: 0, a: 0 }));
+    const pin = m.kin(0, st0.Y, psi(0), 3); pin.label = 'pinion';
+    m.draw(pin, R => R.gearBody(gearPts(z, r, mm), r, mm, 'brass', 'solid', 1.2));
+    m.script(pin, ph => ({ x: 0, y: state(ph).Y, a: psi(ph) }));
+    const yS = Rr + 7;
+    m.drawUnder(R => { R.rect(-70, yS + 8, 140, 4, 'iron', 1.1); R.hatchRect(-70, yS + 8, 140, 4, 1.6); R.rect(-70, -yS - 12, 140, 4, 'iron', 1.1); R.hatchRect(-70, -yS - 12, 140, 4, 1.6); });
+    m.drawOver(R => { const g = R.g, y = state(m.phase()).Y;
+      g.beginPath(); g.rect(-2.8, -yS - 8, 5.6, 2 * yS + 16); g.rect(-1.3, -Rr - 1.3, 2.6, 2 * Rr + 2.6); R.fillStroke('steel', 1.1); // the slotted bar, in front
+      R.circle(0, y, 1.25, 'iron', 1); R.circle(0, y, R.lw(1.2), 'ink', 0.5); });
+    const drv = m.body(-200, -200, 0); m.pivot(drv, -200, -200, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 0.5); m.drive(drv, 1.1);
+    const bx = mm2 => bar.body.getPosition().x, side = mm2 => state(mm2.phase()).side;
+    m.rel('pinion above the rack: the bar goes left at the pitch radius per radian', mm2 => mm2.phase(), bx, -r, 0.01, mm2 => side(mm2) === 1);
+    m.rel('pinion below: it comes back at the same speed', mm2 => mm2.phase(), bx, r, 0.01, mm2 => side(mm2) === -1);
+    m.touch('pinion pitch circle stays on the rack\'s pitch line (also round the ends)', mm2 => { const c = pin.body.getPosition(); return distPoly([c.x - bx(mm2), c.y], loop) - r; }, 0.02);
+    m.touch('pinion spaces meet the rack teeth', mm2 => { const c = pin.body.getPosition(), q = [c.x - bx(mm2), c.y];
+      let bi = 0, bd = 1e9; for (let i = 0; i < loop.length; i++) { const d = Math.hypot(loop[i][0] - q[0], loop[i][1] - q[1]); if (d < bd) { bd = d; bi = i; } }
+      const u = bi / NP * Ltot, dr = mod(u + p / 2, p) - p / 2, dir = Math.atan2(loop[bi][1] - q[1], loop[bi][0] - q[0]), lam = dir - pin.body.getAngle();
+      const dp = r * (mod(lam - PI / z + PI / z, TAU / z) - PI / z); return Math.abs(Math.abs(dr) - Math.abs(dp)); }, 0.12);
+    m.measure('Bar', () => 'uniform each way, reversing smoothly round the ends');
+    m.setView(-64, -yS - 14, 64, yS + 14);
+  };
+  S[119] = endlessRack();
+})();
+
+/* ---- src/scenes/120.js ---- */
+/* No. 120. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, clamp, smooth, deg } = K;
+  const MK = window.MechKit;
+  /* ---------- small shared helpers ---------- */
+  const rotP = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  const outlines = new Map();
+  const gearPts = (z, r, mm, internal) => { const k = z + ':' + r + ':' + mm + ':' + !!internal; if (!outlines.has(k)) outlines.set(k, MK.gearOutline(z, r, mm, internal)); return outlines.get(k); };
+  function gearAt(R, z, mm, x, y, a, fill = 'brass', web) { const r = mm * z / 2, g = R.g; g.save(); g.translate(x, y); g.rotate(a); R.gearBody(gearPts(z, r, mm), r, mm, fill, web ?? (r > 9 ? 'holes' : 'solid'), Math.max(1.2, r * 0.12)); g.restore(); }
+  // distance from point p to a polyline (closed or open)
+  function distPoly(p, pts, closed = true) {
+    let best = 1e9; const n = pts.length, cnt = closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12;
+      const t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0, 1), qx = a[0] + t * dx - p[0], qy = a[1] + t * dy - p[1]; best = Math.min(best, Math.hypot(qx, qy)); }
+    return best;
+  }
+  // a groove of half-width w swept along a path (round joins = exactly the region a pin of radius w can reach)
+  function groove(R, pts, w, closed, fill = 'paper', dashed) {
+    const g = R.g; g.save(); R.path(pts, closed); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (dashed) g.setLineDash([R.lw(5), R.lw(3)]);
+    g.strokeStyle = R.colors.ink; g.lineWidth = 2 * w + R.lw(2.2); g.stroke();
+    g.setLineDash([]); g.strokeStyle = R.col(fill); g.lineWidth = 2 * w; g.stroke(); g.restore();
+  }
+  // a raised rib of half-width w along a path
+  function rib(R, pts, w, fill = 'steel', closed = false) { groove(R, pts, w, closed, fill); }
+  /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
+  // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
+  const triR = (u, A, e) => { u = mod(u, 1); let v = u < 0.5 ? u : u - 1, sg = -1; // trough at u = 0
+    if (u >= 0.25 && u < 0.75) { v = u - 0.5; sg = 1; } // peak at u = 0.5
+    if (Math.abs(v) < e) return [sg * (A * (1 - 2 * e) - (2 * A / e) * v * v), sg * (-(4 * A / e) * v)];
+    return [sg * (A - 4 * A * Math.abs(v)), sg * (-4 * A * Math.sign(v))]; };
+  /* ---------- racks and oblong frames ---------- */
+  // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
+  // the same tooth form as mech.js uses for its gears, and a back of thickness th
+  function rackAt(R, X0, X1, y, dir, gap, mm, th, fill = 'iron') {
+    const p = PI * mm, add = mm, ded = 1.25 * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, pts = [[X0, y - dir * th], [X0, y - dir * ded]];
+    const k0 = Math.ceil((X0 - gap - p / 2 + rw) / p), k1 = Math.floor((X1 - gap - p / 2 - rw) / p);
+    for (let k = k0; k <= k1; k++) { const c = gap + p / 2 + k * p; pts.push([c - rw, y - dir * ded], [c - hw, y], [c - tw, y + dir * add], [c + tw, y + dir * add], [c + hw, y], [c + rw, y - dir * ded]); }
+    pts.push([X1, y - dir * ded], [X1, y - dir * th]); R.poly(pts, fill, 1.1);
+  }
+  // an oblong ring (flat top and bottom, round ends) with a rod at each end: inner half-length a, inner half-height b, wall t
+  function oblongFrame(R, a, b, t, rod, fill = 'steel') {
+    const g = R.g; g.beginPath();
+    g.moveTo(-a, b + t); g.lineTo(a, b + t); g.arc(a, 0, b + t, PI / 2, -PI / 2, true); g.lineTo(-a, -b - t); g.arc(-a, 0, b + t, -PI / 2, PI / 2, true); g.closePath();
+    g.moveTo(-a, b); g.arc(-a, 0, b, PI / 2, 3 * PI / 2); g.lineTo(a, -b); g.arc(a, 0, b, -PI / 2, PI / 2); g.closePath();
+    R.fillStroke(fill, 1.2);
+    if (rod) { R.rect(a + b + t - 0.5, -1.8, rod, 3.6, fill, 1.1); R.rect(-a - b - t + 0.5, -1.8, -rod, 3.6, fill, 1.1); }
+  }
+  // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
+  const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
+    return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
+  /* ================= 120: jaws closed by toothed segments ================= */
+  // Each jaw turns on the common pin and carries a toothed segment: the left jaw (in front) a segment with teeth outside, geared with the
+  // small pinion; the right jaw (behind), through the pear-shaped loop, a segment with teeth inside, geared with the large pinion. Both
+  // pinions are fast on one shaft, held at a fixed distance from the pin by the frame (dashed, behind). External gearing turns its
+  // segment against the shaft, internal gearing with it, so the jaws turn opposite ways and close. The shaft distance
+  // d = 2 r_b r_s / (r_b - r_s) makes r_s / (d - r_s) = r_b / (d + r_b), so both jaws close at the same rate, as Brown draws them.
+  const segmentJaws = (o = {}) => m => {
+    const mm = o.module ?? 1.5, zs = o.zs ?? 10, zb = o.zb ?? 16, rs = mm * zs / 2, rb = mm * zb / 2, d = 2 * rb * rs / (rb - rs);
+    const Ra = d - rs, Rb = d + rb, k = rs / Ra, thC = o.close ?? 1.7, Sh = [0, -d];
+    m.baseSpeed = 0.8;
+    const th = t => thC * (0.5 - 0.5 * Math.cos(t));
+    const sector = (R, a0, span, ext, back) => { const pts = [], N = 160, dA = PI * mm / R;
+      for (let i = 0; i <= N; i++) { const l = -PI / 2 - span + 2 * span * i / N, h = toothH(R * (l - a0), mm), rr = ext ? R + h : R - h; pts.push([rr * Math.cos(l), rr * Math.sin(l)]); }
+      for (let i = N; i >= 0; i--) { const l = -PI / 2 - span + 2 * span * i / N; pts.push([back * Math.cos(l), back * Math.sin(l)]); } return pts; };
+    const segA = sector(Ra, -PI / 2, 0.55, true, Ra - 1.25 * mm - 3.2), segB = sector(Rb, -PI / 2 + PI * mm / Rb / 2, 0.6, false, Rb + 1.25 * mm + 2.4);
+    const bez = (P0, P1, P2, n) => { const o2 = []; for (let i = 0; i <= n; i++) { const u = i / n, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; o2.push([a * P0[0] + b * P1[0] + c * P2[0], a * P0[1] + b * P1[1] + c * P2[1]]); } return o2; };
+    const strip = (cl, w0, w1) => { const L = [], Rt = []; for (let i = 0; i < cl.length; i++) { const a = cl[Math.max(0, i - 1)], b = cl[Math.min(cl.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy), w = (w0 + (w1 - w0) * i / (cl.length - 1)) / 2;
+      L.push([cl[i][0] - w * dy / n, cl[i][1] + w * dx / n]); Rt.push([cl[i][0] + w * dy / n, cl[i][1] - w * dx / n]); } return L.concat(Rt.reverse()); };
+    // the jaws as they are when closed (tips meeting on the centre line); each part is drawn in its own frame at the open position
+    const jawCl = bez([-2, 3.5], [-34, 24], [-0.7, 37], 40), jawClosed = strip(jawCl, 6, 1.4); // tips 1.4 thick, meeting at the centre line
+    const locA = jawClosed.map(q => rotP(q, k * thC)), locB = jawClosed.map(q => rotP([-q[0], q[1]], -k * thC));
+    const Rl = Rb + 1.25 * mm + 3.9, aL = 0.62, sideR = bez([Rl * Math.cos(-PI / 2 + aL), Rl * Math.sin(-PI / 2 + aL)], [44, -6], [3, -1.5], 24);
+    const loopCl = sideR.slice().reverse().concat(K.arcPts(0, 0, Rl, -PI / 2 + aL, -PI / 2 - aL, 30)).concat(sideR.map(q => [-q[0], q[1]]));
+    const loopB = strip(loopCl, 3, 3);
+    const jB = m.kin(0, 0, 0, 1), jA = m.kin(0, 0, 0, 3); jB.label = 'right jaw'; jA.label = 'left jaw';
+    m.draw(jB, R => { R.poly(loopB, 'steel', 1.1); R.poly(segB, 'steel', 1.1); R.poly(locB.map(q => rotP(q, 0)), 'steel', 1.2); });
+    const armA = [-1, 1].map(sg => { const e = (Ra - 1.25 * mm - 2.4), a = -PI / 2 + sg * 0.46; return strip([[sg * 1.6, -3.2], [e * Math.cos(a), e * Math.sin(a)]], 2.6, 2.6); });
+    m.draw(jA, R => { for (const q of armA) R.poly(q, 'brass', 1.1);
+      R.poly(segA, 'brass', 1.1); R.poly(locA, 'brass', 1.2); });
+    m.script(jA, t => ({ x: 0, y: 0, a: -k * th(t) }));
+    m.script(jB, t => ({ x: 0, y: 0, a: k * th(t) }));
+    const pb = m.kin(Sh[0], Sh[1], 0, 2), ps = m.kin(Sh[0], Sh[1], 0, 4); pb.label = 'large pinion'; ps.label = 'small pinion';
+    m.draw(pb, R => R.gearBody(gearPts(zb, rb, mm), rb, mm, 'iron', 'solid', 1.8));
+    m.draw(ps, R => { R.gearBody(gearPts(zs, rs, mm), rs, mm, 'iron', 'solid', 1.8); R.circle(0, 0, 2.6, 'steel', 1); R.hatchPoly(K.arcPts(0, 0, 2.6, 0, TAU, 20), 1); });
+    m.script(pb, t => ({ x: Sh[0], y: Sh[1], a: th(t) })); m.script(ps, t => ({ x: Sh[0], y: Sh[1], a: th(t) }));
+    m.drawUnder(R => { const g = R.g; g.save(); g.setLineDash([R.lw(5), R.lw(3)]); R.poly([[-3, 2], [3, 2], [5, -d], [0, -d - 5], [-5, -d]], null, 0.8); g.restore(); });
+    m.drawOver(R => { R.circle(0, 0, 4.6, 'steel', 1.2); R.circle(0, 0, 2.2, 'paper', 1); R.circle(0, 0, 1.2, 'steel', 0.8); });
+    const tt = mm2 => mm2.phase(), ang = b => b.body.getAngle();
+    m.rel('small pinion and outside-toothed segment: the left jaw turns back, r_s/R_a', ps, jA, -k, 0.001);
+    m.rel('large pinion and inside-toothed segment: the right jaw turns with it, r_b/R_b', pb, jB, rb / Rb, 0.001);
+    m.touch('both jaws close at the same rate', mm2 => ang(jA) + ang(jB), 0.001);
+    // gearing at the two points of contact on the centre line: a segment tooth meets a pinion space
+    m.touch('small pinion spaces meet the outside teeth', mm2 => { const dA = mod(Ra * (-PI / 2 - ang(jA) + PI / 2) + PI * mm / 2, PI * mm) - PI * mm / 2, dP = mod(rs * (PI / 2 - ang(ps) - PI / zs) + PI * mm / 2, PI * mm) - PI * mm / 2; return Math.abs(Math.abs(dA) - Math.abs(dP)); }, 0.02);
+    m.touch('large pinion teeth meet the inside spaces', mm2 => { const dB = mod(Rb * (-PI / 2 - ang(jB) + PI / 2 - PI * mm / Rb / 2) + PI * mm / 2, PI * mm) - PI * mm / 2, dP = mod(rb * (-PI / 2 - ang(pb) - PI / zb) + PI * mm / 2, PI * mm) - PI * mm / 2; return Math.abs(Math.abs(dB) - Math.abs(dP)); }, 0.02);
+    m.touch('the jaws\' tips meet when closed', mm2 => { const c = jawCl[jawCl.length - 1], tA = rotP(rotP(c, k * thC), -k * thC), tB = rotP(rotP([-c[0], c[1]], -k * thC), k * thC); return Math.hypot(tA[0] - tB[0], tA[1] - tB[1]) - 1.4; }, 0.01);
+    m.measure('Each jaw turns', () => (k * thC * 180 / PI).toFixed(0) + '° for ' + (thC * 180 / PI).toFixed(0) + '° of the shaft');
+    m.setView(-62, -Rl - 6, 62, 44);
+  };
+  S[120] = segmentJaws();
 })();
 
 /* ---- src/scenes/124.js ---- */
