@@ -1,9 +1,9 @@
 /* Offline cache: everything the app needs is precached on install, then served cache-first. */
-const VERSION = 'mm507-v4';
+const VERSION = 'mm507-v5';
 const PLATES = 'mm507-plates-v2';
 const FILES = [
   './', 'index.html', 'app.css', 'manifest.webmanifest',
-  'js/planck.min.js', 'js/mech.js', 'js/scenes.js', 'js/data.js', 'js/app.js',
+  'js/planck.min.js', 'js/mech.js', 'js/view3d.js', 'js/three.module.min.js', 'js/scenes.js', 'js/data.js', 'js/app.js',
   'fonts/barlow-condensed-latin-500-normal.woff2', 'fonts/barlow-condensed-latin-600-normal.woff2',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2',
   'fonts/source-serif-4-latin-400-normal.woff2', 'fonts/source-serif-4-latin-400-italic.woff2',

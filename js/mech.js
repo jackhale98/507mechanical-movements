@@ -388,11 +388,15 @@
         }
       }
       this.circle(0, 0, bore * 2.2, fill, 0.9);
+      // a spoke mark so even a small pinion is plainly seen to turn
+      this.line(bore * 2.2, 0, (r - 1.25 * m) * (web === 'holes' && r > 9 ? 0.36 : 0.86), 0, 1.8);
       this.circle(0, 0, bore, 'paper', 1);
       // keyway mark so rotation is legible
       this.rect(-bore * 0.3, bore * 0.6, bore * 0.6, bore * 0.6, 'ink', 0.4);
     }
-    ring(outline, ro, fill) { const g = this.g; g.beginPath(); g.arc(0, 0, ro, 0, TAU); g.moveTo(outline[0][0], outline[0][1]); for (const p of outline) g.lineTo(p[0], p[1]); g.closePath(); this.fillStroke(fill, 1.15); this.rect(-0.8, ro - 2.4, 1.6, 2.4, 'ink', 0.4); }
+    ring(outline, ro, fill) { const g = this.g; g.beginPath(); g.arc(0, 0, ro, 0, TAU); g.moveTo(outline[0][0], outline[0][1]); for (const p of outline) g.lineTo(p[0], p[1]); g.closePath(); this.fillStroke(fill, 1.15); for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * PI / 2); this.rect(-0.9, ro - 2.6, 1.8, 2.6, 'ink', 0.4); g.restore(); }
+      // the web that carries the ring on its shaft, seen behind the teeth
+      const ri = Math.hypot(outline[0][0], outline[0][1]) - 0.6; g.save(); g.globalAlpha = 0.55; for (let i = 0; i < 3; i++) { g.save(); g.rotate(i * TAU / 3 + 0.5); this.rect(0, -1.1, ri, 2.2, fill, 0.8); g.restore(); } this.circle(0, 0, 3.2, fill, 0.9); g.restore(); this.circle(0, 0, 1.2, 'paper', 1); }
     sectorMask(r, sec) {} // reserved
     disc(r, fill, mark) { this.circle(0, 0, r, fill, 1.2); if (mark) this.circle(0, 0, r * 0.18, 'paper', 1); }
     arm(r, w, fill) { const g = this.g; g.beginPath(); const h = w / 2; g.arc(0, 0, h + 1.4, PI / 2, 3 * PI / 2); g.lineTo(r, -h * 0.75); g.arc(r, 0, h * 0.75 + 0.4, -PI / 2, PI / 2); g.closePath(); this.fillStroke(fill, 1.2); this.circle(0, 0, 1.2, 'paper', 1); }

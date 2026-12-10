@@ -150,7 +150,7 @@
     if (e.key === 'Escape' && !sheet.hidden) closeSheet();
     if (e.target.matches('input,textarea')) return;
     if (current && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const n = current + (e.key === 'ArrowRight' ? 1 : -1); if (n >= 1 && n <= 507) go(n); }
-    if (current && e.key === ' ' && player) { e.preventDefault(); togglePlay(); }
+    if (current && e.key === ' ' && (player || view3)) { e.preventDefault(); togglePlay(); }
     if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
   });
 
@@ -179,7 +179,7 @@
   /* ---------- detail ---------- */
   let current = 0, player = null;
   const detail = $('#detail');
-  function stopPlayer() { if (player) { player.destroy(); player = null; } }
+  function stopPlayer() { if (player) { player.destroy(); player = null; } if (view3) { view3.destroy(); view3 = null; } }
   function speedsHTML(cur) { return [0.25, 0.5, 1, 2].map(s => `<button type="button" data-speed="${s}" aria-pressed="${s === cur}" aria-label="Speed ${s} times">${s === 0.25 ? '¼' : s === 0.5 ? '½' : s}×</button>`).join(''); }
   let prefs = Object.assign({ speed: 1 }, store.get('prefs', {}));
   function near(m) {
@@ -192,7 +192,8 @@
     const m = byN(n); if (!m) return;
     current = n; stopPlayer();
     if (featurePlayer) featurePlayer.stop();
-    const on = stars.has(n), anim = !!SC[n];
+    const on = stars.has(n), anim = !!SC[n], has3 = (window.SCENES3D || []).includes(n);
+    ctl = { playing: !reduced, speed: prefs.speed, dir: 1 };
     detail.hidden = false;
     detail.innerHTML = `
       <div class="bar">
@@ -202,14 +203,16 @@
         <button class="b" type="button" id="nextB" aria-label="Next, No. ${n + 1}" ${n === 507 ? 'disabled' : ''}>${I.next}</button>
         <button class="b" type="button" id="randB" aria-label="Random movement">${I.dice}</button>
       </div>
-      ${anim ? '<div class="stage" id="stage"><canvas class="mech" id="cv" aria-label="Animated drawing of the movement. Drag a part to turn it."></canvas></div>' : plateHTML(m, true)}
-      ${anim ? `<div class="controls">
+      ${has3 ? `<div class="vtabs" role="tablist" aria-label="View"><button role="tab" type="button" data-v="2d" aria-selected="true">${anim ? 'Drawing' : 'Engraving'}</button><button role="tab" type="button" data-v="3d" aria-selected="false">3D</button></div>` : ''}
+      <div id="v2">${anim ? '<div class="stage" id="stage"><canvas class="mech" id="cv" aria-label="Animated drawing of the movement. Drag a part to turn it."></canvas></div>' : plateHTML(m, true)}</div>
+      ${has3 ? '<div class="stage s3d" id="stage3d" hidden></div>' : ''}
+      ${anim || has3 ? `<div class="controls" id="ctl" ${anim ? '' : 'hidden'}>
         <button class="play" type="button" id="playB" aria-label="Pause">${I.pause}</button>
         <button class="sec" type="button" id="revB" aria-pressed="false" aria-label="Run backwards">${I.rev}</button>
         <button class="sec" type="button" id="resetB" aria-label="Back to start">${I.reset}</button>
         <div class="speeds" role="group" aria-label="Speed">${speedsHTML(prefs.speed)}</div>
       </div>
-      <p class="hint">Drag a part to turn it by hand.</p>` : ''}
+      <p class="hint" id="hint" ${anim ? '' : 'hidden'}>${anim ? 'Drag a part to turn it by hand.' : 'Drag to turn the view; pinch to zoom.'}</p>` : ''}
       <article class="body" id="body">
         <div class="head"><span class="bigno">${n}</span><h1>${esc(m.t)}</h1><button class="star" type="button" data-star="${n}" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${n}">${I.star}</button></div>
         <p class="summary">${esc(m.s)}</p>
@@ -228,6 +231,8 @@
       st.view = 'all'; st.q = ''; $('#q').value = ''; syncControls(); renderList();
     });
     if (anim) mountPlayer(n);
+    if (anim || has3) bindControls();
+    if (has3) detail.querySelector('.vtabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setView3(b.dataset.v === '3d', n, anim); });
     swipe($('#body'), d => { const k = n + d; if (k >= 1 && k <= 507) go(k); });
     if (!wide.matches) window.scrollTo(0, 0); else detail.scrollTop = 0;
     document.title = `No. ${n}, ${m.t} · 507 Mechanical Movements`;
@@ -255,29 +260,47 @@
   const thumbIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const el = e.target, m = byN(+el.dataset.fig); thumbStyle(el, m); thumbIO.unobserve(el); } }, { rootMargin: '300px' }) : null;
   function watchThumbs() { document.querySelectorAll('#list .th[data-fig]').forEach(el => { if (thumbIO) thumbIO.observe(el); else thumbStyle(el, byN(+el.dataset.fig)); }); }
   function thumbStyle(el, m) { const [, , w, h] = m.q, k = 56 / Math.max(w, h); el.setAttribute('style', figStyle(m) + `;width:${Math.round(w * k)}px;height:${Math.round(h * k)}px`); }
+  let ctl = { playing: true, speed: 1, dir: 1 }, view3 = null;
   function mountPlayer(n) {
     const cv = $('#cv');
     try { player = new MechKit.Player(cv, SC[n], { reduced }); }
     catch (e) { console.error(e); $('#stage').innerHTML = '<div class="still">This animation failed to load.</div>'; return; }
-    const m = player.m; m.speed = prefs.speed;
-    const playB = $('#playB'), revB = $('#revB');
-    const syncPlay = () => { playB.innerHTML = m.playing ? I.pause : I.play; playB.setAttribute('aria-label', m.playing ? 'Pause' : 'Play'); };
-    syncPlay();
-    playB.onclick = togglePlay;
-    revB.onclick = () => { player.m.dir *= -1; revB.setAttribute('aria-pressed', player.m.dir < 0); };
-    $('#resetB').onclick = () => { const s = { speed: player.m.speed, dir: player.m.dir, playing: player.m.playing }; player._state = s; player.reset(); buildReads(); };
-    detail.querySelector('.speeds').addEventListener('click', e => { const b = e.target.closest('[data-speed]'); if (!b) return; prefs.speed = +b.dataset.speed; store.set('prefs', prefs); player.m.speed = prefs.speed; detail.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-    player.syncPlay = syncPlay;
+    Object.assign(player.m, { speed: ctl.speed, dir: ctl.dir, playing: ctl.playing });
     buildReads();
     player.start();
     if (reduced) player.renderOnce();
+  }
+  // play, reverse, restart and speed act on whichever view is showing
+  function bindControls() {
+    const playB = $('#playB'), revB = $('#revB');
+    const apply = () => { if (player) Object.assign(player.m, { speed: ctl.speed, dir: ctl.dir, playing: ctl.playing }); playB.innerHTML = ctl.playing ? I.pause : I.play; playB.setAttribute('aria-label', ctl.playing ? 'Pause' : 'Play'); revB.setAttribute('aria-pressed', ctl.dir < 0); };
+    syncCtl = apply; apply();
+    playB.onclick = togglePlay;
+    revB.onclick = () => { ctl.dir *= -1; apply(); };
+    $('#resetB').onclick = () => { if (view3) { view3.reset && view3.reset(); } else if (player) { player._state = { speed: ctl.speed, dir: ctl.dir, playing: ctl.playing }; player.reset(); buildReads(); } };
+    detail.querySelector('.speeds').addEventListener('click', e => { const b = e.target.closest('[data-speed]'); if (!b) return; ctl.speed = prefs.speed = +b.dataset.speed; store.set('prefs', prefs); apply(); detail.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  }
+  let syncCtl = () => {};
+  async function setView3(on, n, anim) {
+    detail.querySelectorAll('.vtabs [data-v]').forEach(b => b.setAttribute('aria-selected', (b.dataset.v === '3d') === on));
+    const s3 = $('#stage3d'), v2 = $('#v2');
+    v2.hidden = on; s3.hidden = !on;
+    $('#ctl').hidden = !(on || anim); const hint = $('#hint'); hint.hidden = !(on || anim); hint.textContent = on ? 'Drag to turn the view; pinch to zoom.' : 'Drag a part to turn it by hand.';
+    if (on) {
+      if (player) player.stop();
+      if (!view3) {
+        s3.innerHTML = '<div class="still">Loading the 3D view…</div>';
+        try { const mod = await import('./view3d.js'); if (current !== n || s3.hidden) return; s3.innerHTML = ''; view3 = mod.mount(s3, n, () => ctl); }
+        catch (e) { console.error(e); s3.innerHTML = '<div class="still">The 3D view needs WebGL, which this browser didn’t provide.</div>'; }
+      }
+    } else { if (view3) { view3.destroy(); view3 = null; s3.innerHTML = ''; } if (player) player.start(); }
   }
   function buildReads() {
     const dl = $('#reads'); if (!dl || !player) return;
     const ms = player.m.measures; dl.hidden = !ms.length;
     dl.innerHTML = ms.map(([k, f]) => `<dt>${esc(k)}</dt><dd>${esc(f())}</dd>`).join('');
   }
-  function togglePlay() { if (!player) return; player.m.playing = !player.m.playing; player.syncPlay && player.syncPlay(); }
+  function togglePlay() { ctl.playing = !ctl.playing; syncCtl(); }
   function swipe(el, cb) {
     let x0 = 0, y0 = 0, t0 = 0;
     el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); }, { passive: true });

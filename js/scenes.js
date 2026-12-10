@@ -141,24 +141,32 @@
     m.setView(-60, -52, 60, 88);
     m.measure('Sun turns per orbit of planet', () => '2');
   };
-  S[31] = m => { // worm and wheel, side view: worm drawn as a screw whose thread scrolls
-    const wheel = m.gear({ x: 0, y: -6, z: 30, m: 1.6, fill: 'brass' });
-    const worm = m.body(0, 0, 0); // virtual driver on a pivot below, drawn as screw above wheel
-    m.pivot(worm, -60, 40, m.ground, { hidden: true, noMount: true }); m.hitCircle(worm, 0.5);
+  S[31] = m => { // worm and wheel, side view: in section the worm's thread is a rack, so it meshes with the wheel tooth for tooth
+    const z = 30, mm = 1.6, r = mm * z / 2, pitch = PI * mm, W0 = [0, -6];
+    const wheel = m.gear({ x: W0[0], y: W0[1], z, m: mm, fill: 'brass' });
+    const worm = m.body(0, 40, 0); m.pivot(worm, -70, 50, m.ground, { hidden: true, noMount: true }); m.hitCircle(worm, 0.5);
     m.drive(worm, 3);
-    m.gearJoint(worm, worm.pivotJ, wheel, wheel.pivotJ, -30); // one tooth per worm turn
-    const wy = -6 + 24 + 1.6 + 5;
+    m.gearJoint(worm, worm.pivotJ, wheel, wheel.pivotJ, -z); // one wheel tooth per turn of the worm
+    const wy = W0[1] + r; // pitch line of the worm sits on the wheel's pitch circle
+    // phase: a wheel tooth sits at the top at angle 0, so a thread groove must sit there too
+    const th0 = wheel.body.getAngle(), f0 = mod(z * (PI / 2 - th0) / TAU, 1);
     m.drawOver(R => {
-      const g = R.g, phi = m.phase(), p = PI * 1.6, x0 = -26, x1 = 26;
-      R.rect(x0, wy - 5.5, x1 - x0, 11, 'steel', 1.2);
-      g.save(); g.beginPath(); g.rect(x0, wy - 5.5, x1 - x0, 11); g.clip();
-      for (let x = x0 - p + mod(phi / TAU * p, p); x < x1 + p; x += p) R.line(x - 2, wy - 5.5, x + 2, wy + 5.5, 1.1);
+      const g = R.g, phi = m.phase(), x0 = -30, x1 = 30, add = mm, ded = 1.25 * mm, Rw = 5.2;
+      const shift = phi / TAU * pitch + (0.5 + f0) * pitch;
+      // worm body above the pitch line, thread section along its lower and upper edges
+      const prof = s2 => { const pts = []; for (let k = -12; k <= 12; k++) { const c = mod(shift, pitch) + k * pitch; if (c < x0 - pitch || c > x1 + pitch) continue; const hw = pitch * 0.25, tw = hw * 0.62, rw = hw * 1.22;
+          for (const [dx, dy] of [[-rw, -ded], [-hw, 0], [-tw, add], [tw, add], [hw, 0], [rw, -ded]]) pts.push([c + dx, wy + s2 * (Rw - (dy + ded) + ded) - s2 * Rw + (s2 < 0 ? -dy : 2 * Rw + dy)]); } return pts; };
+      const low = []; for (let k = -12; k <= 12; k++) { const c = mod(shift, pitch) + k * pitch, hw = pitch * 0.25, tw = hw * 0.62, rw = hw * 1.22; for (const [dx, dy] of [[-rw, ded], [-hw, 0], [-tw, -add], [tw, -add], [hw, 0], [rw, ded]]) low.push([c + dx, wy + dy]); }
+      const top = low.map(([x, y]) => [x + pitch / 2, 2 * (wy + Rw) - y]).reverse();
+      g.save(); g.beginPath(); g.rect(x0, wy - 4, x1 - x0, 2 * Rw + 8); g.clip();
+      R.poly(low.concat(top), 'steel', 1.1);
+      for (const [x] of low.filter((_, i) => i % 6 === 2)) R.line(x, wy - add, x + pitch / 2, wy + 2 * Rw + add, 0.6);
       g.restore();
-      R.rect(x0 - 12, wy - 1.8, 12, 3.6, 'iron', 1); R.rect(x1, wy - 1.8, 12, 3.6, 'iron', 1);
-      R.centre(0, wy, 0); R.dash(-44, wy, 44, wy);
+      R.rect(x0 - 12, wy + Rw - 1.8, 12, 3.6, 'iron', 1); R.rect(x1, wy + Rw - 1.8, 12, 3.6, 'iron', 1);
+      R.dash(-44, wy + Rw, 44, wy + Rw);
     });
-    m.setView(-46, -38, 46, 40);
-    m.measure('Worm turns per wheel turn', () => '30');
+    m.setView(-46, -38, 46, 36);
+    m.measure('Worm turns per wheel turn', () => String(z));
   };
   S[113] = m => {
     const p = m.gear({ x: 0, y: 8, z: 20, m: 2, fill: 'brass' });
@@ -319,32 +327,25 @@
     m.drawUnder(R => { R.rect(-12, -40, 24, 4, 'iron', 1); R.hatchRect(-12, -40, 24, 4); R.rect(-8, -36, 16, 2, 'brass', 1); });
     m.setView(-30, -44, 52, 36);
   };
-  S[144] = m => { // lazy tongs
-    const n = 4, l = 12; const parts = [];
-    let a0 = deg(40);
-    const drv = m.slider({ x: -6, y: 0, w: 4, h: 4, travel: 4, guides: false, fill: 'iron' });
-    // build X pairs
-    let prevU = null, prevD = null;
-    for (let i = 0; i < n; i++) {
-      const x0 = i * 2 * l * Math.cos(a0), x1 = x0 + 2 * l * Math.cos(a0), hy = l * Math.sin(a0);
-      const u = m.bar({ x1: x0, y1: -hy, x2: x1, y2: hy, w: 2.4, fill: i % 2 ? 'steel' : 'brass', holes: [0, l, 2 * l] });
-      const d = m.bar({ x1: x0, y1: hy, x2: x1, y2: -hy, w: 2.4, fill: i % 2 ? 'brass' : 'steel', holes: [0, l, 2 * l] });
-      u.z = 2; d.z = 1;
-      m.pin(u, d, (x0 + x1) / 2, 0);
-      if (prevU) { m.pin(prevU, d, x0, hy); m.pin(prevD, u, x0, -hy); }
-      prevU = u; prevD = d; parts.push(u, d);
-    }
-    // first pair: lower-left end fixed, upper-left end slides vertically
-    const first = parts[0], firstD = parts[1];
-    m.pivot(first, 0, -l * Math.sin(a0), m.ground, { mount: 'left' });
-    const s = m.body(0, l * Math.sin(a0), 0); m.hitBox(s, 1.4, 1.4, 0, 0, 0, 0.1); m.slide(s, 0, l * Math.sin(a0), 0, 1); m.pin(s, firstD, 0, l * Math.sin(a0));
-    m.draw(s, R => R.block(2.6, 3.6)); s.mini = true;
-    m.world.destroyBody(drv.body); m.parts.splice(m.parts.indexOf(drv), 1);
-    m.drawUnder(R => R.guide(-2.2, -12, -2.2, 14, -1));
-    m.drive(first, 0.6); m.swing = [-deg(22), deg(14)];
-    const tip = parts[parts.length - 2];
-    m.trail(tip, 2 * l, 0, { max: 3 });
-    m.setView(-10, -24, 110, 24);
+  S[144] = m => { // lazy tongs: a short movement of the slider at the left opens the whole chain of crossed levers
+    const n = 4, l = 11, rows = [];
+    const ang = t => deg(34) + deg(22) * Math.sin(t);
+    const bars = [];
+    for (let i = 0; i < n; i++) for (const up of [true, false]) { const b = m.kin(0, 0, 0, up ? 2 : 1); m.draw(b, R => R.link(2 * l, 2.4, up ? 'brass' : 'steel', [0, l, 2 * l], null, [])); bars.push({ b, i, up }); }
+    const pose = (t, i, up) => { const a = ang(t), dx = 2 * l * Math.cos(a), H = 2 * l * Math.sin(a), x0 = i * dx; return up ? { x: x0, y: 0, a: Math.atan2(H, dx) } : { x: x0, y: H, a: Math.atan2(-H, dx) }; };
+    for (const { b, i, up } of bars) m.script(b, t => pose(t, i, up));
+    m.baseSpeed = 1;
+    m.mount(0, 0); (m.groundPins = m.groundPins || []).push([0, 0]);
+    m.drawUnder(R => { R.guide(-2.2, -4, -2.2, 34, -1); R.dash(-10, 0, 100, 0); });
+    m.drawOver(R => { const t = m.phase(), a = ang(t), H = 2 * l * Math.sin(a), dx = 2 * l * Math.cos(a);
+      R.rect(-1.6, H - 2, 3.2, 4, 'brass', 1); // the slider worked by hand
+      for (let i = 1; i <= n; i++) { R.circle(i * dx, 0, R.lw(3.2), 'paper', 1); R.circle(i * dx, H, R.lw(3.2), 'paper', 1); }
+      for (let i = 0; i < n; i++) R.circle(i * dx + dx / 2, H / 2, R.lw(3.2), 'paper', 1);
+      R.circle(n * dx, H / 2, 1.4, 'accent', 1); R.line(n * dx, 0, n * dx, H, 0.4, 'accent');
+    });
+    m.trail(bars[2 * (n - 1)].b, 2 * l, 0, { max: 2 });
+    m.setView(-10, -8, 90, 34);
+    m.measure('Slider moves', () => 'about 8 units; the far end moves about 30');
   };
   S[246] = m => { // pantograph: the tracer is always midway between the fixed pivot and the pencil, so the pencil draws twice the size
     const O = [-44, -14], a = 30, R0 = 7, P0 = [-20, 12], cen = [P0[0] - R0, P0[1]];
@@ -901,6 +902,493 @@
   };
   S[363] = m => { const b = m.bar({ x1: -40, y1: 0, x2: 40, y2: 0, w: 3, fill: 'wood', holes: [] }); m.pivot(b, 0, 0); m.drive(b, 0.7); m.swing = [-deg(12), deg(12)]; m.draw(b, R => { R.weight(4, 1.5, 8, -8); R.weight(76, 1.5, 8, -8); }); m.setView(-50, -18, 50, 18); };
 
+  /* ================= batch three: 3–22 ================= */
+  // a drum or pulley seen edge-on: a rectangle whose surface stripes run with its rotation
+  function drumSide(R, x, y, w, h, ang, opt = {}) {
+    const g = R.g, t1 = opt.taper ?? 1, hw = w / 2, hh = h / 2, h2 = hh * t1;
+    const shape = opt.vertical ? [[x - hh, y - hw], [x + hh, y - hw], [x + h2, y + hw], [x - h2, y + hw]] : [[x - hw, y - hh], [x + hw, y - h2], [x + hw, y + h2], [x - hw, y + hh]];
+    R.poly(shape, opt.fill || 'iron', 1.1);
+    g.save(); R.path(shape); g.clip();
+    const span = 2 * Math.max(hh, h2) + 6, pitch = opt.pitch ?? 3;
+    const sl = opt.slant ?? 0, chev = opt.pattern === 'chevron';
+    for (let k = -4; k < span / pitch + 4; k++) {
+      const o = mod(ang * (opt.r ?? hh) + k * pitch, span + 2 * pitch) - Math.max(hh, h2) - 3 - pitch;
+      const lw = opt.teeth ? 0.9 : 0.55;
+      if (opt.vertical) { if (chev) { R.line(x + o - sl, y - hw, x + o, y, lw); R.line(x + o, y, x + o - sl, y + hw, lw); } else R.line(x + o - sl, y - hw, x + o + sl, y + hw, lw); }
+      else { if (chev) { R.line(x - hw, y + o - sl, x, y + o, lw); R.line(x, y + o, x + hw, y + o - sl, lw); } else R.line(x - hw, y + o - sl, x + hw, y + o + sl, lw); }
+    }
+    g.restore();
+    if (opt.shaft !== false) { if (opt.vertical) { R.rect(x - 1.1, y - hw - 6, 2.2, 6, 'steel', 0.9); R.rect(x - 1.1, y + hw, 2.2, 6, 'steel', 0.9); } else { R.rect(x - hw - 6, y - 1.1, 6, 2.2, 'steel', 0.9); R.rect(x + hw, y - 1.1, 6, 2.2, 'steel', 0.9); } }
+  }
+  // a band along a polyline, with lacing marks that travel at `travel`
+  function band(R, pts, travel, w = 1.1) {
+    const g = R.g;
+    R.polyline(pts, 'ink', w + 0.5 * 2.2 / 1.2 * R.lw(1.2) / R.lw(1));
+    R.polyline(pts, 'band', w);
+    g.save(); R.path(pts, false); g.setLineDash([0.5, 6]); g.lineDashOffset = -travel; g.strokeStyle = R.colors.ink; g.lineWidth = w * 0.9; g.stroke(); g.restore();
+  }
+  function arcPts(x, y, r, a0, a1, n = 16) { const o = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; o.push([x + r * Math.cos(a), y + r * Math.sin(a)]); } return o; }
+
+  S[3] = m => { // belt from a front-view pulley over a guide pulley down to a drum on a shaft at right angles
+    const big = m.pulley({ x: 22, y: 18, r: 12, spokes: 4 }), guide = m.pulley({ x: -14, y: 24, r: 5, spokes: 0, fill: 'steel', mount: 'up' });
+    m.drive(big, 1.2);
+    m.gearJoint(big, big.pivotJ, guide, guide.pivotJ, -5 / 12);
+    m.drawUnder(R => { const tr = big.body.getAngle() * 12; band(R, [[22, 30.6]].concat([[-14, 29.6]], arcPts(-14, 24, 5.6, PI / 2, PI, 6), [[-19.6, -24]]), -tr); band(R, [[22, 5.4], [-12, -16]], tr); R.line(-14, 24, -14, 36, 1.2); R.ground(-22, 36, -6, 36); });
+    m.drawOver(R => drumSide(R, -16, -28, 16, 16, big.body.getAngle() * 12 / 8, { r: 8 }));
+    m.setView(-40, -40, 40, 38);
+  };
+  S[4] = m => { // crossed belt to a vertical shaft over two guide pulleys
+    const top = m.pulley({ x: 0, y: 26, r: 9, spokes: 4, mount: 'up' });
+    const gl = m.pulley({ x: -24, y: -14, r: 5, spokes: 0, fill: 'steel', noMount: true }), gr = m.pulley({ x: 24, y: -14, r: 5, spokes: 0, fill: 'steel', noMount: true });
+    m.drive(top, 1.2);
+    m.gearJoint(top, top.pivotJ, gl, gl.pivotJ, 5 / 9); m.gearJoint(top, top.pivotJ, gr, gr.pivotJ, 5 / 9);
+    m.drawUnder(R => { const tr = top.body.getAngle() * 9;
+      band(R, [[-9, 26], [24 + 4.4, -14 + 2.4]], tr); band(R, [[9, 26], [-24 - 4.4, -14 + 2.4]], -tr);
+      band(R, [[-24, -19], [-5, -19]], tr); band(R, [[5, -19], [24, -19]], tr); });
+    m.drawOver(R => { drumSide(R, 0, -19, 9, 6, top.body.getAngle() * 9 / 3, { vertical: true, r: 3 }); R.rect(-1, -32, 2, 6, 'steel', 0.9); });
+    m.setView(-36, -34, 36, 38);
+  };
+  S[6] = m => { // a segment rocked by a lever drives two pulleys back and forth through crossed belts
+    const seg = m.body(0, 24, 0); m.hitCircle(seg, 14); m.pivot(seg, 0, 24, m.ground, { noMount: true });
+    m.draw(seg, R => { const g = R.g; g.beginPath(); g.arc(0, 0, 14, PI, TAU); g.closePath(); R.fillStroke('wood', 1.1); for (const a of [PI * 1.25, PI * 1.5, PI * 1.75]) R.line(0, 0, 12 * Math.cos(a), 12 * Math.sin(a), 1.6); R.rect(-30, -1.6, 60, 3.2, 'iron', 1.1); R.circle(-30, 0, 2.6, 'iron', 1); R.circle(30, 0, 2.6, 'iron', 1); R.circle(0, 0, 4, 'iron', 1); });
+    const L = m.pulley({ x: -18, y: -16, r: 8, spokes: 4 }), Rr = m.pulley({ x: 18, y: -16, r: 8, spokes: 4 });
+    m.gearJoint(seg, seg.pivotJ, L, L.pivotJ, 8 / 14); m.gearJoint(seg, seg.pivotJ, Rr, Rr.pivotJ, 8 / 14);
+    m.drive(seg, 0.9); m.swing = [-0.5, 0.5];
+    m.drawUnder(R => { const tr = seg.body.getAngle() * 14, a = seg.body.getAngle();
+      const pL = [14 * Math.cos(PI + 0.25 + a), 24 + 14 * Math.sin(PI + 0.25 + a)], pR = [14 * Math.cos(-0.25 + a), 24 + 14 * Math.sin(-0.25 + a)];
+      band(R, [pL, [18 + 7.6, -13.6]], tr); band(R, [pR, [-18 - 7.6, -13.6]], -tr); band(R, [[-18, -24.2], [18, -24.2]], tr); });
+    m.setView(-38, -30, 38, 34);
+  };
+  S[7] = m => { // shifting the belt engages, frees or reverses the upright shaft through bevel gears
+    const y0 = -6;
+    const st = t => { const k = Math.floor(mod(t / 3.2, 4)); return [1, 0, -1, 0][k]; }; // which pulley the belt is on: left, middle, right, middle
+    m.baseSpeed = 1.6;
+    m.drawUnder(R => { R.rect(-46, y0 - 1.2, 96, 2.4, 'steel', 1); R.text('A', -42, y0 + 6, { size: 11 }); R.text('B', -6, y0 + 6, { size: 11 }); });
+    m.drawOver(R => {
+      const t = m.phase(), s2 = st(t), bx = s2 === 1 ? 12 : s2 === 0 ? 24 : 36, run = t * 3;
+      const wL = s2 === 1 ? run : 0, wR = s2 === -1 ? run : 0;
+      drumSide(R, 12, y0, 8, 14, wL / 7, { r: 7, shaft: false }); drumSide(R, 24, y0, 8, 14, s2 === 0 ? run / 7 : 0, { r: 7, shaft: false, fill: 'steel' }); drumSide(R, 36, y0, 8, 14, wR / 7, { r: 7, shaft: false });
+      drumSide(R, 36, 30, 10, 14, run / 7, { r: 7 });
+      R.rect(bx - 2.6, y0 + 7, 5.2, 16, 'band', 1);
+      // bevel gears: A on the hollow shaft, B on shaft b, C on the upright shaft
+      for (const [x, a] of [[-30, s2 === 1 ? run : 0], [-10, s2 === -1 ? -run : 0]]) { drumSide(R, x, y0, 6, 12, a / 6, { r: 6, shaft: false, taper: x < -20 ? 0.6 : 1.6, fill: 'brass' }); }
+      const up = s2 === 1 ? run : s2 === -1 ? -run : 0;
+      drumSide(R, -20, y0 + 9, 10, 4, up / 4, { vertical: true, r: 4, fill: 'brass', shaft: false, taper: 1.4 });
+      drumSide(R, -20, y0 + 26, 22, 3, up / 3, { vertical: true, r: 2, fill: 'steel', shaft: false });
+      R.text(s2 === 0 ? 'belt on the loose pulley: shaft C stands' : s2 === 1 ? 'belt on A: C turns one way' : 'belt on B: C turns the other way', 0, -26, { size: 11 });
+    });
+    m.setView(-48, -30, 48, 40);
+  };
+  function cones(m, shape) {
+    const T = 22, Bt = -22, L = 40;
+    const top = m.body(0, T, 0); m.pivot(top, -70, 70, m.ground, { hidden: true, noMount: true }); m.hitCircle(top, 1); m.drive(top, 2);
+    const rT = u => shape === 'curve' ? 6 + 8 * Math.sqrt(u) : 6 + 8 * u, rB = u => shape === 'curve' ? 14 - 8 * u * u : 14 - 8 * u;
+    m.drawOver(R => {
+      const phi = m.phase(), u = 0.5 - 0.42 * Math.cos(phi / 7), bx = -L / 2 + u * L, rt = rT(u), rb = rB(u);
+      const draw = (y, rf, ang) => { const pts = []; for (let i = 0; i <= 20; i++) { const v = i / 20; pts.push([-L / 2 + v * L, y + rf(v)]); } for (let i = 20; i >= 0; i--) { const v = i / 20; pts.push([-L / 2 + v * L, y - rf(v)]); } R.poly(pts, 'iron', 1.1);
+        const g = R.g; g.save(); R.path(pts); g.clip(); for (let k = 0; k < 14; k++) { const x = -L / 2 + mod(k * 3.2 + ang, 44.8) - 2; R.line(x, y - 16, x, y + 16, 0.4); } g.restore();
+        R.rect(-L / 2 - 8, y - 1.1, 8, 2.2, 'steel', 0.9); R.rect(L / 2, y - 1.1, 8, 2.2, 'steel', 0.9); };
+      draw(T, rT, 0); draw(Bt, rB, 0);
+      const g = R.g; g.save(); R.rect(bx - 1.8, Bt + rb, 3.6, (T - rt) - (Bt + rb), 'band', 1); g.setLineDash([R.lw(2), R.lw(6)]); g.lineDashOffset = phi * rt; R.line(bx, Bt + rb, bx, T - rt, 0.8, 'paper'); g.restore();
+      R.rect(bx - 2.2, T - rt - 0.4, 4.4, 2 * rt + 0.8, null, 1); R.rect(bx - 2.2, Bt - rb - 0.4, 4.4, 2 * rb + 0.8, null, 1);
+      R.text('lower shaft speed ' + (rt / rb).toFixed(2) + '×', 0, -44, { size: 11 });
+    });
+    m.setView(-34, -48, 34, 40);
+  }
+  S[9] = m => cones(m, 'straight');
+  S[10] = m => cones(m, 'curve');
+  S[11] = m => { // belt to a shaft at right angles without guide pulleys: the belt runs off each pulley in its plane
+    const low = m.pulley({ x: 0, y: -16, r: 9, spokes: 4 });
+    m.drive(low, 1.2);
+    m.drawUnder(R => { const tr = low.body.getAngle() * 9; band(R, [[-9, -16], [-3, 24]], tr); band(R, [[9, -16], [5, 18]], -tr); });
+    m.drawOver(R => drumSide(R, 0, 24, 14, 12, low.body.getAngle() * 9 / 6, { r: 6 }));
+    m.setView(-30, -30, 30, 36);
+  };
+
+  /* rope and pulley systems: the moving blocks are found from the rope lengths, so the advantage is exact.
+     A rope is a list of element ids; a pulley in the middle of a rope carries ':l' (rope arrives on its left side)
+     or ':r' (arrives on its right). The rope wraps over the top when both neighbours are below, under the bottom when both are above. */
+  function ropes(m, spec) {
+    const E = spec.el;
+    for (const [k, e] of Object.entries(E)) { e.id = k; if (!e.fixed && !e.hand && !e.grp) e.grp = k; }
+    const groups = [...new Set(Object.values(E).filter(e => e.grp).map(e => e.grp))];
+    const P = spec.ropes.map(r => r.map(x => { const [id, side] = x.split(':'); return { e: E[id], side }; }));
+    const amp = spec.amp ?? 18, dh = t => -amp * (0.5 - 0.5 * Math.cos(t));
+    // solve the rope-length equations for the group velocities per unit of hand movement
+    const rows = P.map(path => { const row = Object.fromEntries(groups.map(g => [g, 0])); let hr = 0;
+      for (let i = 0; i < path.length - 1; i++) { const a = path[i].e, b = path[i + 1].e, sg = Math.sign(a.y - b.y) || 1;
+        for (const [e, s2] of [[a, sg], [b, -sg]]) { if (e.hand) hr += s2; else if (e.grp) row[e.grp] += s2; } }
+      return { row, hr }; });
+    const n = groups.length, A = groups.map(() => groups.map(() => 0)), bv = groups.map(() => 0);
+    for (const { row, hr } of rows) for (let i = 0; i < n; i++) { bv[i] -= row[groups[i]] * hr; for (let j = 0; j < n; j++) A[i][j] += row[groups[i]] * row[groups[j]]; }
+    for (let i = 0; i < n; i++) { let p = i; for (let k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k; [A[i], A[p]] = [A[p], A[i]]; [bv[i], bv[p]] = [bv[p], bv[i]];
+      for (let k = 0; k < n; k++) if (k !== i) { const f = A[k][i] / A[i][i]; for (let j = i; j < n; j++) A[k][j] -= f * A[i][j]; bv[k] -= f * bv[i]; } }
+    const rate = Object.fromEntries(groups.map((g, i) => [g, bv[i] / A[i][i]]));
+    const Y = (e, t) => e.fixed ? e.y : e.hand ? e.y + dh(t) : e.y + rate[e.grp] * dh(t);
+    const geo = t => P.map(path => {
+      const pts = [], spin = []; let L = 0, prevPt = null;
+      for (let i = 0; i < path.length; i++) {
+        const { e, side } = path[i], y = Y(e, t), pr = path[i - 1], nx = path[i + 1];
+        if (!e.r || !side) { // an end: tied to a hook, a weight or the hand
+          let q = [e.x, y]; if (e.r) { const other = (pr || nx).e; q = [e.x, y + (Y(other, t) > y ? e.r + 1.5 : -e.r - 1.5)]; }
+          if (e.tie) q = [e.x + e.tie[0], y + e.tie[1]];
+          if (prevPt) L += Math.hypot(q[0] - prevPt[0], q[1] - prevPt[1]); pts.push(q); prevPt = q; continue; }
+        const above = (pr && Y(pr.e, t) > y) && (nx && Y(nx.e, t) > y);
+        const xin = side === 'l' ? e.x - e.r : e.x + e.r, xout = side === 'l' ? e.x + e.r : e.x - e.r;
+        const a0 = side === 'l' ? PI : 0, a1 = above ? (side === 'l' ? TAU : -PI) : (side === 'l' ? 0 : PI);
+        L += Math.hypot(xin - prevPt[0], y - prevPt[1]);
+        spin.push({ e, L, over: !above, side });
+        for (const q of arcPts(e.x, y, e.r, a0, a1, 12)) pts.push(q);
+        L += PI * e.r; prevPt = [xout, y];
+      }
+      return { pts, spin };
+    });
+    const g0 = geo(0);
+    m.drawOver(R => {
+      const t = m.phase(), G = geo(t), ang = {};
+      G.forEach((rp, k) => rp.spin.forEach((sp, j) => { const flow = g0[k].spin[j].L - sp.L; const dir = (sp.over ? -1 : 1) * (sp.side === 'l' ? 1 : -1); ang[sp.e.id] = (ang[sp.e.id] || 0) + dir * flow / sp.e.r; }));
+      if (spec.ceiling) for (const c of [].concat(spec.ceilings || [spec.ceiling])) R.ground(c[1], c[2] + 2.2, c[0], c[2] + 2.2);
+      for (const e of Object.values(E)) if (e.hook) { const y = Y(e, t); R.line(e.x, y + e.r, e.x, e.hook, 1.6); }
+      for (const rp of G) R.rope(rp.pts, 1.1);
+      for (const e of Object.values(E)) {
+        const y = Y(e, t);
+        if (e.r) { const g = R.g; g.save(); g.translate(e.x, y); g.rotate(ang[e.id] || 0); R.pulley(e.r, e.fill || 'iron', 0); R.circle(0, e.r * 0.55, e.r * 0.14, 'ink', 0.4); g.restore(); }
+        if (e.hangLoad) { R.line(e.x, y - e.r, e.x, y - e.r - 3, 1.6); }
+        if (e.weight) R.weight(e.x, y - (e.r ? e.r + 3 : 0), e.weight[0], e.weight[1]);
+        if (e.hand) R.circle(e.x, y - 1.8, 1.8, 'paper', 1.2);
+      }
+      if (spec.over) spec.over(R, t, Y);
+    });
+    const ma = -1 / rate[E[spec.load].grp];
+    m.measure('Hand travel per unit of load travel', () => Number.isInteger(Math.round(ma * 100) / 100) ? String(Math.round(ma)) : ma.toFixed(2));
+    m.baseSpeed = 1.1;
+    m.setView(...spec.view);
+  }
+  const CEIL = 40;
+  // 14: blocks and tackle, three sheaves in each block (shown side by side)
+  S[14] = m => ropes(m, { ceiling: [-14, 14, CEIL], amp: 24, load: 'b2', view: [-24, -46, 24, 44],
+    el: { t1: { x: -6, y: 30, r: 2.6, fixed: true, hook: CEIL }, t2: { x: 0, y: 30, r: 2.6, fixed: true }, t3: { x: 6, y: 30, r: 2.6, fixed: true },
+      b1: { x: -6, y: -8, r: 2.6, grp: 'L' }, b2: { x: 0, y: -8, r: 2.6, grp: 'L', hangLoad: true, weight: [12, 9] }, b3: { x: 6, y: -8, r: 2.6, grp: 'L' },
+      a: { x: -8.6, y: 30, fixed: true }, h: { x: 8.6, y: -18, hand: true } },
+    ropes: [['a', 'b1:l', 't1:l', 'b2:l', 't2:l', 'b3:l', 't3:l', 'h']] });
+  S[15] = m => { S[14](m); };
+  // 16: Spanish barton. Rope 1: hook, under C, over A, down to B's hook. Rope 2: from C, over B, to the hand
+  S[16] = m => ropes(m, { ceiling: [-18, 18, CEIL], load: 'C', view: [-26, -36, 26, 44],
+    el: { k: { x: -9, y: CEIL, fixed: true }, A: { x: 2, y: 30, r: 4.5, fixed: true, hook: CEIL }, B: { x: 10, y: 16, r: 4.5 }, C: { x: -4.5, y: -2, r: 4.5, hangLoad: true, weight: [12, 9] }, h: { x: 14.5, y: -14, hand: true } },
+    ropes: [['k', 'C:l', 'A:l', 'B'], ['C', 'B:l', 'h']] });
+  S[17] = m => ropes(m, { ceiling: [-18, 18, CEIL], load: 'C', view: [-26, -36, 26, 44],
+    el: { k: { x: -12, y: CEIL, fixed: true }, A: { x: 1, y: 31, r: 4.5, fixed: true, hook: CEIL }, B: { x: 12, y: 14, r: 4.5 }, C: { x: -7.5, y: -4, r: 4.5, hangLoad: true, weight: [13, 9] }, h: { x: 16.5, y: -12, hand: true } },
+    ropes: [['k', 'C:l', 'A:l', 'B'], ['C', 'B:l', 'h']] });
+  // 18: two fixed pulleys and one movable
+  S[18] = m => ropes(m, { ceiling: [-16, 16, CEIL], load: 'C', view: [-24, -36, 24, 44],
+    el: { A: { x: 0, y: 31, r: 4.5, fixed: true, hook: CEIL }, B: { x: 0, y: 21, r: 3.6, fixed: true }, C: { x: 0, y: -4, r: 4.5, hangLoad: true, weight: [10, 8] }, h: { x: -12, y: 12, hand: true } },
+    ropes: [['h', 'A:l', 'C:r', 'B:l', 'C']], over: (R, t, Y) => R.line(0, 26.5, 0, 24.6, 2) });
+  // 20: each cord fastened to the weight; A fixed, B and C hang from the cords above (1 + 2 + 4 = 7)
+  const thirdSystem = (k, smallOnWeight) => m => {
+    const el = { A: { x: 10, y: 30, r: 5, fixed: true, hook: CEIL } }, R2 = [];
+    const xs = [10, 3, -4], ys = [30, 18, 6];
+    for (let i = 1; i < k; i++) el['P' + i] = { x: xs[i], y: ys[i], r: 4.5 };
+    el.W = { x: 4, y: -22, weight: [24, 8] };
+    const names = ['A'].concat([...Array(k - 1)].map((_, i) => 'P' + (i + 1)));
+    names.forEach((nm, i) => {
+      const e = el[nm], wx = e.x + e.r;
+      el['w' + i] = { x: wx, y: -22, grp: 'W', ...(smallOnWeight ? { r: 1.8 } : {}) };
+      const down = i + 1 < names.length ? names[i + 1] : 'h';
+      if (smallOnWeight) { el['c' + i] = { x: wx + 1.8 * 2, y: e.y, grp: e.grp || undefined, fixed: !!e.fixed }; R2.push([nm, 'w' + i + ':l', nm + ':r', down]); }
+      else R2.push(['w' + i, nm + ':r', down]);
+    });
+    el.h = { x: xs[k - 1] - 4.5, y: -18, hand: true };
+    ropes(m, { ceiling: [-6, 22, CEIL], load: 'w0', el, ropes: R2, view: [-30, -46, 30, 44], amp: 22 });
+  };
+  S[20] = thirdSystem(3, false);
+  S[21] = thirdSystem(2, false);
+  S[19] = thirdSystem(3, false);
+  // 22: each movable pulley hangs in its own cord from the ceiling, so each one doubles the effect (2 x 2 x 2 = 8)
+  S[22] = m => ropes(m, { ceilings: [[-16, 2, CEIL], [6, 18, CEIL]], ceiling: true, load: 'P3', view: [-26, -40, 26, 44], amp: 18,
+    el: { A: { x: 12, y: 30, r: 4.5, fixed: true, hook: CEIL }, P1: { x: 4, y: 16, r: 4.5 }, P2: { x: -2, y: 4, r: 4.5 }, P3: { x: -8, y: -8, r: 4.5, hangLoad: true, weight: [12, 8] },
+      k1: { x: -0.5, y: CEIL, fixed: true }, k2: { x: -6.5, y: CEIL, fixed: true }, k3: { x: -12.5, y: CEIL, fixed: true }, h: { x: 16.5, y: -16, hand: true } },
+    ropes: [['k1', 'P1:l', 'A:l', 'h'], ['k2', 'P2:l', 'P1'], ['k3', 'P3:l', 'P2']] });
+
+  /* ================= batch four: 23–45 ================= */
+  // a toothed outline drawn as a thick dashed stroke, so any pitch curve becomes a gear
+  function toothed(R, pts, fill, pitch = 2.6) {
+    const g = R.g; R.poly(pts, fill, 1.1);
+    g.save(); R.path(pts); g.setLineDash([pitch * 0.5, pitch * 0.5]); g.strokeStyle = R.colors.ink; g.lineWidth = 2.4; g.stroke();
+    g.setLineDash([pitch * 0.5 - R.lw(2), pitch * 0.5 + R.lw(2)]); g.lineDashOffset = -R.lw(1); g.strokeStyle = R.colors[fill] || fill; g.lineWidth = 2.4 - R.lw(2.2); g.stroke(); g.restore();
+  }
+  S[23] = m => { // the lower pulley is raised and lowered; a weighted tension pulley A slides to keep the belt tight
+    const L = m.pulley({ x: -30, y: 8, r: 9, spokes: 4 }); m.drive(L, 1.3);
+    const Dx = 6, Dy0 = -20, ar = 4, dr = 6;
+    const Dy = t => Dy0 + 7 * Math.sin(t * 0.35);
+    const blen = ax => { const a = [ax, 8], d = [Dx, Dy(m.phase())]; return Math.hypot(a[0] + 30, 0) + Math.hypot(d[0] - a[0], d[1] - a[1]) + Math.hypot(d[0] + 30, d[1] - 8); };
+    const len0 = (() => { const save = m.phase; return null; })();
+    let A0 = 0;
+    const solveA = t => { const d = [Dx, Dy(t)], target = 30 + 0 + Math.hypot(Dx, Dy0 - 8) + Math.hypot(Dx + 30, Dy0 - 8); let lo = -20, hi = 30;
+      for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2, len = (mid + 30) + Math.hypot(d[0] - mid, d[1] - 8) + Math.hypot(d[0] + 30, d[1] - 8); if (len > target) hi = mid; else lo = mid; } return (lo + hi) / 2; };
+    m.drawUnder(R => {
+      const t = m.phase(), ax = solveA(t), d = [Dx, Dy(t)], tr = L.body.getAngle() * 9;
+      band(R, [[-30, 17], [ax, 8 + ar]], tr); band(R, [[ax + ar, 8], [d[0] + dr, d[1]]], tr); band(R, [[d[0] - dr, d[1]], [-30 + 7, 8 - 5.5]], tr);
+      R.line(ax, 8, ax, 22, 1); R.line(ax, 22, 30, 22, 1); R.line(30, 22, 30, 22 - 12 - (ax - 0) * 0.8, 1);
+      R.rect(ax - 6, 6.2, 12, 3.6, null, 0.8); R.guide(-10, 3.4, 24, 3.4, 1);
+    });
+    m.drawOver(R => {
+      const t = m.phase(), ax = solveA(t), d = [Dx, Dy(t)], a = L.body.getAngle() * 9;
+      for (const [x, y, r] of [[ax, 8, ar], [d[0], d[1], dr]]) { const g = R.g; g.save(); g.translate(x, y); g.rotate(-a / r); R.pulley(r, 'steel', 0); g.restore(); }
+      R.pulley; for (const [x, y] of [[ax, 22], [30, 22]]) R.circle(x, y, 2, 'paper', 1);
+      R.weight(30, 22 - 12 - ax * 0.8, 6, 6); R.text('A', ax - 6, 13, { size: 11 }); R.text('C', 36, 22 - 18 - ax * 0.8, { size: 11 });
+      R.line(d[0], d[1], d[0] + 18, d[1] - 6, 2.2); R.circle(d[0] + 18, d[1] - 6, 1.4, 'paper', 1);
+    });
+    m.setView(-44, -36, 44, 30);
+  };
+  function bevelPair(m, kind) { // seen edge-on: a horizontal wheel above, an upright wheel to the left
+    const drv = m.body(0, 0, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 1.2);
+    m.drawOver(R => {
+      const a = m.phase();
+      if (kind === 'crown') { drumSide(R, 10, 18, 40, 5, a * 20 / 3, { r: 3, fill: 'brass', teeth: true, pitch: 2.6 }); drumSide(R, 30, -10, 46, 5, -a * 20 / 3, { vertical: true, r: 3, fill: 'iron', teeth: true, pitch: 2.6 }); R.rect(30 - 1.4, -33, 2.8, -10 + 33 - 23, 'steel', 1); R.rect(8.6, 20.5, 2.8, 12, 'steel', 1); }
+      else { // the two cones meet at a common apex below and to the right of the corner
+        const g = R.g, H = [[-16, 22], [26, 22], [18, 13], [-8, 13]], V = [[-26, 12], [-17, 4], [-17, -22], [-26, -30]];
+        for (const [poly, sgn, horiz] of [[H, 1, true], [V, -1, false]]) { R.poly(poly, 'brass', 1.1); g.save(); R.path(poly); g.clip();
+          for (let k = -2; k < 26; k++) { const o = mod(a * sgn * 3 + k * 2.4, 62) - 10; if (horiz) R.line(-16 + o, 22, -8 + o * 0.62, 13, 0.9); else R.line(-26, 12 - o, -17, 4 - o * 0.62, 0.9); } g.restore(); }
+        R.rect(3.6, 22, 2.8, 12, 'steel', 1); R.rect(-38, -10.4, 12, 2.8, 'steel', 1); R.rect(1, 9, 4, 4, 'steel', 1); }
+    });
+    m.setView(-40, -36, 40, 36);
+  }
+  S[25] = m => bevelPair(m, 'bevel');
+  S[26] = m => bevelPair(m, 'crown');
+  S[28] = m => { // brush wheels, from above: a small wheel driven by the face of a disk; moving it outward speeds it up
+    const D = m.body(0, 0, 0); m.hitCircle(D, 26); m.pivot(D, 0, 0, m.ground, { noMount: true }); m.drive(D, 0.9);
+    m.draw(D, R => { R.circle(0, 0, 26, 'wood', 1.2); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; R.line(6 * Math.cos(a), 6 * Math.sin(a), 24 * Math.cos(a), 24 * Math.sin(a), 0.5); } R.circle(0, 0, 3, 'iron', 1); });
+    const rad = t => 13 + 9 * Math.sin(t * 0.18);
+    let spin = 0, lastT = 0;
+    m.drawOver(R => { const t = m.phase(), r = rad(t); spin += (t - lastT) * r / 4; lastT = t;
+      drumSide(R, r, 0, 8, 8, spin, { vertical: true, r: 4, fill: 'steel' }); R.rect(r - 1, 4, 2, 30 - 4, 'steel', 1);
+      R.text('small wheel turns ' + (r / 4).toFixed(1) + '× as fast as the disk', 0, -32, { size: 11 }); });
+    m.setView(-32, -36, 36, 34);
+  };
+  S[29] = m => { // a one-turn spiral on the disk advances the gear one tooth per revolution
+    const D = m.body(-6, 0, 0); m.hitCircle(D, 24); m.pivot(D, -6, 0); m.drive(D, 1.2);
+    const sp = []; for (let i = 0; i <= 120; i++) { const u = i / 120, a = u * TAU * 0.92, r = 13 + 7 * u; sp.push([r * Math.cos(a), r * Math.sin(a)]); }
+    m.draw(D, R => { R.circle(0, 0, 24, 'iron', 1.2); R.polyline(sp, 'ink', 2.6); R.polyline(sp, 'brass', 1.4); R.circle(0, 0, 4, 'steel', 1); });
+    m.drawOver(R => { const a = m.phase(); drumSide(R, 18 + 1, 0, 46, 5, -a / TAU * 2.8 / 2.5, { vertical: true, r: 2.5, fill: 'brass', teeth: true, pitch: 2.8 }); R.rect(19 - 9, -1.2, 18, 2.4, 'steel', 1); });
+    m.setView(-34, -28, 36, 28);
+    m.measure('Gear advance', () => 'one tooth per turn of the disk');
+  };
+  function rollingGears(m, f1, d, opt = {}) {
+    const N = 720, A = [-d / 2, 0], B = [d / 2, 0];
+    const map = rollingTable(psi => f1(psi), r1 => d - r1);
+    const o1 = [], o2 = [];
+    for (let i = 0; i < N; i++) { const t = i / N * TAU; o1.push([f1(t) * Math.cos(t), f1(t) * Math.sin(t)]); }
+    for (let i = 0; i < N; i++) { const ph = i / N * TAU, th2 = map(ph), r2 = d - f1(-ph), la = PI - th2; o2.push([r2 * Math.cos(la), r2 * Math.sin(la)]); }
+    const drv = m.body(A[0], A[1], 0); m.hitCircle(drv, d / 2.4); m.pivot(drv, A[0], A[1]);
+    m.draw(drv, R => { toothed(R, o1, 'brass', opt.pitch); R.circle(0, 0, 3, 'steel', 1); });
+    const fol = m.kin(B[0], B[1], 0, 1);
+    m.draw(fol, R => { toothed(R, o2, 'steel', opt.pitch); R.circle(0, 0, 3, 'iron', 1); });
+    m.script(fol, ph => ({ x: B[0], y: B[1], a: map(ph) }));
+    m.addPin(fol, m.ground, B[0], B[1]); m.mount(B[0], B[1]);
+    m.drive(drv, 0.8);
+  }
+  S[30] = m => { const R0 = 10, p = 5, sq = psi => R0 / Math.pow(Math.pow(Math.abs(Math.cos(psi)), p) + Math.pow(Math.abs(Math.sin(psi)), p), 1 / p); const d = sq(0) + sq(PI / 4); rollingGears(m, psi => sq(psi), d, { pitch: 2.2 }); m.setView(-34, -22, 34, 22); m.measure('Driven speed', () => 'rises and falls four times a turn'); };
+  S[32] = m => { // friction wheels
+    const a = m.pulley({ x: -18, y: 0, r: 10, spokes: 0, fill: 'iron' }), b = m.pulley({ x: 10, y: 0, r: 18, spokes: 0, fill: 'iron' });
+    m.draw(a, R => { R.circle(0, 0, 4, 'steel', 1); R.circle(0, 0, 9.2, null, 2.2); }); m.draw(b, R => { R.circle(0, 0, 5, 'steel', 1); R.circle(0, 0, 17.2, null, 2.2); });
+    m.gearJoint(a, a.pivotJ, b, b.pivotJ, 18 / 10); m.drive(a, 1.4);
+    m.setView(-32, -22, 32, 22);
+  };
+  S[35] = m => { // a pinion turning steadily drives an elliptical gear; the pinion's shaft slides in a slotted bar to stay in mesh
+    const a = 18, bb = 11, rp = 4, dir = deg(130);
+    const rE = psi => a * bb / Math.sqrt((bb * Math.cos(psi)) ** 2 + (a * Math.sin(psi)) ** 2);
+    const N = 2048, tab = new Float64Array(N + 1); let W = 0; // ellipse angle per pinion angle
+    for (let i = 0; i < N; i++) { tab[i] = W; const dphi = TAU * 6 / N; W -= rp * dphi / rE(dir - W); }
+    tab[N] = W; const per = tab[N];
+    const Wf = ph => { const k = Math.floor(ph / (TAU * 6)), f = (ph - k * TAU * 6) / (TAU * 6) * N, i = Math.min(N - 1, Math.floor(f)), u = f - i; return k * per + tab[i] * (1 - u) + tab[i + 1] * u; };
+    const ell = []; for (let i = 0; i < 160; i++) { const t = i / 160 * TAU; ell.push([a * Math.cos(t), bb * Math.sin(t)]); }
+    const E = m.kin(0, 0, 0, 1); m.draw(E, R => { toothed(R, ell, 'brass', 2.4); R.circle(0, 0, 2.4, 'steel', 1); }); m.addPin(E, m.ground, 0, 0); m.mount(0, 0);
+    const drv = m.body(0, 0, 0); m.pivot(drv, -90, 90, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 0.5); m.drive(drv, 2.2);
+    m.script(E, ph => ({ x: 0, y: 0, a: Wf(ph) }));
+    m.drawOver(R => { const ph = m.phase(), w = Wf(ph), rr = rE(dir - w) + rp, cx = rr * Math.cos(dir), cy = rr * Math.sin(dir), g = R.g;
+      g.save(); g.rotate(dir); R.link(30, 4.4, 'iron', [0], [12, 28], []); g.restore();
+      g.save(); g.translate(cx, cy); g.rotate(ph); R.gearBody(window.MechKit.gearOutline(8, rp, 1, false), rp, 1, 'steel', 'solid', 0.8); g.restore();
+      R.circle(cx, cy, R.lw(3), 'paper', 1); });
+    m.setView(-30, -24, 30, 30);
+  };
+  S[36] = m => { // mangle wheel: the pinion runs inside the toothed track, round the end, and back on the other side
+    const R1 = 24, R2 = 14, rp = 4, span = deg(300);
+    const outer = [], inner = []; for (let i = 0; i <= 90; i++) { const a = -span / 2 + span * i / 90; outer.push([R1 * Math.cos(a), R1 * Math.sin(a)]); inner.push([R2 * Math.cos(a), R2 * Math.sin(a)]); }
+    const W = m.kin(0, 0, 0, 1);
+    m.draw(W, R => { R.circle(0, 0, 30, 'wood', 1.2); const g = R.g; const track = outer.concat(arcPts((R1 + R2) / 2 * Math.cos(span / 2), (R1 + R2) / 2 * Math.sin(span / 2), (R1 - R2) / 2, span / 2, span / 2 + PI, 10), inner.slice().reverse(), arcPts((R1 + R2) / 2 * Math.cos(-span / 2), (R1 + R2) / 2 * Math.sin(-span / 2), (R1 - R2) / 2, -span / 2 + PI, -span / 2 + TAU, 10));
+      R.poly(track, 'paper', 1.1); toothed(R, outer.concat(outer.slice().reverse().map(p => [p[0] * 1.02, p[1] * 1.02])), 'iron', 2.2); toothed(R, inner.concat(inner.slice().reverse().map(p => [p[0] * 0.98, p[1] * 0.98])), 'iron', 2.2); R.circle(0, 0, 4, 'steel', 1); });
+    m.addPin(W, m.ground, 0, 0);
+    // pinion turns steadily; the wheel turns one way while it runs on the outer row, back on the inner row
+    const per = t => { const f1 = span * (R1 - rp) / rp, f2 = span * (R2 + rp) / rp, u = mod(t * 2.2, f1 + PI * 1.2 + f2 + PI * 1.2);
+      if (u < f1) return { a: span / 2 - u * rp / R1 * 1, r: R1 - rp }; if (u < f1 + PI * 1.2) { const v = (u - f1) / (PI * 1.2); return { a: -span / 2, r: R1 - rp - v * (R1 - R2 - 2 * rp) }; }
+      if (u < f1 + PI * 1.2 + f2) { const v = u - f1 - PI * 1.2; return { a: -span / 2 + v * rp / R2, r: R2 + rp }; } const v = (u - f1 - PI * 1.2 - f2) / (PI * 1.2); return { a: span / 2, r: R2 + rp + v * (R1 - R2 - 2 * rp) }; };
+    const P = [0, -19];
+    m.script(W, t => { const q = per(t); return { x: 0, y: 0, a: -PI / 2 - q.a }; });
+    m.drawOver(R => { const t = m.phase(), q = per(t); R.rect(-1.4, -36, 2.8, 36 - (q.r) - 0, 'steel', 1); const g = R.g; g.save(); g.translate(0, -q.r); g.rotate(t * 2.2); R.gearBody(window.MechKit.gearOutline(8, rp, 1, false), rp, 1, 'brass', 'solid', 0.8); g.restore(); R.ground(-14, -36, 14, -36); });
+    m.baseSpeed = 1;
+    m.setView(-36, -38, 36, 34);
+  };
+  S[38] = m => { // gearing with sectors of two radii: steady speed through part of the turn, a different speed through the rest
+    const d = 30, rA = 15, rB = 10.5;
+    const r1 = psi => { const u = mod(psi, TAU), e = 0.45; let w; if (u < PI - e) w = 1; else if (u < PI) w = 1 - smooth((u - PI + e) / e); else if (u < TAU - e) w = 0; else w = smooth((u - TAU + e) / e); return rB + (rA - rB) * w; };
+    rollingGears(m, r1, rA + rB, { pitch: 2.4 });
+    m.setView(-36, -22, 36, 22);
+  };
+  function pairSide(m, pattern) { // two gears seen edge-on, one above the other
+    const drv = m.body(0, 0, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 1);
+    m.drawOver(R => { const a = m.phase(); const o = { r: 6, fill: 'brass', teeth: true, pitch: 2.4, slant: pattern === 'oblique' ? 3 : pattern === 'chevron' ? 3 : 0, pattern };
+      drumSide(R, 0, 13, 12, 26, a * 13 / 6, Object.assign({}, o, { r: 6, shaft: true })); drumSide(R, 0, -13, 12, 26, -a * 13 / 6, Object.assign({}, o, { slant: -o.slant }));
+      for (const y of [13, -13]) { R.rect(-22, y - 1.6, 10, 3.2, 'steel', 1); R.rect(12, y - 1.6, 10, 3.2, 'steel', 1); } });
+    m.setView(-30, -30, 30, 30);
+  }
+  S[40] = m => pairSide(m, 'chevron');
+  S[41] = m => pairSide(m, 'oblique');
+  S[44] = m => { // stepped gearing: several spur gears side by side, the teeth stepped so one is always in full contact
+    const drv = m.body(0, 0, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 0.8);
+    m.drawOver(R => { const a = m.phase(); for (let k = 0; k < 4; k++) { drumSide(R, -12 + k * 8, 13, 7.6, 26, a * 13 / 6 + k * 0.25 * 2.6 / 6, { r: 6, fill: 'brass', teeth: true, pitch: 2.6, shaft: false }); drumSide(R, -12 + k * 8, -13, 7.6, 26, -a * 13 / 6 - k * 0.25 * 2.6 / 6, { r: 6, fill: 'brass', teeth: true, pitch: 2.6, shaft: false }); }
+      for (const y of [13, -13]) { R.rect(-28, y - 1.6, 12, 3.2, 'steel', 1); R.rect(16, y - 1.6, 12, 3.2, 'steel', 1); } });
+    m.setView(-32, -30, 32, 30);
+  };
+  S[45] = m => { // grooved friction gearing: V ridges of one wheel wedge into the grooves of the other
+    const drv = m.body(0, 0, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 1);
+    m.drawOver(R => { const a = m.phase(), g = R.g;
+      for (const [y, s2] of [[12, 1], [-12, -1]]) { drumSide(R, 0, y, 20, 22, s2 * a * 12 / 5, { r: 5, fill: 'iron', pitch: 3, shaft: false }); R.rect(-22, y - 1.6, 12, 3.2, 'steel', 1); R.rect(10, y - 1.6, 12, 3.2, 'steel', 1); }
+      const zz = []; for (let i = 0; i <= 8; i++) zz.push([-10 + i * 2.5, i % 2 ? 2 : -2]); R.polyline(zz, 'ink', 1.4); });
+    m.setView(-30, -26, 30, 26);
+  };
+
+  /* ================= batch five: 46–60 ================= */
+  // a clock that steps through stages: returns [stage index, fraction through it]
+  const stages = (t, lens) => { const tot = lens.reduce((a, b) => a + b, 0); let u = mod(t, tot); for (let i = 0; i < lens.length; i++) { if (u < lens[i]) return [i, u / lens[i]]; u -= lens[i]; } return [0, 0]; };
+  S[46] = m => { // fusee: the chain runs from the large end of the fusee to the small as the spring box unwinds
+    m.baseSpeed = 1;
+    m.drawOver(R => {
+      const t = m.phase(), u = mod(t / 30, 1), turns = t * 2.2, g = R.g;
+      // spring box (barrel) on the left, fusee on the right, seen from the side
+      drumSide(R, -16, 0, 26, 30, turns / 13, { vertical: true, r: 13, fill: 'brass' });
+      const fz = []; const Rf = y => 5 + 8 * (y + 14) / 28; // fusee radius grows downward
+      for (let i = 0; i <= 20; i++) { const y = -14 + 28 * i / 20; fz.push([18 + Rf(y), y]); } for (let i = 20; i >= 0; i--) { const y = -14 + 28 * i / 20; fz.push([18 - Rf(y), y]); }
+      R.poly(fz, 'brass', 1.1); g.save(); R.path(fz); g.clip(); for (let y = -14; y < 14; y += 2.4) R.line(4, y + mod(-turns, 2.4), 32, y + mod(-turns, 2.4) + 0.8, 0.6); g.restore();
+      const cy = 12 - 24 * u, rf = Rf(cy);
+      g.save(); g.setLineDash([R.lw(3), R.lw(1.5)]); R.line(-16 + 13, cy - 6, 18 - rf, cy, 2.2); g.restore();
+      R.rect(-17, -22, 2, 7, 'steel', 1); R.rect(-17, 15, 2, 7, 'steel', 1); R.rect(17, -22, 2, 8, 'steel', 1); R.rect(17, 14, 2, 8, 'steel', 1);
+      R.text('chain on the fusee at radius ' + rf.toFixed(1) + ': weaker spring, longer lever', 0, -28, { size: 10.5 });
+    });
+    m.setView(-38, -32, 38, 26);
+  };
+  // clutches seen from the side: the driven half spins only while engaged
+  function clutch(m, kind) {
+    m.baseSpeed = 1.6;
+    m.drawOver(R => {
+      const t = m.phase(), [st, f] = stages(t, [2.6, 1, 3.2, 1]), gap = st === 0 ? 6 : st === 1 ? 6 - 6 * smooth(f) : st === 2 ? 0 : 6 * smooth(f), on = gap < 0.5, spin = t * 4, g = R.g;
+      R.rect(-40, -1.6, 80, 3.2, 'steel', 1);
+      if (kind === 'cone') { drumSide(R, -12, 0, 14, 26, spin / 13, { r: 13, fill: 'iron', taper: 0.6, shaft: false }); drumSide(R, 2 + gap, 0, 14, 26, on ? spin / 13 : 0, { r: 13, fill: 'brass', taper: 1.6, shaft: false }); }
+      else if (kind === 'jaw') { drumSide(R, -12, 0, 12, 20, spin / 10, { r: 10, fill: 'iron', shaft: false }); drumSide(R, 6 + gap, 0, 12, 20, on ? spin / 10 : 0, { r: 10, fill: 'brass', shaft: false });
+        for (const [x, s2] of [[-6, 1], [gap, -1]]) for (let k = -1; k <= 1; k++) R.poly([[x, -4 + k * 7 - 2.5], [x + s2 * 3, -4 + k * 7], [x, -4 + k * 7 + 2.5]], s2 > 0 ? 'iron' : 'brass', 0.9);
+        drumSide(R, -12, 19, 12, 8, spin / 4, { r: 4, fill: 'brass', teeth: true, shaft: false }); }
+      else { drumSide(R, -10, 0, 6, 26, spin / 13, { r: 13, fill: 'iron', shaft: false }); drumSide(R, 4 + gap, 0, 6, 26, on ? spin / 13 : 0, { r: 13, fill: 'brass', shaft: false });
+        for (const y of [-7, 7]) { R.rect(-7, y - 1.2, 4 - Math.min(gap, 0) + 0.2, 2.4, 'steel', 0.9); R.rect(1 + gap, y - 1.6, 1.4, 3.2, 'paper', 0.8); } }
+      // driven shaft beyond the clutch
+      drumSide(R, 28, 0, 20, 3.2, on ? spin / 1.6 : 0, { r: 1.6, fill: 'steel', shaft: false });
+      // the shifting lever
+      const lx = (kind === 'disk' ? 7 : 9) + gap; R.line(lx, -13, lx, -22, 2.2); R.line(lx, -22, 20, -26, 2.2); R.circle(16, -25, R.lw(3), 'paper', 1);
+      R.text(on ? 'engaged: the shaft turns' : 'out of gear: the shaft stands', 0, 20 + (kind === 'jaw' ? 6 : 0), { size: 11 });
+    });
+    m.setView(-42, -30, 42, 30);
+  }
+  S[47] = m => clutch(m, 'cone');
+  S[48] = m => clutch(m, 'jaw');
+  S[52] = m => clutch(m, 'disk');
+  S[49] = m => { // the rocking horizontal shaft drives the upright shaft round by ratchets set opposite ways
+    m.baseSpeed = 1.4;
+    m.drawOver(R => {
+      const t = m.phase(), osc = Math.sin(t), spinUp = t * 1.2 / PI * 2 * 4, g = R.g;
+      R.rect(-40, -1.6, 80, 3.2, 'steel', 1);
+      drumSide(R, 0, -1.6, 4, 0.1, 0, { shaft: false });
+      // arms on the shaft rocking; bevels driven alternately, upright shaft always one way
+      for (const [x, s2] of [[-14, 1], [14, -1]]) { const engaged = s2 * Math.cos(t) > 0; drumSide(R, x, 0, 6, 22, engaged ? spinUp : spinUp * 0, { r: 11, fill: 'brass', teeth: true, taper: x < 0 ? 0.7 : 1.4, shaft: false }); drumSide(R, x - s2 * 5, 0, 3, 18, osc * 3, { r: 9, fill: 'iron', shaft: false }); }
+      drumSide(R, 0, 14, 22, 5, spinUp * 0.5, { vertical: true, r: 3, fill: 'brass', teeth: true, taper: 1.3, shaft: false }); R.rect(-1.4, 17, 2.8, 14, 'steel', 1);
+      R.text('horizontal shaft rocks; upright shaft keeps turning one way', 0, -22, { size: 10.5 });
+    });
+    m.setView(-44, -28, 44, 34);
+  };
+  S[53] = m => { // double clutch and bevel gears reverse the horizontal shaft
+    m.baseSpeed = 1.4;
+    m.drawOver(R => {
+      const t = m.phase(), [st, f] = stages(t, [3, 1, 3, 1]), pos = st === 0 ? -1 : st === 1 ? -1 + 2 * smooth(f) : st === 2 ? 1 : 1 - 2 * smooth(f), spin = t * 3;
+      R.rect(-44, -1.6, 88, 3.2, 'steel', 1);
+      drumSide(R, -18, 0, 6, 26, spin / 13, { r: 13, fill: 'brass', teeth: true, taper: 0.6, shaft: false }); drumSide(R, 18, 0, 6, 26, -spin / 13, { r: 13, fill: 'brass', teeth: true, taper: 1.6, shaft: false });
+      drumSide(R, 0, 16, 24, 6, spin / 3, { vertical: true, r: 3, fill: 'brass', teeth: true, taper: 1.4, shaft: false }); R.rect(-1.4, 19, 2.8, 12, 'steel', 1);
+      const cx = pos * 7, on = Math.abs(pos) > 0.95, dir = on ? pos : 0;
+      drumSide(R, cx, 0, 8, 10, dir * spin / 5, { r: 5, fill: 'iron', shaft: false });
+      drumSide(R, 36, 0, 14, 3.2, dir * spin / 1.6, { r: 1.6, fill: 'steel', shaft: false });
+      R.line(cx, -6, cx, -16, 2); R.circle(cx, -17, 1.4, 'paper', 1);
+      R.text(!on ? 'clutch in the middle: shaft stands' : pos < 0 ? 'clutch to the left: shaft turns one way' : 'clutch to the right: shaft turns the other way', 0, -24, { size: 10.5 });
+    });
+    m.setView(-46, -30, 46, 34);
+  };
+  S[55] = m => { // pinion D drives the internal gear C and the spur gear A at different speeds, in opposite directions
+    const C = m.gear({ x: 0, y: 0, z: 40, m: 1.2, internal: true, ro: 28, fill: 'iron', noMount: true });
+    const A = m.gear({ x: 0, y: 0, z: 18, m: 1.2, fill: 'steel', noMount: true });
+    const D = m.meshGear(C, { z: 11, fill: 'brass' }, PI);
+    m.mesh(A, D, PI);
+    m.drive(D, 1.4);
+    m.drawOver(R => { R.text('A', 4, -4, { size: 12 }); R.text('C', 0, -22, { size: 12 }); R.text('D', -18, 8, { size: 12 }); });
+    m.setView(-32, -32, 32, 32);
+    m.measure('A turns', () => (11 / 18).toFixed(2) + ' per turn of D'); m.measure('C turns', () => (11 / 40).toFixed(2) + ' per turn of D, the other way');
+  };
+  S[56] = m => { // lowering the lever draws the large wheel's shaft back along its eccentric slot, out of gear
+    const P = m.body(14, 10, 0); m.pivot(P, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(P, 1); m.drive(P, 1.4);
+    const zP = 10, zW = 34, mm = 1.2, rP = zP * mm / 2, rW = zW * mm / 2;
+    const oP = window.MechKit.gearOutline(zP, rP, mm, false), oW = window.MechKit.gearOutline(zW, rW, mm, false);
+    m.drawOver(R => {
+      const t = m.phase(), [st, f] = stages(t, [3, 0.8, 2, 0.8]), out = st === 0 ? 0 : st === 1 ? smooth(f) : st === 2 ? 1 : 1 - smooth(f);
+      const Wc = [14 - (rP + rW) - out * 4, 10 - out * 2.5], g = R.g, ang = t * 1.4;
+      g.save(); g.translate(Wc[0], Wc[1]); g.rotate(out < 0.05 ? -ang * zP / zW : -1.4 * 3 * zP / zW); R.gearBody(oW, rW, mm, 'brass', 'holes', 1.6); g.restore();
+      g.save(); g.translate(14, 10); g.rotate(ang); R.gearBody(oP, rP, mm, 'steel', 'solid', 1); g.restore();
+      // the lever and its eccentric slot
+      const la = -0.2 - out * 0.5; g.save(); g.translate(-40, -6); g.rotate(la); R.link(30, 3.2, 'iron', [0], [10, 22], []); g.restore();
+      R.circle(Wc[0], Wc[1], 1.4, 'paper', 1); R.pinAt(-40, -6);
+      R.text(out > 0.9 ? 'lever down: out of gear' : out < 0.05 ? 'in gear' : '', 0, -24, { size: 11 });
+    });
+    m.setView(-46, -28, 30, 32);
+  };
+  S[57] = m => { // the top pulley drives the ring and the inner gear opposite ways by open and crossed bands; the pinion between them both spins and travels round
+    const P = m.pulley({ x: 0, y: 40, r: 5, spokes: 0, mount: 'up' });
+    const ring = m.gear({ x: 0, y: 0, z: 44, m: 1.1, internal: true, ro: 28, fill: 'iron', noMount: true });
+    const sun = m.gear({ x: 0, y: 0, z: 20, m: 1.1, fill: 'steel', noMount: true });
+    const arm = m.crank({ x: 0, y: 0, r: 17.6, w: 2.6, fill: 'iron', noMount: true, a: -PI / 2 }); arm.z = 4;
+    const pl = m.gear({ x: 0, y: -17.6, z: 12, m: 1.1, fill: 'brass', on: arm });
+    m.mesh(ring, pl, -PI / 2); m.mesh(sun, pl, -PI / 2);
+    m.gearJoint(P, P.pivotJ, ring, ring.pivotJ, -28 / 5); m.gearJoint(P, P.pivotJ, sun, sun.pivotJ, 8 / 5);
+    m.drive(P, 2);
+    m.drawUnder(R => { const tr = P.body.getAngle() * 5; band(R, [[-5, 40], [-28, 0]], tr); band(R, [[5, 40], [28, 0]], -tr); band(R, [[-5, 40.5], [7.6, 4]], tr); band(R, [[5, 40.5], [-7.6, 4]], -tr); });
+    m.drawOver(R => R.circle(0, 0, 8, 'steel', 1));
+    m.setView(-34, -32, 34, 48);
+  };
+  // speed gearing with shifting bands, seen from the side
+  function speedBands(m, cfg) {
+    m.baseSpeed = 1.6;
+    m.drawOver(R => {
+      const t = m.phase(), [st] = stages(t, cfg.stages.map(() => 3.6)), pos = cfg.stages[st], run = t * 3;
+      drumSide(R, cfg.topX, 26, 22, 12, run / 6, { r: 6 });
+      cfg.pulleys.forEach((x, i) => drumSide(R, x, -2, 7.4, 14, pos.turn[i] ? run / 7 : 0, { r: 7, shaft: false, fill: pos.turn[i] ? 'iron' : 'steel' }));
+      R.rect(cfg.pulleys[0] - 12, -3.1, cfg.pulleys[cfg.pulleys.length - 1] - cfg.pulleys[0] + 24, 2.2, 'steel', 0.8);
+      for (const bx of [].concat(pos.band)) { R.rect(bx - 2.6, 5, 5.2, 21 - 6 - 5 + 6, 'band', 1); }
+      R.rect(cfg.outX - 14, -24.1, 28, 2.2, 'steel', 0.8);
+      drumSide(R, cfg.outX, -23, 26, 3, pos.out * run / 1.5, { r: 1.5, fill: 'steel', shaft: false });
+      for (const gx of cfg.gears || []) drumSide(R, gx[0], gx[1], 4, gx[2], pos.out ? run / gx[2] : 0, { r: gx[2] / 2, fill: 'brass', teeth: true, shaft: false });
+      R.text(pos.label, 0, -32, { size: 11 });
+    });
+    m.setView(-46, -36, 46, 36);
+  }
+  S[58] = m => speedBands(m, { topX: 10, pulleys: [-12, -3, 6, 15], outX: -26, gears: [[-36, -12, 10], [-30, -12, 14], [-24, -12, 18]],
+    stages: [{ band: 15, turn: [0, 0, 0, 1], out: 0, label: 'band on the loose pulley: lower shaft stands' }, { band: 6, turn: [0, 0, 1, 0], out: 1, label: 'first speed' }, { band: -3, turn: [0, 1, 0, 0], out: 1.6, label: 'second speed' }, { band: -12, turn: [1, 0, 0, 0], out: 2.4, label: 'third speed' }] });
+  S[59] = m => speedBands(m, { topX: 6, pulleys: [-6, 3, 12], outX: -20, gears: [[-30, -12, 10], [-24, -12, 18]],
+    stages: [{ band: -6, turn: [1, 0, 0], out: 0, label: 'band on the loose pulley: lower shaft stands' }, { band: 3, turn: [0, 1, 0], out: 0.6, label: 'slow speed' }, { band: 12, turn: [0, 0, 1], out: 1.8, label: 'quick speed' }] });
+  S[60] = m => speedBands(m, { topX: 0, pulleys: [-24, -15, 15, 24], outX: 0,
+    stages: [{ band: [-24, 15], turn: [0, 0, 1, 0], out: 0.6, label: 'left band loose, right band fast: slow' }, { band: [-15, 24], turn: [0, 1, 0, 0], out: 1.6, label: 'left band fast, right band loose: quick' }] });
+
   /* reuse: movements drawn from the same mechanism */
   S[254] = m => { const a = m.pulley({ x: -28, y: 0, r: 13, spokes: 5 }), b = m.pulley({ x: 30, y: 0, r: 8, spokes: 0 }); m.drive(a, 1.3); m.belt(a, b, { thick: 2.2, chain: true }); m.setView(-48, -20, 46, 20); };
   S[255] = m => { beltPair(m, false); };
@@ -917,4 +1405,5 @@
   };
 
   window.SCENES = S;
+  window.SCENES3D = [25, 26, 31, 42, 43, 50, 51, 53, 95]; // movements with a 3D view (js/view3d.js)
 })();
