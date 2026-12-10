@@ -44,31 +44,41 @@
   function wheelLabel(R, m, x, y, s) { R.text(s, x, y, { size: 12 }); }
 
   /* ================= belts and pulleys ================= */
-  function beltPair(m, crossed) {
-    const a = m.pulley({ x: -30, y: 0, r: 15 }), b = m.pulley({ x: 32, y: 0, r: 10 });
+  function beltPair(m, crossed) { // as Brown draws them: two equal pulleys one above the other
+    const a = m.pulley({ x: 0, y: 24, r: 11, mount: 'up' }), b = m.pulley({ x: 0, y: -24, r: 11 });
     m.drive(a, 1.4); m.belt(a, b, { crossed, thick: 1.2 });
-    m.setView(-52, -22, 50, 22);
-    m.measure('Driven pulley turns per turn of driver', () => (crossed ? '−' : '') + (15 / 10).toFixed(2));
+    m.setView(-30, -42, 30, 42);
+    m.measure('Lower pulley turns', () => crossed ? 'the opposite way' : 'the same way');
   }
   S[1] = m => beltPair(m, false);
   S[2] = m => beltPair(m, true);
-  S[5] = m => { // tightening pulley on a lever
-    const a = m.pulley({ x: -32, y: 4, r: 12 }), b = m.pulley({ x: 30, y: 4, r: 12 });
+  S[5] = m => { // tightening pulley B pressed against the slack side of the belt
+    const a = m.pulley({ x: 0, y: 26, r: 10, mount: 'up' }), b = m.pulley({ x: 0, y: -26, r: 8 });
     m.drive(a, 1.4); m.belt(a, b, { thick: 1.2 });
-    const lever = m.bar({ x1: -2, y1: -26, x2: 22, y2: -26, w: 3.2, fill: 'iron', holes: [0, 24] });
-    m.pivot(lever, -2, -26);
-    const idl = m.pulley({ x: 10, y: -13.6, r: 4.4, free: true, fill: 'steel' });
-    m.pin(lever, idl, 10, -13.6, { hidden: true });
-    m.drawUnder(R => { const p = idl.body.getPosition(); R.line(10, -26, p.x, p.y, 2.4, 'ink'); });
-    m.drawOver(R => { const p = idl.body.getPosition(); R.circle(p.x, p.y, 0.8, 'paper', 1); });
-    m.setView(-50, -34, 46, 22);
+    const lever = m.bar({ x1: -32, y1: -4, x2: -14.8, y2: 0, w: 2.6, fill: 'iron', holes: [0] });
+    m.pivot(lever, -32, -4, m.ground, { mount: 'left' });
+    m.drawOver(R => { R.circle(-14.6, 0, 4.2, 'steel', 1.1); R.circle(-14.6, 0, 1, 'paper', 1); R.text('B', -20, 6, { size: 12 }); });
+    m.setView(-42, -40, 30, 42);
   };
-  S[8] = m => { // stepped speed pulleys, belt on middle step
-    const steps = [6, 9, 12], A = m.pulley({ x: -30, y: 0, r: 12, spokes: 0 }), B = m.pulley({ x: 30, y: 0, r: 9, spokes: 0 });
-    m.draw(A, R => { for (const r of steps) R.circle(0, 0, r, null, 0.8); });
-    m.draw(B, R => { for (const r of steps) R.circle(0, 0, r, null, 0.8); });
-    m.drive(A, 1.4); m.belt(A, B, { thick: 1.1 });
-    m.setView(-48, -20, 46, 20);
+  S[8] = m => { // speed pulleys: the belt is shifted from step to step to change the speed
+    const steps = [5, 7.5, 10, 12.5], w = 7, x0 = -14, yT = 22, yB = -22;
+    const top = m.body(0, yT, 0); m.pivot(top, -60, 60, m.ground, { hidden: true, noMount: true }); m.hitCircle(top, 1);
+    m.drive(top, 2);
+    const idx = t => Math.floor(mod(t / 5, 4));
+    m.drawOver(R => {
+      const phi = m.phase(), g = R.g, k = Math.floor(mod(phi / 9, 4));
+      const stepRect = (y, i, r, flip, ang) => { const x = x0 + i * w; R.rect(x, y - r, w, 2 * r, 'iron', 1.1); g.save(); g.beginPath(); g.rect(x, y - r, w, 2 * r); g.clip(); for (let j = -3; j < 8; j++) { const yy = y - r + mod(ang * r + j * 3.2, 2 * r + 6) - 3; R.line(x, yy, x + w, yy, 0.6); } g.restore(); };
+      for (let i = 0; i < 4; i++) { stepRect(yT, i, steps[i], false, phi); }
+      const rT = steps[k], rB = steps[3 - k], ratio = rT / rB;
+      for (let i = 0; i < 4; i++) { stepRect(yB, i, steps[3 - i], true, phi * steps[k] / steps[3 - k] * 1); }
+      R.rect(x0 - 10, yT - 1, 10, 2, 'steel', 1); R.rect(x0 + 4 * w, yT - 1, 10, 2, 'steel', 1);
+      R.rect(x0 - 10, yB - 1, 10, 2, 'steel', 1); R.rect(x0 + 4 * w, yB - 1, 10, 2, 'steel', 1);
+      const bx = x0 + k * w + 1;
+      R.rect(bx, yB + rB, w - 2, (yT - rT) - (yB + rB), 'band', 1);
+      g.save(); g.setLineDash([R.lw(2), R.lw(6)]); g.lineDashOffset = phi * rT; R.line(bx + (w - 2) / 2, yB + rB, bx + (w - 2) / 2, yT - rT, 0.8, 'paper'); g.restore();
+      R.text('lower shaft runs ' + (rT / rB).toFixed(2) + '× the upper', 0, -44, { size: 11 });
+    });
+    m.setView(-36, -50, 36, 40);
   };
   S[12] = m => { // fixed pulley lifting a weight; driver is the pulley turned by hand pull
     const P = m.pulley({ x: 0, y: 20, r: 8 });
@@ -221,24 +231,18 @@
     m.drive(c, 1.5);
     m.setView(-42, -22, 46, 22);
   };
-  S[100] = m => { // slotted-lever quick return (shaping machine)
-    const O = [0, 4], r = 11, Q = [0, -26], H = 34;
-    const c = m.crank({ x: O[0], y: O[1], r, disc: 14 });
-    const P0 = [O[0] + r, O[1]];
-    const a0 = Math.atan2(P0[1] - Q[1], P0[0] - Q[0]), L = 58;
-    const lever = m.bar({ x1: Q[0], y1: Q[1], x2: Q[0] + L * Math.cos(a0), y2: Q[1] + L * Math.sin(a0), w: 5, fill: 'steel', slot: [14, 44] });
-    lever.z = 2; c.z = 1;
-    m.pivot(lever, Q[0], Q[1]);
-    m.pinSlot(c, lever, P0[0], P0[1], Math.cos(a0), Math.sin(a0), { bw: 4.5, bh: 2.4 });
-    const T = [Q[0] + L * Math.cos(a0), Q[1] + L * Math.sin(a0)];
-    const ram = m.slider({ x: T[0] + 10, y: H, w: 40, h: 6, travel: 34, fill: 'iron' });
-    const link = m.bar({ x1: T[0], y1: T[1], x2: T[0] + 10, y2: H, w: 3, fill: 'steel' });
-    m.pin(lever, link, T[0], T[1]); m.pin(link, ram, T[0] + 10, H);
-    m.drive(c, 1.4);
-    m.drawOver(R => { const p = ram.body.getPosition(); R.poly([[p.x + 20, H - 3], [p.x + 24, H - 7], [p.x + 21, H - 9], [p.x + 18, H - 3]], 'steel'); });
-    m.trail(ram, 22, -7, { max: 300 });
-    m.setView(-46, -36, 56, 46);
-    m.measure('Cutting stroke : return stroke', () => 'about 1.6 : 1 in time');
+  S[100] = m => { // crank pin in the slot of a lever pivoted beyond the crank circle: the lever swings slowly one way, quickly back
+    const O = [-18, 0], r = 9, Q = [24, -4];
+    const c = m.crank({ x: O[0], y: O[1], r, disc: 14, fill: 'iron' });
+    const P0 = [O[0] + r, O[1]], a0 = Math.atan2(P0[1] - Q[1], P0[0] - Q[0]);
+    const lever = m.body(Q[0], Q[1], a0); m.hitBox(lever, 40, 3, 22, 0, 0, 0.6);
+    m.draw(lever, R => { R.link(62, 6, 'steel', [0], [22, 56], [R => { const g = R.g; g.save(); g.rotate(PI); R.link(20, 4, 'steel', [], null, []); R.poly([[20, -2], [26, 0], [20, 2]], 'steel'); g.restore(); }]); });
+    m.pivot(lever, Q[0], Q[1]); lever.z = 3; c.z = 1;
+    m.pinSlot(c, lever, P0[0], P0[1], Math.cos(a0), Math.sin(a0), { bw: 5, bh: 3.4 });
+    m.trail(lever, -26, 0, { max: 300 });
+    m.drive(c, 1.3);
+    m.setView(-40, -26, 54, 30);
+    m.measure('Swing', () => 'one way slowly, back quickly');
   };
   S[152] = m => { // ellipsograph (trammel)
     const L = 30, P = 18; // stud spacing, pencil beyond
@@ -432,7 +436,33 @@
     m.setView(-s, -Rw - 6, s, Rw + 6);
     return { drv, wh };
   }
-  S[211] = m => { geneva(m, 4); m.measure('Wheel steps per driver turn', () => '¼ turn'); };
+  S[211] = m => { // a short toothed segment on the large wheel turns the pinion once per revolution; the plain rim locks it the rest of the time
+    const z1 = 30, z2 = 10, mm = 2, R1 = mm * z1 / 2, R2 = mm * z2 / 2, d = R1 + R2, A = [-R2, 0], B = [R1, 0];
+    const p1 = TAU / z1, p2 = TAU / z2, span = z2 * p1, phiA = PI / 6;
+    // driver: teeth only on the segment that reaches the pinion while phi is in [phiA, phiA + span]
+    const all = window.MechKit.gearOutline(z1, R1, mm, false), seg = [];
+    for (let i = 0; i < all.length; i++) {
+      const ti = Math.floor(i / 7), c = ti * p1, ang = wrap(c);
+      const on = ang <= -phiA + 0.001 && ang >= -phiA - span + p1 * 0.5;
+      const pt = all[i]; if (on) seg.push(pt); else { const t = Math.atan2(pt[1], pt[0]); seg.push([R1 * Math.cos(t), R1 * Math.sin(t)]); }
+    }
+    const drv = m.body(B[0], B[1], 0); m.hitCircle(drv, R1); m.pivot(drv, B[0], B[1]);
+    // the pinion sits to the left of the driver in this layout
+    m.draw(drv, R => { R.poly(seg, 'brass', 1.1); R.circle(0, 0, 4, 'iron', 1); R.circle(0, 0, 1.4, 'paper', 1); });
+    const pin = m.kin(B[0] - d, 0, 0, 2);
+    const po = window.MechKit.gearOutline(z2, R2, mm, false), out = [];
+    for (const pt of po) {
+      const t = Math.atan2(pt[1], pt[0]);
+      if (Math.abs(wrap(t)) < 0.47) { const c = Math.cos(t), s2 = d * d * c * c - d * d + R1 * R1; const sr = d * c - Math.sqrt(Math.max(0, s2)); out.push([sr * Math.cos(t), sr * Math.sin(t)]); }
+      else out.push(pt);
+    }
+    m.draw(pin, R => { R.poly(out, 'steel', 1.1); R.circle(0, 0, 1.6, 'paper', 1); });
+    m.addPin(pin, m.ground, B[0] - d, 0); m.mount(B[0] - d, 0);
+    m.script(pin, phi => { const k = Math.floor(phi / TAU), f = phi - k * TAU; const sN = clamp((f - phiA) / span, 0, 1); return { x: B[0] - d, y: 0, a: (k + sN) * TAU }; });
+    m.drive(drv, 0.9);
+    m.setView(-28, -34, 64, 34);
+    m.measure('Pinion turns', () => 'once per turn of the wheel, then locks');
+  };
   S[212] = m => { geneva(m, 5, { stop: true }); m.measure('Turns allowed before the stop', () => '4'); };
 
   function ratchetScene(m, opt = {}) {
@@ -874,7 +904,6 @@
   /* reuse: movements drawn from the same mechanism */
   S[254] = m => { const a = m.pulley({ x: -28, y: 0, r: 13, spokes: 5 }), b = m.pulley({ x: 30, y: 0, r: 8, spokes: 0 }); m.drive(a, 1.3); m.belt(a, b, { thick: 2.2, chain: true }); m.setView(-48, -20, 46, 20); };
   S[255] = m => { beltPair(m, false); };
-  S[164] = S[140];
   S[90] = m => { // eccentric inside an elongated yoke: the rod moves straight in fixed guides
     const ex = 7, R0 = 11, O = [-22, 0];
     const e = m.body(O[0], O[1], 0); m.hitCircle(e, R0, ex, 0); m.pivot(e, O[0], O[1]);

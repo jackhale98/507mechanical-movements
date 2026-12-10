@@ -69,7 +69,8 @@
 
   function rowHTML(m) {
     const on = stars.has(m.n);
-    return `<li class="row${SC[m.n] ? ' moving' : ''}" data-n="${m.n}"><a href="#no-${m.n}"><span class="no">${m.n}</span><span class="tx"><span class="tt">${esc(m.t)}${SC[m.n] ? `<span class="mv" title="Animated">${I.gear}</span>` : ''}</span><span class="ss">${esc(m.s)}</span></span></a><button class="star" type="button" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${m.n}" data-star="${m.n}">${I.star}</button></li>`;
+    const th = m.c ? `<img class="th" src="plates/fig/${String(m.n).padStart(3, '0')}.webp" alt="" loading="lazy" decoding="async">` : '<span class="th"></span>';
+    return `<li class="row${SC[m.n] ? ' moving' : ''}" data-n="${m.n}"><a href="#no-${m.n}"><span class="no">${m.n}</span>${th}<span class="tx"><span class="tt">${esc(m.t)}${SC[m.n] ? `<span class="mv" title="Animated">${I.gear}</span>` : ''}</span><span class="ss">${esc(m.s)}</span></span></a><button class="star" type="button" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${m.n}" data-star="${m.n}">${I.star}</button></li>`;
   }
   let lastRows = MV;
   function renderList() {
@@ -201,7 +202,7 @@
         <button class="b" type="button" id="nextB" aria-label="Next, No. ${n + 1}" ${n === 507 ? 'disabled' : ''}>${I.next}</button>
         <button class="b" type="button" id="randB" aria-label="Random movement">${I.dice}</button>
       </div>
-      <div class="stage${anim ? '' : ' flat'}" id="stage">${anim ? '<canvas class="mech" id="cv" aria-label="Animated drawing of the movement. Drag a part to turn it."></canvas>' : `<div class="still">${I.gear}Not animated yet. The description and Brown’s text are below${near(m).some(x => SC[x.n]) ? ', and related movements that do move are listed further down' : ''}.</div>`}</div>
+      ${anim ? '<div class="stage" id="stage"><canvas class="mech" id="cv" aria-label="Animated drawing of the movement. Drag a part to turn it."></canvas></div>' : plateHTML(m, true)}
       ${anim ? `<div class="controls">
         <button class="play" type="button" id="playB" aria-label="Pause">${I.pause}</button>
         <button class="sec" type="button" id="revB" aria-pressed="false" aria-label="Run backwards">${I.rev}</button>
@@ -214,9 +215,11 @@
         <p class="summary">${esc(m.s)}</p>
         <div class="meta"><a class="fam" href="#list" data-gofam="${m.f}">${esc(famName[m.f])}</a>${m.g.map(g => `<a href="#list" data-gotag="${g}">${esc(tagName[g])}</a>`).join('')}</div>
         <dl class="reads" id="reads"></dl>
-        <section class="brown"><h2>In Brown’s words, 1868</h2>${m.b ? `<blockquote>${esc(m.b)}</blockquote><p class="note">Machine-read from a scan of the book, so expect the odd misread word.</p>` : '<p class="note">The original text for this number hasn’t been transcribed here yet. The summary above is taken from it.</p>'}</section>
+        ${anim ? `<section class="fig"><h2>Brown’s figure</h2>${plateHTML(m, false)}</section>` : ''}
+        <section class="brown"><h2>In Brown’s words, 1868</h2>${m.b ? `<blockquote>${esc(m.b)}</blockquote><p class="note">Machine-read from a scan of the book, so expect the odd misread word.</p>` : '<p class="note">The scan’s text for this number couldn’t be read cleanly. The summary above is based on it, and the plate shows his figure.</p>'}</section>
         <section class="near"><h2>Related</h2><ol>${near(m).map(x => `<li><a href="#no-${x.n}"><b>${x.n}</b><span>${esc(x.t)}</span>${SC[x.n] ? '<i>animated</i>' : ''}</a></li>`).join('')}</ol></section>
       </article>`;
+    detail.querySelectorAll('.plate').forEach(bindPlate);
     $('#prevB').onclick = () => go(n - 1); $('#nextB').onclick = () => go(n + 1); $('#randB').onclick = randomPick;
     detail.querySelector('.head .star').onclick = () => toggleStar(n);
     detail.querySelector('.meta').addEventListener('click', e => {
@@ -229,6 +232,18 @@
     if (!wide.matches) window.scrollTo(0, 0); else detail.scrollTop = 0;
     document.title = `No. ${n}, ${m.t} · 507 Mechanical Movements`;
     markCurrent();
+  }
+  function plateHTML(m, lead) {
+    const n3 = String(m.n).padStart(3, '0'), page = m.p ? `plates/page/p${String(m.p).padStart(3, '0')}.webp` : '';
+    const src = m.c ? `plates/fig/${n3}.webp` : page;
+    if (!src) return lead ? `<div class="stage flat"><div class="still">${I.gear}No figure for this number.</div></div>` : '';
+    return `<figure class="plate${lead ? ' lead' : ''}${m.c ? '' : ' whole'}" data-fig="${m.c ? `plates/fig/${n3}.webp` : ''}" data-page="${page}">
+      <div class="pl"><img src="${src}" alt="Brown’s engraving${m.c ? '' : 's on the page'} for No. ${m.n}" decoding="async"></div>
+      <figcaption>${lead ? '<span>Not animated yet. This is Brown’s original engraving.</span>' : '<span>From the 1908 printing of the book.</span>'}${m.c && page ? '<button type="button" class="textbtn pagebtn" aria-pressed="false">Whole page</button>' : ''}</figcaption></figure>`;
+  }
+  function bindPlate(f) {
+    const b = f.querySelector('.pagebtn'); if (!b) return;
+    b.onclick = () => { const whole = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', whole); f.classList.toggle('whole', whole); f.querySelector('img').src = whole ? f.dataset.page : f.dataset.fig; b.textContent = whole ? 'Just this figure' : 'Whole page'; };
   }
   function mountPlayer(n) {
     const cv = $('#cv');
@@ -289,7 +304,7 @@
 
   /* ---------- offline ---------- */
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    try { navigator.serviceWorker.register('sw.js').then(() => { $('#offlineNote').textContent = 'Saved for offline use. You can add it to your home screen from the browser menu.'; }).catch(() => { $('#offlineNote').textContent = 'Offline mode needs the app on its own web address; this preview can’t install it.'; });
+    try { navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { $('#offlineNote').textContent = 'Saved for offline use, plates included. You can add it to your home screen from the browser menu.'; if (r.active) r.active.postMessage('warm'); }).catch(() => { $('#offlineNote').textContent = 'Offline mode needs the app on its own web address; this preview can’t install it.'; });
     } catch (e) { $('#offlineNote').textContent = 'Offline mode needs the app on its own web address; this preview can’t install it.'; }
   }
 })();
