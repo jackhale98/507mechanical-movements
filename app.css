@@ -244,3 +244,6 @@ html[data-nav=wide]::view-transition-old(root),html[data-nav=wide]::view-transit
 @keyframes vt-fade-out{to{opacity:0}}
 @keyframes vt-fade-in{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+
+/* pages slide sideways between movements; never let that widen the page */
+html,body{overflow-x:clip}
