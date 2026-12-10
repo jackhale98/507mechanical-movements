@@ -24,6 +24,7 @@
   const I = {
     star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l1.5 2.4 2.8-.6.6 2.8 2.4 1.5-1.3 2.6 1.3 2.6-2.4 1.5-.6 2.8-2.8-.6L12 21.2l-1.5-2.4-2.8.6-.6-2.8-2.4-1.5L6 12.5 4.7 9.9l2.4-1.5.6-2.8 2.8.6z"/><circle cx="12" cy="12" r="3"/></svg>',
+    share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 8 12 3.5 16.5 8"/><path d="M6 11.5H5v9h14v-9h-1"/></svg>',
     back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
     next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
     prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -214,7 +215,7 @@
       </div>
       <p class="hint" id="hint" ${anim ? '' : 'hidden'}>${anim ? 'Drag a part to turn it by hand.' : 'Drag to turn the view; pinch to zoom.'}</p>` : ''}
       <article class="body" id="body">
-        <div class="head"><span class="bigno">${n}</span><h1>${esc(m.t)}</h1><button class="star" type="button" data-star="${n}" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${n}">${I.star}</button></div>
+        <div class="head"><span class="bigno">${n}</span><h1>${esc(m.t)}</h1><button class="share" type="button" aria-label="Share a link to No. ${n}">${I.share}</button><button class="star" type="button" data-star="${n}" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${n}">${I.star}</button></div>
         <p class="summary">${esc(m.s)}</p>
         <div class="meta"><a class="fam" href="#list" data-gofam="${m.f}">${esc(famName[m.f])}</a>${m.g.map(g => `<a href="#list" data-gotag="${g}">${esc(tagName[g])}</a>`).join('')}</div>
         <dl class="reads" id="reads"></dl>
@@ -225,6 +226,7 @@
     detail.querySelectorAll('.plate').forEach(bindPlate);
     $('#prevB').onclick = () => go(n - 1); $('#nextB').onclick = () => go(n + 1); $('#randB').onclick = randomPick;
     detail.querySelector('.head .star').onclick = () => toggleStar(n);
+    detail.querySelector('.head .share').onclick = () => shareLink(n, m.t);
     detail.querySelector('.meta').addEventListener('click', e => {
       const f = e.target.closest('[data-gofam]'), t = e.target.closest('[data-gotag]');
       if (f) { st.fam = f.dataset.gofam; st.tags = []; } else if (t) { st.tags = [t.dataset.gotag]; st.fam = null; } else return;
@@ -336,7 +338,14 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v8';
+  const VERSION = 'mm507-v9';
+  // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
+  async function shareLink(n, title) {
+    const url = location.href.split('#')[0] + '#no-' + n, text = `No. ${n}: ${title}`;
+    if (navigator.share) { try { await navigator.share({ title: text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); toast('Link to No. ' + n + ' copied.'); }
+    catch (e) { window.prompt('Copy this link', url); }
+  }
   const toast = (text, btn, onBtn) => { $('#toastText').textContent = text; const b = $('#toastBtn'); b.hidden = !btn; b.textContent = btn || ''; b.onclick = onBtn; $('#toast').hidden = false; if (!btn) setTimeout(() => { $('#toast').hidden = true; }, 2600); };
   let reloading = false;
   const reloadNow = () => { if (reloading) return; reloading = true; location.reload(); };

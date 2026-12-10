@@ -9,7 +9,7 @@ const css = (el, k, d) => (getComputedStyle(el).getPropertyValue('--m-' + k).tri
 function kit(root) {
   const col = k => new THREE.Color(css(root, k, '#999'));
   const mat = {};
-  for (const k of ['brass', 'steel', 'iron', 'wood']) mat[k] = new THREE.MeshStandardMaterial({ color: col(k), roughness: 0.55, metalness: 0.25, flatShading: true });
+  for (const k of ['brass', 'steel', 'iron', 'wood']) mat[k] = new THREE.MeshStandardMaterial({ color: col(k), roughness: 0.55, metalness: 0.25, flatShading: true, side: THREE.DoubleSide });
   const inkMat = new THREE.LineBasicMaterial({ color: col('ink'), transparent: true, opacity: 0.75 });
   const outline = mesh => { const e = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 32), inkMat); mesh.add(e); return mesh; };
   const M = (geo, k) => outline(new THREE.Mesh(geo, mat[k] || mat.steel));
@@ -38,14 +38,17 @@ function kit(root) {
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(i, j, n + i, j, n + j, n + i); }
     const tri = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []);
     for (const [a, b, c] of tri) { idx.push(a, c, b); idx.push(n + a, n + b, n + c); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    let geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+    geo = geo.toNonIndexed(); geo.computeVertexNormals();
     return geo;
   }
   // bevel gear, axis +Y, back face at y = 0; its teeth taper toward the apex at y = rBack / tan(coneHalf)
   function bevel(z, rBack, face, coneHalf, fill = 'brass') {
     const g = new THREE.Group(), m = 2 * rBack / z, apex = rBack / Math.tan(coneHalf), h = face * Math.cos(coneHalf), k = 1 - h / apex;
     g.add(M(taper(toothOutline(z, m, rBack), k, h), fill));
-    const hub = M(new THREE.CylinderGeometry(rBack * 0.3, rBack * 0.3, h * 2.2, 20), 'steel'); hub.position.y = h * 0.4; g.add(hub);
+    // a solid web behind the teeth and a boss on the back, clear of the shared apex
+    const web = M(new THREE.CylinderGeometry(rBack - 1.25 * m - 0.05, rBack - 1.25 * m - 0.05, h * 0.5, 48), fill); web.position.y = -h * 0.25; g.add(web);
+    const hub = M(new THREE.CylinderGeometry(rBack * 0.32, rBack * 0.32, h * 1.6, 20), 'steel'); hub.position.y = -h * 0.8; g.add(hub);
     return g;
   }
   const shaft = (len, r = 0.8, fill = 'steel') => M(new THREE.CylinderGeometry(r, r, len, 16), fill); // along Y

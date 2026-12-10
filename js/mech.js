@@ -93,6 +93,13 @@
     script(part, fn) { this.scripts.push({ part, fn }); const p = fn(0); part.body.setTransform(V(p.x ?? part.body.getPosition().x, p.y ?? part.body.getPosition().y), p.a ?? part.body.getAngle()); return part; }
     trail(part, lx, ly, opt = {}) { this.trails.push({ part, l: V(lx, ly), pts: [], max: opt.max ?? 700, color: opt.color }); }
     measure(label, fn) { this.measures.push([label, fn]); }
+    /* declared behaviour, checked by test/check.html: every scene says what must hold, the harness measures it */
+    // b must turn (or move) k times as much as a; a and b are parts (angle) or functions of the mech returning a number
+    rel(label, a, b, k, tol = 0.03, when) { (this.expects = this.expects || []).push({ kind: 'rel', label, a, b, k, tol, when }); }
+    // fn(m) must stay within tol of zero: a gap between pitch circles, a pin off its slot, a rope off its tangent
+    touch(label, fn, tol = 0.15) { (this.expects = this.expects || []).push({ kind: 'touch', label, fn, tol }); }
+    // the part must not move at all
+    still(label, part) { (this.expects = this.expects || []).push({ kind: 'still', label, part }); }
 
     /* drawing registration */
     draw(part, fn) { part.draws.push(fn); return part; }

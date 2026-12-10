@@ -156,11 +156,14 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .speeds button[aria-pressed=true]{background:var(--ink);color:var(--film)}
 .hint{margin:8px var(--pad) 0;font:italic 400 14px var(--serif);color:var(--ink2)}
 .body{padding:14px var(--pad) 40px;max-width:44rem}
-.head{display:grid;grid-template-columns:auto 1fr auto;gap:0 14px;align-items:end}
+.head{display:grid;grid-template-columns:auto 1fr auto auto;gap:0 10px;align-items:end}
 .head .bigno{font:600 72px/.8 var(--cond);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .head h1{margin:0;font:500 clamp(25px,6.4vw,34px)/1.05 var(--cond);letter-spacing:-.005em;padding-bottom:2px}
 .head .star{width:48px;height:48px;display:grid;place-items:center;border:1px solid var(--rule);border-radius:24px;color:var(--ink2);align-self:center}
 .head .star svg{width:23px;height:23px}
+.head .share{width:48px;height:48px;display:grid;place-items:center;border:1px solid var(--rule);border-radius:24px;color:var(--ink2);align-self:center;background:none}
+.head .share svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.head .share:active{background:var(--film2,rgba(0,0,0,.05))}
 .summary{font:400 20px/1.5 var(--serif);margin:18px 0 0;text-wrap:pretty}
 .meta{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 0}
 .meta a{display:inline-flex;align-items:center;min-height:32px;padding:3px 10px;border:1px solid var(--rule);border-radius:4px;text-decoration:none;font-size:15px;background:var(--sheet)}
