@@ -25588,25 +25588,52 @@
 })();
 
 /* ---- src/scenes/129.js ---- */
-/* No. 129. */
+/* No. 129: Chinese windlass, in front elevation as Brown draws it. */
 (function () {
   'use strict';
-  const { S } = window.SceneKit;
-  S[129] = m => { // Chinese windlass: the rope pays off the large part of the drum as it winds on to the small part, so the pulley in
-    // the bight rises by half the difference of the circumferences per turn. Here the crank turns anticlockwise: the load falls.
-    const r1 = 9, r2 = 6, rq = (r1 + r2) / 2, xq = (r2 - r1) / 2, y0 = -10;
-    const dr = m.kin(0, 20, 0, 1);
-    m.draw(dr, R => { R.circle(0, 0, r1, 'wood', 1.2); R.circle(0, 0, r2, 'wood', 1); R.line(0, r2 * 0.4, 0, r1 - 0.8, 1.2); R.arm(17, 2.4, 'iron'); });
-    m.addPin(dr, m.ground, 0, 20); m.script(dr, ph => ({ x: 0, y: 20, a: ph }));
-    m.baseSpeed = 1; m.swing = [-5, 5];
-    const yOf = ph => y0 - ph * (r1 - r2) / 2;
-    m.drawOver(R => { const ph = m.phase(), y = yOf(ph); R.rope([[-r1, 20], [-r1, y]]); R.rope([[r2, 20], [r2, y]]);
-      const g = R.g; g.save(); g.translate(xq, y); g.rotate(ph); R.pulley(rq - 0.6, 'iron', 0); g.restore(); R.circle(xq, y, rq, null, 1.2); R.line(xq, y, xq, y - rq - 3, 2); R.weight(xq, y - rq - 3, 10, 8); });
-    m.drawUnder(R => { R.rect(-15, 12, 3, 30, 'wood', 1); R.rect(12, 12, 3, 30, 'wood', 1); R.ground(-20, 42, 20, 42); });
-    m.rel('load moves half the difference of the two radii', mm => mm.phase(), mm => yOf(mm.phase()), -(r1 - r2) / 2);
-    m.setView(-34, -44, 34, 44);
-    m.measure('Rise per turn', () => 'π × (D − d) ÷ 2');
+  const { S, TAU, drumSide, clamp, pulleyAt } = window.SceneKit;
+  // One shaft carries a large barrel (left) and a small one (right). The rope is wound on them in opposite senses: it comes down the front
+  // of the large barrel, round the pulley that carries the hook, and up the back of the small barrel. Turning the crank winds rope onto the
+  // large barrel while the small one pays it out, so the pulley rises by half the difference of the two circumferences per turn: a very slow,
+  // powerful lift from a short crank. Turning back lowers it the same way.
+  const windlass = (o = {}) => m => {
+    const { R: rL, r: rS } = m.params, d = 1.3, crank = 14, yD = 22, L0 = -20, L1 = -4, S0 = 5, S1 = 15;
+    const lift = ph => ph * (rL - rS) / 2;           // pulley rise per radian of the crank
+    const coil = ph => d * ph / TAU;                 // the rope's leaving point moves one rope's width along each barrel per turn
+    const xL = ph => clamp(-12 + coil(ph), L0 + 1, L1 - 1), xS = ph => clamp(9 + coil(ph), S0 + 1, S1 - 1);
+    const y0 = -6;
+    m.baseSpeed = 1; m.swing = [-6, 6];
+    m.drawUnder(R => { // the frame: two uprights on a sill, bearings at the top
+      R.rect(-27, -40, 4, 66, 'wood', 1.1); R.rect(22, -40, 4, 66, 'wood', 1.1); R.rect(-32, -42, 63, 3, 'wood', 1.1); R.ground(-34, -42, 33, -42);
+      R.rect(-29, yD - 1.4, 60, 2.8, 'steel', 1); });
+    m.drawOver(R => { const ph = m.phase(), y = y0 + lift(ph), xl = xL(ph), xs = xS(ph), px = (xl + xs) / 2, pr = (xs - xl) / 2;
+      // the back rope (up the back of the small barrel) is drawn first, the front one last
+      R.rope([[xs, yD - rS], [xs, y]], 1.1);
+      // barrels seen from the front: near faces move up as the crank turns forward (winding onto the large one)
+      drumSide(R, (L0 + L1) / 2, yD, L1 - L0, 2 * rL, ph, { r: rL, fill: 'wood', shaft: false });
+      drumSide(R, (S0 + S1) / 2, yD, S1 - S0, 2 * rS, ph, { r: rS, fill: 'wood', shaft: false });
+      // rope coils: on the large barrel from its left flange to the leaving point, on the small one from the leaving point to its right flange
+      const coils = (a, b, r, sh) => { const g = R.g; g.save(); g.beginPath(); g.rect(a, yD - r - 0.6, b - a, 2 * r + 1.2); g.clip(); R.rect(a, yD - r - 0.6, b - a, 2 * r + 1.2, 'band', 0.9);
+        for (let x = a - 4 + ((sh % d) + d) % d; x < b + 4; x += d) R.line(x, yD - r - 0.6, x + d * 0.5, yD + r + 0.6, 0.5, 'paper'); g.restore(); };
+      coils(L0, xl + 0.6, rL, coil(ph)); coils(xs - 0.6, S1, rS, coil(ph));
+      for (const x of [L0, L1, S0, S1]) R.rect(x - 0.8, yD - rL - 2.5, 1.6, 2 * rL + 5, 'wood', 1);
+      // the crank on the right-hand end of the shaft, seen edge on: its arm foreshortens as it turns
+      const ay = crank * Math.cos(ph); R.rect(30, yD - 1.2, 3, 2.4, 'steel', 1); R.line(32, yD, 32, yD + ay, 2.6); R.rect(32, yD + ay - 1, 5, 2, 'wood', 1);
+      R.rope([[xl, yD - rL], [xl, y]], 1.1);
+      // the pulley in the bight, with its hook: its left side goes up with the front rope, its right side down, so it turns clockwise
+      pulleyAt(R, px, y, pr - 0.4, -(ph * (rL + rS) / 2) / pr, 'iron', 4);
+      R.rect(px - 1.2, y - pr - 4, 2.4, 4, 'iron', 1); R.weight(px, y - pr - 4, 10, 7);
+    });
+    m.rel('the pulley rises half the difference of the radii per radian', mm => mm.phase(), mm => y0 + lift(mm.phase()), (rL - rS) / 2);
+    m.analysis = { input: { label: 'Crank angle', unit: '°', fn: () => m.phase() * 180 / Math.PI }, outputs: [{ label: 'Load height', unit: 'mm', fn: () => lift(m.phase()) }],
+      keys: ['travel', 'ratio', 'ma'], ma: { label: 'Load ÷ force at the crank handle', scale: crank } };
+    m.setView(-36, -44, 40, 36);
+    m.measure('Rise per turn of the crank', () => (Math.PI * (rL - rS)).toFixed(1) + ' (π × (R − r))');
   };
+  S[129] = windlass();
+  S[129].params = [{ key: 'R', label: 'Large barrel radius', min: 6, max: 10, step: 0.5, value: 9, unit: 'mm' },
+    { key: 'r', label: 'Small barrel radius', min: 3, max: 9.5, step: 0.5, value: 6, unit: 'mm' }];
+  S[129].feasible = p => p.r >= p.R ? 'The small barrel must be smaller than the large one, or the load would not rise.' : null;
 })();
 
 /* ---- src/scenes/130.js ---- */
