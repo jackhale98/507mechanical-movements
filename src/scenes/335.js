@@ -1,4 +1,4 @@
-/* No. 335. Merged from scenes-fixes-b.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 335. Merged from scenes-fixes-b.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): beam half-length, place of the back link, link length, swing of the beam. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -17,9 +17,9 @@
      A-B-C-D enlarges P's path to D in the ratio OA/OB, so D moves in a line very nearly straight.
      Proportions (Brown's very nearly): OB = 0.6·OA; P divides BC so BP/PC = FC/OB, which with D on line OP fixes FC = OB²/(OA − OB). */
   S[335] = m => {
-    const O = [34, 16], OA = 60, k = 0.6, OB = k * OA, h = 20, FC = OB * OB / (OA - OB);
+    const { OA, k, h } = m.params, O = [34, 16], OB = k * OA, FC = OB * OB / (OA - OB); // FC from Watt's condition: P on BC stays in line with O and D
     const C0 = [O[0] - OB, O[1] - h], F = [C0[0] - FC, C0[1]], D0 = [O[0] - OA, O[1] - h];
-    const amp = deg(15);
+    const amp = deg(m.params.amp);
     const pose = t => { const b = amp * Math.sin(t), A = [O[0] - OA * Math.cos(b), O[1] - OA * Math.sin(b)], B = [O[0] - OB * Math.cos(b), O[1] - OB * Math.sin(b)];
       const C = cc(B, h, F, FC, 1), D = [A[0] + C[0] - B[0], A[1] + C[1] - B[1]]; return { b, A, B, C, D, P: lerp(B, C, k) }; };
     if (pose(0).C[1] > O[1]) throw new Error('335: wrong circle solution');
@@ -50,6 +50,19 @@
     m.touch('A, B, C, D stay a parallelogram (links equal and parallel)', mm2 => { const q = pose(mm2.phase()), a = wp(lA, h), c = wp(lB, h); return dist(a, q.D) + dist(c, q.C) + Math.abs(dist(q.D, q.C) - (OA - OB)); }, 0.01);
     m.touch('P (on BC), the beam centre O and D in one line: the parallelogram enlarges P’s path', mm2 => { const q = pose(mm2.phase()); return ((q.P[0] - O[0]) * (q.D[1] - O[1]) - (q.P[1] - O[1]) * (q.D[0] - O[0])) / dist(q.D, O); }, 0.01);
     m.measure('Sideways wander of D', () => dev.toFixed(2) + ' in a stroke of ' + (2 * OA * Math.sin(amp)).toFixed(0));
-    m.setView(-62, -50, 46, 40);
+    m.setView(Math.min(-62, F[0] - 8, D0[0] - 14), Math.min(-50, D0[1] - OA * Math.sin(amp) - 12), 46, Math.max(40, O[1] + OA * Math.sin(amp) + 8));
+    m.analysis = {
+      input: { label: 'Beam', unit: '°', fn: mm2 => pose(mm2.phase()).b * 180 / PI },
+      outputs: [{ label: 'Piston-rod end D', kind: 'path', unit: 'mm', x: mm2 => pose(mm2.phase()).D[0], y: mm2 => pose(mm2.phase()).D[1], origin: D0, originLabel: 'x, y in mm from D at mid-stroke', line: { label: 'Off a straight line' } },
+        { label: 'Piston rod', unit: 'mm', fn: mm2 => pose(mm2.phase()).D[1] - D0[1] }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Radius rod FC (from Watt’s condition)', unit: 'mm', reduce: 'value', fn: () => FC }]
+    };
   };
+  S[335].params = [
+    { key: 'OA', label: 'Beam, centre O to the main link A', min: 40, max: 80, step: 1, value: 60, unit: 'mm' },
+    { key: 'k', label: 'Back link B along the beam (OB ÷ OA)', min: 0.4, max: 0.7, step: 0.01, value: 0.6, unit: '' },
+    { key: 'h', label: 'Links AD and BC', min: 10, max: 32, step: 0.5, value: 20, unit: 'mm' },
+    { key: 'amp', label: 'Swing of the beam each way', min: 5, max: 25, step: 0.5, value: 15, unit: '°' }
+  ];
 })();

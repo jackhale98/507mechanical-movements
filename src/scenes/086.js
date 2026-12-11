@@ -793,7 +793,7 @@
     m.setView(-30, -38, 40, 36);
   }
   function ropeCatch(m, o = {}) {
-    const RW = 16, Pc = [-8.66, 5], H = [-3.15, 4.5], Be = [-17.4, -2.2], rB = 0.9, ys = 9.5, rLug = 6.1, hA = Math.atan2(H[1], H[0]);
+    const RW = o.RW ?? 16, Pc = [-8.66, 5], H = [-3.15, 4.5], Be = [-17.4, -2.2], rB = 0.9, ys = 9.5, rLug = 6.1, hA = Math.atan2(H[1], H[0]);
     const endB = (w, k) => { const pw = rotP(Pc, w), v = rotP([Be[0] - Pc[0], Be[1] - Pc[1]], w + k); return [pw[0] + v[0], pw[1] + v[1]]; };
     const hookP = (w, k) => { const pw = rotP(Pc, w), v = rotP([H[0] - Pc[0], H[1] - Pc[1]], w + k); return [pw[0] + v[0], pw[1] + v[1]]; };
     // the catch turns (anticlockwise on its joint) just enough to keep its end below the stop's underside
@@ -825,7 +825,14 @@
     m.touch('the catch’s end never rises into the stop', mm => Math.max(0, endB(w(mm.phase()), kap(w(mm.phase())))[1] - (ys - rB)), 1e-6);
     m.touch('the wheel is back at rest before the cam comes round', () => w(TAU + phE - 0.01), 1e-9);
     m.measure('Rope drawn in each turn', () => (-wR * RW).toFixed(1));
-    m.setView(-30, -26, 36, 21);
+    m.setView(Math.min(-30, -RW - 5), Math.min(-26, -RW - 7), 36, Math.max(21, RW + 3));
+    m.analysis = {
+      input: { label: 'Shaft and cam C (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Pump-rod (rope drawn in)', unit: 'mm', fn: mm => -w(mm.phase()) * RW }, { label: 'Wheel A', unit: '°', fn: mm => w(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell', 'ratio'],
+      extra: [{ label: 'Stroke of the pump', unit: 'mm', reduce: 'value', fn: () => -wR * RW }],
+      notes: ['The return is drawn as a fall under the weight of the pump-bucket taking ' + Math.round(tF * 180 / PI) + '° of the shaft’s turn; the real fall depends on the load.']
+    };
   }
   /* ================= 86: rope wheel worked by a cam and a releasing catch ================= */
   /* The shaft and its cam C turn steadily clockwise; the rope wheel A runs loose on the shaft. The catch B, jointed on the wheel,
@@ -833,5 +840,8 @@
      in. When the catch's outer end strikes the fixed stop, the catch turns on its joint until its hook slips off the cam; the
      weight of the pump-bucket then runs the wheel back, and it rests until the cam comes round. The catch's turning is found from
      its end bearing on the stop; the release is where the hook clears the cam's lug. */
-  S[86] = m => ropeCatch(m);
+  S[86] = m => ropeCatch(m, m.params);
+  S[86].params = [
+    { key: 'RW', label: 'Radius of the wheel A (the rope’s drum)', min: 12, max: 24, step: 0.5, value: 16, unit: 'mm' }
+  ];
 })();

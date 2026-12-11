@@ -1,4 +1,4 @@
-/* No. 139: a fixed pinion inside an internal (racetrack) rack that slides up and down in a frame on wheels: the frame goes to and fro. */
+/* No. 139: a fixed pinion inside an internal (racetrack) rack that slides up and down in a frame on wheels: the frame goes to and fro. Parametric (Tune panel): module, pinion teeth, teeth along each side, the rack's rise and fall. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -11,7 +11,7 @@
      rolls round the left-hand end. Every pose comes from rolling the pinion's pitch circle on the rack's pitch track, so the teeth stay
      in mesh all the way round. Parameters: module mm, pinion teeth zp, end pitch radius h, straight length in teeth ns. */
   const slidingRack = (o = {}) => m => {
-    const mm = o.mm ?? 2, P = PI * mm, zp = o.zp ?? 8, r = mm * zp / 2, h = o.h ?? 14, Ls = (o.ns ?? 6) * P, e = h - r;
+    const P0 = m.params, mm = P0.mm ?? o.mm ?? 2, P = PI * mm, zp = P0.zp ?? o.zp ?? 8, r = mm * zp / 2, e = P0.e ?? (o.h ?? 14) - r, h = r + e, Ls = (P0.ns ?? o.ns ?? 6) * P;
     const T1 = Ls / r, T2 = PI * e / r, per = 2 * (T1 + T2), k = r / e; // pinion angle spent on a straight and on an end
     // rack centre (in the frame's slide) and the contact's arc position s on the rack's pitch track, and the contact direction
     const state = t => { const c = Math.floor(t / per), u = t - c * per;
@@ -69,6 +69,20 @@
     m.touch('teeth in phase all round (the contact\'s place on the rack matches the pinion\'s turn)', mm2 => { const q = st(mm2), v = (q.s - (C0 - (q.ca - mm2.phase()) * r)) / Ltrack; return Math.abs(v - Math.round(v)) * Ltrack; }, 0.01);
     m.measure('Frame stroke', () => (Ls + 2 * e).toFixed(1) + ' (pinion turns ' + (per / TAU).toFixed(2) + ' times per double stroke)');
     m.setView(-FW - 46, Yr - rw - 8, FW + 46, FH + 32);
+    m.analysis = {
+      input: { label: 'Pinion', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
+      outputs: [{ label: 'Frame', unit: 'mm', fn: mm2 => st(mm2).x }, { label: 'Rack, in the frame', unit: 'mm', fn: mm2 => st(mm2).y }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      cycle: per,
+      extra: [{ label: 'Pinion turns per double stroke', unit: '', reduce: 'value', fn: () => per / TAU, digits: 2 }]
+    };
   };
   S[139] = slidingRack();
+  S[139].params = [
+    { key: 'mm', label: 'Module (pitch diameter ÷ teeth)', min: 1, max: 3, step: 0.1, value: 2, unit: 'mm' },
+    { key: 'zp', label: 'Teeth on the pinion', min: 6, max: 16, step: 1, value: 8, unit: '' },
+    { key: 'ns', label: 'Teeth along each straight side of the rack', min: 2, max: 12, step: 1, value: 6, unit: '' },
+    { key: 'e', label: 'Rise and fall of the rack in the frame, each way', min: 2, max: 7.5, step: 0.5, value: 6, unit: 'mm' }
+  ];
+  S[139].feasible = p => p.e < 1.25 * p.mm + 1 ? 'The rack must rise and fall more than the depth of its teeth, or the pinion can’t pass from the top teeth to the bottom ones.' : null;
 })();

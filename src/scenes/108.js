@@ -1,4 +1,4 @@
-/* No. 108. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 108. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): traverse, turns per traverse, cylinder radius. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -34,7 +34,7 @@
   // rises over `revs` turns and comes back down over as many. The follower's pointed shoe (long enough to pass the crossings) is on a
   // carriage sliding on the upright rod at the left; it bears in the groove at the cylinder's left edge. A wheel at the foot drives it.
   const rlThread = (o = {}) => m => {
-    const Rc = o.R ?? 10, H = o.H ?? 44, revs = o.revs ?? 3.5, rho = o.rho ?? 1.2, e = o.e ?? 0.035, P = 2 * revs * TAU;
+    const Pm = m.params, Rc = Pm.R ?? o.R ?? 10, H = Pm.H ?? o.H ?? 44, revs = Pm.revs ?? o.revs ?? 3.5, rho = o.rho ?? 1.2, e = o.e ?? 0.035, P = 2 * revs * TAU;
     const lead = H / revs, yB = -H / 2 - 7, yT = H / 2 + 7, xg = -Rc - 16;
     const F = s => { const [v, dv] = triR(s / P, H / 2, e); return [v, dv / P]; };
     const drv = m.body(-90, -90, 0); m.pivot(drv, -90, -90, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 0.5);
@@ -62,7 +62,7 @@
     });
     const fy = mm => car.body.getPosition().y;
     // the groove, sampled once round its whole length, in (developed angle, height); the shoe tip must lie on it
-    const gpts = []; for (let i = 0; i <= 2000; i++) { const s = i / 2000 * P; gpts.push([s, F(s)[0]]); }
+    const ng = Math.max(2000, Math.ceil(P / 0.018)), gpts = []; for (let i = 0; i <= ng; i++) { const s = i / ng * P; gpts.push([s, F(s)[0]]); }
     m.touch('shoe bears in the groove at the left edge of the cylinder', mm => { const th = mm.phase(), s = mod(sf(th), P), y = fy(mm);
       let best = 1e9; for (let i = 0; i < gpts.length; i++) { const d = Math.abs(gpts[i][1] - y); if (Math.abs(gpts[i][0] - s) < 0.02 || Math.abs(gpts[i][0] - s - P) < 0.02) best = Math.min(best, d); } return best; }, 0.08);
     const u = mm => mod(sf(mm.phase()) / P, 1), lin = sgn => mm => sgn > 0 ? (u(mm) > e + 0.005 && u(mm) < 0.5 - e - 0.005) : (u(mm) > 0.5 + e + 0.005 && u(mm) < 1 - e - 0.005);
@@ -70,6 +70,14 @@
     m.rel('and at the same speed back', mm => mm.phase(), fy, lead / TAU, 0.01, lin(-1));
     m.measure('Turns of the cylinder per stroke', () => String(revs));
     m.setView(xg - 8, yB - 8, Rc + 10, yT + 6);
+    m.analysis = {
+      input: { label: 'Cylinder', unit: '°', fn: () => drv.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Carriage', unit: 'mm', fn: fy }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      cycle: P,
+      extra: [{ label: 'Travel per turn (the lead)', unit: 'mm', reduce: 'value', fn: () => lead },
+        { label: 'Slant of the grooves to the cylinder’s axis', unit: '°', reduce: 'value', fn: () => Math.atan(TAU * Rc / lead) * 180 / PI, digits: 0 }]
+    };
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -92,4 +100,10 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[108] = rlThread();
+  S[108].params = [
+    { key: 'H', label: 'Traverse (stroke)', min: 16, max: 70, step: 1, value: 44, unit: 'mm' },
+    { key: 'revs', label: 'Turns of the cylinder per traverse', min: 1, max: 7, step: 0.5, value: 3.5, unit: '' },
+    { key: 'R', label: 'Cylinder radius', min: 5, max: 18, step: 0.5, value: 10, unit: 'mm' }
+  ];
+  S[108].feasible = p => (p.H / p.revs) < 2 * 1.2 * 2.2 ? 'The turns of the groove would run into one another: the lead must be well over twice the groove’s width. Use fewer turns per traverse or a longer traverse.' : null;
 })();

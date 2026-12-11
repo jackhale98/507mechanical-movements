@@ -1,4 +1,4 @@
-/* No. 110. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 110. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): pitch of the roller's threads, turns of the roller per double traverse. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -59,7 +59,7 @@
   // end view (below, enlarged 1.6x) shows it. The roller turns steadily; each traverse lasts a whole number of its turns, so the nut
   // going in always finds its thread.
   const spoolingRoller = (o = {}) => m => {
-    const p = o.pitch ?? 2.6, r = o.r ?? 4.5, dep = 0.9, yR = 12, yS = -8, Dl = yR - yS, X = 36, TE = 4, Ts = 1.2, kTurns = o.turns ?? 11;
+    const P = m.params, p = P.pitch ?? o.pitch ?? 2.6, r = o.r ?? 4.5, dep = Math.min(0.9, 0.35 * p), yR = 12, yS = -8, Dl = yR - yS, X = 36, TE = 4, Ts = 1.2, kTurns = P.turns ?? o.turns ?? 11;
     const w = kTurns * TAU / (2 * TE + 2 * Ts);    // the roller's speed: a whole number of turns per cycle
     const a0 = 1.25 * dep / Dl;                     // rock angle: either nut is clear by 1.25 x thread depth at mid-rock, both in mid-way never
     const alpha = (u, from) => from * a0 * (1 - 2 * smooth(u)); // -a0 (A in) to +a0 (B in), or back
@@ -116,6 +116,14 @@
       if (aIn(t)) return mod(x + p * th(t) / TAU - cA + p / 2, p) - p / 2; if (bIn(t)) return mod(x - p * th(t) / TAU - cB + p / 2, p) - p / 2; return 0; }, 0.005);
     m.measure('Traverse', () => travel.toFixed(1) + ' each way');
     m.setView(-X - 10, ey - 18, 62, yR + r + 6 + 9);
+    const cyc = 2 * TE + 2 * Ts;
+    m.analysis = {
+      input: { label: 'Roller', unit: '°', fn: mm => th(tt(mm)) * 180 / PI },
+      outputs: [{ label: 'Spindle', unit: 'mm', fn: sx }],
+      keys: ['travel', 'dwell', 'ratio'],
+      cycle: cyc,
+      extra: [{ label: 'Traverse each way', unit: 'mm', reduce: 'range', fn: sx }, { label: 'Spindle travel per turn of the roller', unit: 'mm', reduce: 'value', fn: () => p }]
+    };
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -138,4 +146,10 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[110] = spoolingRoller();
+  S[110].params = [
+    { key: 'pitch', label: 'Pitch of the roller’s threads', min: 1, max: 4, step: 0.1, value: 2.6, unit: 'mm' },
+    { key: 'turns', label: 'Turns of the roller per double traverse', min: 4, max: 20, step: 1, value: 11, unit: '' }
+  ];
+  // the traverse, as the build works it out: the shift between nuts takes about half the rocking time at Brown's proportions
+  S[110].feasible = p => p.pitch * p.turns / 10.4 * (4 + 1.2) > 23 ? 'The spindle would traverse so far that its half-nuts run off the ends of their threads: use fewer turns per traverse or a finer pitch.' : null;
 })();

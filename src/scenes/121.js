@@ -1,4 +1,4 @@
-/* No. 121: a rod rocks a disk; a click on the disk feeds a cog-wheel on the same centre round one tooth per stroke (planing-machine feed). */
+/* No. 121: a rod rocks a disk; a click on the disk feeds a cog-wheel on the same centre round one tooth per stroke (planing-machine feed). Parametric (Tune panel): teeth on the cog-wheel, swing of the disk. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -11,7 +11,7 @@
      cog-wheel stands (held by the friction of the feed it drives). Parameters: z teeth, the disk's swing in teeth (swing),
      so the feed is swing - 0.5 teeth per stroke (the click drops half a tooth behind the next face). */
   const clickFeed = (o = {}) => m => {
-    const z = o.z ?? 24, Rt = o.Rt ?? 24, Rr = o.Rr ?? 20.5, Rd = o.Rd ?? 40, swing = o.swing ?? 1.5;
+    const Pm = m.params, z = Pm.z ?? o.z ?? 24, Rt = o.Rt ?? 24, Rr = o.Rr ?? 20.5, Rd = o.Rd ?? 40, swing = Pm.feed != null ? Pm.feed + 0.5 : o.swing ?? 1.5, nf = swing - 0.5; // teeth fed per stroke: a whole number, so the click always drops half a tooth behind a face
     const p = TAU / z, A = swing * p / 2;
     // the tooth outline (wheel frame): top, steep flank down, root, steep flank up; f = fraction of the pitch
     const rW = psi => { const f = mod(psi, p) / p; return f < 0.4 ? Rt : f < 0.5 ? Rt - (Rt - Rr) * (f - 0.4) / 0.1 : f < 0.9 ? Rr : Rr + (Rt - Rr) * (f - 0.9) / 0.1; };
@@ -23,7 +23,7 @@
     const tipPush = cc(P0, L, [0, 0], Rr, 1), aPush = Math.atan2(tipPush[1], tipPush[0]);
     const W0 = aPush + A - 0.5 * p - (0.5 * p + 0.004);
     const travel = t => A - D(t); // clockwise travel of the disk in the current stroke
-    const W = t => { const c = Math.floor(t / TAU), u = t - c * TAU; const pushed = u <= PI ? Math.max(0, travel(u) - 0.5 * p) : p; return W0 - c * p - pushed; };
+    const W = t => { const c = Math.floor(t / TAU), u = t - c * TAU; const pushed = u <= PI ? Math.max(0, travel(u) - 0.5 * p) : nf * p; return W0 - c * nf * p - pushed; };
     const pushing = t => { const u = mod(t, TAU); return u > 0.05 && u < PI - 0.05 && travel(u) > 0.5 * p + 0.01; };
     const returning = t => mod(t, TAU) > PI + 0.02 && mod(t, TAU) < TAU - 0.02;
     // the click in its own frame (x from the pivot to the nose's point): a body, a hub, and a nose with a square front and a bevelled back
@@ -42,7 +42,9 @@
         worst = Math.max(worst, K.pointIn(nw, X, Y) ? dmin : -dmin); }
       return worst; };
     // the click is pressed down onto the teeth: come down from above the tips to the first radius where it meets metal
-    const tip = t => { const P = rot(P0, D(t)), w = W(t), clear = r => depth(P, w, r) <= 1e-4;
+    let tipT = NaN, tipV = null; // the last answer: the checks and the drawing ask for the same moment
+    const tip = t => tipT === t ? tipV : (tipT = t, tipV = tip0(t));
+    const tip0 = t => { const P = rot(P0, D(t)), w = W(t), clear = r => depth(P, w, r) <= 1e-4;
       let lo = Rt + 0.6; while (lo > Rr && clear(lo - 0.2)) lo -= 0.2; let hi = lo; lo = Math.max(Rr, lo - 0.2);
       if (clear(lo)) hi = lo; else for (let k = 0; k < 26; k++) { const mid = (lo + hi) / 2; if (clear(mid)) hi = mid; else lo = mid; }
       const q = cc(P, L, [0, 0], hi, 1); return { P, q, r: hi, gap: depth(P, w, hi) }; };
@@ -81,6 +83,17 @@
     m.touch('while pushing, the nose bears at the root against a tooth face', mm => { const t = mm.phase(); if (!pushing(t)) return 0; const { q } = tip(t); return Math.hypot(q[0], q[1]) - Rr; }, 0.05);
     m.measure('Feed per stroke', () => (swing - 0.5).toFixed(1) + ' tooth of ' + z);
     m.setView(-Rd - 6, -Rd - 12, Rd + 10, Rd + 16);
+    m.analysis = {
+      input: { label: 'Disk', unit: '°', fn: () => disk.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Cog-wheel', unit: '°', fn: () => wheel.body.getAngle() * 180 / PI }],
+      keys: ['travel', 'dwell'],
+      extra: [{ label: 'Feed per stroke, in teeth', unit: '', reduce: 'value', fn: () => swing - 0.5, digits: 2 },
+        { label: 'Feed per stroke', unit: '°', reduce: 'value', fn: () => (swing - 0.5) * 360 / z, digits: 1 }]
+    };
   };
   S[121] = clickFeed();
+  S[121].params = [
+    { key: 'z', label: 'Teeth on the cog-wheel', min: 16, max: 40, step: 1, value: 24, unit: '' },
+    { key: 'feed', label: 'Teeth fed per stroke (the disk swings half a tooth more)', min: 1, max: 4, step: 1, value: 1, unit: '' }
+  ];
 })();

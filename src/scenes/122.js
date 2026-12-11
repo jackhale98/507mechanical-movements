@@ -1,4 +1,4 @@
-/* No. 122: two spur-gears in mesh, each with a crank-wrist, rods to the ends of an upright link whose middle drives a horizontal bar. */
+/* No. 122: two spur-gears in mesh, each with a crank-wrist, rods to the ends of an upright link whose middle drives a horizontal bar. Parametric (Tune panel): teeth on each gear, the two wrist radii. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -18,10 +18,10 @@
      numbers of teeth, so the two wrists keep changing their relation and the bar's traverse changes from stroke to stroke.
      Parameters: teeth z1, z2 (module 2), wrist radii r1, r2. */
   const gearedWrists = (o = {}) => m => {
-    const z1 = o.z1 ?? 30, z2 = o.z2 ?? 24, mod = 2, R1 = mod * z1 / 2, R2 = mod * z2 / 2, ang = o.ang ?? -78 * PI / 180;
+    const P0 = m.params, z1 = P0.z1 ?? o.z1 ?? 30, z2 = P0.z2 ?? o.z2 ?? 24, mod = 2, R1 = mod * z1 / 2, R2 = mod * z2 / 2, ang = o.ang ?? -78 * PI / 180;
     const O1 = [0, 0], O2 = [(R1 + R2) * Math.cos(ang), (R1 + R2) * Math.sin(ang)];
-    const r1 = o.r1 ?? 18, r2 = o.r2 ?? 14, w1 = o.w1 ?? 1.7, w2 = o.w2 ?? 1.7; // wrist radii and their angles on the gears
-    const l1 = o.l1 ?? 58, l2 = o.l2 ?? 50, h = o.h ?? 30.5, xb = o.xb ?? 56; // rod lengths, half the upright link, the bar's mean place
+    const r1 = P0.r1 ?? o.r1 ?? 18, r2 = P0.r2 ?? o.r2 ?? 14, w1 = o.w1 ?? 1.7, w2 = o.w2 ?? 1.7; // wrist radii and their angles on the gears
+    const h = o.h ?? 30.5, xb = o.xb ?? 56, l1 = o.l1 ?? 58, l2 = lowerRod(o.l2 ?? 50, O2, xb, h); // rod lengths, half the upright link, the bar's mean place
     m.baseSpeed = 0.9;
     const g1 = m.gear({ x: O1[0], y: O1[1], z: z1, m: mod, fill: 'brass', kin: true, web: 'solid' }); g1.label = 'upper gear';
     const g2 = m.gear({ x: O2[0], y: O2[1], z: z2, m: mod, fill: 'brass', kin: true, web: 'solid' }); g2.label = 'lower gear';
@@ -51,7 +51,40 @@
     m.touch('the bar is jointed to the middle of the link', mm => { const c = wp(link, h, 0), b = wp(bar); return Math.hypot(c[0] - b[0], c[1] - b[1]); }, 0.02);
     const span = {}; m.measure('Bar traverse in this turn of the upper gear', mm => { const k = Math.floor(mm.phase() / TAU);
       if (!(k in span)) { let lo = 1e9, hi = -1e9; for (let i = 0; i <= 90; i++) { const x = pose((k + i / 90) * TAU).x; lo = Math.min(lo, x); hi = Math.max(hi, x); } span[k] = (hi - lo).toFixed(1); } return span[k]; });
-    m.setView(-36, -84, 112, 40);
+    m.setView(Math.min(-36, -R1 - 4, O2[0] - R2 - 4), Math.min(-84, O2[1] - R2 - 4), 112, Math.max(40, R1 + 4));
+    const gcd = (a, b) => b ? gcd(b, a % b) : a, turns = z2 / gcd(z1, z2); // turns of the upper gear before the pattern repeats
+    m.analysis = {
+      input: { label: 'Upper gear', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Horizontal bar', unit: 'mm', fn: () => bar.body.getPosition().x - xb }, { label: 'Lower gear', unit: '°', fn: () => g2.body.getAngle() * 180 / PI }],
+      keys: ['travel', 'ratio', 'accel'],
+      cycle: turns * TAU,
+      extra: [{ label: 'Turns of the upper gear before the motion repeats', unit: '', reduce: 'value', fn: () => turns, digits: 0 }],
+      notes: ['The curves run over the whole pattern: ' + turns + ' turn' + (turns > 1 ? 's' : '') + ' of the upper gear, after which both wrists are back where they began.']
+    };
   };
   S[122] = gearedWrists();
+  // the lower rod: Brown's 50, lengthened or shortened by as much as other gears move the lower shaft from the link's lower end
+  function lowerRod(l2, O2, xb, h) { const ang = -78 * PI / 180, O20 = [54 * Math.cos(ang), 54 * Math.sin(ang)]; return l2 + Math.hypot(O2[0] - xb, O2[1] + h) - Math.hypot(O20[0] - xb, O20[1] + h); }
+  // can the rods reach the link all through the pattern? (the same solution as the build's, sampled)
+  function reaches(p) {
+    const ang = -78 * PI / 180, R1 = p.z1, R2 = p.z2, O2 = [(R1 + R2) * Math.cos(ang), (R1 + R2) * Math.sin(ang)], h = 30.5, xb = 56, l1 = 58, l2 = lowerRod(50, O2, xb, h);
+    const gcd = (a, b) => b ? gcd(b, a % b) : a, turns = p.z2 / gcd(p.z1, p.z2);
+    for (let i = 0; i < 90 * turns; i++) { const t = i / 90 * TAU, t2 = meshA(ang, t, p.z1, p.z2), A = [p.r1 * Math.cos(t + 1.7), p.r1 * Math.sin(t + 1.7)], B = [O2[0] + p.r2 * Math.cos(t2 + 1.7), O2[1] + p.r2 * Math.sin(t2 + 1.7)];
+      const f = ([x, b]) => [Math.hypot(x - h * Math.sin(b) - A[0], h * Math.cos(b) - A[1]) - l1, Math.hypot(x + h * Math.sin(b) - B[0], -h * Math.cos(b) - B[1]) - l2];
+      const s = newton2(f, [xb, 0]), F = f(s); if (!(Math.abs(F[0]) + Math.abs(F[1]) < 0.01) || Math.abs(s[1]) > 1.2) return false; }
+    return true;
+  }
+  S[122].params = [
+    { key: 'z1', label: 'Teeth on the upper gear', min: 20, max: 36, step: 1, value: 30, unit: '' },
+    { key: 'z2', label: 'Teeth on the lower gear', min: 16, max: 32, step: 1, value: 24, unit: '' },
+    { key: 'r1', label: 'Wrist radius on the upper gear', min: 4, max: 36, step: 0.5, value: 18, unit: 'mm' },
+    { key: 'r2', label: 'Wrist radius on the lower gear', min: 4, max: 36, step: 0.5, value: 14, unit: 'mm' }
+  ];
+  S[122].feasible = p => {
+    if (p.r1 > p.z1 - 3) return 'The upper wrist must sit on the gear’s face, inside its teeth.';
+    if (p.r2 > p.z2 - 3) return 'The lower wrist must sit on the gear’s face, inside its teeth.';
+    const gcd = (a, b) => b ? gcd(b, a % b) : a; if (p.z2 / gcd(p.z1, p.z2) > 12) return 'With these numbers of teeth the pattern only repeats after more than 12 turns: choose numbers with a larger common factor.';
+    if (!reaches(p)) return 'The rods can’t follow the wrists all the way round: at some point a rod and its wrist fall into line and the link would be thrown over. Use smaller wrist radii.';
+    return null;
+  };
 })();

@@ -645,6 +645,13 @@
     m.touch('the spring returns the rack to its start before the first tooth comes round', () => y(ph0 - 0.02) + Math.abs(y(ph0 + 1e-6)), 1e-4);
     m.touch('the rack never rises above its stroke nor sinks below its start', mm => { const v = y(mm.phase()); return v < -1e-9 ? v : v > r * nT * p + 1e-9 ? 1 : 0; }, 1e-6);
     m.setView(-30, -46, 30, 40);
+    m.analysis = {
+      input: { label: 'Mutilated gear A (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Rack-rod B', unit: 'mm', fn: mm => y(mm.phase()) }],
+      keys: ['travel', 'dwell', 'ratio', 'accel'],
+      extra: [{ label: 'Stroke (teeth left × pitch)', unit: 'mm', reduce: 'value', fn: () => nT * pitch }],
+      notes: ['The return by the spring is drawn as a smooth fall taking ' + Math.round(tR * 180 / PI) + '° of A’s turn; a real spring may snap it back faster and strike the stop.']
+    };
   }
   function stopWheel(m, o = {}) {
     const Ac = [0, 0], e = o.ecc ?? 4, Bc = [e, 0], rs = 12, w = 1.5, rc = 6, rl = 12.5, RB = 17.5, RBi = 4;
@@ -830,5 +837,10 @@
   /* ================= 81: mutilated gear and rack ================= */
   /* A turns clockwise with teeth round part of its rim; while they pass, its left side carries the rack-rod B up, compressing the
      spring C. When the last tooth quits the rack the spring throws the rod back down to where the first tooth will take it again. */
-  S[81] = m => mutRack(m);
+  S[81] = m => mutRack(m, m.params);
+  S[81].params = [
+    { key: 'z', label: 'Teeth on the whole gear A', min: 10, max: 20, step: 1, value: 14, unit: '' },
+    { key: 'teeth', label: 'Teeth left on A (the stroke)', min: 2, max: 10, step: 1, value: 5, unit: '' }
+  ];
+  S[81].feasible = p => (p.teeth / p.z) * 2 * Math.PI + 0.55 > 2 * Math.PI - 0.3 ? 'With so many teeth left the spring has no time to return the rack before the first tooth comes round again: leave fewer teeth.' : (p.teeth * Math.PI * 1.4 > 24 ? 'The stroke would be longer than the rack’s teeth: the gear would run off its end. Leave fewer teeth.' : null);
 })();

@@ -1,4 +1,4 @@
-/* No. 104. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 104. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): module, teeth on the wheel. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -58,7 +58,7 @@
   // First the screw turns while the slide is held: the wheel turns, one tooth per turn of the screw. Then the screw stands and the
   // wheel is turned: it rolls along the screw like a pinion on a rack and carries the slide.
   const screwWheel = (o = {}) => m => {
-    const mm = o.module ?? 1.6, z = o.z ?? 18, hand = o.hand ?? 1, pt = PI * mm, rw = mm * z / 2, rsp = o.rsp ?? 4.2, Ys = 18;
+    const P = m.params, mm = P.module ?? o.module ?? 1.6, z = P.z ?? o.z ?? 18, hand = o.hand ?? 1, pt = PI * mm, rw = mm * z / 2, rsp = o.rsp ?? 4.2, Ys = 18;
     const rs = rsp + mm, dth = 2.25 * mm, yc = Ys - rsp - rw, xl = -52, xe = 52;
     m.baseSpeed = 1;
     const D = [3.2, 0.6, 3.2, 0.6, 3.2, 0.6, 3.2, 0.6], ws = 1.9, wb = 0.42;
@@ -83,13 +83,24 @@
       const st = stage(t); R.text(st === 0 || st === 4 ? 'the screw turns: the wheel turns, the slide stands' : st === 2 || st === 6 ? 'the wheel is turned: it runs along the screw with the slide' : '', 0, Ys + rs + 7, { size: 10.5 });
       const p = wheel.body.getPosition(); R.pinAt(p.x, p.y); });
     const tt = mm => mm.phase(), sx = mm => slide.body.getPosition().x, ang = mm => wheel.body.getAngle();
-    m.rel('screw turning: wheel turns one tooth per turn of the screw', mm => th(tt(mm)), mm => wa(tt(mm)), hand / z, 0.01, mm => stage(tt(mm)) % 4 === 0);
+    // each rel over one stage at a time: over a stage and its return both sums come to nothing
+    for (const sg of [0, 4]) m.rel('screw turning: wheel turns one tooth per turn of the screw' + (sg ? ' (back)' : ''), mm => th(tt(mm)), mm => wa(tt(mm)), hand / z, 0.01, mm => stage(tt(mm)) === sg);
     m.rel('screw turning: the slide stands', mm => th(tt(mm)), sx, 0, 0.01, mm => stage(tt(mm)) % 4 === 0);
-    m.rel('wheel turned anticlockwise: slide moves right by the pitch radius per radian', mm => be(tt(mm)), sx, rw, 0.01, mm => stage(tt(mm)) % 4 === 2);
+    for (const sg of [2, 6]) m.rel('wheel turned ' + (sg === 2 ? 'anticlockwise: slide moves right' : 'back: slide returns') + ' by the pitch radius per radian', mm => be(tt(mm)), sx, rw, 0.01, mm => stage(tt(mm)) === sg);
     m.touch('wheel pitch circle touches the screw pitch line', mm => (Ys - rsp) - (wheel.body.getPosition().y + rw), 0.001);
     m.touch('wheel teeth stay in the thread spaces', mm => { const t = tt(mm), xb = 0 - hand * pt * th(t) / TAU + hand * pt / 2;
       const gap = wheel.body.getPosition().x - rw * (ang(mm) + PI / z - PI / 2); const e = mod(gap - xb + pt / 2, pt) - pt / 2; return e; }, 0.02);
     m.setView(xl - 8, yb - 8, xe + 14, Ys + rs + 11);
+    const cyc = D.reduce((a, b) => a + b, 0);
+    m.analysis = {
+      input: { label: 'Cycle', unit: '°', fn: mm => mm.phase() / cyc * 360 },
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => wa(tt(mm)) * 180 / PI }, { label: 'Slide', unit: 'mm', fn: sx }, { label: 'Screw', unit: '°', fn: mm => th(tt(mm)) * 180 / PI }],
+      keys: ['travel', 'dwell'],
+      cycle: cyc,
+      extra: [{ label: 'Wheel turns per turn of the screw', unit: '', reduce: 'value', fn: () => 1 / z, digits: 4 },
+        { label: 'Slide travel per turn of the wheel', unit: 'mm', reduce: 'value', fn: () => TAU * rw }],
+      notes: ['The curves follow Brown’s two uses in turn: first the screw drives the wheel (the slide stands), then the wheel is turned and runs along the screw with the slide.']
+    };
   };
   /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
   // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
@@ -118,4 +129,9 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[104] = screwWheel();
+  S[104].params = [
+    { key: 'module', label: 'Module (thread pitch ÷ π)', min: 0.8, max: 2.4, step: 0.1, value: 1.6, unit: 'mm' },
+    { key: 'z', label: 'Teeth on the wheel', min: 10, max: 40, step: 1, value: 18, unit: '' }
+  ];
+  S[104].feasible = p => { const rw = p.module * p.z / 2; return 10 + 1.344 * rw + 14 > 52 ? 'The wheel is so large that, turned by hand, it would carry the slide off the end of the bed: use fewer teeth or a smaller module.' : null; };
 })();

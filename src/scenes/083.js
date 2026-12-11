@@ -791,6 +791,12 @@
     m.rel('back arc driving: D’s near side moves against its swing (its far side with it)', mm => xa(mm.phase()), mm => s(mm.phase()), -1, 0.01, mm => Math.cos(mm.phase()) < -0.05);
     m.touch('the driving arc’s teeth sit in D’s spaces', mm => { const t = mm.phase(), r = rel(t, !drivesFront(t)); return Math.min(r, pd - r); }, 1e-6);
     m.setView(-30, -38, 40, 36);
+    m.analysis = {
+      input: { label: 'Rock-shaft B', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Wheel D, at its rim', unit: 'mm', fn: mm => s(mm.phase()) }, { label: 'Wheel D', unit: '°', fn: mm => s(mm.phase()) / RD * 180 / PI }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Teeth of D carried per stroke', unit: '', reduce: 'value', fn: () => k / 2, digits: 1 }, { label: 'Teeth on D', unit: '', reduce: 'value', fn: () => Math.round(TAU * RD / pd), digits: 0 }]
+    };
   }
   function ropeCatch(m, o = {}) {
     const RW = 16, Pc = [-8.66, 5], H = [-3.15, 4.5], Be = [-17.4, -2.2], rB = 0.9, ys = 9.5, rLug = 6.1, hA = Math.atan2(H[1], H[0]);
@@ -833,5 +839,9 @@
      ways. Rocked by the rod A, the front arc drives D's near side to the right on one stroke; on the other the back arc drives
      D's far side to the left, which also turns D's near side to the right. Each arc, sprung, rides up over the teeth on its idle
      stroke. Tooth spacing is chosen so each arc meets a space when its stroke begins. */
-  S[83] = m => opposedArcs(m);
+  S[83] = m => opposedArcs(m, m.params);
+  S[83].params = [
+    { key: 'swing', label: 'Swing of the rock-shaft each way', min: 0.1, max: 0.35, step: 0.01, value: 0.2, unit: 'rad' },
+    { key: 'k', label: 'Teeth of D carried per double stroke', min: 2, max: 10, step: 1, value: 5, unit: '' }
+  ];
 })();

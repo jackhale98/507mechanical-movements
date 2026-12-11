@@ -1,10 +1,10 @@
-/* No. 152. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 152. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): distance between the studs, pencil beyond the stud. */
 (function () {
   'use strict';
   const { S, PI } = window.SceneKit;
   S[152] = m => { // ellipsograph: studs on the bar slide in crossed grooves; a point on the bar beyond them draws an ellipse
-    const L = 30, P = 18;
-    m.drawUnder(R => { R.rect(-50, -2.5, 100, 5, 'wood', 1); R.rect(-2.5, -40, 5, 80, 'wood', 1); R.rect(-50, -0.9, 100, 1.8, 'paper', 0.7); R.rect(-0.9, -40, 1.8, 80, 'paper', 0.7); });
+    const { L, P } = m.params, gx = Math.max(50, P + 6), gy = Math.max(40, L + P + 4); // grooves 100 x 80 at Brown's
+    m.drawUnder(R => { R.rect(-gx, -2.5, 2 * gx, 5, 'wood', 1); R.rect(-2.5, -gy, 5, 2 * gy, 'wood', 1); R.rect(-gx, -0.9, 2 * gx, 1.8, 'paper', 0.7); R.rect(-0.9, -gy, 1.8, 2 * gy, 'paper', 0.7); });
     const S1 = phi => [L * Math.cos(phi), 0], S2 = phi => [0, L * Math.sin(phi)];
     const bar = m.kin(L, 0, PI, 3);
     m.draw(bar, R => R.link(L + P, 3, 'brass', [0, L, L + P], null, []));
@@ -25,6 +25,18 @@
     m.touch('stud A in the horizontal groove', () => on(0)[1], 0.01);
     m.touch('stud B in the upright groove', () => on(L)[0], 0.01);
     m.touch('pencil on the ellipse x²/P² + y²/(L+P)² = 1', () => { const [x, y] = on(L + P); return Math.sqrt((x / P) ** 2 + (y / (L + P)) ** 2) - 1; }, 0.002);
-    m.setView(-50, -40, 50, 40);
+    m.setView(-Math.max(50, gx, L + 4), -gy, Math.max(50, gx, L + 4), gy);
+    const pen = () => on(L + P);
+    m.analysis = {
+      input: { label: 'Traverse bar', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Pencil', kind: 'path', unit: 'mm', x: () => pen()[0], y: () => pen()[1], origin: [0, 0], originLabel: 'x, y in mm from the crossing of the grooves' },
+        { label: 'Stud in the horizontal groove', unit: 'mm', fn: () => on(0)[0] }],
+      keys: ['travel', 'ratio', 'accel'],
+      extra: [{ label: 'Ellipse, across (2P)', unit: 'mm', reduce: 'value', fn: () => 2 * P }, { label: 'Ellipse, along the upright groove (2(L + P))', unit: 'mm', reduce: 'value', fn: () => 2 * (L + P) }]
+    };
   };
+  S[152].params = [
+    { key: 'L', label: 'Between the studs', min: 6, max: 40, step: 0.5, value: 30, unit: 'mm' },
+    { key: 'P', label: 'Pencil beyond the second stud', min: 2, max: 40, step: 0.5, value: 18, unit: 'mm' }
+  ];
 })();

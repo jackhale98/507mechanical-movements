@@ -313,6 +313,7 @@
   /* The tooth's round tip enters a radial notch of C where its circle crosses C's rim, carries it across the line of centres and
      leaves at the mirror point, so C turns exactly one notch; between the notches C's rim is hollowed to the radius of B's plain
      rim, which locks it. B's rim is relieved beside the tooth just as far as C's corners sweep into it (computed). */
+  const toothGeo = new Map();
   function singleTooth(m, o = {}) {
     const n = o.n ?? 12, al = PI / n, d = o.d ?? 27.5, Rc = o.Rc ?? 13.8, rB = o.rB ?? d - Rc + 0.6, tipR = o.tipR ?? 1.1;
     const re0 = o.re ?? Rc - 0.6, a = Math.hypot(d - re0 * Math.cos(al), re0 * Math.sin(al)); // the tooth's reach, so that it meets a notch at radius re0
@@ -325,26 +326,29 @@
       let w; if (f < -ent) w = 0; else if (f > ent) w = 2 * al; else { const T = tipAt(f); w = wrap(Math.atan2(T[1] - C[1], T[0] - C[0]) - (PI - al)); }
       return k * 2 * al + w; };
     // C's outline in its own frame, sampled along rays: rim Rc, hollows for B's rim, radial notches, and the room the tooth's tip sweeps
-    const NA = 2160, rC = new Float64Array(NA), hol = rB + 0.1;
-    for (let j = 0; j < NA; j++) { const t = j / NA * TAU; let r = Rc;
-      const kh = Math.round((t - PI) / (2 * al)), c0 = PI + 2 * al * kh, pr = d * Math.cos(t - c0), q2 = pr * pr - (d * d - hol * hol); if (q2 > 0) r = Math.min(r, pr - Math.sqrt(q2));
-      rC[j] = r; }
-    for (let i = 0; i <= 600; i++) { const f = -ent - 0.5 + (2 * ent + 1) * i / 600, T = tipAt(f), ps = psiOf(f), v = rotP([T[0] - C[0], T[1] - C[1]], -ps), rho = Math.hypot(v[0], v[1]), tc = Math.atan2(v[1], v[0]);
-      for (let k = -40; k <= 40; k++) { const j = mod(Math.round(tc / TAU * NA) + k, NA), dl = wrap(j / NA * TAU - tc), sp = rho * Math.sin(Math.abs(dl)); if (sp < tr && Math.abs(dl) < PI / 2) rC[j] = Math.min(rC[j], rho * Math.cos(dl) - Math.sqrt(tr * tr - sp * sp)); } }
-    // splice in the notches: straight walls sw either side of each notch's line, round at the bottom r1
-    const cPts = []; let inK = null, last = null;
-    const slotOf = (q) => { const t = Math.atan2(q[1], q[0]), kn = Math.round((t - PI - al) / (2 * al)), na = PI + al + 2 * al * kn, u = q[0] * Math.cos(na) + q[1] * Math.sin(na), v = -q[0] * Math.sin(na) + q[1] * Math.cos(na); return { na, u, v, inside: Math.abs(v) < sw && u > r1 - sw }; };
-    for (let j = 0; j <= NA; j++) { const r = rC[j % NA], t = j / NA * TAU, q = [r * Math.cos(t), r * Math.sin(t)], sl = slotOf(q);
-      if (sl.inside) { if (!inK && last) { inK = sl; const ax = [Math.cos(sl.na), Math.sin(sl.na)], pp = [-ax[1], ax[0]], P2 = (u, v) => [u * ax[0] + v * pp[0], u * ax[1] + v * pp[1]], ul = Math.hypot(...last);
-          cPts.push(P2(ul, -sw), P2(r1, -sw), ...arcPts(r1 * ax[0], r1 * ax[1], sw, sl.na - PI / 2, sl.na - 3 * PI / 2, 10), P2(r1, sw)); inK.P2 = P2; } continue; }
-      if (inK) { cPts.push(inK.P2(Math.hypot(...q), sw)); inK = null; }
-      if (j < NA) cPts.push(q); last = q; }
-    // B's outline: plain rim rB, relieved wherever C's rim passes into it while the tooth works
-    const NB = 1440, bR = new Float64Array(NB).fill(rB);
-    for (let i = 0; i <= 500; i++) { const f = -ent - 0.3 + (2 * ent + 0.6) * i / 500, ps = psiOf(f);
-      for (let q = 0; q < cPts.length; q++) { const w = rotP(cPts[q], ps), X = C[0] + w[0] - B[0], Y = C[1] + w[1] - B[1], rr = Math.hypot(X, Y); if (rr > rB + 0.1) continue;
-        const j = mod(Math.round((Math.atan2(Y, X) + f) / TAU * NB), NB); for (let k = -1; k <= 1; k++) { const jj = mod(j + k, NB); bR[jj] = Math.min(bR[jj], rr - 0.3); } } }
-    const bPts = Array.from(bR, (r, j) => [r * Math.cos(j / NB * TAU), r * Math.sin(j / NB * TAU)]);
+    // C's and B's outlines depend only on the dimensions: worked out once for each set (rebuilds stay fast)
+    const gkey = [n, d, Rc, rB, tipR, re0].join(','), { cPts, bPts } = toothGeo.get(gkey) || (() => {
+      const NA = 2160, rC = new Float64Array(NA), hol = rB + 0.1;
+      for (let j = 0; j < NA; j++) { const t = j / NA * TAU; let r = Rc;
+        const kh = Math.round((t - PI) / (2 * al)), c0 = PI + 2 * al * kh, pr = d * Math.cos(t - c0), q2 = pr * pr - (d * d - hol * hol); if (q2 > 0) r = Math.min(r, pr - Math.sqrt(q2));
+        rC[j] = r; }
+      for (let i = 0; i <= 600; i++) { const f = -ent - 0.5 + (2 * ent + 1) * i / 600, T = tipAt(f), ps = psiOf(f), v = rotP([T[0] - C[0], T[1] - C[1]], -ps), rho = Math.hypot(v[0], v[1]), tc = Math.atan2(v[1], v[0]);
+        for (let k = -40; k <= 40; k++) { const j = mod(Math.round(tc / TAU * NA) + k, NA), dl = wrap(j / NA * TAU - tc), sp = rho * Math.sin(Math.abs(dl)); if (sp < tr && Math.abs(dl) < PI / 2) rC[j] = Math.min(rC[j], rho * Math.cos(dl) - Math.sqrt(tr * tr - sp * sp)); } }
+      // splice in the notches: straight walls sw either side of each notch's line, round at the bottom r1
+      const cPts = []; let inK = null, last = null;
+      const slotOf = (q) => { const t = Math.atan2(q[1], q[0]), kn = Math.round((t - PI - al) / (2 * al)), na = PI + al + 2 * al * kn, u = q[0] * Math.cos(na) + q[1] * Math.sin(na), v = -q[0] * Math.sin(na) + q[1] * Math.cos(na); return { na, u, v, inside: Math.abs(v) < sw && u > r1 - sw }; };
+      for (let j = 0; j <= NA; j++) { const r = rC[j % NA], t = j / NA * TAU, q = [r * Math.cos(t), r * Math.sin(t)], sl = slotOf(q);
+        if (sl.inside) { if (!inK && last) { inK = sl; const ax = [Math.cos(sl.na), Math.sin(sl.na)], pp = [-ax[1], ax[0]], P2 = (u, v) => [u * ax[0] + v * pp[0], u * ax[1] + v * pp[1]], ul = Math.hypot(...last);
+            cPts.push(P2(ul, -sw), P2(r1, -sw), ...arcPts(r1 * ax[0], r1 * ax[1], sw, sl.na - PI / 2, sl.na - 3 * PI / 2, 10), P2(r1, sw)); inK.P2 = P2; } continue; }
+        if (inK) { cPts.push(inK.P2(Math.hypot(...q), sw)); inK = null; }
+        if (j < NA) cPts.push(q); last = q; }
+      // B's outline: plain rim rB, relieved wherever C's rim passes into it while the tooth works
+      const NB = 1440, bR = new Float64Array(NB).fill(rB);
+      for (let i = 0; i <= 500; i++) { const f = -ent - 0.3 + (2 * ent + 0.6) * i / 500, ps = psiOf(f);
+        for (let q = 0; q < cPts.length; q++) { const w = rotP(cPts[q], ps), X = C[0] + w[0] - B[0], Y = C[1] + w[1] - B[1], rr = Math.hypot(X, Y); if (rr > rB + 0.1) continue;
+          const j = mod(Math.round((Math.atan2(Y, X) + f) / TAU * NB), NB); for (let k = -1; k <= 1; k++) { const jj = mod(j + k, NB); bR[jj] = Math.min(bR[jj], rr - 0.3); } } }
+      const bPts = Array.from(bR, (r, j) => [r * Math.cos(j / NB * TAU), r * Math.sin(j / NB * TAU)]);
+      const g = { cPts, bPts }; toothGeo.set(gkey, g); return g; })();
     const tw = o.toothW ?? 1.8, tooth = [[rB - 2.5, -tw], [a - tipR * 0.5, -tipR], ...arcPts(a, 0, tipR, -PI / 2, PI / 2, 8), [a - tipR * 0.5, tipR], [rB - 2.5, tw]];
     m.baseSpeed = o.speed ?? 0.9;
     // o.flip mirrors the layout (B on the right, turning anticlockwise), o.rot turns the whole figure; labels are placed through tf
@@ -357,12 +361,19 @@
       if (o.labels) o.labels(R, ph, B, C, a, tf);
     });
     const working = ph => { const f = mod(ph + PI, TAU) - PI; return f > -ent + 0.005 && f < ent - 0.005; };
-    m.rel('C stands, locked by B’s rim, while the tooth is away', mm => mm.phase(), mm => psiOf(mm.phase()), 0, 0.02, mm => !working(mm.phase()));
+    const away = ph => { const f = mod(ph + PI, TAU) - PI; return f < -ent - 0.03 || f > ent + 0.03; }; // clear of the notch by more than a sampling step
+    m.rel('C stands, locked by B’s rim, while the tooth is away', mm => mm.phase(), mm => psiOf(mm.phase()), 0, 0.02, mm => away(mm.phase()));
     m.touch('the tooth’s tip runs in the notch while it drives', mm => { const ph = mm.phase(); if (!working(ph)) return 0; const f = mod(ph + PI, TAU) - PI, T = tipAt(f), na = PI - al + psiOf(ph) - 2 * al * Math.floor((ph + PI) / TAU);
       return -Math.sin(na) * (T[0] - C[0]) + Math.cos(na) * (T[1] - C[1]); }, 0.01);
     m.touch('C only ever turns anticlockwise', mm => Math.min(0, psiOf(mm.phase()) - psiOf(mm.phase() - 0.01)), 1e-9);
     m.touch('one notch per turn of B', () => psiOf(TAU) - psiOf(0) - 2 * al, 1e-9);
     m.touch('B’s plain rim reaches into C’s hollow (the lock)', () => Math.min(0, rB + Rc - d - 0.3), 1e-9);
+    m.analysis = {
+      input: { label: 'Driver B', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Wheel A', unit: '°', fn: mm => psiOf(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell', 'ratio', 'accel'],
+      extra: [{ label: 'A moves per turn of B (one tooth space)', unit: '°', reduce: 'value', fn: () => 360 / n, digits: 1 }, { label: 'Turn of B spent driving', unit: '°', reduce: 'value', fn: () => 2 * ent * 180 / PI, digits: 0 }]
+    };
     return { B, C, a, rB };
   }
   function tiltHammer(m, o = {}) {
@@ -828,7 +839,11 @@
     m.setView(-30, -26, 36, 21);
   }
   // 69: the same action with Brown's proportions: a small wheel B with one tooth above and to the right of a large wheel A of many notches
-  S[69] = m => { const n = 20, Rc = 20, d = 24.8; singleTooth(m, { n, Rc, d, rB: d - Rc + 0.5, re: Rc - 0.6, tipR: 0.6, toothW: 0.9, fillB: 'steel', fillC: 'brass', flip: true, rot: deg(38), speed: 1.4,
+  S[69] = m => { const n = m.params.n, Rc = 20, d = m.params.d; singleTooth(m, { n, Rc, d, rB: d - Rc + 0.5, re: Rc - 0.6, tipR: 0.6, toothW: 0.9, fillB: 'steel', fillC: 'brass', flip: true, rot: deg(38), speed: 1.4,
     labels: (R, ph, B, C, a, tf) => { const pb = tf(B), pc = tf(C); R.text('B', pb[0] + 3, pb[1] + 7.5, { size: 11 }); R.text('A', pc[0] - 4, pc[1] + 5, { size: 12 }); } });
     m.setView(-30, -30, 26, 24); };
+  S[69].params = [
+    { key: 'n', label: 'Teeth on the wheel A', min: 12, max: 30, step: 1, value: 20, unit: '' },
+    { key: 'd', label: 'Between the centres of B and A', min: 23, max: 28, step: 0.1, value: 24.8, unit: 'mm' }
+  ];
 })();

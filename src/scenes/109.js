@@ -1,4 +1,4 @@
-/* No. 109. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 109. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): lead of the leading screw, teeth on the two change wheels. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -59,8 +59,8 @@
   // (right). The blank is turned from the leading screw by the change wheels at the foot, so the cutter traces a thread of pitch
   // lead x z2 / z1, of the opposite hand (the wheels gear directly). Cut, withdraw the cutter, run back, a fresh blank, feed in.
   const threadFrame = (o = {}) => m => {
-    const L1 = o.lead ?? 4, h1 = o.hand ?? 1, z1 = o.z1 ?? 20, z2 = o.z2 ?? 28, mm = o.module ?? 1.1, r1 = o.r1 ?? 3.2, rb = o.rb ?? 3.8, dep = 1.3;
-    const d = mm * (z1 + z2) / 2, xL = -d / 2, xB = d / 2, yG = -30, yT = 34, yS = 22, turns = o.turns ?? 6.5;
+    const P = m.params, L1 = P.lead ?? o.lead ?? 4, h1 = o.hand ?? 1, z1 = P.z1 ?? o.z1 ?? 20, z2 = P.z2 ?? o.z2 ?? 28, mm = o.module ?? 1.1, r1 = o.r1 ?? 3.2, rb = o.rb ?? 3.8, dep = 1.3;
+    const d = mm * (z1 + z2) / 2, xL = -d / 2, xB = d / 2, yG = -30, yT = 34, yS = 22, turns = (o.turns ?? 6.5) * 4 / L1; // the cut is 26 long whatever the lead
     const Lb = L1 * z2 / z1, hb = -h1;
     m.baseSpeed = 1;
     const D = [7, 0.7, 3.5, 1.4, 0.7], w = turns * TAU / 7;
@@ -96,14 +96,27 @@
       R.text(i === 0 ? 'cutting' : i === 1 ? 'cutter withdrawn' : i === 2 ? 'running back' : i === 3 ? 'a fresh blank' : 'cutter fed in', 0, yT + 8, { size: 10.5 });
     });
     const tt = mm2 => mm2.phase(), cy = mm2 => head.body.getPosition().y;
-    m.rel('cross-head moves one lead of the leading screw per turn', mm2 => th(tt(mm2)), cy, -h1 * L1 / TAU, 0.01);
-    m.rel('change wheels: the blank turns z1/z2 as fast, the other way', mm2 => th(tt(mm2)), mm2 => thB(tt(mm2)), -z1 / z2, 0.001);
+    // each over one stage (cutting, running back): over the whole cycle the screw's turns sum to nothing
+    for (const sg of [0, 2]) {
+      m.rel('cross-head moves one lead of the leading screw per turn' + (sg ? ' (running back)' : ''), mm2 => th(tt(mm2)), cy, -h1 * L1 / TAU, 0.01, mm2 => st(tt(mm2))[0] === sg);
+      m.rel('change wheels: the blank turns z1/z2 as fast, the other way' + (sg ? ' (running back)' : ''), mm2 => th(tt(mm2)), mm2 => thB(tt(mm2)), -z1 / z2, 0.001, mm2 => st(tt(mm2))[0] === sg);
+    }
     m.touch('cutter point at the root of the thread it cuts while cutting', mm2 => { const t = tt(mm2); if (st(t)[0] !== 0) return 0;
       // root at the blank's left edge (local top in the upright view) must pass through the cutter point
       const top = xr - hb * Lb * thB(t) / TAU, root = top + Lb / 2, e = mod(cut.body.getPosition().y - root + Lb / 2, Lb) - Lb / 2;
       return Math.abs(e) + Math.abs(cut.body.getPosition().x + 6 + dep - (xB - rb + dep)); }, 0.01);
     m.measure('Pitch cut', () => (Lb).toFixed(2) + ' = lead × ' + z2 + '/' + z1 + (hb < 0 ? ' (left-hand)' : ''));
     m.setView(xL - 12, yG - 12, xB + 12, yT + 11);
+    const cyc = D.reduce((a, b) => a + b, 0);
+    m.analysis = {
+      input: { label: 'Cycle', unit: '°', fn: mm2 => tt(mm2) / cyc * 360 },
+      outputs: [{ label: 'Cutter (cross-head)', unit: 'mm', fn: cy }, { label: 'Blank', unit: '°', fn: mm2 => thB(tt(mm2)) * 180 / PI }, { label: 'Leading screw', unit: '°', fn: mm2 => th(tt(mm2)) * 180 / PI }],
+      keys: ['travel', 'dwell'],
+      cycle: cyc,
+      extra: [{ label: 'Pitch cut (lead × z2 ÷ z1)', unit: 'mm', reduce: 'value', fn: () => Lb, digits: 3 },
+        { label: 'Hand of the thread cut', unit: '', reduce: 'value', fn: () => hb, digits: 0 }],
+      notes: ['The wheels gear directly, so the thread cut is of the other hand from the leading screw (−1 means left-hand). An idler wheel between them would cut the same hand.']
+    };
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -126,4 +139,10 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[109] = threadFrame();
+  S[109].params = [
+    { key: 'lead', label: 'Lead of the leading screw', min: 2, max: 8, step: 0.1, value: 4, unit: 'mm' },
+    { key: 'z1', label: 'Teeth on the wheel of the leading screw', min: 12, max: 40, step: 1, value: 20, unit: '' },
+    { key: 'z2', label: 'Teeth on the wheel of the blank', min: 12, max: 40, step: 1, value: 28, unit: '' }
+  ];
+  S[109].feasible = p => p.lead * p.z2 / p.z1 < 2.2 * 1.3 ? 'The thread to be cut is finer than the cutter can make on this blank (its point cuts 1.3 deep): use a wheel ratio nearer 1 or a coarser leading screw.' : null;
 })();

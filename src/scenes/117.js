@@ -1,4 +1,4 @@
-/* No. 117. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 117. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): pitch radius, half-stroke, roller radius, dwell. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -53,7 +53,7 @@
   // r(phi) + r(phi + pi) = 2 R0 and the two rollers, a fixed 2 R0 apart in the yoke, always both touch. The cam itself is the inner
   // envelope of the roller. f dwells at +1 and -1 (valve open, valve shut) with harmonic travel between. Rollers roll without slip.
   const camRollers = (o = {}) => m => {
-    const R0 = o.R0 ?? 15, e = o.e ?? 4, rho = o.rho ?? 4, rs = o.shaft ?? 4, dw = o.dwell ?? deg(35), kk = (PI / 2) / (PI / 2 - dw);
+    const P = m.params, R0 = P.R0 ?? o.R0 ?? 15, e = P.e ?? o.e ?? 4, rho = P.rho ?? o.rho ?? 4, rs = o.shaft ?? 4, dw = P.dwell != null ? deg(P.dwell) : o.dwell ?? deg(35), kk = (PI / 2) / (PI / 2 - dw);
     const g = u => { u = Math.abs(u); return u <= dw ? 1 : Math.cos(kk * (u - dw)); };
     const f = ph => { const u = K.wrap(ph); return Math.abs(u) <= PI / 2 ? g(u) : -g(K.wrap(u - PI)); };
     const rp = ph => R0 + e * f(ph), pitch = ph => [rp(ph) * Math.cos(ph), rp(ph) * Math.sin(ph)];
@@ -92,9 +92,31 @@
     m.measure('Yoke', () => 'dwell, rise, dwell, fall; stroke ' + (2 * e));
     m.touch('the cam clears its shaft (its least radius exceeds the shaft)', mm => Math.max(0, rs + 0.5 - Math.min(...prof.map(q => Math.hypot(q[0], q[1])))), 0.001);
     m.setView(-W - 16, -hT - 38 - e, W + 16, hT + 18 + e + 3);
+    m.analysis = {
+      input: { label: 'Cam', unit: '°', fn: () => cam.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Yoke (valve rod)', unit: 'mm', fn: yy }, { label: 'Upper roller', unit: '°', fn: () => rolls[0].body.getAngle() * 180 / PI }],
+      keys: ['travel', 'dwell', 'ratio', 'accel']
+    };
   };
   // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[117] = camRollers();
+  S[117].params = [
+    { key: 'R0', label: 'Mean radius of the rollers’ path (half their spacing)', min: 10, max: 24, step: 0.5, value: 15, unit: 'mm' },
+    { key: 'e', label: 'Half the stroke', min: 1, max: 8, step: 0.25, value: 4, unit: 'mm' },
+    { key: 'rho', label: 'Roller radius', min: 2, max: 7, step: 0.25, value: 4, unit: 'mm' },
+    { key: 'dwell', label: 'Dwell at each end (each side of the middle)', min: 0, max: 60, step: 1, value: 35, unit: '°' }
+  ];
+  S[117].feasible = p => {
+    const dw = p.dwell * PI / 180, kk = (PI / 2) / (PI / 2 - dw), g = u => { u = Math.abs(u); return u <= dw ? 1 : Math.cos(kk * (u - dw)); };
+    const f = ph => { const u = Math.atan2(Math.sin(ph), Math.cos(ph)); return Math.abs(u) <= PI / 2 ? g(u) : -g(Math.atan2(Math.sin(u - PI), Math.cos(u - PI))); };
+    if (p.R0 - p.e - p.rho < 4 + 0.5) return 'The cam would be cut away down to its shaft: a larger path radius, a smaller stroke or smaller rollers.';
+    // the cam is the pitch curve moved in by the roller radius: where the curve bends more sharply than the roller, the cam would be undercut
+    const n = 720, P = i => { const ph = i / n * 2 * PI, r = p.R0 + p.e * f(ph); return [r * Math.cos(ph), r * Math.sin(ph)]; };
+    for (let i = 0; i < n; i++) { const a = P(i - 1), b = P(i), c = P(i + 1), cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      const la = Math.hypot(b[0] - a[0], b[1] - a[1]), lb = Math.hypot(c[0] - b[0], c[1] - b[1]), lc = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (cr > 0 && la * lb * lc / (2 * Math.abs(cr)) < p.rho * 1.02) return 'The cam’s outline would be undercut where it turns more sharply than the roller: use smaller rollers, a shorter dwell or a smaller stroke.'; }
+    return null;
+  };
 })();

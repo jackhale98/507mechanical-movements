@@ -505,6 +505,12 @@
     m.touch('while D presses the tappet, it bears on the arm', mm => { const ph = mm.phase(), l = lam(ph); if (l < 1e-4 || lam(ph - 0.005) > l + 1e-6) return 0; return sdist(Dat(ph), xf(arm, C, -l, C)) - rDs; }, 0.04);
     m.touch('while A turns, B lifts it at a tooth’s face', mm => { const ph = mm.phase(); if (alpha(ph + 0.004) - alpha(ph) < 1e-6) return 0; const E = Eat(La, lam(ph)); return mod(ang(E) - (a0 + alpha(ph) - 0.012) + p / 2, p) - p / 2; }, 0.02);
     m.setView(-22, -18, 28, 20);
+    m.analysis = {
+      input: { label: 'Large wheel (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Ratchet-wheel A', unit: '°', fn: mm => alpha(mm.phase()) * 180 / PI }, { label: 'Tappet B', unit: '°', fn: mm => -lam(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell'],
+      extra: [{ label: 'A moves per turn of the large wheel (one tooth)', unit: '°', reduce: 'value', fn: () => 360 / z, digits: 1 }, { label: 'Tappet’s arm to A (worked out for one tooth)', unit: 'mm', reduce: 'value', fn: () => La }]
+    };
   }
   function twoPawlLever(m, o = {}) {
     const rh = 14.5, n = o.holes ?? 24, ptc = TAU / n, A = [30, 1], e1 = 8.5, e2 = -6, L1 = 19;
@@ -831,5 +837,8 @@
   /* A stud D on the large wheel (turning clockwise; only part of it is shown) presses down the right arm of the tappet, which
      turns on the fixed pivot C; its left end B, jointed, lifts a tooth of the ratchet A and turns it one tooth. When D has slipped
      off the arm's end the tappet falls back by its own weight, B folding to pass the teeth; a click at the top holds A. */
-  S[76] = m => tappetCounter(m);
+  S[76] = m => tappetCounter(m, m.params);
+  S[76].params = [
+    { key: 'z', label: 'Teeth on the ratchet-wheel A (turns counted per revolution of A)', min: 12, max: 40, step: 1, value: 24, unit: '' }
+  ];
 })();

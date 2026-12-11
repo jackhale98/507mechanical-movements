@@ -1,7 +1,7 @@
-/* No. 130: plate shears: an eccentric cam lifts the long arm of the upper jaw to close it; the arm's weight opens it again. */
+/* No. 130: plate shears: an eccentric cam lifts the long arm of the upper jaw to close it; the arm's weight opens it again. Parametric (Tune panel): throw of the cam, cam radius, long arm. */
 (function () {
   'use strict';
-  const K = window.SceneKit, S = K.S;
+  const K = window.SceneKit, S = K.S, PI = Math.PI;
   const V = (x, y) => ({ x, y });
   const wp = (part, x = 0, y = 0) => { const p = part.body.getWorldPoint(V(x, y)); return [p.x, p.y]; };
 
@@ -11,7 +11,7 @@
      The arm's straight underside always touches the cam: its angle is solved from that contact exactly.
      Parameters: cam radius rc, eccentricity e, cam shaft position S0, the arm's underside h0 below the pivot. */
   const plateShears = (o = {}) => m => {
-    const rc = o.rc ?? 9, e = o.e ?? 4.5, S0 = o.S0 ?? [-46, -8], h0 = o.h0 ?? 3, La = 60, Lj = 36;
+    const P0 = m.params, rc = P0.rc ?? o.rc ?? 9, e = P0.e ?? o.e ?? 4.5, La = P0.La ?? 60, S0 = o.S0 ?? [-46 - (La - 60) * 46 / 60, -8], h0 = o.h0 ?? 3, Lj = 36; // the cam stays under the same point of the arm
     const Cc = t => [S0[0] + e * Math.cos(t), S0[1] + e * Math.sin(t)];
     // the underside is the line p . n = -h0 with n = (-sin b, cos b); the cam lies below it, touching: Cc . n = -h0 - rc. Solve for b,
     // choose the root near zero (arm nearly level)
@@ -30,9 +30,23 @@
     m.addPin(upper, m.ground, 0, 0);
     m.drawOver(R => { const b = b0(m.phase()), ty = Lj * Math.sin(b) + 2 * Math.cos(b); R.text(Math.cos(m.phase()) > 0 ? 'cam rising: it lifts the arm and the jaws close' : 'cam falling: the arm\'s weight opens the jaws', -8, 19, { size: 10.5 }); });
     m.touch('the arm\'s underside lies on the cam', mm => { const c = Cc(mm.phase()), b = upper.body.getAngle(), n = [-Math.sin(b), Math.cos(b)]; return (c[0] * n[0] + c[1] * n[1]) + h0 + rc; }, 0.01);
-    m.rel('the jaw moves opposite to the long arm\'s end, as Lj : La', mm => wp(upper, -La, 0)[1], mm => wp(upper, Lj, 0)[1], -Lj / La, 0.01);
+    m.rel('the jaw moves opposite to the long arm\'s end, as Lj : La', mm => wp(upper, -La, 0)[1], mm => wp(upper, Lj, 0)[1], -Lj / La, 0.01, mm => Math.cos(mm.phase()) > 0.05); // while the cam rises: up and down sum to nothing
     m.measure('Jaw opening at the tip', () => { const b = b0(m.phase()); return (Lj * Math.sin(b) + 2 * Math.cos(b) + 4.6).toFixed(1); });
-    m.setView(-66, -30, 50, 24);
+    m.setView(Math.min(-66, -La - 6, S0[0] - e - rc - 4), -30, 50, 24);
+    const gap = mm => { const b = upper.body.getAngle(); return Lj * Math.sin(b) + 2 * Math.cos(b) + 4.6; };
+    m.analysis = {
+      input: { label: 'Cam', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Opening at the jaw tip', unit: 'mm', fn: gap }, { label: 'Upper jaw', unit: '°', fn: () => upper.body.getAngle() * 180 / PI }],
+      keys: ['travel', 'ratio', 'accel'],
+      extra: [{ label: 'Force at the jaw tip ÷ force at the arm’s end (long arm ÷ jaw)', unit: '', reduce: 'value', fn: () => La / Lj, digits: 2 },
+        { label: 'Jaw opening, least', unit: 'mm', reduce: 'min', fn: gap, warn: v => v > 0.5 ? 'The jaws never close: a larger throw on the cam.' : null }]
+    };
   };
   S[130] = plateShears();
+  S[130].params = [
+    { key: 'e', label: 'Throw of the cam (eccentricity)', min: 1, max: 7, step: 0.25, value: 4.5, unit: 'mm' },
+    { key: 'rc', label: 'Cam radius', min: 6, max: 14, step: 0.5, value: 9, unit: 'mm' },
+    { key: 'La', label: 'Long arm, pivot to end', min: 48, max: 80, step: 1, value: 60, unit: 'mm' }
+  ];
+  S[130].feasible = p => p.e > p.rc - 3.5 ? 'The cam must take its shaft inside it: its radius must exceed the throw by the shaft and some metal.' : null;
 })();

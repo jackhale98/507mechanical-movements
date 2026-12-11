@@ -118,6 +118,15 @@
         R.text('carrier', xc, y - rp - 3, { size: 9 }); R.text('fourth pulley', x4, y - rp - 3, { size: 9 });
       } });
     m.measure('Shaft turns', () => { const k = K.stages(m.phase(), [6, 6])[0]; return ((2 * rD + (k ? rS : -rS)) / rp).toFixed(2) + ' per turn of the upper shaft'; });
+    const D = [6, 6], A = (t, k) => K.piecewise(t, D, [st(false), st(true)].map(s => s.w[k] || 0));
+    m.analysis = {
+      input: { label: 'Upper shaft', unit: '°', fn: mm => A(mm.phase(), 'up') * 180 / PI },
+      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => A(mm.phase(), 'shaft') * 180 / PI }, { label: 'Fourth pulley (third bevel)', unit: '°', fn: mm => A(mm.phase(), 'p4') * 180 / PI }],
+      keys: ['ratio'],
+      cycle: 12,
+      extra: [{ label: 'Shaft ÷ upper shaft, right band open', unit: '', reduce: 'value', fn: () => (2 * rD - rS) / rp, digits: 3 }, { label: 'Shaft ÷ upper shaft, right band crossed', unit: '', reduce: 'value', fn: () => (2 * rD + rS) / rp, digits: 3 }],
+      notes: ['The curves run through both settings: the right-hand band open, then crossed.']
+    };
   }
   /* ---------- 2D contact geometry ---------- */
   const xf = (pts, o, a, c = [0, 0]) => pts.map(q => { const r = rotP([q[0] - c[0], q[1] - c[1]], a); return [o[0] + r[0], o[1] + r[1]]; });
@@ -827,5 +836,10 @@
     m.measure('Rope drawn in each turn', () => (-wR * RW).toFixed(1));
     m.setView(-30, -26, 36, 21);
   }
-  S[62] = m => diffVariable(m);
+  S[62] = m => diffVariable(m, m.params);
+  S[62].params = [
+    { key: 'rD', label: 'Large drum on the upper shaft, radius', min: 4, max: 12, step: 0.5, value: 8, unit: 'mm' },
+    { key: 'rS', label: 'Small pulley on the upper shaft, radius', min: 2, max: 12, step: 0.5, value: 4.5, unit: 'mm' },
+    { key: 'rp', label: 'Pulleys on the lower shaft, radius', min: 5, max: 13, step: 0.5, value: 9, unit: 'mm' }
+  ];
 })();

@@ -1,4 +1,4 @@
-/* No. 114. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 114. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): teeth (half of them cut away), module. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -49,7 +49,7 @@
   // Teeth on half the pinion: for half a turn they drive the upper rack (the frame goes left), for the other half the lower rack
   // (it comes back). Uniform turning gives uniform travel each way. Rack teeth are placed so that every tooth meets a space.
   const mutilatedRacks = (o = {}) => m => {
-    const z = o.z ?? 16, mm = o.module ?? 1.6, r = mm * z / 2, p = PI * mm, half = z / 2, x0 = r * PI / 2;
+    const P = m.params, z = P.z ?? o.z ?? 16, mm = P.module ?? o.module ?? 1.6, r = mm * z / 2, p = PI * mm, half = z / 2, x0 = r * PI / 2;
     const step = TAU / z, cs = i => (i + 0.5) * step; // tooth centres over the first half turn
     const outl = mutilated(z, r, mm, i => i < half).map(q => rotP(q, step / 2));
     const pin = m.body(0, 0, 0); m.hitCircle(pin, r); m.pivot(pin, 0, 0, m.ground, { hidden: true, noMount: true });
@@ -71,9 +71,20 @@
       const X0 = top(ph) ? PI * r - x0 - r * mod(c, TAU) : -x0 + r * mod(c, TAU); return (top(ph) ? 0 : 0) + (-fx(mm2) - X0) - (top(ph) ? 0 : 0); }, 0.02);
     m.measure('Frame', () => 'left for half a turn, right for the other half');
     m.setView(-a - b - th - 12 - x0, -b - th - 6, a + b + th + 12 + x0, b + th + 6);
+    m.analysis = {
+      input: { label: 'Pinion', unit: '°', fn: () => pin.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Frame', unit: 'mm', fn: fx }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      extra: [{ label: 'Stroke (half the pitch circumference)', unit: 'mm', reduce: 'value', fn: () => PI * r }],
+      notes: ['The frame reverses at once when the last tooth leaves one rack and the first meets the other: a knock at every reversal, so it suits slow work.']
+    };
   };
   // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[114] = mutilatedRacks();
+  S[114].params = [
+    { key: 'z', label: 'Teeth on the full pinion (half are cut away)', min: 8, max: 32, step: 2, value: 16, unit: '' },
+    { key: 'module', label: 'Module (pitch diameter ÷ teeth)', min: 0.8, max: 2.4, step: 0.1, value: 1.6, unit: 'mm' }
+  ];
 })();

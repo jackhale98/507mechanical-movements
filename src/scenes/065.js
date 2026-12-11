@@ -260,34 +260,38 @@
     m.setView(-42, -22, 36, 32);
     m.measure('Hollow shaft', () => mod(beta(m.phase()), TAU) < PI + opt.eps ? 'pushed round by the pin' : 'thrown ahead; waits for the pin');
   }
+  const studGeo = new Map();
   function studLever(m, o = {}) {
     const Cc = [-13.5, 0], Dc = [13.5, 0], RC = 13, RD = 13, n = o.studs ?? 10, rs = 10.5, rst = 1.1, wt = 2.2, pD = TAU / n;
     const L = [0, -17.5], fin = [[10.0, -10.4], [11.28, -8.37], [12.2, -9.1], [12.2, -11.2], [8.5, -14.5], [3, -16.3]], endL = [-8.245, -12.76], rEnd = 0.8;
     const studs = s => { const o2 = []; for (let i = 0; i < n; i++) { const a = s + deg(18) + i * pD; o2.push([Dc[0] + rs * Math.cos(a), Dc[1] + rs * Math.sin(a)]); } return o2; };
     const tap = (c, La) => { const a = -c + deg(o.tapAt ?? 0) + PI / 2; return [Cc, [Cc[0] + La * Math.cos(a), Cc[1] + La * Math.sin(a)]]; }; // c: C's turning (clockwise), the tappet points up at c = 0
-    const run = (La, N = 5760) => tabulate(TAU, N, { s: 0 }, (st, c) => { let s0 = st.s; const [A, B] = tap(c, La);
-      for (const q of studs(s0)) if (segDist(q, A, B) < rst + wt / 2) { s0 = s0 + bis(x => studs(s0 + x).every(q2 => segDist(q2, A, B) >= rst + wt / 2), 0, pD); }
-      return { s: s0 }; }, st => [st.s], 2);
-    // the tappet's length is chosen so that one stroke moves D exactly one stud space
-    let lo = 14, hi = 16.6; for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2, t = run(mid, 360); if (t[t.length - 1][0] - t[0][0] > pD) hi = mid; else lo = mid; }
-    const La = (lo + hi) / 2, tab = run(La), drift = tab[tab.length - 1][0] - tab[0][0];
-    const sOf = c => lookup(tab, TAU, c, 0, drift);
-    // the lever: turned clockwise (finger out) just as far as the studs require
-    const finAt = l => xf(fin, L, l, L), need = c => { const st = studs(sOf(c)), ok = l => { const f = finAt(-l); return st.every(q => sdist(q, f) >= rst); }; return bis(ok, 0, 0.5, 26); };
-    // the studs thrust the finger out (need); the lever stays where it is left until the far side of C's notch (rimMax) brings it back.
-    // The notch is shaped from rimMax: it opens before the stroke, is as deep as the deepest thrust, and ramps back after it.
-    const NL = 2880, nd = Array.from({ length: NL + 1 }, (_, i) => need(i / NL * TAU));
-    let i0 = nd.findIndex(v => v > 1e-4), i1 = NL - [...nd].reverse().findIndex(v => v > 1e-4);
-    const cs = i0 / NL * TAU, ce = i1 / NL * TAU, lpk = Math.max(...nd) + 0.02;
-    const rimMax = c => { c = mod(c, TAU); return lpk * smooth((c - cs + 0.4) / 0.3) * (1 - smooth((c - ce - 0.05) / 0.4)); };
-    const lv = []; let H = 0; for (let i = 0; i <= NL; i++) { if (i < i0) H = 0; H = Math.max(H, nd[i]); lv.push([-Math.min(rimMax(i / NL * TAU), H)]); }
-    const lever = c => lookup(lv, TAU, c, 0);
-    const eL = c => xf([endL], L, lever(c), L)[0];
-    // C's rim: a circle, with the notch the lever's end sweeps out (in C's own frame)
-    const NA = 720, rim = new Float64Array(NA).fill(RC);
-    for (let i = 0; i < 2880; i++) { const c = i / 2880 * TAU, e = xf([endL], L, -rimMax(c), L)[0], v = rotP([e[0] - Cc[0], e[1] - Cc[1]], c), ang = Math.atan2(v[1], v[0]), d = Math.hypot(v[0], v[1]) - rEnd;
-      for (let k = -6; k <= 6; k++) { const j = mod(Math.round(ang / TAU * NA) + k, NA), aj = j / NA * TAU, dd = Math.sqrt(Math.max(0, rEnd * rEnd - (Math.hypot(v[0], v[1]) * (aj - ang)) ** 2)); rim[j] = Math.min(rim[j], Math.hypot(v[0], v[1]) - dd); } }
-    const Cpts = Array.from(rim, (r, j) => [r * Math.cos(j / NA * TAU), r * Math.sin(j / NA * TAU)]);
+    // the tappet's length, D's motion, the lever's and C's notch depend only on the dimensions: worked out once (they are slow)
+    const { La, tab, drift, sOf, lever, eL, Cpts, rimMax } = studGeo.get(n) || (() => {
+      const run = (La, N = 5760) => tabulate(TAU, N, { s: 0 }, (st, c) => { let s0 = st.s; const [A, B] = tap(c, La);
+        for (const q of studs(s0)) if (segDist(q, A, B) < rst + wt / 2) { s0 = s0 + bis(x => studs(s0 + x).every(q2 => segDist(q2, A, B) >= rst + wt / 2), 0, pD); }
+        return { s: s0 }; }, st => [st.s], 2);
+      // the tappet's length is chosen so that one stroke moves D exactly one stud space
+      let lo = 14, hi = 16.6; for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2, t = run(mid, 360); if (t[t.length - 1][0] - t[0][0] > pD) hi = mid; else lo = mid; }
+      const La = (lo + hi) / 2, tab = run(La), drift = tab[tab.length - 1][0] - tab[0][0];
+      const sOf = c => lookup(tab, TAU, c, 0, drift);
+      // the lever: turned clockwise (finger out) just as far as the studs require
+      const finAt = l => xf(fin, L, l, L), need = c => { const st = studs(sOf(c)), ok = l => { const f = finAt(-l); return st.every(q => sdist(q, f) >= rst); }; return bis(ok, 0, 0.5, 26); };
+      // the studs thrust the finger out (need); the lever stays where it is left until the far side of C's notch (rimMax) brings it back.
+      // The notch is shaped from rimMax: it opens before the stroke, is as deep as the deepest thrust, and ramps back after it.
+      const NL = 2880, nd = Array.from({ length: NL + 1 }, (_, i) => need(i / NL * TAU));
+      let i0 = nd.findIndex(v => v > 1e-4), i1 = NL - [...nd].reverse().findIndex(v => v > 1e-4);
+      const cs = i0 / NL * TAU, ce = i1 / NL * TAU, lpk = Math.max(...nd) + 0.02;
+      const rimMax = c => { c = mod(c, TAU); return lpk * smooth((c - cs + 0.4) / 0.3) * (1 - smooth((c - ce - 0.05) / 0.4)); };
+      const lv = []; let H = 0; for (let i = 0; i <= NL; i++) { if (i < i0) H = 0; H = Math.max(H, nd[i]); lv.push([-Math.min(rimMax(i / NL * TAU), H)]); }
+      const lever = c => lookup(lv, TAU, c, 0);
+      const eL = c => xf([endL], L, lever(c), L)[0];
+      // C's rim: a circle, with the notch the lever's end sweeps out (in C's own frame)
+      const NA = 720, rim = new Float64Array(NA).fill(RC);
+      for (let i = 0; i < 2880; i++) { const c = i / 2880 * TAU, e = xf([endL], L, -rimMax(c), L)[0], v = rotP([e[0] - Cc[0], e[1] - Cc[1]], c), ang = Math.atan2(v[1], v[0]), d = Math.hypot(v[0], v[1]) - rEnd;
+        for (let k = -6; k <= 6; k++) { const j = mod(Math.round(ang / TAU * NA) + k, NA), aj = j / NA * TAU, dd = Math.sqrt(Math.max(0, rEnd * rEnd - (Math.hypot(v[0], v[1]) * (aj - ang)) ** 2)); rim[j] = Math.min(rim[j], Math.hypot(v[0], v[1]) - dd); } }
+      const Cpts = Array.from(rim, (r, j) => [r * Math.cos(j / NA * TAU), r * Math.sin(j / NA * TAU)]);
+      const g = { La, tab, drift, sOf, lever, eL, Cpts, rimMax }; studGeo.set(n, g); return g; })();
     m.baseSpeed = 0.8;
     m.drawOver(R => { const c = m.phase(), s = sOf(c), G = R.g, l = lever(c);
       polyAt(R, Cpts, Cc[0], Cc[1], -c, 'wood', 1.2);
@@ -308,6 +312,12 @@
     m.rel('D stands while the tappet is clear of the studs', mm => mm.phase(), mm => sOf(mm.phase()), 0, 0.02, mm => free(mm.phase()));
     m.touch('D never turns back', mm => Math.min(0, sOf(mm.phase()) - sOf(mm.phase() - 0.02)), 1e-6);
     m.setView(-30, -24, 30, 22);
+    m.analysis = {
+      input: { label: 'Wheel C (tappet A)', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Wheel D', unit: '°', fn: mm => sOf(mm.phase()) * 180 / PI }, { label: 'Stop lever', unit: '°', fn: mm => lever(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell'],
+      extra: [{ label: 'D moves per turn of C (one stud space)', unit: '°', reduce: 'value', fn: () => 360 / n, digits: 1 }, { label: 'Tappet length (worked out for one stud per turn)', unit: 'mm', reduce: 'value', fn: () => La }]
+    };
   }
   /* ================= 68, 69: a single tooth turning a notched wheel one notch per turn ================= */
   /* The tooth's round tip enters a radial notch of C where its circle crosses C's rim, carries it across the line of centres and
@@ -831,5 +841,5 @@
   /* C turns clockwise; its tappet A strikes a stud of D and turns D one stud space, anticlockwise. The lever stop rocks on a fixed
      centre: its finger stands between D's studs, its other end bears on C's rim, so D is locked. A passing stud thrusts the finger
      out, which only the notch in C's rim allows; the notch is cut here as the path of the lever's end, so the rim drives it back. */
-  S[65] = m => studLever(m);
+  S[65] = m => studLever(m); // no dimensions to tune: the lever and its finger are shaped for Brown's ten studs, and no other count works with them
 })();

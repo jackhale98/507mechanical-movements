@@ -20,7 +20,9 @@
      above, with a rack on a guide rod, free to slide. The pinion centre travels the crank's stroke, the upper rack twice as far.
      A crank at the left works the pitman, so the source of the motion is shown. */
   S[118] = m => {
-    const z = 14, mm = 2, r = mm * z / 2, pitch = PI * mm, C0 = [-51, -4], rc = 10, Lr = 50;
+    const { z, mm, rc, Lr } = m.params, r = mm * z / 2, pitch = PI * mm;
+    const C0 = [-51 + 10 + Math.sqrt(50 * 50 - 16) - rc - Math.sqrt(Lr * Lr - 16), -4]; // Brown's crank at (-51, -4), radius 10, pitman 50: the pinion's mid-stroke stays put
+    const rd = Math.max(13, rc + 3);
     const Kp = ph => [C0[0] + rc * Math.cos(ph), C0[1] + rc * Math.sin(ph)];
     const Xof = ph => { const k = Kp(ph); return k[0] + Math.sqrt(Lr * Lr - k[1] * k[1]); };
     const X0 = Xof(0);
@@ -31,29 +33,43 @@
     };
     m.baseSpeed = 1;
     const crank = m.kin(C0[0], C0[1], 0, 1); crank.label = 'crank';
-    m.draw(crank, R => { R.circle(0, 0, 13, 'iron', 1.1); R.circle(0, 0, 3, 'steel', 1); R.line(3, 0, rc, 0, 2.2); });
+    m.draw(crank, R => { R.circle(0, 0, rd, 'iron', 1.1); R.circle(0, 0, 3, 'steel', 1); R.line(3, 0, rc, 0, 2.2); });
     m.script(crank, ph => ({ x: C0[0], y: C0[1], a: ph }));
     m.addPin(crank, m.ground, C0[0], C0[1]); m.mount(C0[0], C0[1]);
     const pin = m.gear({ x: X0, y: 0, z, m: mm, fill: 'brass', kin: true }); pin.label = 'pinion';
     m.script(pin, ph => ({ x: Xof(ph), y: 0, a: -PI / 2 - (Xof(ph) - X0) / r }));
     const top = m.kin(0, r, 0, 2); top.label = 'upper rack';
-    const tp = rackPts(-32, 32, X0 + pitch / 2, false).concat([[32, 7], [-32, 7]]);
-    m.draw(top, R => { R.poly(tp, 'steel', 1.1); R.rect(-44, 7, 88, 2.4, 'steel', 1); });
+    const Lt = Math.max(32, Math.abs(X0) + rc + r - 1), Lb = Math.max(34, Math.abs(X0) + rc + r); // rack half-lengths (32 and 34 at Brown's)
+    const tp = rackPts(-Lt, Lt, X0 + pitch / 2, false).concat([[Lt, 7], [-Lt, 7]]);
+    m.draw(top, R => { R.poly(tp, 'steel', 1.1); R.rect(-Lt - 12, 7, 2 * Lt + 24, 2.4, 'steel', 1); });
     m.script(top, ph => ({ x: 2 * (Xof(ph) - X0), y: r, a: 0 }));
     const rod = m.kin(0, 0, 0, 4); rod.label = 'pitman';
     m.draw(rod, R => R.link(Lr, 3, 'iron', [0, Lr], null, []));
     m.script(rod, ph => { const k = Kp(ph); return { x: k[0], y: k[1], a: Math.atan2(-k[1], Xof(ph) - k[0]) }; });
     m.drawUnder(R => {
-      const bp = rackPts(-34, 34, X0 + pitch / 2, true).map(q => [q[0], q[1] - r]); R.poly(bp.concat([[34, -r - 5.5], [-34, -r - 5.5]]), 'iron', 1.1);
-      R.rect(-36, -r - 12, 72, 6.5, 'iron', 1.1); for (const x of [-22, 0, 22]) R.rect(x - 6, -r - 10.5, 12, 3.5, 'paper', 0.9); R.ground(-40, -r - 12, 40, -r - 12);
+      const bp = rackPts(-Lb, Lb, X0 + pitch / 2, true).map(q => [q[0], q[1] - r]); R.poly(bp.concat([[Lb, -r - 5.5], [-Lb, -r - 5.5]]), 'iron', 1.1);
+      R.rect(-Lb - 2, -r - 12, 2 * Lb + 4, 6.5, 'iron', 1.1); for (const x of [-22, 0, 22]) R.rect(x - 6, -r - 10.5, 12, 3.5, 'paper', 0.9); R.ground(-Lb - 6, -r - 12, Lb + 6, -r - 12);
       for (const x of [-18, 18]) { R.rect(x - 3, r + 6.2, 6, 4, 'iron', 1); R.line(x, r + 10.2, x, 30, 1.6); } R.ground(-26, 30, 26, 30);
     });
     m.drawOver(R => { const ph = m.phase(), k = Kp(ph), g = R.g; g.save(); g.translate(k[0], k[1]); R.pinDot(0); g.restore();
       R.text('rack fixed', 22, -r - 17, { size: 10 }); });
-    m.rel('upper rack travels twice as far as the pinion centre', mm2 => Xof(mm2.phase()), mm2 => top.body.getPosition().x, 2, 0.01);
-    m.rel('pinion rolls on the fixed rack (turns back 1/r per unit of travel)', mm2 => Xof(mm2.phase()), pin, -1 / r, 0.01);
+    const fwd = mm2 => Math.sin(mm2.phase()) > 0.05; // one stroke: to and fro sum to nothing
+    m.rel('upper rack travels twice as far as the pinion centre', mm2 => Xof(mm2.phase()), mm2 => top.body.getPosition().x, 2, 0.01, fwd);
+    m.rel('pinion rolls on the fixed rack (turns back 1/r per unit of travel)', mm2 => Xof(mm2.phase()), pin, -1 / r, 0.01, fwd);
     m.touch('pitman keeps its length (crank pin to pinion spindle)', mm2 => { const ph = mm2.phase(), k = Kp(ph), q = pin.body.getPosition(); return Math.hypot(q.x - k[0], q.y - k[1]) - Lr; }, 1e-6);
-    m.setView(-66, -34, 60, 32);
+    m.setView(Math.min(-66, C0[0] - rd - 2), Math.min(-34, -r - 20), Math.max(60, Lb + 8), Math.max(32, r + 18));
+    m.analysis = {
+      input: { label: 'Crank', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
+      outputs: [{ label: 'Upper rack', unit: 'mm', fn: () => top.body.getPosition().x }, { label: 'Pinion centre (pitman end)', unit: 'mm', fn: mm2 => Xof(mm2.phase()) - X0 }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel']
+    };
     m.measure('Stroke', () => 'pinion centre ' + (2 * rc).toFixed(0) + ', upper rack ' + (4 * rc).toFixed(0) + ' (about; the pitman is not infinitely long)');
   };
+  S[118].params = [
+    { key: 'z', label: 'Teeth on the pinion', min: 8, max: 24, step: 1, value: 14, unit: '' },
+    { key: 'mm', label: 'Module (pitch diameter ÷ teeth)', min: 1, max: 3, step: 0.1, value: 2, unit: 'mm' },
+    { key: 'rc', label: 'Crank radius', min: 4, max: 18, step: 0.5, value: 10, unit: 'mm' },
+    { key: 'Lr', label: 'Pitman length', min: 25, max: 80, step: 0.5, value: 50, unit: 'mm' }
+  ];
+  S[118].feasible = p => p.Lr - p.rc < Math.max(13, p.rc + 3) + p.mm * p.z / 2 + p.mm + 1 ? 'The pitman is too short: at the near end of the stroke the pinion would run into the crank.' : null;
 })();

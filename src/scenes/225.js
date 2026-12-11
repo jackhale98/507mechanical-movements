@@ -1,4 +1,4 @@
-/* No. 225. Merged from scenes-fixes-a.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 225. Merged from scenes-fixes-a.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): teeth on the ratchet wheel, lever length, swing of the lever in teeth. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -87,15 +87,15 @@
      of the wheel. As the lever swings toward the wheel the pawl pushes a tooth and turns the wheel anticlockwise; swinging back, it is dragged
      over the teeth to the next notch. No click is drawn by Brown; the wheel is taken to be held by its load on the back stroke. */
   S[225] = m => {
-    const O = [0, 0], z = 20, Rr = 17, hh = 4.4, step = TAU / z, rc = Rr - hh, aT = deg(80);
-    const Gp = [30, -26], Ll = 46, lamM = PI / 2;
+    const P0 = m.params, O = [0, 0], z = P0.z ?? 20, Rr = 17, hh = Math.min(4.4, 88 / z), kT = P0.kT ?? 1.3, step = TAU / z, rc = Rr - hh, aT = deg(80);
+    const Ll = P0.Ll ?? 46, Gp = [30, 20 - Ll], lamM = PI / 2; // the lever's top stays beside the wheel (Brown's: pivot (30, -26), length 46)
     const tipEnd = [rc * Math.cos(aT), rc * Math.sin(aT)];
     const setup = dl => { const lam = ph => lamM - dl / 2 * Math.cos(ph), Pof = ph => [Gp[0] + Ll * Math.cos(lam(ph)), Gp[1] + Ll * Math.sin(lam(ph))];
       const Pe = Pof(PI), Lp = Math.hypot(Pe[0] - tipEnd[0], Pe[1] - tipEnd[1]);
       const side = (() => { const a1 = cc(O, rc, Pe, Lp, 1), a2 = cc(O, rc, Pe, Lp, -1); return Math.hypot(a1[0] - tipEnd[0], a1[1] - tipEnd[1]) < Math.hypot(a2[0] - tipEnd[0], a2[1] - tipEnd[1]) ? 1 : -1; })();
       const Fd = ph => { const c = cc(O, rc, Pof(ph), Lp, side); return aT + wrapA(Math.atan2(c[1], c[0]) - aT); };
       return { lam, Pof, Lp, side, Fd }; };
-    let lo = 0.02, hi = 0.6; for (let k = 0; k < 50; k++) { const mid = (lo + hi) / 2, s = setup(mid); if (s.Fd(PI) - s.Fd(0) > 1.3 * step) hi = mid; else lo = mid; }
+    let lo = 0.02, hi = 0.6; for (let k = 0; k < 50; k++) { const mid = (lo + hi) / 2, s = setup(mid); if (s.Fd(PI) - s.Fd(0) > kT * step) hi = mid; else lo = mid; } // the swing that carries the wheel round kT teeth' worth of the pawl's travel
     const dl = (lo + hi) / 2, { lam, Pof, Lp, side, Fd } = setup(dl), Fe = Fd(PI), Wb = Fe - step;
     const rw = ratchet(z, Rr, hh, -1, (() => { const o = []; for (let i = 0; i <= 20; i++) { const ph = PI * i / 20, c = cc(O, rc, Pof(ph), Lp, side), a = -Math.atan2(c[1], c[0]), P = Pof(ph);
       o.push([P[0] * Math.cos(a) - P[1] * Math.sin(a), P[0] * Math.sin(a) + P[1] * Math.cos(a)]); } return o; })());
@@ -121,7 +121,19 @@
     m.touch('pawl tip rests on the teeth', mm => { const st = state(mm.phase()); return st.r ? distToPoly(st.r.tip, st.poly) : 9; }, 0.02);
     m.touch('pawl tip on the face of a tooth whenever the wheel moves', mm => { const ph = mm.phase(); if (!driving(ph)) return 0; const st = state(ph), c = cc(O, rc, st.P, Lp, side); return st.r ? Math.hypot(st.r.tip[0] - c[0], st.r.tip[1] - c[1]) : 9; }, 0.05);
     m.touch('wheel turns anticlockwise, only as the lever swings toward it', mm => { const ph = mm.phase(), e = 0.01, dW = Wf(ph + e) - Wf(ph - e), dl2 = lam(ph + e) - lam(ph - e); return dW < -1e-5 || (dW > 1e-5 && dl2 < -1e-3) ? 1 : 0; }, 0.5);
-    m.setView(-26, -36, 40, 34);
+    m.setView(-26, Math.min(-36, Gp[1] - 10), 40, 34);
+    m.analysis = {
+      input: { label: 'Lever', unit: '°', fn: () => lever.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Ratchet wheel', unit: '°', fn: () => wheel.body.getAngle() * 180 / PI }],
+      keys: ['travel', 'dwell'],
+      extra: [{ label: 'Wheel moved per stroke', unit: '°', reduce: 'value', fn: () => 360 / z, digits: 1 }, { label: 'Lever’s swing', unit: '°', reduce: 'value', fn: () => dl * 180 / PI, digits: 1 }],
+      notes: ['The lever swings a little more than one tooth needs (' + kT + ' teeth of pawl travel): the pawl must drop behind the next tooth before it can push, so part of every stroke is lost motion.']
+    };
     m.measure('Wheel', () => driving(m.phase()) ? 'pushed round by the pawl' : returning(m.phase()) ? 'stands; the pawl is drawn back over the teeth' : 'pawl taking up its slack');
   };
+  S[225].params = [
+    { key: 'z', label: 'Teeth on the ratchet wheel', min: 10, max: 36, step: 1, value: 20, unit: '' },
+    { key: 'Ll', label: 'Lever, pivot to the pawl’s pin', min: 34, max: 60, step: 0.5, value: 46, unit: 'mm' },
+    { key: 'kT', label: 'Pawl travel per stroke, in teeth (more than 1)', min: 1.1, max: 1.9, step: 0.05, value: 1.3, unit: '' }
+  ];
 })();

@@ -1,4 +1,4 @@
-/* No. 98. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 98. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): crank radius, shaft to arm pivot, spread of the groove. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -30,7 +30,7 @@
   // whose ends lie exactly at the pin's nearest and farthest distances from the arm's pivot, so the pin goes out along one side and back
   // along the other: the arm swings by a different law on each half turn.
   const endlessGroove = (o = {}) => m => {
-    const r = o.r ?? 13, Rd = o.R ?? 23, D = o.D ?? 34, b = o.b ?? 4.2, gw = o.gw ?? 1.3;
+    const P0 = m.params, r = P0.r ?? o.r ?? 13, D = P0.D ?? o.D ?? 34, b = P0.b ?? o.b ?? 4.2, Rd = Math.max(o.R ?? 23, r + 6), gw = o.gw ?? 1.3;
     const O = [0, 0], Q = [D, 2], Lq = Math.hypot(Q[0] - O[0], Q[1] - O[1]), a = r - b, L = Lq; // stadium centre at the pivot-to-shaft distance
     const P = ph => [O[0] + r * Math.cos(ph + PI * 0.5), O[1] + r * Math.sin(ph + PI * 0.5)];
     // the angle (in the arm's frame, about the pivot, from the arm's axis) of the point at distance d on the upper (+1) or lower (-1) side
@@ -69,6 +69,11 @@
     let y0 = -Rd - 3, y1 = Rd + 3; const wv = b + gw + 2.6; // the view takes in the arm's whole swing
     for (let i = 0; i < 360; i++) { const A = psi(i / 360 * TAU); for (const q of [[L + a + wv, 0], [L - a - wv, 0], [L + a, wv], [L + a, -wv], [L - a, wv], [L - a, -wv]]) { const p = rotP(q, A); y0 = Math.min(y0, Q[1] + p[1] - 2); y1 = Math.max(y1, Q[1] + p[1] + 2); } }
     m.setView(-Rd - 3, y0, D + 16, y1);
+    m.analysis = {
+      input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Arm', unit: '°', fn: () => arm.body.getAngle() * 180 / PI }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel']
+    };
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -91,4 +96,15 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[98] = endlessGroove();
+  S[98].params = [
+    { key: 'r', label: 'Crank radius', min: 6, max: 20, step: 0.5, value: 13, unit: 'mm' },
+    { key: 'D', label: 'Shaft to the arm’s pivot', min: 24, max: 60, step: 0.5, value: 34, unit: 'mm' },
+    { key: 'b', label: 'Half the spread of the groove (out and back paths)', min: 1.5, max: 8, step: 0.1, value: 4.2, unit: 'mm' }
+  ];
+  S[98].feasible = p => {
+    const L = Math.hypot(p.D, 2);
+    if (p.b >= p.r - 1) return 'The groove is wider than the crank’s throw: the pin would never reach its ends. Narrow it or lengthen the crank.';
+    if (L - p.r - p.b - 1.3 - 2.6 < 5) return 'The groove would run into the arm’s pivot: move the pivot further from the shaft or shorten the crank.';
+    return null;
+  };
 })();

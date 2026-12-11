@@ -618,6 +618,12 @@
     m.rel('lower arm’s stroke: A turns clockwise with it', mm => armA(1, mm.phase()), mm => beta(mm.phase()), 1, 0.01, mm => drv(mm.phase()) === 1 && Math.abs(Math.cos(mm.phase())) > 0.05);
     m.touch('one tooth per stroke, two per double stroke', () => beta(TAU - PI / 2) - beta(-PI / 2) + 2 * p, 1e-6);
     m.setView(-20, -20, 48, 20);
+    m.analysis = {
+      input: { label: 'Rod B', unit: 'mm', fn: mm => Bx(mm.phase()) - B0[0] },
+      outputs: [{ label: 'Wheel A (clockwise)', unit: '°', fn: mm => -beta(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell', 'ratio'],
+      extra: [{ label: 'Stroke of the rod (worked out for one tooth per stroke)', unit: 'mm', reduce: 'value', fn: () => 2 * X }, { label: 'A moves per double stroke', unit: '°', reduce: 'value', fn: () => 720 / z, digits: 1 }]
+    };
   }
   function mutRack(m, o = {}) {
     const z = o.z ?? 14, nT = o.teeth ?? 5, mm = 1.4, r = mm * z / 2, p = TAU / z, pitch = PI * mm, A = [8, -4], xr = A[0] - r, tR = o.ret ?? 0.55;
@@ -831,5 +837,5 @@
   /* The rod B, moved to and fro, works two arms C, C that turn on the wheel's axis, through two links. As B goes one way the upper
      arm turns clockwise and the lower anticlockwise; as it returns, the other way about. Each arm's pawl drives the ratchet-faced
      wheel A on its clockwise stroke, so the wheel turns on both strokes, nearly continuously. */
-  S[79] = m => radialArms(m);
+  S[79] = m => radialArms(m); // no dimensions to tune: the arms, pawls and stroke are worked out together for Brown's 40 teeth, and other counts leave a pawl off its face
 })();

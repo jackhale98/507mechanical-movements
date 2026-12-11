@@ -1,4 +1,4 @@
-/* No. 132: press: turning the top disk brings two oblique bars toward upright, forcing the lower disk (and platen) down. */
+/* No. 132: press: turning the top disk brings two oblique bars toward upright, forcing the lower disk (and platen) down. Parametric (Tune panel): radius of the bar holes, bar length, the bars' slant open and closed. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -11,7 +11,7 @@
      down. Everything here is the exact projection of that 3D geometry onto the front view.
      Parameters: hole radius rho, bar length L, the turning of the top disk from D0 (open) to D1 (pressed). */
   const barPress = (o = {}) => m => {
-    const rho = o.rho ?? 14, L = o.L ?? 28, D0 = deg(o.D0 ?? 70), D1 = deg(o.D1 ?? 4), g0 = PI / 2 - D0 / 2; // bottom holes at g0 and g0 + PI
+    const P0 = m.params, rho = P0.rho ?? o.rho ?? 14, L = P0.L ?? o.L ?? 28, D0 = deg(P0.D0 ?? o.D0 ?? 70), D1 = deg(P0.D1 ?? o.D1 ?? 4), g0 = PI / 2 - D0 / 2; // bottom holes at g0 and g0 + PI
     const Yt = 22, Dt = 7, Rd = 20, Rp = 36; // underside of the top disk, its depth, disk radius, platen radius
     const Dl = t => D1 + (D0 - D1) * (0.5 + 0.5 * Math.cos(t)); // the angle between a bar's holes
     const h = t => Math.sqrt(L * L - 2 * rho * rho * (1 - Math.cos(Dl(t))));
@@ -53,6 +53,27 @@
     const hD = D => Math.sqrt(L * L - 2 * rho * rho * (1 - Math.cos(D)));
     m.measure('Platen stroke', () => (hD(D1) - hD(D0)).toFixed(1) + ' for ' + Math.round((D0 - D1) * 180 / PI) + ' degrees of the lever');
     m.setView(-62, -56, 62, 46);
+    m.analysis = {
+      input: { label: 'Top disk', unit: '°', fn: mm => ph(mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Platen', unit: 'mm', fn: () => lower.body.getPosition().y }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Platen stroke', unit: 'mm', reduce: 'value', fn: () => hD(D1) - hD(D0) },
+        { label: 'Platen travel per degree of the disk at the end of the stroke', unit: 'mm', reduce: 'value', fn: () => (hD(D1) - hD(D1 + 1e-3)) / (1e-3 * 180 / PI), digits: 4 }],
+      notes: ['As the bars come upright the platen moves less and less for each degree of the disk, so the pressure rises steeply at the end of the stroke: the closer the bars end to upright, the greater it is.']
+    };
   };
   S[132] = barPress();
+  S[132].params = [
+    { key: 'rho', label: 'Radius of the circle of holes', min: 6, max: 18, step: 0.5, value: 14, unit: 'mm' },
+    { key: 'L', label: 'Length of the bars', min: 16, max: 42, step: 0.5, value: 28, unit: 'mm' },
+    { key: 'D0', label: 'Bars’ spread when open (angle between their holes)', min: 20, max: 120, step: 1, value: 70, unit: '°' },
+    { key: 'D1', label: 'Bars’ spread when pressing', min: 0, max: 40, step: 1, value: 4, unit: '°' }
+  ];
+  S[132].feasible = p => {
+    const ch = D => 2 * p.rho * Math.sin(D * PI / 360);
+    if (p.D1 >= p.D0 - 5) return 'The bars must slant more when open than when pressing.';
+    if (ch(p.D0) > p.L - 4) return 'The bars are too short for so wide a spread: they would lie nearly flat between the disks.';
+    if (22 - Math.sqrt(p.L * p.L - ch(p.D1) ** 2) - 16 < -36) return 'The bars are so long that the platen would come down onto the bed.';
+    return null;
+  };
 })();

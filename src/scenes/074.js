@@ -458,6 +458,13 @@
     m.expects.pop();
     m.measure('A and B', () => 'each turns ' + nT + ' teeth of ' + z + ' per turn of C, opposite ways');
     m.setView(-34, -32, 34, 22);
+    m.analysis = {
+      input: { label: 'Mutilated gear C', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Gear A', unit: '°', fn: mm => aA(mm.phase()) * 180 / PI }, { label: 'Gear B', unit: '°', fn: mm => aB(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell', 'ratio'],
+      extra: [{ label: 'Each of A and B turns per turn of C', unit: '°', reduce: 'value', fn: () => nT * 360 / z, digits: 1 }],
+      notes: ['A and B are shown turning the same way here as numbers; seen along their common shaft line they turn opposite ways, one at a time.']
+    };
   }
   function tappetCounter(m, o = {}) {
     const z = o.z ?? 24, p = TAU / z, RA = 11, h = 2.4, Ac = [-8, 0], C = [12, -3.5], W = [-6, -17], rW = 30.5, rDs = 1.1, gT = 40;
@@ -830,5 +837,10 @@
   /* ================= 74: mutilated bevel gear ================= */
   /* C, on an upright shaft, has teeth round a little under half its circumference. Turning steadily, its teeth pass first under A
      and turn it, then under B and turn it the other way; between, each stands. Elevation, as Brown draws it (orthographic). */
-  S[74] = m => mutBevel(m);
+  S[74] = m => mutBevel(m, m.params);
+  S[74].params = [
+    { key: 'z', label: 'Teeth on a whole gear (all three alike)', min: 16, max: 36, step: 1, value: 24, unit: '' },
+    { key: 'teeth', label: 'Teeth left on C (fewer than half)', min: 2, max: 17, step: 1, value: 11, unit: '' }
+  ];
+  S[74].feasible = p => p.teeth > p.z / 2 - 1 ? 'C’s teeth must cover less than half its rim, less a tooth: otherwise it would still be in mesh with A when it meets B, and the two would lock.' : null;
 })();

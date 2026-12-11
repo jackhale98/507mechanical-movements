@@ -579,6 +579,12 @@
     m.touch('both strokes drive: the wheel advances on the left pawl\u2019s stroke and on the right\u2019s', () => Math.min(adv1, adv2) > p * 0.5 ? 0 : 1, 0.5);
     m.measure('Teeth per double stroke', () => String(Math.round(-drift / p)));
     m.setView(-26, -21, 36, 27);
+    m.analysis = {
+      input: { label: 'Beam B', unit: '°', fn: mm => lev(mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Ratchet-wheel (clockwise)', unit: '°', fn: mm => -beta(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell'],
+      extra: [{ label: 'Teeth per double stroke', unit: '', reduce: 'value', fn: () => Math.round(-drift / p), digits: 0 }]
+    };
   }
   /* closed form: the upper arm's pawl drives while B moves right, the lower's while it moves left. Each stroke is made exactly one
      tooth (B's travel is solved for that), and the lower pawl's length so that each pawl ends its return just behind a face. */
@@ -832,5 +838,10 @@
      teeth on the wheel's left side, the right one those near its top. When the left end rises its pawl draws the wheel round
      (clockwise); when the right end rises, the other does; each slides back over the teeth meanwhile. Worked out by contact: a pawl
      drags the face in front of it, and on its way back drops into the next space when it passes a tooth's point. */
-  S[78] = m => beamPawls(m);
+  S[78] = m => beamPawls(m, m.params);
+  S[78].params = [
+    { key: 'z', label: 'Teeth on the ratchet-wheel', min: 30, max: 48, step: 1, value: 36, unit: '' },
+    { key: 'swing', label: 'Swing of the beam each way', min: 0.12, max: 0.3, step: 0.01, value: 0.16, unit: 'rad' }
+  ];
+  S[78].feasible = p => p.swing * 24 < 15 * 2 * Math.PI / p.z ? 'The beam swings too little for each pawl to pass a whole tooth: swing it further or use finer teeth.' : null;
 })();

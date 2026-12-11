@@ -1,4 +1,4 @@
-/* No. 127: air-pump motion: a spur-gear rocked by a double handle drives a rack on each side, one rising while the other falls. */
+/* No. 127: air-pump motion: a spur-gear rocked by a double handle drives a rack on each side, one rising while the other falls. Parametric (Tune panel): teeth, module, swing of the handle, handle length. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -13,7 +13,7 @@
      at each end fixed across the gear (it passes behind the racks). Rocking the handle rocks the gear, and the racks, each carrying a
      pump piston, move equal distances in opposite directions. Parameters: teeth z, module mm, handle swing amp (degrees). */
   const pumpRacks = (o = {}) => m => {
-    const z = o.z ?? 16, mm = o.mm ?? 2, r = mm * z / 2, amp = deg(o.amp ?? 32), hl = o.hl ?? 62, h0 = deg(o.h0 ?? -25);
+    const P0 = m.params, z = P0.z ?? o.z ?? 16, mm = P0.mm ?? o.mm ?? 2, r = mm * z / 2, amp = deg(P0.amp ?? o.amp ?? 32), hl = P0.hl ?? o.hl ?? 62, h0 = deg(o.h0 ?? -25);
     const th = t => amp * Math.sin(t), P = PI * mm;
     m.baseSpeed = 1.1;
     const handle = m.kin(0, 0, 0, 1); handle.label = 'handle';
@@ -29,10 +29,26 @@
     const yL = t => -r * th(t), yR = t => r * th(t);
     m.script(L, t => ({ x: -r, y: yL(t), a: 0 })); m.script(Rk, t => ({ x: r, y: yR(t), a: 0 }));
     m.drawUnder(R => { R.guide(-r - 9.4, 70, -r - 9.4, 50, 1); R.guide(r + 9.4, -72, r + 9.4, -52, 1); });
-    m.rel('the left rack moves r per radian of the gear, downward for anticlockwise', gear, mm2 => yL(mm2.phase()), -r, 0.01);
-    m.rel('the right rack moves the other way, as far', mm2 => yL(mm2.phase()), mm2 => yR(mm2.phase()), -1, 0.01);
+    const fwd = mm2 => Math.cos(mm2.phase()) > 0.05; // one way of the swing: both ways sum to nothing
+    m.rel('the left rack moves r per radian of the gear, downward for anticlockwise', gear, mm2 => yL(mm2.phase()), -r, 0.01, fwd);
+    m.rel('the right rack moves the other way, as far', mm2 => yL(mm2.phase()), mm2 => yR(mm2.phase()), -1, 0.01, fwd);
     m.measure('Rack travel per degree of handle', () => (r * PI / 180).toFixed(3));
-    m.setView(-72, -76, 72, 74);
+    const xm = Math.max(72, hl + 6);
+    m.setView(-xm, -76, xm, 74);
+    m.analysis = {
+      input: { label: 'Handle', unit: '°', fn: () => handle.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Left rack (piston)', unit: 'mm', fn: mm2 => yL(mm2.phase()) }, { label: 'Right rack (piston)', unit: 'mm', fn: mm2 => yR(mm2.phase()) }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Force on a piston ÷ force at a handle end (no friction)', unit: '', reduce: 'value', fn: () => hl / r, digits: 2 },
+        { label: 'Stroke of each piston', unit: 'mm', reduce: 'value', fn: () => 2 * r * amp }]
+    };
   };
   S[127] = pumpRacks();
+  S[127].params = [
+    { key: 'z', label: 'Teeth on the spur-gear', min: 8, max: 28, step: 1, value: 16, unit: '' },
+    { key: 'mm', label: 'Module (pitch diameter ÷ teeth)', min: 1, max: 3, step: 0.1, value: 2, unit: 'mm' },
+    { key: 'amp', label: 'Swing of the handle each way', min: 8, max: 60, step: 1, value: 32, unit: '°' },
+    { key: 'hl', label: 'Handle, centre to each end', min: 30, max: 90, step: 1, value: 62, unit: 'mm' }
+  ];
+  S[127].feasible = p => { const r = p.mm * p.z / 2, tr = r * p.amp * PI / 180; return tr > 36 ? 'The racks would run out of teeth: less swing or a smaller gear.' : (p.hl < r + 6 ? 'The handle must reach beyond the gear.' : null); };
 })();

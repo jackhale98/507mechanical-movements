@@ -1,4 +1,4 @@
-/* No. 106. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 106. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): stroke, strokes per turn, drum radius, reversal. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -49,7 +49,7 @@
   }
   // a follower pin in the groove at the top of the drum, carried by a slider on a rod hung from the ceiling (Brown's 106 and 107)
   const grooveCam = (o = {}) => m => {
-    const n = o.n ?? 1, A = o.A ?? 8, e = o.e ?? 0.07, Rd = o.R ?? 18, rho = o.rho ?? 1.5, W = o.W ?? 2 * A + 4 * rho + 6;
+    const P = m.params, n = P.n ?? o.n ?? 1, A = P.A ?? o.A ?? 8, e = P.e != null ? P.e / 100 : o.e ?? 0.07, Rd = P.R ?? o.R ?? 18, rho = o.rho ?? 1.5, W = o.W ?? 2 * A + 4 * rho + 6;
     const f = s => { const [v, dv] = triR(s * n / TAU, A, e); return [v, dv * n / TAU]; };
     const drv = m.body(-90, -90, 0); m.pivot(drv, -90, -90, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 0.5);
     m.drive(drv, o.speed ?? 0.8);
@@ -73,7 +73,18 @@
     m.rel('and at the same uniform speed back', mm => mm.phase(), fx, 4 * A * n / TAU, 0.01, lin(-1));
     m.measure('Strokes per turn of the cam', () => String(2 * n));
     m.setView(-W / 2 - 16, -Rd - 4, W / 2 + 16, yC + 6);
+    m.analysis = {
+      input: { label: 'Drum', unit: '°', fn: () => drv.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Follower', unit: 'mm', fn: fx }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      extra: [{ label: 'Slant of the groove to the drum’s axis (pressure angle)', unit: '°', reduce: 'value', fn: () => slantDeg({ n, A, e, R: Rd }), digits: 0,
+          warn: v => v > 55 ? 'The groove crosses the drum so steeply that the pin is pushed more against the groove’s side than along the follower: hard wear, and a risk of jamming.' : null },
+        { label: 'Radius of the groove at a reversal (pin radius ' + rho + ')', unit: 'mm', reduce: 'value', fn: () => turnR({ n, A, e, R: Rd }) }]
+    };
   };
+  // the groove on the drum's developed surface: slant of the straight part, and the radius of the parabolic reversal
+  const slantDeg = p => Math.atan(4 * p.A * p.n / (TAU * p.R)) * 180 / PI;
+  const turnR = p => p.e * TAU * TAU * p.R * p.R / (4 * p.A * p.n * p.n);
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
   // the same tooth form as mech.js uses for its gears, and a back of thickness th
@@ -95,4 +106,11 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[106] = grooveCam({ n: 1, A: 9, Rd: 17 });
+  S[106].params = [
+    { key: 'A', label: 'Half the stroke, before the reversals are rounded', min: 3, max: 16, step: 0.5, value: 9, unit: 'mm' },
+    { key: 'n', label: 'Double strokes per turn of the drum', min: 1, max: 4, step: 1, value: 1, unit: '' },
+    { key: 'R', label: 'Drum radius', min: 8, max: 30, step: 0.5, value: 18, unit: 'mm' },
+    { key: 'e', label: 'Share of each stroke spent reversing', min: 2, max: 20, step: 1, value: 7, unit: '%' }
+  ];
+  S[106].feasible = p => turnR({ n: p.n, A: p.A, e: p.e / 100, R: p.R }) < 1.5 + 0.3 ? 'The groove turns back more sharply than the pin can follow: lengthen the reversal, use a larger drum or a shorter stroke.' : null;
 })();

@@ -257,8 +257,16 @@
     m.rel('pushed by the pin, the hollow shaft keeps pace with the wheel', mm2 => beta(mm2.phase()), mm2 => gam(mm2.phase()), 1, 0.02, mm2 => mod(beta(mm2.phase()), TAU) < PI + opt.eps - 0.01);
     m.touch('the pin stays within the cut of the hollow shaft', mm2 => { const ph = mm2.phase(), u = gam(ph) - pinA(ph); return u < dp - 1e-6 ? u - dp : u > PI - dp + 1e-6 ? u - (PI - dp) : 0; }, 0.01);
     if (kind === 'spring') m.touch('the roller stays on the cam', mm2 => { const ph = mm2.phase(), la = leverAng(ph), E = [Lp[0] + 34 * Math.cos(la), Lp[1] + 34 * Math.sin(la)]; return polyDist(E, xf(cam, W, gam(ph))) - rr; }, 0.03);
-    m.setView(-42, -22, 36, 32);
+    m.setView(Math.min(-42, -r - 6), Math.min(-22, -r - 2 * Rw - 3), Math.max(36, r + 6), Math.max(32, r + 4));
     m.measure('Hollow shaft', () => mod(beta(m.phase()), TAU) < PI + opt.eps ? 'pushed round by the pin' : 'thrown ahead; waits for the pin');
+    m.analysis = {
+      input: { label: 'Worm', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
+      outputs: [{ label: 'Hollow shaft (' + (kind === 'spring' ? 'cam A' : kind === 'weight' ? 'weight D' : 'tumbler E') + ')', unit: '°', fn: mm2 => gam(mm2.phase()) * 180 / PI }, { label: 'Worm-wheel B', unit: '°', fn: mm2 => beta(mm2.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell'],
+      cycle: z * TAU,
+      extra: [{ label: 'Turns of the worm per jump', unit: '', reduce: 'value', fn: () => z, digits: 0 }, { label: 'Jump of the hollow shaft', unit: '°', reduce: 'value', fn: () => (D - opt.eps) * 180 / PI, digits: 0 }],
+      notes: ['The fall is drawn quick but not instant: in the machine it lasts as long as the ' + (kind === 'spring' ? 'spring' : 'weight') + ' takes to throw the shaft over.']
+    };
   }
   function studLever(m, o = {}) {
     const Cc = [-13.5, 0], Dc = [13.5, 0], RC = 13, RD = 13, n = o.studs ?? 10, rs = 10.5, rst = 1.1, wt = 2.2, pD = TAU / n;
@@ -827,5 +835,9 @@
     m.measure('Rope drawn in each turn', () => (-wR * RW).toFixed(1));
     m.setView(-30, -26, 36, 21);
   }
-  S[66] = m => wormJump(m, 'weight');
+  S[66] = m => wormJump(m, 'weight', m.params);
+  S[66].params = [
+    { key: 'z', label: 'Teeth on the worm-wheel B (turns of the worm per jump)', min: 8, max: 48, step: 1, value: 24, unit: '' },
+    { key: 'over', label: 'How far the weight is carried past the top before it falls', min: 1, max: 20, step: 1, value: 6, unit: '°' }
+  ];
 })();

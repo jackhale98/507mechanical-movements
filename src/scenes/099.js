@@ -1,4 +1,4 @@
-/* No. 99. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 99. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): pitch of the spiral (feed per turn), disk radius. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -29,7 +29,7 @@
   // An Archimedean spiral rib on the face of the disk; the follower's stud lies between two turns, so each turn of the disk
   // moves it one pitch along its guide (the drill's feed). The disk turns several times one way, then back.
   const spiralFeed = (o = {}) => m => {
-    const Rd = o.R ?? 30, r0 = o.r0 ?? 6, pf = o.pitch ?? 4.4, rw = o.rib ?? 0.55, turns = o.turns ?? 5.2;
+    const P = m.params, Rd = P.R ?? o.R ?? 30, r0 = o.r0 ?? 6, pf = P.pitch ?? o.pitch ?? 4.4, rw = o.rib ?? 0.55, turns = (o.turns ?? 5.2) * (4.4 / pf) * (Rd - r0 - 1.12) / 22.88; // 5.2 turns at Brown's, filling the disk
     const k = pf / TAU, pin = pf / 2 - rw - 0.08;
     const spiral = []; for (let i = 0; i <= 900; i++) { const t = i / 900 * turns * TAU; spiral.push([(r0 + k * t) * Math.cos(t), (r0 + k * t) * Math.sin(t)]); }
     const disk = m.body(0, 0, 0); m.hitCircle(disk, Rd); m.pivot(disk, 0, 0, m.ground, { hidden: true, noMount: true });
@@ -49,6 +49,13 @@
     m.touch('stud bears between two turns of the rib', mm => { const p = rotP([0, fy(mm)], -disk.body.getAngle()); return distPoly(p, spiral, false) - (pf / 2); }, 0.05);
     m.measure('Feed', () => pf + ' per turn');
     m.setView(-Rd - 4, -Rd - 28, Rd + 4, Rd + 3);
+    m.analysis = {
+      input: { label: 'Disk', unit: '°', fn: () => disk.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Feed slide', unit: 'mm', fn: fy }],
+      keys: ['ratio', 'ma'],
+      ma: { label: 'Feed thrust ÷ force at the disk’s rim (no friction)', scale: Rd },
+      extra: [{ label: 'Feed per turn', unit: 'mm', reduce: 'value', fn: () => pf }]
+    };
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -74,4 +81,9 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[99] = spiralFeed();
+  S[99].params = [
+    { key: 'pitch', label: 'Pitch of the spiral (feed per turn)', min: 2, max: 6, step: 0.1, value: 4.4, unit: 'mm' },
+    { key: 'R', label: 'Disk radius', min: 22, max: 44, step: 0.5, value: 30, unit: 'mm' }
+  ];
+  S[99].feasible = p => (5.2 * (4.4 / p.pitch) * (p.R - 6 - 1.12) / 22.88 < 5) ? 'The spiral has too few turns on this disk for the slide’s travel (the disk turns nearly two turns each way): use a larger disk or a finer pitch.' : null;
 })();

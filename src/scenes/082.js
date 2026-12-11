@@ -755,6 +755,12 @@
     m.touch('one tooth per stroke, two per double stroke', () => beta(TAU - PI / 2) - beta(-PI / 2) + 2 * p, 1e-6);
     m.touch('the rods keep their length', mm => { const t = mm.phase(); return Math.hypot(armEnd(1, t)[0] - Q(1, t)[0], armEnd(1, t)[1] - Q(1, t)[1]) - Lr[1]; }, 1e-6);
     m.setView(-42, -32, 42, 24);
+    m.analysis = {
+      input: { label: 'Treadle (the first)', unit: '°', fn: mm => tau(0, mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Ratchet-wheel A (clockwise)', unit: '°', fn: mm => -beta(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell'],
+      extra: [{ label: 'A moves per double stroke (two teeth)', unit: '°', reduce: 'value', fn: () => 720 / z, digits: 1 }, { label: 'Swing of the treadles, each way (worked out for one tooth a stroke)', unit: '°', reduce: 'value', fn: () => T * 180 / PI, digits: 1 }]
+    };
   }
   function opposedArcs(m, o = {}) {
     const B = [0, 24], Ra = 22.6, Psi = o.swing ?? 0.2, k = o.k ?? 5, pd = 4 * Ra * Psi / k, ht = 1.4, RD = Math.round(TAU * 22 / pd) * pd / TAU; // a whole number of teeth round D
@@ -833,5 +839,8 @@
      drawn down drives A (clockwise), the other is drawn back up over the teeth. Closed form as in 79: each stroke is made one tooth
      (the treadles' travel is solved for that), and the second pawl's length set so it ends its return against a face.
      The two treadles lie one behind the other, so the strap's two runs are seen one over the other. */
-  S[82] = m => treadles(m);
+  S[82] = m => treadles(m, m.params);
+  S[82].params = [
+    { key: 'z', label: 'Teeth on the ratchet-wheel A', min: 16, max: 40, step: 1, value: 28, unit: '' }
+  ];
 })();

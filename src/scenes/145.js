@@ -1,4 +1,4 @@
-/* No. 145: a rocking beam drives a crank and fly-wheel through a lever whose other end is jointed to a standard sliding to and fro. */
+/* No. 145: a rocking beam drives a crank and fly-wheel through a lever whose other end is jointed to a standard sliding to and fro. Parametric (Tune panel): crank radius, lever, where the rod joins the lever, connecting-rod, beam. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -15,7 +15,7 @@
      follow. Every pose follows from the crank angle: the standard's place from the lever's length, the beam's from the rod's.
      Parameters: crank radius e, lever length Ll, rod's joint along the lever lam, beam pivot B, beam length Lb, rod length Lc. */
   const beamStandard = (o = {}) => m => {
-    const e = o.e ?? 8, Ll = o.Ll ?? 48, lam = o.lam ?? 0.55, B = o.B ?? [55.5, 43.5], Lb = o.Lb ?? 31.5, Lc = o.Lc ?? 40.5, Rf = 25;
+    const P0 = m.params, e = P0.e ?? o.e ?? 8, Ll = P0.Ll ?? o.Ll ?? 48, lam = P0.lam ?? o.lam ?? 0.55, B = o.B ?? [55.5, 43.5], Lb = P0.Lb ?? o.Lb ?? 31.5, Lc = P0.Lc ?? o.Lc ?? 40.5, Rf = Math.max(25, e + 6);
     const pose = t => { const P = [e * Math.cos(t), e * Math.sin(t)], Sx = P[0] + Math.sqrt(Ll * Ll - P[1] * P[1]), Sp = [Sx, 0];
       const M = [P[0] + lam * (Sx - P[0]), P[1] * (1 - lam)], E = cc(B, Lb, M, Lc, -1); return { P, Sp, M, E }; };
     m.baseSpeed = 0.9;
@@ -43,7 +43,32 @@
     m.touch('the standard stays on its slide', mm => std.body.getPosition().y, 0.001);
     let lo = 1e9, hi = -1e9, blo = 1e9, bhi = -1e9; for (let i = 0; i < 360; i++) { const q = pose(i / 360 * TAU); lo = Math.min(lo, q.Sp[0]); hi = Math.max(hi, q.Sp[0]); const b = Math.atan2(q.E[1] - B[1], q.E[0] - B[0]); blo = Math.min(blo, b); bhi = Math.max(bhi, b); }
     m.measure('Standard travel / beam swing', () => (hi - lo).toFixed(1) + ' / ' + ((bhi - blo) * 180 / PI).toFixed(0) + ' degrees');
-    m.setView(-36, -32, 68, 60);
+    m.setView(Math.min(-36, -Rf - 8), -32, Math.max(68, hi + 10), 60);
+    m.analysis = {
+      input: { label: 'Fly-wheel (crank)', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Beam', unit: '°', fn: () => beam.body.getAngle() * 180 / PI }, { label: 'Sliding standard', unit: 'mm', fn: () => std.body.getPosition().x }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      extra: [{ label: 'Rod’s angle to the beam, least (how well the beam can turn the crank)', unit: '°', reduce: 'min', fn: mm => { const q = pose(mm.phase()), a = Math.atan2(q.E[1] - B[1], q.E[0] - B[0]), r = Math.atan2(q.M[1] - q.E[1], q.M[0] - q.E[0]); const d = Math.abs(Math.sin(r - a)); return Math.asin(Math.min(1, d)) * 180 / PI; },
+        warn: v => v < 25 ? 'At some point the rod pulls nearly along the beam: there the beam can hardly turn the crank, and the fly-wheel must carry it through.' : null }],
+      notes: ['In Brown’s use the beam drives and the fly-wheel is driven; the curves are drawn against the fly-wheel, which turns steadily.']
+    };
   };
+  // the same geometry, for the check before building: does the rod reach between the beam and the lever all the way round?
+  function reachable(p) { const B = [55.5, 43.5];
+    for (let i = 0; i < 120; i++) { const t = i / 120 * TAU, P = [p.e * Math.cos(t), p.e * Math.sin(t)], Sx = P[0] + Math.sqrt(p.Ll * p.Ll - P[1] * P[1]), M = [P[0] + p.lam * (Sx - P[0]), P[1] * (1 - p.lam)], d = Math.hypot(M[0] - B[0], M[1] - B[1]);
+      if (d > p.Lb + p.Lc - 0.5 || d < Math.abs(p.Lb - p.Lc) + 0.5) return false; }
+    return true; }
   S[145] = beamStandard();
+  S[145].params = [
+    { key: 'e', label: 'Crank radius', min: 3, max: 16, step: 0.5, value: 8, unit: 'mm' },
+    { key: 'Ll', label: 'Lever, crank-pin to standard', min: 24, max: 70, step: 0.5, value: 48, unit: 'mm' },
+    { key: 'lam', label: 'Rod’s joint along the lever (share from the crank-pin)', min: 0.2, max: 0.9, step: 0.01, value: 0.55, unit: '' },
+    { key: 'Lc', label: 'Connecting-rod', min: 24, max: 60, step: 0.5, value: 40.5, unit: 'mm' },
+    { key: 'Lb', label: 'Beam, pivot to the rod', min: 16, max: 46, step: 0.5, value: 31.5, unit: 'mm' }
+  ];
+  S[145].feasible = p => {
+    if (p.Ll < p.e + 8) return 'The lever must be well longer than the crank.';
+    if (!reachable(p)) return 'The connecting-rod can’t span from the beam to the lever all the way round: at some point it would have to stretch or fold flat. Change the rod or the beam.';
+    return null;
+  };
 })();

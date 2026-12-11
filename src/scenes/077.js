@@ -543,6 +543,13 @@
     m.rel('B turns anticlockwise one hole per double stroke', mm => mm.phase(), mm => beta(mm.phase()), ptc / TAU, 0.25);
     m.touch('B never turns back', mm => Math.min(0, beta(mm.phase()) - beta(mm.phase() - 0.01)), 1e-9);
     m.setView(-22, -20, 36, 20);
+    m.analysis = {
+      input: { label: 'Lever C', unit: '°', fn: mm => lev(mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Wheel B', unit: '°', fn: mm => beta(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell'],
+      extra: [{ label: 'B moves per double stroke (one hole)', unit: '°', reduce: 'value', fn: () => 360 / n, digits: 1 }, { label: 'Swing of the lever, each way', unit: '°', reduce: 'value', fn: () => Lam * 180 / PI, digits: 1 },
+        { label: 'Share of the hole carried on the first pawl’s stroke', unit: '', reduce: 'value', fn: () => D1 / (D1 + D2), digits: 2 }]
+    };
   }
   function beamPawls(m, o = {}) {
     const z = o.z ?? 36, p = TAU / z, RA = 15, h = 2, r0 = RA - h, Ap = [0, 21], Lam = o.swing ?? 0.16;
@@ -832,5 +839,8 @@
      pushes a hole of the wheel B round (anticlockwise) on its own stroke. A pawl's end always lies on the circle of holes (in a hole,
      or sliding on the rim back to the next), so its place is exact; the stroke is set so the two strokes together advance the wheel
      a whole number of holes, and the second pawl's length so that it too falls into a hole at the end of its return. */
-  S[77] = m => twoPawlLever(m);
+  S[77] = m => twoPawlLever(m, m.params);
+  S[77].params = [
+    { key: 'holes', label: 'Holes round the wheel B', min: 16, max: 40, step: 1, value: 24, unit: '' }
+  ];
 })();

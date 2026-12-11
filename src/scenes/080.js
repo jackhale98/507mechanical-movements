@@ -671,7 +671,7 @@
     m.setView(-22, -21, 26, 21);
   }
   function hookedPawls(m, o = {}) {
-    const Pv = [0, 30], e = 7, Lam = o.swing ?? 0.24, xs = 3.2, dt = 1.4, Ls = [20.5, 20.5];
+    const Pv = [0, 30], e = o.e ?? 7, Lam = o.swing ?? 0.24, xs = 3.2, dt = 1.4, Ls = [20.5, 20.5];
     const X = [xs - 0.5, -(xs - 0.5)];                         // pawl 0 hangs from the left and hooks the right-hand teeth, pawl 1 the reverse
     const att = (i, l) => xf([[i ? e : -e, 0]], [0, 0], l).map(q => [Pv[0] + q[0], Pv[1] + q[1]])[0];
     const hookY = (i, l, x = X[i]) => { const P = att(i, l); return P[1] - Math.sqrt(Ls[i] ** 2 - (x - P[0]) ** 2); };
@@ -711,6 +711,12 @@
     m.rel('each stroke lifts the bar by the hook’s rise', mm => hookY(drv(mm.phase()), lev(mm.phase())), mm => y(mm.phase()), 1, 0.01, mm => Math.abs(Math.cos(mm.phase())) > 0.05);
     m.measure('Rise per double stroke', () => pitch.toFixed(2));
     m.setView(-26, -36, 26, 40);
+    m.analysis = {
+      input: { label: 'Lever C', unit: '°', fn: mm => lev(mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Bar A', unit: 'mm', fn: mm => y(mm.phase()) }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Rise per double stroke (the teeth’s pitch)', unit: 'mm', reduce: 'value', fn: () => pitch }]
+    };
   }
   function treadles(m, o = {}) {
     const z = o.z ?? 28, p = TAU / z, RA = 12, h = 1.6, r0 = RA - h, Ac = [-8, 8], La = 15, F = [-30, -22], Cp = [26, 6], rC = 2.4;
@@ -833,5 +839,9 @@
      and drops under the next. The bar rises on both strokes. Exact: a driving pawl's hook keeps its place under a tooth (its height
      follows from the pawl's length and the lever's angle), each stroke is made the same, the teeth are spaced to the double
      stroke, and each side's teeth are placed where its pawl's hook begins to lift. */
-  S[80] = m => hookedPawls(m);
+  S[80] = m => hookedPawls(m, m.params);
+  S[80].params = [
+    { key: 'swing', label: 'Swing of the lever each way', min: 0.1, max: 0.4, step: 0.01, value: 0.24, unit: 'rad' },
+    { key: 'e', label: 'Pawls’ joints from the lever’s pivot', min: 4, max: 12, step: 0.5, value: 7, unit: 'mm' }
+  ];
 })();

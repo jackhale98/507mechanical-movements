@@ -1,4 +1,4 @@
-/* No. 120. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 120. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): module, teeth on the two pinions, shaft turn to close. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -58,8 +58,8 @@
   // segment against the shaft, internal gearing with it, so the jaws turn opposite ways and close. The shaft distance
   // d = 2 r_b r_s / (r_b - r_s) makes r_s / (d - r_s) = r_b / (d + r_b), so both jaws close at the same rate, as Brown draws them.
   const segmentJaws = (o = {}) => m => {
-    const mm = o.module ?? 1.5, zs = o.zs ?? 10, zb = o.zb ?? 16, rs = mm * zs / 2, rb = mm * zb / 2, d = 2 * rb * rs / (rb - rs);
-    const Ra = d - rs, Rb = d + rb, k = rs / Ra, thC = o.close ?? 1.7, Sh = [0, -d];
+    const P = m.params, mm = P.module ?? o.module ?? 1.5, zs = P.zs ?? o.zs ?? 10, zb = P.zb ?? o.zb ?? 16, rs = mm * zs / 2, rb = mm * zb / 2, d = 2 * rb * rs / (rb - rs);
+    const Ra = d - rs, Rb = d + rb, k = rs / Ra, thC = P.close ?? o.close ?? 1.7, Sh = [0, -d];
     m.baseSpeed = 0.8;
     const th = t => thC * (0.5 - 0.5 * Math.cos(t));
     const sector = (R, a0, span, ext, back) => { const pts = [], N = 160, dA = PI * mm / R;
@@ -89,8 +89,9 @@
     m.drawUnder(R => { const g = R.g; g.save(); g.setLineDash([R.lw(5), R.lw(3)]); R.poly([[-3, 2], [3, 2], [5, -d], [0, -d - 5], [-5, -d]], null, 0.8); g.restore(); });
     m.drawOver(R => { R.circle(0, 0, 4.6, 'steel', 1.2); R.circle(0, 0, 2.2, 'paper', 1); R.circle(0, 0, 1.2, 'steel', 0.8); });
     const tt = mm2 => mm2.phase(), ang = b => b.body.getAngle();
-    m.rel('small pinion and outside-toothed segment: the left jaw turns back, r_s/R_a', ps, jA, -k, 0.001);
-    m.rel('large pinion and inside-toothed segment: the right jaw turns with it, r_b/R_b', pb, jB, rb / Rb, 0.001);
+    const cl = mm2 => Math.sin(tt(mm2)) > 0.05; // while closing: closing and opening sum to nothing
+    m.rel('small pinion and outside-toothed segment: the left jaw turns back, r_s/R_a', ps, jA, -k, 0.001, cl);
+    m.rel('large pinion and inside-toothed segment: the right jaw turns with it, r_b/R_b', pb, jB, rb / Rb, 0.001, cl);
     m.touch('both jaws close at the same rate', mm2 => ang(jA) + ang(jB), 0.001);
     // gearing at the two points of contact on the centre line: a segment tooth meets a pinion space
     m.touch('small pinion spaces meet the outside teeth', mm2 => { const dA = mod(Ra * (-PI / 2 - ang(jA) + PI / 2) + PI * mm / 2, PI * mm) - PI * mm / 2, dP = mod(rs * (PI / 2 - ang(ps) - PI / zs) + PI * mm / 2, PI * mm) - PI * mm / 2; return Math.abs(Math.abs(dA) - Math.abs(dP)); }, 0.02);
@@ -98,6 +99,30 @@
     m.touch('the jaws\' tips meet when closed', mm2 => { const c = jawCl[jawCl.length - 1], tA = rotP(rotP(c, k * thC), -k * thC), tB = rotP(rotP([-c[0], c[1]], -k * thC), k * thC); return Math.hypot(tA[0] - tB[0], tA[1] - tB[1]) - 1.4; }, 0.01);
     m.measure('Each jaw turns', () => (k * thC * 180 / PI).toFixed(0) + '° for ' + (thC * 180 / PI).toFixed(0) + '° of the shaft');
     m.setView(-62, -Rl - 6, 62, 44);
+    const tipGap = () => { const c = jawCl[jawCl.length - 1], tA = rotP(rotP(c, k * thC), ang(jA)), tB = rotP(rotP([-c[0], c[1]], -k * thC), ang(jB)); return Math.hypot(tA[0] - tB[0], tA[1] - tB[1]) - 1.4; };
+    m.analysis = {
+      input: { label: 'Shaft', unit: '°', fn: () => ang(ps) * 180 / PI },
+      outputs: [{ label: 'Gap between the jaws’ tips', unit: 'mm', fn: tipGap }, { label: 'Left jaw', unit: '°', fn: () => ang(jA) * 180 / PI }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Each jaw turns, per turn of the shaft', unit: '', reduce: 'value', fn: () => k, digits: 3 },
+        { label: 'Distance from the jaws’ pin to the shaft', unit: 'mm', reduce: 'value', fn: () => d }],
+      notes: ['The jaws turn only ' + k.toFixed(2) + ' as fast as the shaft, so their grip is about ' + (1 / k).toFixed(1) + ' times the turning moment on the shaft, divided by the reach to the grip (no friction).']
+    };
   };
   S[120] = segmentJaws();
+  S[120].params = [
+    { key: 'module', label: 'Module (pitch diameter ÷ teeth)', min: 1, max: 2, step: 0.05, value: 1.5, unit: 'mm' },
+    { key: 'zs', label: 'Teeth on the small pinion', min: 6, max: 16, step: 1, value: 10, unit: '' },
+    { key: 'zb', label: 'Teeth on the large pinion', min: 10, max: 30, step: 1, value: 16, unit: '' },
+    { key: 'close', label: 'Turn of the shaft from open to closed', min: 0.4, max: 3, step: 0.05, value: 1.7, unit: 'rad' }
+  ];
+  S[120].feasible = p => {
+    const rs = p.module * p.zs / 2, rb = p.module * p.zb / 2;
+    if (p.zb < p.zs + 3) return 'The large pinion must have at least three more teeth than the small one, or the shaft goes impossibly far from the jaws’ pin.';
+    const d = 2 * rb * rs / (rb - rs);
+    if (d > 60) return 'With pinions this nearly equal the shaft would sit ' + d.toFixed(0) + ' mm from the jaws’ pin, more than the jaws are long: make them more unequal.';
+    if (d - rs - rs < 2 * p.module + 4) return 'The small pinion would foul the jaws’ pin: make the pinions more nearly equal.';
+    if (rs / (d - rs) * p.close > 0.62) return 'The jaws would open more than the 35° each that their shape allows: turn the shaft less, or use a smaller ratio between the pinions and their segments.';
+    return null;
+  };
 })();

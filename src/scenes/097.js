@@ -1,4 +1,4 @@
-/* No. 97. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 97. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): least radius, lift, roller radius, cam radius. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -29,7 +29,7 @@
   // The groove's centre line is the heart of uniform motion r = r0 + lift * u (u rising and falling linearly with the angle); the
   // groove is that line swept by the roller, so the roller touches both walls. The follower rod lies to the right, as Brown draws it.
   const groovedHeart = (o = {}) => m => {
-    const Rd = o.R ?? 31, r0 = o.r0 ?? 8.5, lift = o.lift ?? 15, rho = o.rho ?? 1.9, N = 720;
+    const P = m.params, Rd = P.R ?? o.R ?? 31, r0 = P.r0 ?? o.r0 ?? 8.5, lift = P.lift ?? o.lift ?? 15, rho = P.rho ?? o.rho ?? 1.9, N = 720;
     const rr = t => { const u = mod(t, TAU); return r0 + lift * (u < PI ? u / PI : 2 - u / PI); };
     const centre = []; for (let i = 0; i < N; i++) { const t = i / N * TAU; centre.push([rr(t) * Math.cos(t), rr(t) * Math.sin(t)]); }
     const cam = m.body(0, 0, 0); m.hitCircle(cam, Rd); m.pivot(cam, 0, 0, m.ground, { hidden: true, noMount: true });
@@ -48,6 +48,14 @@
     m.rel('follower returns uniformly', mm => mm.phase(), fx, -lift / PI, 0.01, away(0.05, PI - 0.05));
     m.measure('Follower', () => 'uniform speed out and back, stroke ' + lift);
     m.setView(-Rd - 3, -Rd - 3, Rd + 17, Rd + 3);
+    m.analysis = {
+      input: { label: 'Cam', unit: '°', fn: () => cam.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Follower', unit: 'mm', fn: fx }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      extra: [{ label: 'Pressure angle, greatest', unit: '°', reduce: 'max', fn: mm => { const r = fx(mm); return Math.atan2(lift / PI, r) * 180 / PI; },
+        warn: v => v > 35 ? 'The groove meets the roller at a steep slant: much of the push goes into the guides and the groove walls instead of the follower.' : null }],
+      notes: ['A heart of uniform motion reverses the follower instantly at both ends of the stroke: fine at low speed, a knock at high speed.']
+    };
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -70,4 +78,15 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[97] = groovedHeart();
+  S[97].params = [
+    { key: 'r0', label: 'Least radius of the groove', min: 7.5, max: 20, step: 0.5, value: 8.5, unit: 'mm' },
+    { key: 'lift', label: 'Lift (stroke)', min: 3, max: 30, step: 0.5, value: 15, unit: 'mm' },
+    { key: 'rho', label: 'Roller radius', min: 1, max: 4, step: 0.1, value: 1.9, unit: 'mm' },
+    { key: 'R', label: 'Cam plate radius', min: 20, max: 48, step: 0.5, value: 31, unit: 'mm' }
+  ];
+  S[97].feasible = p => {
+    if (p.r0 + p.lift + p.rho + 2 > p.R) return 'The groove runs off the edge of the plate: make the plate larger, or the lift or least radius smaller.';
+    if (p.r0 - p.rho - 1 < 4.2) return 'The groove would cut into the hub: increase the least radius or use a smaller roller.';
+    return null;
+  };
 })();

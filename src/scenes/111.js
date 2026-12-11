@@ -1,4 +1,4 @@
-/* No. 111. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 111. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): the two pitches. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -67,10 +67,10 @@
   // that is held from turning. Per turn the piece advances p1 and the die p1 - p2. (Brown says the threads "run in different
   // directions"; with opposite hands the die would move p1 + p2, so to get the difference he describes the hands must be the same.)
   const diffScrew = (o = {}) => m => {
-    const p1 = o.p1 ?? 6, p2 = o.p2 ?? 5, r1 = o.r1 ?? 5, r2 = o.r2 ?? 3, hand = o.hand ?? 1, A = o.amp ?? 1.2 * TAU;
+    const P = m.params, p1 = P.p1 ?? o.p1 ?? 6, p2 = P.p2 ?? o.p2 ?? 5, r1 = o.r1 ?? 5, r2 = o.r2 ?? 3, hand = o.hand ?? 1, A = o.amp ?? 1.2 * TAU;
     m.baseSpeed = 0.6;
     const th = t => A * Math.sin(t), Yp = t => hand * p1 * th(t) / TAU, Yd = t => hand * (p1 - p2) * th(t) / TAU;
-    const yN = 10, yD = -18, top = 30, bot = -30;
+    const yN = 10, yD = -18, top = 30, bot = -30 - Math.max(0, 1.2 * p2 - 7); // the fine thread is made long enough for the die's run
     m.drawUnder(R => {
       R.rect(-r1 - 9, yN, 2 * r1 + 18, 5, 'iron', 1.2); R.hatchRect(-r1 - 9, yN, 2 * r1 + 18, 5, 1.6);
       R.rect(-r1 - 13, -42, 4, yN + 5 + 42, 'iron', 1.1); R.rect(r1 + 9, -42, 4, yN + 5 + 42, 'iron', 1.1); R.rect(-r1 - 17, -46, 2 * r1 + 34, 4, 'iron', 1.1); R.hatchRect(-r1 - 17, -46, 2 * r1 + 34, 4, 1.6); // the frame
@@ -78,20 +78,29 @@
     });
     m.drawOver(R => {
       const t = m.phase(), y = Yp(t), a = th(t);
-      screwAt(R, 0, 0, PI / 2, { x0: y - 2, x1: y + top, r: r1, d: 1.5, p: p1, hand, ang: a, xr: y });
+      screwAt(R, 0, 0, PI / 2, { x0: y - 2, x1: y + top, r: r1, d: Math.min(1.5, 0.3 * p1), p: p1, hand, ang: a, xr: y });
       R.poly([[-r2, y - 2], [r2, y - 2], [r1 - 1.5, y - 0.5], [-r1 + 1.5, y - 0.5]], 'steel', 1);
-      screwAt(R, 0, 0, PI / 2, { x0: y + bot, x1: y - 2, r: r2, d: 0.9, p: p2, hand, ang: a, xr: y });
+      screwAt(R, 0, 0, PI / 2, { x0: y + bot, x1: y - 2, r: r2, d: Math.min(0.9, 0.3 * p2), p: p2, hand, ang: a, xr: y });
       R.rect(-r1 - 9, yN, 2 * r1 + 18, 5, 'iron', 1.2); R.hatchRect(-r1 - 9, yN, 2 * r1 + 18, 5, 1.6); // the fixed nut (in front)
       const yd = yD + Yd(t); R.rect(-r2 - 7, yd - 4, 2 * r2 + 14, 8, 'brass', 1.2); R.hatchRect(-r2 - 7, yd - 4, 2 * r2 + 14, 8, 1.8);
       crossBar(R, 0, y + top + 2.4, 18, a, 3);
     });
     const ta = mm => th(mm.phase());
-    m.rel('the piece advances the coarse pitch per turn', ta, mm => Yp(mm.phase()), hand * p1 / TAU, 0.01);
-    m.rel('the die advances only the difference of the pitches per turn', ta, mm => Yd(mm.phase()), hand * (p1 - p2) / TAU, 0.01);
+    const fwd = mm => Math.cos(mm.phase()) > 0.05; // one way of the swing: both ways sum to nothing
+    m.rel('the piece advances the coarse pitch per turn', ta, mm => Yp(mm.phase()), hand * p1 / TAU, 0.01, fwd);
+    m.rel('the die advances only the difference of the pitches per turn', ta, mm => Yd(mm.phase()), hand * (p1 - p2) / TAU, 0.01, fwd);
     m.touch('the fixed nut stays on the coarse thread', mm => { const y = Yp(mm.phase()); return Math.max(0, (y - 2) - yN, (yN + 5) - (y + top)); }, 0.001);
     m.touch('the die stays on the fine thread', mm => { const y = Yp(mm.phase()), yd = yD + Yd(mm.phase()); return Math.max(0, (y + bot) - (yd - 4), (yd + 4) - (y - 2)); }, 0.001);
     m.measure('Die travel per turn', () => (p1 - p2) + ' (= ' + p1 + ' - ' + p2 + ')');
-    m.setView(-30, -48, 30, 50);
+    m.setView(-30, Math.min(-48, -A / TAU * p1 + bot - 4), 30, 50);
+    m.analysis = {
+      input: { label: 'Screw', unit: '°', fn: mm => ta(mm) * 180 / PI },
+      outputs: [{ label: 'Die', unit: 'mm', fn: mm => Yd(mm.phase()) }, { label: 'Screw (endways)', unit: 'mm', fn: mm => Yp(mm.phase()) }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Die travel per turn (p1 − p2)', unit: 'mm', reduce: 'value', fn: () => p1 - p2 },
+        { label: 'Thrust on the die ÷ force at the bar’s ends (no friction)', unit: '', reduce: 'value', fn: () => p1 === p2 ? Infinity : TAU * 18 / Math.abs(p1 - p2), digits: 0 }],
+      notes: [p1 === p2 ? 'With equal pitches the die does not move at all.' : p2 > p1 ? 'With the fine thread the coarser of the two, the die moves the other way from the screw.' : null].filter(Boolean)
+    };
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -114,4 +123,8 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[111] = diffScrew();
+  S[111].params = [
+    { key: 'p1', label: 'Pitch of the outer screw (in the fixed nut)', min: 2, max: 10, step: 0.1, value: 6, unit: 'mm' },
+    { key: 'p2', label: 'Pitch of the inner screw (in the die)', min: 1, max: 10, step: 0.1, value: 5, unit: 'mm' }
+  ];
 })();

@@ -646,13 +646,14 @@
     m.touch('the rack never rises above its stroke nor sinks below its start', mm => { const v = y(mm.phase()); return v < -1e-9 ? v : v > r * nT * p + 1e-9 ? 1 : 0; }, 1e-6);
     m.setView(-30, -46, 30, 40);
   }
+  const stopTabs = new Map();
   function stopWheel(m, o = {}) {
     const Ac = [0, 0], e = o.ecc ?? 4, Bc = [e, 0], rs = 12, w = 1.5, rc = 6, rl = 12.5, RB = 17.5, RBi = 4;
     const lug = [[rc - 0.5, 0], [rl, 0]].concat(arcPts(0, 0, rl, -0.02, -0.16, 4), [[rc + 1, -0.75], [rc - 0.3, -0.9]]); // the radial face leads (A turns clockwise)
     const cam = arcPts(0, 0, rc, 0, -TAU + 0.01, 60);
     const stops = b => [0, PI].map(k => { const a = b + k, c = [Bc[0] + rs * Math.cos(a), Bc[1] + rs * Math.sin(a)]; return xf([[-w, -w], [w, -w], [w, w], [-w, w]], c, a); });
     const hit = (b, al) => { const L = xf(lug, Ac, al), Cm = xf(cam, Ac, al); return stops(b).some(sq => sq.some(q => K.pointIn(L, q[0], q[1]) || K.pointIn(Cm, q[0], q[1])) || L.some(q => K.pointIn(sq, q[0], q[1]))); };
-    const tab = tabulate(TAU, 2400, { b: PI }, (st, ph) => { const al = -ph + 0.4; let b = st.b; if (hit(b, al)) b -= bis(x => !hit(b - x, al), 0, 1); return { b }; }, st => [st.b], 2);
+    const tab = stopTabs.get(e) || stopTabs.set(e, tabulate(TAU, 2400, { b: PI }, (st, ph) => { const al = -ph + 0.4; let b = st.b; if (hit(b, al)) b -= bis(x => !hit(b - x, al), 0, 1); return { b }; }, st => [st.b], 2)).get(e); // worked out once (it is slow)
     const drift = tab[tab.length - 1][0] - tab[0][0], beta = ph => lookup(tab, TAU, ph, 0, drift);
     m.baseSpeed = o.speed ?? 0.8;
     m.drawOver(R => { const ph = m.phase(), b = beta(ph), al = -ph + 0.4, G = R.g;
@@ -669,6 +670,11 @@
     let moving = 0; for (let i = 1; i < tab.length; i++) if (Math.abs(tab[i][0] - tab[i - 1][0]) > 1e-9) moving++;
     m.touch('B rests for part of every turn', () => moving < tab.length * 0.8 && moving > tab.length * 0.2 ? 0 : 1, 0.5);
     m.setView(-22, -21, 26, 21);
+    m.analysis = {
+      input: { label: 'Cam A (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Wheel B (clockwise)', unit: '°', fn: mm => -beta(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell', 'ratio', 'accel']
+    };
   }
   function hookedPawls(m, o = {}) {
     const Pv = [0, 30], e = 7, Lam = o.swing ?? 0.24, xs = 3.2, dt = 1.4, Ls = [20.5, 20.5];
@@ -832,5 +838,5 @@
      carries B round half a turn; on the far side the stop stands further from A's centre than the lug reaches, so it is freed and B
      rests until the lug comes round to the other stop. Worked out by contact (the least turning of B that keeps the stops clear of
      the lug), tabulated over one turn of A. */
-  S[88] = m => stopWheel(m);
+  S[88] = m => stopWheel(m); // no dimensions to tune: the lug and stops are placed for Brown's offset, and others let the lug strike a stop
 })();

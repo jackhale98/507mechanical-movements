@@ -1,4 +1,4 @@
-/* No. 116. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 116. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): pinion teeth, module, ratchet teeth, ratchet teeth passed per stroke. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -55,7 +55,7 @@
   // in different planes they are drawn here as two sections one above the other (upper rack | lower rack), on the same shaft.
   // The stroke is a whole number of ratchet teeth of relative turning, so each pawl drops onto a tooth face just as its stroke begins.
   const rackRatchet = (o = {}) => m => {
-    const z = o.z ?? 24, mm = o.module ?? 1, r = mm * z / 2, p = PI * mm, zr = o.zr ?? 10, Rr = o.Rr ?? 6.4, hr = o.hr ?? 1.5, kT = o.teeth ?? 6, e = 0.06, T = o.T ?? 5;
+    const Pm = m.params, z = Pm.z ?? o.z ?? 24, mm = Pm.module ?? o.module ?? 1, r = mm * z / 2, p = PI * mm, zr = Pm.zr ?? o.zr ?? 10, Rr = o.Rr ?? 6.4, hr = o.hr ?? 1.5, kT = Pm.teeth ?? o.teeth ?? 6, e = 0.06, T = o.T ?? 5;
     const step = TAU / zr, Ap = kT * step * r / 4, A = Ap / (1 - 2 * e);
     m.baseSpeed = 1;
     const X = t => triR(t / T, A, e)[0];
@@ -95,16 +95,33 @@
         g.restore(); });
     });
     const tt = mm2 => mm2.phase(), fx = mm2 => frs[0].body.getPosition().x;
-    m.rel('upper rack and pinion', fx, pins[0], -1 / r, 0.01);
-    m.rel('lower rack and pinion', fx, pins[1], 1 / r, 0.01);
+    for (const left of [true, false]) { const w = mm2 => drivesT(tt(mm2)) === left; // each stroke on its own: to and fro sum to nothing
+      m.rel('upper rack and pinion' + (left ? '' : ' (return)'), fx, pins[0], -1 / r, 0.01, w);
+      m.rel('lower rack and pinion' + (left ? '' : ' (return)'), fx, pins[1], 1 / r, 0.01, w); }
     m.rel('frame going left: the upper pinion drives the shaft forwards', pins[0], shaft, 1, 0.01, mm2 => drivesT(tt(mm2)) && Math.abs(X(tt(mm2))) < Ap * 0.9);
     m.rel('frame going right: the lower pinion drives it, the same way', pins[1], shaft, 1, 0.01, mm2 => !drivesT(tt(mm2)) && Math.abs(X(tt(mm2))) < Ap * 0.9);
     for (const [i, sc] of secs.entries()) m.touch((sc.top ? 'upper' : 'lower') + ' pawl tip on its ratchet', mm2 => { const t = tt(mm2), { q, P } = pawlTip(sc, t), w = rotP(q, P - Sh(t)); return distPoly(w, ratchet); }, 0.12);
     m.measure('Shaft', () => 'turns one way: ' + (4 * Ap / r / TAU).toFixed(2) + ' turn per double stroke');
     m.setView(-a - b - wt - 12 - Ap, -2 * dy, a + b + wt + 2 + Ap, 2 * dy);
+    m.analysis = {
+      input: { label: 'Racks', unit: 'mm', fn: fx },
+      outputs: [{ label: 'Shaft', unit: '°', fn: () => shaft.body.getAngle() * 180 / PI }, { label: 'Upper pinion', unit: '°', fn: () => pins[0].body.getAngle() * 180 / PI }],
+      keys: ['travel', 'ratio', 'dwell'],
+      cycle: T,
+      extra: [{ label: 'Stroke of the racks', unit: 'mm', reduce: 'range', fn: fx },
+        { label: 'Shaft turns per double stroke', unit: '', reduce: 'value', fn: () => 4 * Ap / r / TAU, digits: 3 }],
+      notes: ['The shaft stops for a moment at each end of the stroke, while the pawls change over: it turns one way, but not steadily.']
+    };
   };
   // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[116] = rackRatchet();
+  S[116].params = [
+    { key: 'z', label: 'Teeth on each pinion', min: 16, max: 40, step: 1, value: 24, unit: '' },
+    { key: 'module', label: 'Module (pitch diameter ÷ teeth)', min: 0.8, max: 1.6, step: 0.05, value: 1, unit: 'mm' },
+    { key: 'zr', label: 'Teeth on each ratchet wheel', min: 6, max: 20, step: 1, value: 10, unit: '' },
+    { key: 'teeth', label: 'Ratchet teeth passed per stroke', min: 2, max: 12, step: 1, value: 6, unit: '' }
+  ];
+  S[116].feasible = p => p.module * p.z / 2 < 6.4 + 4.5 ? 'The pinion is too small to carry its pawl outside the ratchet wheel: more teeth or a larger module.' : (p.teeth / p.zr > 0.95 ? 'Each stroke would turn the pinion nearly a full turn or more relative to the shaft; the racks would be very long. Fewer ratchet teeth per stroke or more teeth on the ratchet.' : null);
 })();

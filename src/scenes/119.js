@@ -1,4 +1,4 @@
-/* No. 119. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 119. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): module, pinion teeth, teeth round each end, teeth along each side. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -49,7 +49,7 @@
   // (the bar slows, stops and turns back smoothly while the shaft drops through the slot), drives it back from below, and so on.
   // The rack is fixed on the face of the bar; the bar's end rods lie behind the rack, so the pinion passes in front of them.
   const endlessRack = (o = {}) => m => {
-    const mm = o.module ?? 1.4, z = o.z ?? 12, ke = o.endTeeth ?? 5, ns = o.sideTeeth ?? 8;
+    const P = m.params, mm = P.module ?? o.module ?? 1.4, z = P.z ?? o.z ?? 12, ke = P.endTeeth ?? o.endTeeth ?? 5, ns = P.sideTeeth ?? o.sideTeeth ?? 8;
     const p = PI * mm, r = mm * z / 2, re = ke * mm, Ls = ns * p, Rr = re + r, Ltot = 2 * Ls + 2 * PI * re;
     const segs = [Ls / r, PI * Rr / r, Ls / r, PI * Rr / r], Phi = segs.reduce((a, b) => a + b, 0);
     const state = ph => { let q = mod(ph, Phi), i = 0; while (i < 3 && q >= segs[i]) { q -= segs[i]; i++; }
@@ -89,7 +89,21 @@
       const u = bi / NP * Ltot, dr = mod(u + p / 2, p) - p / 2, dir = Math.atan2(loop[bi][1] - q[1], loop[bi][0] - q[0]), lam = dir - pin.body.getAngle();
       const dp = r * (mod(lam - PI / z + PI / z, TAU / z) - PI / z); return Math.abs(Math.abs(dr) - Math.abs(dp)); }, 0.12);
     m.measure('Bar', () => 'uniform each way, reversing smoothly round the ends');
-    m.setView(-64, -yS - 14, 64, yS + 14);
+    const xm = Math.max(64, Ls / 2 + Rr + re + 8);
+    m.setView(-xm, -yS - 14, xm, yS + 14);
+    m.analysis = {
+      input: { label: 'Pinion', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
+      outputs: [{ label: 'Rack bar', unit: 'mm', fn: bx }, { label: 'Pinion shaft (in the slotted bar)', unit: 'mm', fn: () => pin.body.getPosition().y }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      cycle: Phi,
+      extra: [{ label: 'Pinion turns per double stroke', unit: '', reduce: 'value', fn: () => Phi / TAU, digits: 2 }]
+    };
   };
   S[119] = endlessRack();
+  S[119].params = [
+    { key: 'module', label: 'Module (pitch diameter ÷ teeth)', min: 0.8, max: 2, step: 0.1, value: 1.4, unit: 'mm' },
+    { key: 'z', label: 'Teeth on the pinion', min: 8, max: 20, step: 1, value: 12, unit: '' },
+    { key: 'endTeeth', label: 'Radius of the rack’s ends, in modules', min: 3, max: 10, step: 1, value: 5, unit: '' },
+    { key: 'sideTeeth', label: 'Teeth along each straight side', min: 2, max: 16, step: 1, value: 8, unit: '' }
+  ];
 })();

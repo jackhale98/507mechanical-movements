@@ -1,4 +1,4 @@
-/* No. 112. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 112. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): lead of the stock's thread, stroke of the button. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -59,7 +59,7 @@
   // turning in the hand, is pulled up and down the stock, turning it one way and then the other: lead per turn, so turn = 2 pi y / lead.
   // The drill's flat point shows the turning: its width is its width x |cos(angle)| as seen from the front.
   const persianDrill = (o = {}) => m => {
-    const lead = o.lead ?? 36, starts = o.starts ?? 6, rs = o.r ?? 1.9, hand = o.hand ?? 1, A = o.amp ?? 13;
+    const P = m.params, lead = P.lead ?? o.lead ?? 36, starts = Math.max(1, Math.round((o.starts ?? 6) * lead / 36)), rs = o.r ?? 1.9, hand = o.hand ?? 1, A = P.amp ?? o.amp ?? 13; // 6 starts at Brown's: the thread's pitch stays about 6
     m.baseSpeed = 1.6;
     const yn = t => A * Math.sin(t), th = t => -hand * TAU * yn(t) / lead;
     const yTop = 34, yBot = -30;
@@ -77,10 +77,17 @@
       // the button, held in the hand
       R.poly([[-6, y - 3.4], [6, y - 3.4], [6, y - 2], [3.6, y - 1.4], [3.6, y + 1.4], [6, y + 2], [6, y + 3.4], [-6, y + 3.4], [-6, y + 2], [-3.6, y + 1.4], [-3.6, y - 1.4], [-6, y - 2]], 'brass', 1.2);
     });
-    m.rel('pulling the button up the stock turns the drill (one turn per lead of ' + lead + ')', mm => yn(mm.phase()), mm => th(mm.phase()), -hand * TAU / lead, 0.01);
+    m.rel('pulling the button up the stock turns the drill (one turn per lead of ' + lead + ')', mm => yn(mm.phase()), mm => th(mm.phase()), -hand * TAU / lead, 0.01, mm => Math.cos(mm.phase()) > 0.05); // on the pull up: up and down sum to nothing
     m.touch('the button stays on the threaded stock', mm => { const y = yn(mm.phase()); return Math.max(0, yBot + 4 - y, y - (yTop - 4)); }, 0.001);
     m.measure('Drill turns per stroke', () => (2 * A / lead).toFixed(2) + ' each way');
     m.setView(-24, -48, 24, 46);
+    m.analysis = {
+      input: { label: 'Button', unit: 'mm', fn: mm => yn(mm.phase()) },
+      outputs: [{ label: 'Drill', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Drill turns per stroke of the button', unit: '', reduce: 'value', fn: () => 2 * A / lead, digits: 2 },
+        { label: 'Turning moment on the drill per unit pull (lead ÷ 2π, no friction)', unit: 'mm', reduce: 'value', fn: () => lead / TAU }]
+    };
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -103,4 +110,8 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[112] = persianDrill();
+  S[112].params = [
+    { key: 'lead', label: 'Lead of the stock’s thread (travel per turn)', min: 12, max: 80, step: 1, value: 36, unit: 'mm' },
+    { key: 'amp', label: 'Half the stroke of the button', min: 4, max: 26, step: 0.5, value: 13, unit: 'mm' }
+  ];
 })();

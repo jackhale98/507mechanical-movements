@@ -1,4 +1,4 @@
-/* No. 161. Merged from scenes-fixes-b.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 161. Merged from scenes-fixes-b.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): arm length, link length, arm angle at the mean speed, swing of the engine's speed. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -17,10 +17,10 @@
      Ball height from the speed: a ball of arm L hung at e from the axis, at angle θ from the vertical, turns steadily when
      ω²·(e + L·sinθ) = g·tanθ (with e = 0 this is cos θ = g / (ω²·L)). The engine speed varies slowly, so the balls rise and fall. */
   S[161] = m => {
-    const e = 1.5, yP = 20, L = 30, aa = 16, l = 22, e2 = 1.6, rs = 4, Rf = 8, yb = 30, yc = yb + Rf, zs = 10, zf = 20, mm = 0.8;
-    const w0 = 3.4, eps = 0.07, nu = 0.33;
+    const P0 = m.params, e = 1.5, yP = 20, L = P0.L ?? 30, aa = 16 * L / 30, l = P0.l ?? 22, e2 = 1.6, rs = 4, Rf = 8, yb = 30, yc = yb + Rf, zs = 10, zf = 20, mm = 0.8;
+    const w0 = 3.4, eps = (P0.eps ?? 7) / 100, nu = 0.33, thm = deg(P0.thm ?? 35);
     const om = t => w0 * (1 + eps * Math.sin(nu * t)), phi = t => w0 * (t - eps / nu * Math.cos(nu * t)); // phi' = om exactly
-    const g = w0 * w0 * (e + L * Math.sin(deg(35))) / Math.tan(deg(35));
+    const g = w0 * w0 * (e + L * Math.sin(thm)) / Math.tan(thm); // the arms stand at thm at the mean speed (Brown's drawing: 35°)
     const theta = t => { const w2 = om(t) ** 2; let lo = 0.01, hi = 1.45; for (let i = 0; i < 44; i++) { const mid = (lo + hi) / 2; if (g * Math.tan(mid) - w2 * (e + L * Math.sin(mid)) > 0) hi = mid; else lo = mid; } return (lo + hi) / 2; };
     const geo = t => { const th = theta(t), xa = e + aa * Math.sin(th), ya = yP - aa * Math.cos(th); return { th, rb: e + L * Math.sin(th), yb: yP - L * Math.cos(th), xa, ya, ys: ya - Math.sqrt(l * l - (xa - e2) ** 2) }; };
     const psi = t => phi(t) * rs / Rf; // the driving wheel, behind the spindle, turns anticlockwise as seen; its bottom runs on the back of the spindle's bevel
@@ -53,7 +53,7 @@
       const Er = [Lv[0] + 10 * Math.cos(la), Lv[1] - 10 * Math.sin(la)];
       R.line(Er[0], Er[1], Er[0], -44, 1.4); R.pinAt(Lv[0], Lv[1]); R.circle(fx, yc2, R.lw(3), 'paper', 1);
       R.text('to the', Er[0] - 1.5, -33, { size: 9.5, align: 'right' }); R.text('regulating valve', Er[0] - 1.5, -38, { size: 9.5, align: 'right' });
-      R.text(q.th > deg(36.5) ? 'faster: balls fly out, slide rises, valve closes' : q.th < deg(33.5) ? 'slower: balls fall, slide drops, valve opens' : '', 0, -52, { size: 9.5 });
+      R.text(q.th > thm + deg(1.5) ? 'faster: balls fly out, slide rises, valve closes' : q.th < thm - deg(1.5) ? 'slower: balls fall, slide drops, valve opens' : '', 0, -52, { size: 9.5 });
     });
     const omNum = t => (phi(t + 1e-3) - phi(t - 1e-3)) / 2e-3;
     m.rel('spindle turns Rf/rs = 2 times the driving wheel', mm2 => psi(mm2.phase()), mm2 => phi(mm2.phase()), Rf / rs, 0.01);
@@ -62,6 +62,29 @@
     m.touch('links from the arms to the slide keep their length', mm2 => { const q = geo(mm2.phase()); return Math.hypot(q.xa - e2, q.ya - q.ys) - l; }, 0.01);
     m.touch('the slide lever’s fork stays at the spindle (in the collar groove)', mm2 => { const q = geo(mm2.phase()), la = Math.asin(clamp((q.ys - 5.1 - Lv[1]) / lv, -1, 1)); return Math.max(0, Math.abs(Lv[0] - lv * Math.cos(la)) - 3.6); }, 0.001);
     m.measure('Arm angle', () => (geo(m.phase()).th * 180 / PI).toFixed(1) + '°');
-    m.setView(-38, -55, 40, 48);
+    m.setView(Math.min(-38, -e - L - 8), -55, Math.max(40, e + L + 8), 48);
+    // the governor's sensitivity at the mean speed: how far the slide moves for a 1% change of speed
+    const ysAt = w => { let lo = 0.01, hi = 1.45; for (let i = 0; i < 44; i++) { const mid = (lo + hi) / 2; if (g * Math.tan(mid) - w * w * (e + L * Math.sin(mid)) > 0) hi = mid; else lo = mid; } const th = (lo + hi) / 2, xa = e + aa * Math.sin(th), ya = yP - aa * Math.cos(th); return ya - Math.sqrt(l * l - (xa - e2) ** 2); };
+    m.analysis = {
+      input: { label: 'Spindle speed', unit: 'rad/s', fn: mm2 => om(mm2.phase()) },
+      outputs: [{ label: 'Slide', unit: 'mm', fn: mm2 => geo(mm2.phase()).ys }, { label: 'Arms, from upright', unit: '°', fn: mm2 => geo(mm2.phase()).th * 180 / PI }],
+      keys: ['travel'],
+      cycle: TAU / nu,
+      extra: [{ label: 'Slide travel for 1% more speed, at the mean', unit: 'mm', reduce: 'value', fn: () => (ysAt(w0 * 1.005) - ysAt(w0 * 0.995)), digits: 3 },
+        { label: 'Height of the cone (pivot to ball plane) at the mean speed', unit: 'mm', reduce: 'value', fn: () => L * Math.cos(thm) }],
+      notes: ['The engine’s speed is made to wander ±' + (eps * 100).toFixed(0) + '% about its mean, slowly, so the curves show how the slide follows it. A simple governor’s balls stand at a height set by the speed alone (h = g/ω²), so the slide moves little for a small change of speed at high speed: it is not very sensitive.']
+    };
+  };
+  S[161].params = [
+    { key: 'L', label: 'Arm, pivot to ball centre', min: 20, max: 40, step: 0.5, value: 30, unit: 'mm' },
+    { key: 'l', label: 'Links from the arms to the slide', min: 14, max: 30, step: 0.5, value: 22, unit: 'mm' },
+    { key: 'thm', label: 'Arms’ angle from upright at the mean speed', min: 15, max: 60, step: 1, value: 35, unit: '°' },
+    { key: 'eps', label: 'Swing of the engine’s speed, each way', min: 1, max: 20, step: 1, value: 7, unit: '%' }
+  ];
+  S[161].feasible = p => {
+    const aa = 16 * p.L / 30, th1 = Math.min(1.4, (p.thm + 25) * PI / 180);
+    if (aa * Math.sin(th1) + 1.5 - 1.6 > p.l - 2) return 'The links are too short for the arms to fly so far out.';
+    if (20 - aa * Math.cos(0.15) - p.l < -40) return 'The links are so long that the slide would run down onto the frame below.';
+    return null;
   };
 })();

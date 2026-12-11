@@ -369,6 +369,7 @@
   /* The stud wheel (left) and the driving wheel (right, anticlockwise) overlap. A rim on the driver's face stands between the
      studs: in 70 the studs either side bear on its outside, in 71 two studs bear on its inside. Only the opening(s), cut here
      exactly where the studs must pass while the tappet drives, let the stud wheel turn; the tappet turns it one stud space. */
+  const rimGeo = new Map();
   function guardRim(m, o) {
     const n = o.n, p = TAU / n, rs = o.rs, d = o.d, rst = 0.9, wt = 1.6, t = 1.0, Ac = [-d / 2, 0], Cc = [d / 2, 0], th0 = o.inside ? p / 2 : 0;
     const studs = s => { const r = []; for (let k = 0; k < n; k++) { const a = th0 + k * p - s; r.push([Ac[0] + rs * Math.cos(a), Ac[1] + rs * Math.sin(a)]); } return r; }; // s: the stud wheel's clockwise turning
@@ -381,18 +382,22 @@
       if (!clear(studs(s0), A, B)) s0 += bis(x => clear(studs(s0 + x), A, B), 0, p * 0.6); return { s: s0 }; }, x => [x.s], 2);
     // the tappet is just long enough to carry a stud from its resting place to the mirror place beyond the line of centres
     const eps = o.inside ? 0.01 : 0, La = Dof(p - th0 + eps) - rst - wt / 2 - 1e-3; // (71: a hair longer, so it catches the next stud)
-    const tab = run(La, 5760), drift = tab[tab.length - 1][0] - tab[0][0], sOf = c => lookup(tab, TAU, c, 0, drift);
-    // the opening(s): wherever a stud crosses the rim's band, in the driver's frame
-    const NR = 1440, cut = new Uint8Array(NR);
-    for (let i = 0; i <= 2880; i++) { const c = i / 2880 * TAU, s0 = sOf(c); for (const q of studs(s0)) { const v = rotP([q[0] - Cc[0], q[1] - Cc[1]], -c), rho = Math.hypot(v[0], v[1]);
-      if (rho < rIn - rst + 0.02 || rho > rOut + rst - 0.02) continue; /* studs merely bearing on the rim do not cut it */ const a0 = Math.atan2(v[1], v[0]), da = Math.asin(Math.min(1, (rst + 0.2) / rho));
-      for (let j = Math.floor((a0 - da) / TAU * NR); j <= Math.ceil((a0 + da) / TAU * NR); j++) cut[mod(j, NR)] = 1; } }
-    const rimArcs = []; { let st = -1; const start = cut.indexOf(0); for (let k = 0; k <= NR; k++) { const j = mod(start + k, NR); if (!cut[j] && st < 0) st = start + k; if ((cut[j] || k === NR) && st >= 0) { rimArcs.push([st / NR * TAU, (start + k) / NR * TAU]); st = -1; } } }
+    // the stud wheel's motion and the rim's openings depend only on the dimensions: worked out once for each set
+    const NR = 1440, gkey = [n, rs, d, !!o.inside].join(','), { tab, drift, cut, rimArcs } = rimGeo.get(gkey) || (() => {
+      const tab = run(La, 5760), drift = tab[tab.length - 1][0] - tab[0][0], sOf = c => lookup(tab, TAU, c, 0, drift);
+      // the opening(s): wherever a stud crosses the rim's band, in the driver's frame
+      const cut = new Uint8Array(NR);
+      for (let i = 0; i <= 2880; i++) { const c = i / 2880 * TAU, s0 = sOf(c); for (const q of studs(s0)) { const v = rotP([q[0] - Cc[0], q[1] - Cc[1]], -c), rho = Math.hypot(v[0], v[1]);
+        if (rho < rIn - rst + 0.02 || rho > rOut + rst - 0.02) continue; /* studs merely bearing on the rim do not cut it */ const a0 = Math.atan2(v[1], v[0]), da = Math.asin(Math.min(1, (rst + 0.2) / rho));
+        for (let j = Math.floor((a0 - da) / TAU * NR); j <= Math.ceil((a0 + da) / TAU * NR); j++) cut[mod(j, NR)] = 1; } }
+      const rimArcs = []; { let st = -1; const start = cut.indexOf(0); for (let k = 0; k <= NR; k++) { const j = mod(start + k, NR); if (!cut[j] && st < 0) st = start + k; if ((cut[j] || k === NR) && st >= 0) { rimArcs.push([st / NR * TAU, (start + k) / NR * TAU]); st = -1; } } }
+      const g = { tab, drift, cut, rimArcs }; rimGeo.set(gkey, g); return g; })();
+    const sOf = c => lookup(tab, TAU, c, 0, drift);
     m.baseSpeed = o.speed ?? 0.8;
     m.drawOver(R => { const c = m.phase(), s0 = sOf(c), G = R.g, [A, B] = tap(c, La);
-      R.circle(Cc[0], Cc[1], o.RC, 'wood', 1.2);
+      R.circle(Cc[0], Cc[1], Math.max(o.RC, rOut + 0.8), 'wood', 1.2);
       const ringPoly = (a0, a1) => arcPts(0, 0, rOut, a0, a1, 40).concat(arcPts(0, 0, rIn, a1, a0, 40));
-      G.save(); G.translate(Ac[0], Ac[1]); G.rotate(-s0); R.circle(0, 0, o.RA, 'wood', 1.2); R.circle(0, 0, 2.8, 'steel', 1); R.circle(0, 0, 1.2, 'paper', 1); R.line(3, 0, 6, 0, 1.4); G.restore();
+      G.save(); G.translate(Ac[0], Ac[1]); G.rotate(-s0); R.circle(0, 0, rs + 2.5, 'wood', 1.2); R.circle(0, 0, 2.8, 'steel', 1); R.circle(0, 0, 1.2, 'paper', 1); R.line(3, 0, 6, 0, 1.4); G.restore();
       if (o.inside) { G.save(); G.translate(Cc[0], Cc[1]); G.rotate(c); for (const [a0, a1] of rimArcs) R.poly(ringPoly(a0, a1), 'iron', 1); G.restore(); }
       // hidden behind the stud wheel: the rim (70) and the tappet, dotted as Brown draws them
       G.save(); G.setLineDash([R.lw(2.5), R.lw(2)]);
@@ -403,7 +408,8 @@
       const L = o.labels; R.text(L[0], Ac[0] - 4, Ac[1] + 5, { size: 12 }); R.text(L[2], Cc[0] + 5, Cc[1] - 6, { size: 12 }); R.text(L[1], Cc[0] + 0.55 * La * Math.cos(c) - 2.5 * Math.sin(c), Cc[1] + 0.55 * La * Math.sin(c) + 2.5 * Math.cos(c), { size: 10 });
     });
     const free = c => { const [A, B] = tap(c, La); return studs(sOf(c)).every(q => segDist(q, A, B) > rst + wt / 2 + 0.05); };
-    m.rel('the stud wheel stands while the tappet is clear', mm => mm.phase(), mm => sOf(mm.phase()), 0, 0.02, mm => free(mm.phase()));
+    const wellClear = c => [-0.03, 0, 0.03].every(e => free(c + e)); // clear by more than a sampling step
+    m.rel('the stud wheel stands while the tappet is clear', mm => mm.phase(), mm => sOf(mm.phase()), 0, 0.02, mm => wellClear(mm.phase()));
     m.touch('one stud space per turn of the driver', () => drift - p, 1e-6);
     m.touch('the stud wheel only turns one way (clockwise)', mm => Math.min(0, sOf(mm.phase()) - sOf(mm.phase() - 0.01)), 1e-9);
     m.touch('the tappet never passes through a stud', mm => { const c = mm.phase(), [A, B] = tap(c, La); return Math.min(0, ...studs(sOf(c)).map(q => segDist(q, A, B) - rst - wt / 2)); }, 0.03);
@@ -412,7 +418,14 @@
     m.touch('while the opening is away, studs bear on the rim on both sides', mm => { const c = mm.phase(); if (Math.abs(wrap(c - PI)) < 1.2) return 0; const st = studs(sOf(c));
       const bear = st.filter(q => { const D = Math.hypot(q[0] - Cc[0], q[1] - Cc[1]); return Math.abs(o.inside ? rIn - D - rst : D - rst - rOut) < 0.12; });
       return bear.length >= 2 && bear.some(q => q[1] > 0.5) && bear.some(q => q[1] < -0.5) && bear.every(q => rimAt(c, q)) ? 0 : 1; }, 0.5);
-    m.setView(...o.view);
+    const V = o.view, RC = Math.max(o.RC, rOut + 0.8), ym = Math.max(V[3], rs + 5.5, RC + 3);
+    m.setView(Math.min(V[0], -d / 2 - rs - 5.5), -ym, Math.max(V[2], d / 2 + RC + 3), ym);
+    m.analysis = {
+      input: { label: 'Driver (tappet)', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Stud wheel (clockwise)', unit: '°', fn: mm => sOf(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell', 'ratio', 'accel'],
+      extra: [{ label: 'Stud wheel moves per turn (one stud space)', unit: '°', reduce: 'value', fn: () => 360 / n, digits: 1 }, { label: 'Tappet length (worked out to carry one stud)', unit: 'mm', reduce: 'value', fn: () => La }]
+    };
     return { La };
   }
   function tiltHammer(m, o = {}) {
@@ -877,5 +890,10 @@
     m.measure('Rope drawn in each turn', () => (-wR * RW).toFixed(1));
     m.setView(-30, -26, 36, 21);
   }
-  S[71] = m => guardRim(m, { n: 10, rs: 10.5, d: 23, RA: 13, RC: 14, inside: true, La: [10, 14], labels: ['C', 'A', 'B'], view: [-26, -18, 28, 18] });
+  S[71] = m => guardRim(m, { n: m.params.n, rs: m.params.rs, d: m.params.d, RA: 13, RC: 14, inside: true, La: [10, 14], labels: ['C', 'A', 'B'], view: [-26, -18, 28, 18] });
+  S[71].params = [
+    { key: 'n', label: 'Studs on the wheel C', min: 10, max: 13, step: 1, value: 10, unit: '' },
+    { key: 'rs', label: 'Radius of the circle of studs', min: 8, max: 10.5, step: 0.5, value: 10.5, unit: 'mm' },
+    { key: 'd', label: 'Between the centres', min: 22, max: 28, step: 0.5, value: 23, unit: 'mm' }
+  ];
 })();

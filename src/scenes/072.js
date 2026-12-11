@@ -365,6 +365,7 @@
     m.touch('B’s plain rim reaches into C’s hollow (the lock)', () => Math.min(0, rB + Rc - d - 0.3), 1e-9);
     return { B, C, a, rB };
   }
+  const hammerTabs = new Map();
   function tiltHammer(m, o = {}) {
     const nW = o.wipers ?? 4, T = TAU / nW, P = [36, 12.5], knob = [0.5, 11.6], rk = 1.5, gF = o.g ?? 9;
     const wiper = []; { const r0 = 3.6, r1 = o.reach ?? 14, sw = 0.95; // a blade curving back from the direction of turning
@@ -372,10 +373,11 @@
       for (let i = 12; i >= 0; i--) { const u = i / 12, r = r0 + (r1 - r0) * u, a = sw * u * u + 0.42 - 0.3 * u; wiper.push([r * Math.cos(a), r * Math.sin(a)]); } }
     const wipersAt = th => { const out = []; for (let k = 0; k < nW; k++) out.push(xf(wiper, [0, 0], th + k * T)); return out; };
     const knobAt = l => xf([knob], P, -l, P)[0];
-    const clear = (l, th) => { const c = knobAt(l); return wipersAt(th).every(w => sdist(c, w) >= rk); };
+    // a wiper whose blade lies well round from the knob can't touch it: only those near it are measured
+    const clear = (l, th) => { const c = knobAt(l), ak = Math.atan2(c[1], c[0]); for (let k = 0; k < nW; k++) { if (Math.abs(wrap(ak - (th + k * T + 0.68))) > 1.1) continue; if (sdist(c, xf(wiper, [0, 0], th + k * T)) < rk) return false; } return true; };
     // B's angle is -ph (clockwise); lam is the hammer's lift (its head rises as the helve turns clockwise about P)
-    const tab = tabulate(T, 1500, { l: 0, v: 0 }, (st, ph, h) => { const th = -ph, fl = Math.max(0, st.l - st.v * h - 0.5 * gF * h * h);
-      const l2 = clear(fl, th) ? fl : bis(x => clear(x, th), fl, fl + 0.8); return { l: l2, v: l2 < st.l - 1e-9 ? (st.l - l2) / h : 0 }; }, st => [st.l]);
+    const tkey = [nW, o.reach ?? 14, gF].join(','), tab = hammerTabs.get(tkey) || hammerTabs.set(tkey, tabulate(T, 1500, { l: 0, v: 0 }, (st, ph, h) => { const th = -ph, fl = Math.max(0, st.l - st.v * h - 0.5 * gF * h * h);
+      const l2 = clear(fl, th) ? fl : bis(x => clear(x, th), fl, fl + 0.8); return { l: l2, v: l2 < st.l - 1e-9 ? (st.l - l2) / h : 0 }; }, st => [st.l])).get(tkey); // worked out once for each set of dimensions
     const lam = ph => lookup(tab, T, ph, 0);
     const helve = [[-38, 15.5], [-30, 20.5], [-20, 21.5], [-6, 18.8], [20, 17], [34, 15.6], [38.5, 15.6], [38.5, 9.6], [34, 9.6], [33, 13.4], [20, 14.2], [3, 15], [1.8, 11.4], [-0.8, 11.4], [-2, 15.3], [-8, 15.6], [-20, 17.8], [-26, 16.6], [-30, 15.5]];
     m.baseSpeed = o.speed ?? 0.7;
@@ -392,7 +394,15 @@
     m.touch('the knob never cuts into a wiper', mm => { const ph = mm.phase(), c = knobAt(lam(ph)); return Math.min(0, Math.min(...wipersAt(-ph).map(w => sdist(c, w))) - rk); }, 0.04);
     m.touch('four blows per turn of B: the hammer is down on the work once in every wiper period', mm => Math.min(...tab.map(r => r[0])), 1e-9);
     m.measure('Lift of the head', () => (lam(m.phase()) * 74).toFixed(1));
-    m.setView(-46, -17, 50, 30);
+    m.setView(-46, -17, 50, Math.max(30, 26 + lam0max() * 40));
+    function lam0max() { return Math.max(...tab.map(r => r[0])); }
+    m.analysis = {
+      input: { label: 'Wiper-wheel B (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Hammer head A, lift', unit: 'mm', fn: mm => lam(mm.phase()) * 74 }, { label: 'Helve', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell', 'accel'],
+      extra: [{ label: 'Blows per turn of B', unit: '', reduce: 'value', fn: () => nW, digits: 0 }],
+      notes: ['The hammer is let fall free when the wiper slips off the knob, and drops under its own weight (taken here as 9 rad/s² at the helve).']
+    };
   }
   function springCatch(m, o = {}) {
     const z = o.z ?? 10, p = TAU / z, RA = 8.5, h = 2.6, RD = 15.5, gC = deg(o.at ?? 140), rOut = RA + 0.9, rIn = RA - h + 0.5, rBase = RA + 2.4;
@@ -831,5 +841,9 @@
   /* The wiper wheel B turns clockwise; each of its four curved wipers catches the knob under the helve and lifts the hammer A
      about its trunnion at the right; when the wiper's tip slips past, the hammer falls on the work. Worked out by contact (the
      least lift that keeps the knob clear of every wiper), with a free fall, tabulated over one wiper period (exactly periodic). */
-  S[72] = m => tiltHammer(m);
+  S[72] = m => tiltHammer(m, m.params);
+  S[72].params = [
+    { key: 'wipers', label: 'Wipers on the wheel B (blows per turn)', min: 2, max: 6, step: 1, value: 4, unit: '' },
+    { key: 'reach', label: 'Reach of the wipers', min: 11, max: 17, step: 0.25, value: 14, unit: 'mm' }
+  ];
 })();

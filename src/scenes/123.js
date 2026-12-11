@@ -1,4 +1,4 @@
-/* No. 123: a double rack between two half-toothed sectors, whose spur-gears both drive a centre gear: reciprocation into continuous rotation. */
+/* No. 123: a double rack between two half-toothed sectors, whose spur-gears both drive a centre gear: reciprocation into continuous rotation. Parametric (Tune panel): module, sector radius, spur-gear teeth. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -16,7 +16,7 @@
      turns steadily one way. The stops on the rack (dotted) meet the curved piece on the centre gear at the ends of the stroke and lead
      the next sector into gear. Parameters: sector pitch radius rs, spur-gear teeth zg, module mm. */
   const sectorRack = (o = {}) => m => {
-    const mm = o.mm ?? 1.5, rs = o.rs ?? 18, zs = Math.round(2 * rs / mm), zg = o.zg ?? 16, rg = mm * zg / 2, a = rg * 2 - rs; // rack pitch lines at x = +-a
+    const P0 = m.params, mm = P0.mm ?? o.mm ?? 1.5, zs = P0.zs ?? Math.round(2 * (o.rs ?? 18) / mm), rs = mm * zs / 2, zg = P0.zg ?? o.zg ?? 16, rg = mm * zg / 2, a = rg * 2 - rs; // rack pitch lines at x = +-a
     const CL = [-(a + rs), 0], CR = [a + rs, 0], P = PI * mm, stroke = PI * rs;
     m.baseSpeed = 0.7;
     const thL = t => t, thC = t => meshA(0, thL(t), zg, zg), thR = t => meshA(0, thC(t), zg, zg); // equal gears: thR = thL
@@ -53,6 +53,19 @@
     m.rel('falling, the rack rolls on the right sector\'s pitch circle', gr, mm2 => Y(mm2.phase()), -rs, 0.01, mm2 => { const u = mod(mm2.phase(), TAU); return u > PI + 0.03 && u < TAU - 0.03; });
     m.measure('Rack stroke', () => 'half the sector\'s pitch circumference, ' + stroke.toFixed(1));
     m.setView(-a - 2 * rs - 8, -stroke / 2 - half - 28, a + 2 * rs + 8, stroke / 2 + half + 20);
+    m.analysis = {
+      input: { label: 'Double rack', unit: 'mm', fn: mm2 => Y(mm2.phase()) },
+      outputs: [{ label: 'Centre gear', unit: '°', fn: () => gc.body.getAngle() * 180 / PI }, { label: 'Left sector', unit: '°', fn: () => sl.body.getAngle() * 180 / PI }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Rack stroke (half the sector’s pitch circumference)', unit: 'mm', reduce: 'value', fn: () => stroke }],
+      notes: ['At each end of the stroke one sector runs out of teeth as the other comes in; the stops on the rack and the curved piece on the centre gear carry it over that moment.']
+    };
   };
   S[123] = sectorRack();
+  S[123].params = [
+    { key: 'mm', label: 'Module (pitch diameter ÷ teeth)', min: 1, max: 2.5, step: 0.25, value: 1.5, unit: 'mm' },
+    { key: 'zs', label: 'Teeth the sectors would have as whole wheels (half are cut)', min: 12, max: 36, step: 2, value: 24, unit: '' },
+    { key: 'zg', label: 'Teeth on each spur-gear (and the centre gear)', min: 10, max: 30, step: 1, value: 16, unit: '' }
+  ];
+  S[123].feasible = p => { const a = p.mm * p.zg - p.mm * p.zs / 2; return a - 1.25 * p.mm < 3 ? 'The spur-gears are too small for these sectors: the two racks would run into each other. More teeth on the spur-gears or smaller sectors.' : null; };
 })();

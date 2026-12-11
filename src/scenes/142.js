@@ -1,4 +1,4 @@
-/* No. 142: silk-machine traverse of varying length: a crank on a spur-gear carried round a fixed pinion by a disk. */
+/* No. 142: silk-machine traverse of varying length: a crank on a spur-gear carried round a fixed pinion by a disk. Parametric (Tune panel): teeth on pinion and spur-gear, module, crank radius, rod length. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -13,7 +13,7 @@
      to the traversing guide-bar. The crank-pin's distance from the disk's centre, and so the length of the traverse, shrinks and
      grows over zs/zp turns of the disk. Parameters: pinion teeth zp, spur teeth zs, module mm, crank radius c, rod length L. */
   const silkTraverse = (o = {}) => m => {
-    const mm = o.mm ?? 1.5, zp = o.zp ?? 8, zs = o.zs ?? 24, rp = mm * zp / 2, rs = mm * zs / 2, a = rp + rs, c = o.c ?? 12, L = o.L ?? 60, Rd = o.Rd ?? 46;
+    const P0 = m.params, mm = P0.mm ?? o.mm ?? 1.5, zp = P0.zp ?? o.zp ?? 8, zs = P0.zs ?? o.zs ?? 24, rp = mm * zp / 2, rs = mm * zs / 2, a = rp + rs, c = P0.c ?? o.c ?? 12, L = P0.L ?? o.L ?? 60, Rd = Math.max(o.Rd ?? 46, a + rs + 2 * mm + 1);
     const s0 = -PI / 2, k0 = -PI / 2; // the spur-gear starts below the stud, its crank pointing down
     const Phi = t => t, ang = t => Phi(t) + s0, Sc = t => [a * Math.cos(ang(t)), a * Math.sin(ang(t))];
     const ths = t => meshA(ang(t), 0, zp, zs); // the pinion is fixed at angle 0
@@ -44,7 +44,32 @@
     m.touch('spur-gear stays in mesh with the fixed pinion', mm2 => { const p = sp.body.getPosition(); return Math.hypot(p.x, p.y) - a; }, 0.01);
     m.touch('rod keeps its length', mm2 => { const q = wp(sp, c * Math.cos(-th0 + k0), c * Math.sin(-th0 + k0)), b = bar.body.getPosition(); return Math.hypot(q[0] - b.x, q[1] - b.y) - L; }, 0.01);
     m.measure('Traverse varies over', () => (zs / zp) + ' turns of the disk');
-    m.setView(-62, yGuide - 10, 62, Rd + 6);
+    const xm = Math.max(62, Rd + 6);
+    m.setView(-xm, yGuide - 10, xm, Rd + 6);
+    const gcd = (p, q) => q ? gcd(q, p % q) : p, turns = zs / gcd(zp, zs);
+    m.analysis = {
+      input: { label: 'Disk', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
+      outputs: [{ label: 'Guide-bar', unit: 'mm', fn: () => bar.body.getPosition().y - (-L) }],
+      keys: ['travel', 'ratio', 'accel'],
+      cycle: turns * TAU,
+      extra: [{ label: 'Turns of the disk before the pattern repeats', unit: '', reduce: 'value', fn: () => turns, digits: 0 },
+        { label: 'Longest traverse, about (crank pointing out)', unit: 'mm', reduce: 'value', fn: () => 2 * (a + c) }, { label: 'Shortest traverse, about (crank pointing in)', unit: 'mm', reduce: 'value', fn: () => 2 * Math.abs(a - c) }],
+      notes: ['The curves run over the whole pattern (' + turns + ' turns of the disk): the traverse shrinks and grows again as the crank on the spur-gear turns toward and away from the centre.']
+    };
   };
   S[142] = silkTraverse();
+  S[142].params = [
+    { key: 'zp', label: 'Teeth on the fixed pinion', min: 6, max: 20, step: 1, value: 8, unit: '' },
+    { key: 'zs', label: 'Teeth on the spur-gear', min: 12, max: 40, step: 1, value: 24, unit: '' },
+    { key: 'mm', label: 'Module (pitch diameter ÷ teeth)', min: 1, max: 2, step: 0.05, value: 1.5, unit: 'mm' },
+    { key: 'c', label: 'Crank on the spur-gear', min: 3, max: 24, step: 0.5, value: 12, unit: 'mm' },
+    { key: 'L', label: 'Connecting-rod', min: 30, max: 90, step: 1, value: 60, unit: 'mm' }
+  ];
+  S[142].feasible = p => {
+    const rp = p.mm * p.zp / 2, rs = p.mm * p.zs / 2, gcd = (x, y) => y ? gcd(y, x % y) : x;
+    if (p.c > rs - 2) return 'The crank must be bolted on the spur-gear’s face, inside its teeth.';
+    if (p.L < rp + rs + p.c + 6) return 'The rod is too short to reach the guide-bar from the crank at its furthest out.';
+    if (p.zs / gcd(p.zp, p.zs) > 12) return 'With these numbers of teeth the pattern only repeats after more than 12 turns of the disk: choose numbers with a larger common factor.';
+    return null;
+  };
 })();

@@ -1,4 +1,4 @@
-/* No. 128: a shaft with three wipers (rollers on arms) drives a rectangular frame to and fro by its two inner projections. */
+/* No. 128: a shaft with three wipers (rollers on arms) drives a rectangular frame to and fro by its two inner projections. Parametric (Tune panel): reach of the wipers, roller radius. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -11,8 +11,8 @@
      only as far as a roller forces it (face or corner), so every push, rolling over a corner, and dwell comes from the shapes.
      Parameters: wiper radius rho, roller radius rr, face offsets a (top block, right of centre) and b (tongue, left of centre),
      heights of the block's underside yt and the tongue's top yb. */
-  const wiperFrame = (o = {}) => m => {
-    const rho = o.rho ?? 20, rr = o.rr ?? 4, a = o.a ?? 12, b = o.b ?? 12, yt = o.yt ?? 15, yb = o.yb ?? -15, n = 3;
+  // the frame's motion: it moves only as far as a roller pushes it. Tabulated over one period (after settling), with the worst overlap found
+  function frameMotion(rho, rr, a, b, yt, yb, n) {
     const C = (psi, k) => { const f = PI / 2 - psi + k * TAU / n; return [rho * Math.cos(f), rho * Math.sin(f)]; }; // roller centre, psi = clockwise turn
     // the frame position X must lie between these bounds (from the top block and from the tongue)
     const lowerB = (psi, X) => { let lo = -1e9; for (let k = 0; k < n; k++) { const [cx, cy] = C(psi, k); if (cy <= yt - rr || cx > X + a + 0.5) continue;
@@ -23,8 +23,13 @@
     const N = 1200, per = TAU / n, tab = new Float64Array(N + 1); let X = 0, worstJam = 0;
     for (let rep = 0; rep < 3; rep++) for (let i = 0; i <= N; i++) { const psi = i / N * per, lo = lowerB(psi, X), hi = upperB(psi, X);
       if (rep === 2) worstJam = Math.max(worstJam, lo - hi); X = Math.min(Math.max(X, lo), hi); if (rep === 2) tab[i] = X; }
-    const Xof = psi => { const f = mod(psi, per) / per * N, i = Math.min(N - 1, Math.floor(f)), u = f - i; return tab[i] * (1 - u) + tab[i + 1] * u; };
     let xmin = 1e9, xmax = -1e9; for (const v of tab) { xmin = Math.min(xmin, v); xmax = Math.max(xmax, v); }
+    return { C, lowerB, upperB, tab, worstJam, xmin, xmax, per, N };
+  }
+  const wiperFrame = (o = {}) => m => {
+    const P0 = m.params, rho = P0.rho ?? o.rho ?? 20, rr = P0.rr ?? o.rr ?? 4, a = o.a ?? 12, b = o.b ?? 12, yt = o.yt ?? 15, yb = o.yb ?? -15, n = 3;
+    const { C, lowerB, upperB, tab, worstJam, xmin, xmax, per, N } = frameMotion(rho, rr, a, b, yt, yb, n);
+    const Xof = psi => { const f = mod(psi, per) / per * N, i = Math.min(N - 1, Math.floor(f)), u = f - i; return tab[i] * (1 - u) + tab[i + 1] * u; };
     const xc = (xmin + xmax) / 2; // the frame is drawn about the middle of its travel
     m.baseSpeed = 0.8;
     const shaft = m.kin(0, 0, 0, 3); shaft.label = 'wiper shaft';
@@ -45,10 +50,29 @@
     // which roller is on a face (not a corner), and its centre
     const onFace = (t, k) => { const [cx, cy] = C(t, k), X = Xof(t); return (cy > yt + 0.05 && Math.abs(cx + rr - (X + a)) < 1e-3) || (cy < yb - 0.05 && Math.abs(cx - rr - (X - b)) < 1e-3); };
     const facing = t => { for (let k = 0; k < n; k++) if (onFace(t, k)) return k; return -1; };
-    m.rel('a roller on a face carries the frame with it (top: rightward, bottom: leftward)', mm => { const k = facing(mm.phase()); return C(mm.phase(), Math.max(0, k))[0]; }, mm => Xof(mm.phase()), 1, 0.02, mm => { const t = mm.phase(), k = facing(t); return k >= 0 && facing(t - 0.02) === k; });
+    // the top face and the bottom face each on their own: over a whole cycle the two strokes sum to nothing
+    for (const top of [true, false]) m.rel('a roller on a face carries the frame with it (top: rightward, bottom: leftward)' + (top ? '' : ', bottom'), mm => { const k = facing(mm.phase()); return C(mm.phase(), Math.max(0, k))[0]; }, mm => Xof(mm.phase()), 1, 0.02, mm => { const t = mm.phase(), k = facing(t); return k >= 0 && facing(t - 0.02) === k && (C(t, k)[1] > 0) === top; });
     m.touch('no roller ever inside the frame (and no jam)', mm => { const t = mm.phase(), X = Xof(t); return Math.max(0, lowerB(t, X) - X - 1e-3, X - upperB(t, X) - 1e-3, worstJam); }, 0.02);
     m.measure('Frame stroke', () => (xmax - xmin).toFixed(1) + ' each way, three times a turn');
     m.setView(-W - T - 24, -H - T - 6, W + T + 24, H + T + 6);
+    m.analysis = {
+      input: { label: 'Wiper shaft (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Frame', unit: 'mm', fn: mm => Xof(mm.phase()) }],
+      keys: ['travel', 'quickReturn', 'ratio', 'dwell', 'accel'],
+      cycle: per,
+      extra: [{ label: 'Double strokes per turn', unit: '', reduce: 'value', fn: () => n, digits: 0 }]
+    };
   };
   S[128] = wiperFrame();
+  S[128].feasible = p => {
+    if (p.rho + p.rr < 15 + 1) return 'The wipers don’t reach past the frame’s projections: the frame would never move. Longer wipers or larger rollers.';
+    const f = frameMotion(p.rho, p.rr, 12, 12, 15, -15, 3);
+    if (f.worstJam > 0.02) return 'Two rollers would bear on the frame from opposite sides at once and jam it: shorter wipers or smaller rollers.';
+    if (f.xmax - f.xmin < 0.5) return 'The rollers barely touch the frame’s projections: it would hardly move. Longer wipers or larger rollers.';
+    return null;
+  };
+  S[128].params = [
+    { key: 'rho', label: 'Reach of the wipers (shaft to roller centre)', min: 14, max: 24, step: 0.5, value: 20, unit: 'mm' },
+    { key: 'rr', label: 'Roller radius', min: 2, max: 6, step: 0.5, value: 4, unit: 'mm' }
+  ];
 })();

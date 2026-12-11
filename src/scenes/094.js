@@ -1,4 +1,4 @@
-/* No. 94. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 94. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): plate radius, pitch of the spiral, number of slots. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -30,13 +30,14 @@
   // draws it) has a spiral groove r = r0 + k t. The bolt passes through both, so turning the spiral plate slides it along its slot,
   // changing the throw of the crank. Here the slotted plate is held and the spiral plate is turned to and fro.
   const variableCrank = (o = {}) => m => {
-    const Rp = o.R ?? 27, r0 = o.r0 ?? 6.5, k = (o.pitch ?? 4.6) / TAU, turns = o.turns ?? 3.2, gw = o.gw ?? 1.25, slots = o.slots ?? 6;
+    const P = m.params, Rp = P.R ?? o.R ?? 27, r0 = o.r0 ?? 6.5, pitch = P.pitch ?? o.pitch ?? 4.6, k = pitch / TAU, gw = o.gw ?? 1.25, slots = P.slots ?? o.slots ?? 6;
+    const turns = 3.2 * (4.6 / pitch) * (Rp - 4 - r0) / 16.5; // 3.2 turns at Brown's: the spiral fills the same share of the plate at any pitch
     const gam = o.slotAt ?? deg(240); // the slot the bolt is in (lower left, as Brown draws it)
     const amp = o.amp ?? 1.05 * TAU; // the spiral plate's swing
     m.baseSpeed = 0.55;
     const psi = t => amp * Math.sin(t); // spiral plate angle
     const t0 = (turns / 2) * TAU;       // spiral parameter at the bolt when psi = 0 (half way out)
-    const n0 = Math.round((t0 - gam) / TAU);
+    const n0 = Math.round((((r0 + 1.8 + Rp - 4) / 2 - r0) / k - gam) / TAU); // the turn of the spiral that puts the bolt nearest the middle of its slot
     const boltR = ps => r0 + k * (gam - ps + n0 * TAU);
     const spiral = []; for (let i = 0; i <= 400; i++) { const t = i / 400 * turns * TAU; spiral.push([(r0 + k * t) * Math.cos(t), (r0 + k * t) * Math.sin(t)]); }
     const back = m.kin(0, 0, 0, 0); back.label = 'spiral plate';
@@ -63,9 +64,16 @@
     m.touch('bolt stays on the centre line of its slot', mm => { const p = bolt(); return -p[0] * Math.sin(gam) + p[1] * Math.cos(gam); }, 0.01);
     m.touch('bolt stays in the spiral groove', mm => { const a = back.body.getAngle(); return distPoly(rotP(bolt(), -a), spiral, false); }, 0.03);
     m.touch('bolt stays within the slot ends', mm => { const r = Math.hypot(...bolt()); return Math.max(0, sIn - r, r - sOut); }, 0.01);
-    m.rel('turning the spiral plate anticlockwise draws the bolt in (pitch / turn)', back, mm => Math.hypot(...bolt()), -k, 0.01);
+    m.rel('turning the spiral plate anticlockwise draws the bolt in (pitch / turn)', back, mm => Math.hypot(...bolt()), -k, 0.01, mm => Math.cos(mm.phase()) > 0.05); // one way of the swing: over both ways it sums to nothing
     m.measure('Throw of the crank', () => Math.hypot(...bolt()).toFixed(1));
     m.setView(-Rp - 8, -Rp - 4, Rp + 8, Rp + 4);
+    m.analysis = {
+      input: { label: 'Spiral plate', unit: '°', fn: () => back.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Throw of the crank (bolt from the centre)', unit: 'mm', fn: () => Math.hypot(...bolt()) }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Change of throw per turn of the spiral plate', unit: 'mm', reduce: 'value', fn: () => pitch },
+        { label: 'Throw, least to greatest the slots allow', unit: 'mm', reduce: 'value', fn: () => sOut - sIn }]
+    };
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -88,4 +96,18 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[94] = variableCrank();
+  S[94].params = [
+    { key: 'R', label: 'Plate radius', min: 18, max: 40, step: 0.5, value: 27, unit: 'mm' },
+    { key: 'pitch', label: 'Pitch of the spiral (change of throw per turn)', min: 2, max: 7, step: 0.1, value: 4.6, unit: 'mm' },
+    { key: 'slots', label: 'Radial slots', min: 2, max: 10, step: 1, value: 6, unit: '' }
+  ];
+  S[94].feasible = p => {
+    // the bolt's run as the spiral plate swings 1.05 turns each way about its middle position, against the slot and the spiral's ends
+    const r0 = 6.5, turns = 3.2 * (4.6 / p.pitch) * (p.R - 4 - r0) / 16.5, k = p.pitch / TAU, gam = 240 * PI / 180, n0 = Math.round((((r0 + 1.8 + p.R - 4) / 2 - r0) / k - gam) / TAU);
+    const mid = r0 + k * (gam + n0 * TAU), half = 1.05 * p.pitch;
+    if (turns < 2.2) return 'The spiral can’t make enough turns on a plate this small at this pitch: make the plate larger or the pitch finer.';
+    if (mid - half < r0 + 1.8 || mid + half > p.R - 4) return 'The bolt would run off the end of its slot over the plate’s swing: make the plate larger or the pitch finer.';
+    if (mid - half < r0 || mid + half > r0 + p.pitch * turns) return 'The bolt would run off the end of the spiral groove: make the plate larger or the pitch finer.';
+    return null;
+  };
 })();

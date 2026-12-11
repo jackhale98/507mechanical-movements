@@ -1,4 +1,4 @@
-/* No. 115. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 115. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): teeth, module, swing of the wheels. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -44,7 +44,7 @@
   // Two equal wheels gear together; the upper drives the upper rack, the lower the lower rack. They turn opposite ways and so push
   // both racks the same way with equal force and speed. The wheels are turned to and fro.
   const doubleRack = (o = {}) => m => {
-    const z = o.z ?? 14, mm = o.module ?? 2, r = mm * z / 2, p = PI * mm, A = o.amp ?? 1.6;
+    const P = m.params, z = P.z ?? o.z ?? 14, mm = P.module ?? o.module ?? 2, r = mm * z / 2, p = PI * mm, A = P.stroke != null ? P.stroke / (2 * r) : o.amp ?? 1.6; // Brown's: the wheels swing 1.6 rad each way, a stroke of 44.8
     m.baseSpeed = 0.7;
     const th = t => A * Math.sin(t);
     const up = m.kin(0, r, 0, 3), lo = m.kin(0, -r, 0, 3); up.label = 'upper wheel'; lo.label = 'lower wheel';
@@ -58,15 +58,28 @@
     m.script(fr, t => ({ x: -r * th(t), y: 0, a: 0 }));
     m.addPin(up, m.ground, 0, r); m.addPin(lo, m.ground, 0, -r);
     const fx = mm2 => fr.body.getPosition().x;
-    m.rel('wheels gear together: equal and opposite turning', up, lo, -1, 0.001);
-    m.rel('the racks travel at the pitch radius per radian, to the left as the upper wheel turns anticlockwise', up, fx, -r, 0.001);
+    const fwd = mm2 => Math.cos(mm2.phase()) > 0.05; // one way of the swing: both ways sum to nothing
+    m.rel('wheels gear together: equal and opposite turning', up, lo, -1, 0.001, fwd);
+    m.rel('the racks travel at the pitch radius per radian, to the left as the upper wheel turns anticlockwise', up, fx, -r, 0.001, fwd);
     m.touch('upper wheel and upper rack: pitch circle on pitch line', mm2 => (2 * r) - (up.body.getPosition().y + r), 0.001);
     m.touch('the wheels mesh at r1 + r2', mm2 => up.body.getPosition().y - lo.body.getPosition().y - 2 * r, 0.001);
     m.measure('Force and speed', () => 'equal on both racks');
     m.setView(-a - b - wt - 12 - r * A, -b - wt - 4, a + b + wt + 12 + r * A, b + wt + 4);
+    m.analysis = {
+      input: { label: 'Upper wheel', unit: '°', fn: () => up.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Double rack', unit: 'mm', fn: fx }, { label: 'Lower wheel', unit: '°', fn: () => lo.body.getAngle() * 180 / PI }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Rack travel per turn of the wheels', unit: 'mm', reduce: 'value', fn: () => TAU * r }]
+    };
   };
   // the rack tooth form as a function of the distance d (along the pitch line) from a tooth centre: height above the pitch line
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[115] = doubleRack();
+  S[115].feasible = p => p.stroke / (p.module * p.z) > PI ? 'The wheels would have to turn more than half a turn each way: use larger wheels or a shorter stroke.' : null;
+  S[115].params = [
+    { key: 'z', label: 'Teeth on each wheel', min: 8, max: 30, step: 1, value: 14, unit: '' },
+    { key: 'module', label: 'Module (pitch diameter ÷ teeth)', min: 1, max: 3, step: 0.1, value: 2, unit: 'mm' },
+    { key: 'stroke', label: 'Stroke of the racks', min: 10, max: 90, step: 0.1, value: 44.8, unit: 'mm' }
+  ];
 })();

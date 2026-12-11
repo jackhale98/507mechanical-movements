@@ -1,28 +1,53 @@
-/* No. 328. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 328. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): teeth on the wheels, crank radius, rod length, spread of the cross-head pins. */
 (function () {
   'use strict';
   const { S, PI } = window.SceneKit;
+  // the cross-head's height when the left crank is at angle a (the cranks start pointing outwards); null if the rods can't reach
+  const headY = (p, a) => { const R = p.zt / 2, px = -R + p.r * Math.cos(PI + a), py = -20 + p.r * Math.sin(PI + a), dx = px + p.hw; return p.L > Math.abs(dx) ? py + Math.sqrt(p.L * p.L - dx * dx) : null; };
   S[328] = m => { // Cartwright's parallel motion: equal gears, opposed cranks, the cross-head rises and falls in a straight line
-    const d = 24, z = 32, mm = d * 2 / z / 2 * 2 / 2;
-    const g1 = m.gear({ x: -12, y: -20, z: 24, m: 1, fill: 'brass' });
-    const g2 = m.meshGear(g1, { z: 24, fill: 'brass' }, 0);
-    const r = 7, L = 30;
-    const P1 = [-12 - r, -20], P2 = [12 + r, -20];
-    const yh = -20 + Math.sqrt(L * L - (r + 12 - 6) ** 2);
+    const { zt, r, L, hw } = m.params, R0 = zt / 2; // module 1: Brown's wheels of 24 teeth, radius 12
+    const g1 = m.gear({ x: -R0, y: -20, z: zt, m: 1, fill: 'brass' });
+    const g2 = m.meshGear(g1, { z: zt, fill: 'brass' }, 0);
+    const P1 = [-R0 - r, -20], P2 = [R0 + r, -20];
+    const yh = -20 + Math.sqrt(L * L - (r + R0 - hw) ** 2);
     const head = m.slider({ x: 0, y: yh, a: PI / 2, w: 6, h: 18, travel: 16, fill: 'iron', guides: false });
-    const H1 = [-6, yh], H2 = [6, yh];
+    const H1 = [-hw, yh], H2 = [hw, yh];
     const rod1 = m.bar({ x1: P1[0], y1: P1[1], x2: H1[0], y2: H1[1], w: 2.6 }), rod2 = m.bar({ x1: P2[0], y1: P2[1], x2: H2[0], y2: H2[1], w: 2.6 });
     m.pin(g1, rod1, P1[0], P1[1]); m.pin(g2, rod2, P2[0], P2[1]); m.pin(head, rod1, H1[0], H1[1]); m.pin(head, rod2, H2[0], H2[1]);
     rod1.z = rod2.z = 3; head.z = 2;
+    const hx = Math.max(9, hw + 3);
     m.drawUnder(R => { R.rect(-1.5, yh, 3, 40, 'steel', 1); R.dash(0, -50, 0, 50); R.rect(-8, yh + 36, 16, 14, 'iron', 1.1); });
-    m.draw(head, R => R.rect(-9, -3, 18, 6, 'iron', 1.1));
+    m.draw(head, R => R.rect(-3, -hx, 6, 2 * hx, 'iron', 1.1));
     m.drive(g1, 1.2);
     g1.label = 'left gear'; g2.label = 'right gear'; head.label = 'cross-head';
     // checks: equal gears turn opposite ways at the same speed, so the two cranks are always mirror images and the cross-head, hung from
     // both, stays on the centre line; its height is the crank pin's height plus the rod's rise
     m.rel('equal gears turn opposite ways', g1, g2, -1);
     m.touch('cross-head on the centre line', () => head.body.getPosition().x, 0.02);
-    m.touch('cross-head where the rods put it', () => { const a = g1.body.getAngle(), px = -12 + r * Math.cos(PI + a), py = -20 + r * Math.sin(PI + a); return head.body.getPosition().y - (py + Math.sqrt(L * L - (px - H1[0]) ** 2)); }, 0.05);
-    m.setView(-40, -40, 40, 52);
+    m.touch('cross-head where the rods put it', () => { const a = g1.body.getAngle(), px = -R0 + r * Math.cos(PI + a), py = -20 + r * Math.sin(PI + a); return head.body.getPosition().y - (py + Math.sqrt(L * L - (px - H1[0]) ** 2)); }, 0.05);
+    const xm = Math.max(40, 2 * R0 + 5);
+    m.setView(-xm, Math.min(-40, -20 - R0 - 6), xm, Math.max(52, yh + 45));
+    const hp = () => head.body.getPosition();
+    m.analysis = {
+      input: { label: 'Left wheel', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Cross-head', kind: 'path', unit: 'mm', x: () => hp().x, y: () => hp().y, origin: [0, -20], originLabel: 'x, y in mm from the middle of the line of centres', line: true },
+        { label: 'Cross-head height', unit: 'mm', fn: () => hp().y }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      extra: [{ label: 'Rod angle from upright, greatest', unit: '°', reduce: 'max', fn: () => 90 - Math.abs(Math.atan2(Math.abs(Math.sin(rod1.body.getAngle())), Math.abs(Math.cos(rod1.body.getAngle())))) * 180 / PI }]
+    };
+  };
+  S[328].params = [
+    { key: 'zt', label: 'Teeth on each wheel (module 1)', min: 12, max: 40, step: 2, value: 24, unit: '' },
+    { key: 'r', label: 'Crank radius', min: 3, max: 16, step: 0.5, value: 7, unit: 'mm' },
+    { key: 'L', label: 'Connecting-rod length', min: 16, max: 60, step: 0.5, value: 30, unit: 'mm' },
+    { key: 'hw', label: 'Cross-head pins from the centre line', min: 2, max: 14, step: 0.5, value: 6, unit: 'mm' }
+  ];
+  S[328].feasible = p => {
+    const R = p.zt / 2;
+    if (p.r > R - 1.5) return 'The crank pin must sit on the wheel’s face: keep the crank radius at least 1.5 mm inside the pitch circle.';
+    let lo = Infinity;
+    for (let i = 0; i < 72; i++) { const y = headY(p, i / 72 * 2 * PI); if (y == null) return 'The connecting rods are too short to reach the cross-head from the cranks’ furthest position.'; lo = Math.min(lo, y); }
+    if (lo - 3 < -20 + R + 1.5) return 'At the bottom of its stroke the cross-head would strike the wheels: lengthen the rods.';
+    return null;
   };
 })();

@@ -1,4 +1,4 @@
-/* No. 136: a cam-wheel whose face is formed into teeth, seen edge-on; a spring holds a rod against the teeth and it moves to and fro. */
+/* No. 136: a cam-wheel whose face is formed into teeth, seen edge-on; a spring holds a rod against the teeth and it moves to and fro. Parametric (Tune panel): number of teeth, their height, wheel radius. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -10,7 +10,7 @@
      The face profile is drawn where it shows, at height R sin(a) for the part of the rim at angle a toward the viewer, and the rod's end
      follows the profile at a = 0 exactly. Parameters: teeth n, tooth height h, wheel radius Rw, rest offset of the bracket. */
   const faceCam = (o = {}) => m => {
-    const n = o.n ?? 12, h = o.h ?? 7, Rw = o.Rw ?? 32, T = 8, xb = o.xb ?? 44;
+    const P0 = m.params, n = P0.n ?? o.n ?? 12, h = P0.h ?? o.h ?? 7, Rw = P0.Rw ?? o.Rw ?? 32, T = 8, xb = Math.max(o.xb ?? 44, h + 30);
     const f = u => { const v = mod(u * n / TAU, 1); return h * (v < 0.5 ? 2 * v : 2 - 2 * v); }; // profile height at rim angle u (wheel frame)
     const th = t => t; // the wheel turns so that its near face moves down
     const xRod = t => f(th(t)); // the part of the rim at angle a toward the viewer has wheel-frame angle a + th, so the front shows f(th)
@@ -40,6 +40,20 @@
     m.touch('the rod\'s end bears on the face at the front', mm => rod.body.getPosition().x - f(th(mm.phase())), 0.01);
     m.measure('Rod strokes per turn', () => String(n) + ', each ' + h);
     m.setView(-30, -Rw - 8, 72, Rw + 12);
+    m.analysis = {
+      input: { label: 'Cam-wheel', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Rod', unit: 'mm', fn: () => rod.body.getPosition().x }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      cycle: TAU / n,
+      extra: [{ label: 'Slant of the teeth’s flanks to the rim (pressure angle)', unit: '°', reduce: 'value', fn: () => Math.atan(h * n / (PI * Rw)) * 180 / PI, digits: 0,
+        warn: v => v > 45 ? 'Flanks this steep push the rod more sideways than along: it will bind unless closely guided.' : null }]
+    };
   };
   S[136] = faceCam();
+  S[136].params = [
+    { key: 'n', label: 'Teeth round the rim', min: 2, max: 24, step: 1, value: 12, unit: '' },
+    { key: 'h', label: 'Height of the teeth (the rod’s stroke)', min: 1, max: 14, step: 0.5, value: 7, unit: 'mm' },
+    { key: 'Rw', label: 'Wheel radius', min: 16, max: 40, step: 0.5, value: 32, unit: 'mm' }
+  ];
+  S[136].feasible = p => Math.atan(p.h * p.n / (PI * p.Rw)) > 65 * PI / 180 ? 'The teeth would be so steep that the rod could not climb them: fewer or lower teeth, or a larger wheel.' : null;
 })();

@@ -1,4 +1,4 @@
-/* No. 143: a worm sliding on a keyed shaft turns a worm-wheel on a traversing frame; a rod from the fixed frame to the wheel's wrist drives the frame to and fro. */
+/* No. 143: a worm sliding on a keyed shaft turns a worm-wheel on a traversing frame; a rod from the fixed frame to the wheel's wrist drives the frame to and fro. Parametric (Tune panel): teeth on the wheel, wrist radius, rod length. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -12,7 +12,7 @@
      shaft; the rod, being fixed at one end, makes the wheel (and the traversing frame with it) move along by twice the wrist's radius
      and back once per turn of the wheel. Parameters: wheel teeth zg, wheel pitch radius rg, wrist radius c, rod length L. */
   const wormTraverse = (o = {}) => m => {
-    const zg = o.zg ?? 16, rg = o.rg ?? 9, rwm = o.rw ?? 3.5, c = o.c ?? 6, L = o.L ?? 40, pax = TAU * rg / zg; // axial pitch of the (single) worm
+    const P0 = m.params, zg = P0.zg ?? o.zg ?? 16, rg = o.rg ?? 9, rwm = o.rw ?? 3.5, c = P0.c ?? o.c ?? 6, L = P0.L ?? o.L ?? 40, pax = TAU * rg / zg; // axial pitch of the (single) worm
     const ys = 16, yw = ys - rwm - rg, F = [40, yw - 1]; // worm-shaft level, wheel centre level, fixed end of the rod
     const th = t => -t, psi = t => t * zg; // wheel (clockwise), worm shaft
     const X = t => { const a = th(t), dy = yw + c * Math.sin(a) - F[1]; return F[0] - c * Math.cos(a) - Math.sqrt(L * L - dy * dy); };
@@ -45,6 +45,18 @@
     m.touch('the wheel stays under the worm (it rides on the traversing frame)', mm => wheel.body.getPosition().x - car.body.getPosition().x, 0.001);
     m.measure('Traverse', () => (2 * c).toFixed(1) + ' each way per turn of the wheel (' + zg + ' turns of the worm)');
     m.setView(-57, -16, 52, ys + 12);
+    m.analysis = {
+      input: { label: 'Worm-shaft', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Traversing frame', unit: 'mm', fn: () => car.body.getPosition().x }, { label: 'Worm-wheel', unit: '°', fn: () => wheel.body.getAngle() * 180 / PI }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      extra: [{ label: 'Turns of the worm per double traverse', unit: '', reduce: 'value', fn: () => zg, digits: 0 }]
+    };
   };
   S[143] = wormTraverse();
+  S[143].params = [
+    { key: 'zg', label: 'Teeth on the worm-wheel', min: 8, max: 40, step: 1, value: 16, unit: '' },
+    { key: 'c', label: 'Wrist radius on the wheel', min: 2, max: 7, step: 0.25, value: 6, unit: 'mm' },
+    { key: 'L', label: 'Connecting-rod', min: 24, max: 60, step: 0.5, value: 40, unit: 'mm' }
+  ];
+  S[143].feasible = p => { const xc = 40 - p.L; return xc - p.c - 15 < -46 || xc + p.c + 15 > 40 ? 'The traversing frame would run off its bar or into the fixed end: change the rod’s length or the wrist radius.' : null; };
 })();

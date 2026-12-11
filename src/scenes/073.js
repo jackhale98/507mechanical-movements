@@ -428,6 +428,12 @@
     m.touch('while B drives, its tip bears on a tooth’s face', mm => { const ph = mm.phase(); if (!engaged(ph)) return 0; const face = a0 + alpha(ph); return mod(psi(ph) - face - eps + p / 2, p) - p / 2; }, 1e-6);
     m.touch('one tooth per turn of D', () => alpha(TAU + 0.7) - alpha(0.7) + p, 1e-9);
     m.setView(-30, -25, 20, 20);
+    m.analysis = {
+      input: { label: 'Driving-wheel D (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Ratchet-wheel A (clockwise)', unit: '°', fn: mm => -alpha(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell', 'ratio'],
+      extra: [{ label: 'A moves per turn of D (one tooth)', unit: '°', reduce: 'value', fn: () => 360 / z, digits: 1 }]
+    };
   }
   function mutBevel(m, o = {}) {
     const z = o.z ?? 24, nT = o.teeth ?? 11, Li = 9, Lo = 17, h = PI / 4, w = o.speed ?? 0.9;
@@ -831,5 +837,8 @@
   /* D turns clockwise and carries the bent spring B round the ratchet A, clear of its teeth. Where B passes under the strong
      fixed spring C it is pressed into a tooth space and drags A round with D, until B's root has passed C: then B springs out and
      A rests until D comes round again; C's end, dropping into A's teeth, stops it running back. A moves one tooth per turn. */
-  S[73] = m => springCatch(m);
+  S[73] = m => springCatch(m, m.params);
+  S[73].params = [
+    { key: 'z', label: 'Teeth on the ratchet-wheel A', min: 6, max: 18, step: 1, value: 10, unit: '' }
+  ];
 })();

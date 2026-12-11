@@ -1,4 +1,4 @@
-/* No. 124. Merged from scenes-fixes-b.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 124. Merged from scenes-fixes-b.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): pulley radius, stroke of the bow. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -14,8 +14,8 @@
      Brown's view: looking down the drill spindle. The pulley on the spindle is seen face-on (the spindle cut through, hatched at its centre),
      and the bow's string takes one turn round the pulley's groove. Stroking the bow along its string turns the pulley one way, then back. */
   S[124] = m => {
-    const C = [12, -8], rp = 7, rs = rp + 0.5, al = deg(40), u = [Math.cos(al), Math.sin(al)], n = [-Math.sin(al), Math.cos(al)];
-    const T = [C[0] + rs * n[0], C[1] + rs * n[1]], half = 36, amp = 14, sag = 15;
+    const { rp, amp } = m.params, C = [12, -8], rs = rp + 0.5, al = deg(40), u = [Math.cos(al), Math.sin(al)], n = [-Math.sin(al), Math.cos(al)];
+    const T = [C[0] + rs * n[0], C[1] + rs * n[1]], half = 36, sag = 15;
     const s = t => amp * Math.sin(t); // the bow's travel along its string
     const th = t => -s(t) / rs; // the string runs over the pulley's upper-left side: drawn up and to the right, it turns the pulley clockwise
     m.baseSpeed = 1.5;
@@ -38,8 +38,19 @@
       R.text(Math.cos(t) > 0.05 ? 'bow drawn up to the right: spindle turns clockwise' : Math.cos(t) < -0.05 ? 'bow drawn back: spindle turns anticlockwise' : '', 0, -43, { size: 10.5 });
     });
     // the string does not slip in the groove: groove surface speed = string speed
-    m.rel('pulley turns -1/r radians per unit of bow travel (no slip)', mm => s(mm.phase()), pul, -1 / rs, 0.02);
+    m.rel('pulley turns -1/r radians per unit of bow travel (no slip)', mm => s(mm.phase()), pul, -1 / rs, 0.02, mm => Math.cos(mm.phase()) > 0.05); // one stroke: to and fro sum to nothing
     m.touch('string runs on a tangent to the groove', mm => { const b = wp(bow); return ((b[0] - C[0]) * n[0] + (b[1] - C[1]) * n[1]) - rs; }, 0.01);
-    m.setView(-44, -48, 50, 30);
+    const dv = Math.max(0, amp - 14);
+    m.setView(-44 - dv, -48 - dv, 50 + dv, 30 + dv);
+    m.analysis = {
+      input: { label: 'Bow', unit: 'mm', fn: mm => s(mm.phase()) },
+      outputs: [{ label: 'Drill spindle', unit: '°', fn: () => pul.body.getAngle() * 180 / PI }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Spindle turns per stroke of the bow', unit: '', reduce: 'value', fn: () => 2 * amp / (TAU * rs), digits: 2 }]
+    };
   };
+  S[124].params = [
+    { key: 'rp', label: 'Pulley radius', min: 3, max: 14, step: 0.5, value: 7, unit: 'mm' },
+    { key: 'amp', label: 'Half the stroke of the bow', min: 4, max: 24, step: 0.5, value: 14, unit: 'mm' }
+  ];
 })();

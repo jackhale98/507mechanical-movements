@@ -1,4 +1,4 @@
-/* No. 103. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 103. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): pitch, screw radius. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -57,7 +57,7 @@
   // The screw turns in the upright of the frame and cannot move endways; the T-shaped slide's nut is on it, and its foot runs on the bed.
   // Right-hand thread: a positive turn (about the screw's axis, pointing right) draws the slide to the left, one lead per turn.
   const screwSlide = (o = {}) => m => {
-    const rs = o.r ?? 3.6, pt = o.pitch ?? 4.2, hand = o.hand ?? 1, Ys = 14, xl = -40, xe = 44;
+    const P = m.params, rs = P.r ?? o.r ?? 3.6, pt = P.pitch ?? o.pitch ?? 4.2, hand = o.hand ?? 1, Ys = 14, xl = -40, xe = 44, dth = Math.min(1.5, 0.36 * pt); // thread depth 1.5 at Brown's
     const drv = m.body(-90, -90, 0); m.pivot(drv, -90, -90, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 0.5);
     m.drive(drv, 2.4); m.swing = [-2.6 * TAU, 2.6 * TAU];
     const nutX = ph => 2 - hand * pt * ph / TAU;
@@ -70,8 +70,8 @@
     });
     m.drawOver(R => {
       const ph = m.phase(), x = nutX(ph);
-      screwH(R, { x0: xl, x1: x - 6, y: Ys, r: rs, d: 1.5, p: pt, hand, ang: ph });
-      screwH(R, { x0: x + 6, x1: xe, y: Ys, r: rs, d: 1.5, p: pt, hand, ang: ph });
+      screwH(R, { x0: xl, x1: x - 6, y: Ys, r: rs, d: dth, p: pt, hand, ang: ph });
+      screwH(R, { x0: x + 6, x1: xe, y: Ys, r: rs, d: dth, p: pt, hand, ang: ph });
       R.rect(xl - 8, Ys - rs - 1, 8, 2 * rs + 2, 'iron', 1.1); R.rect(xl - 10, Ys - rs + 0.6, 2, 2 * rs - 1.2, 'steel', 1); // collar
       squareEnd(R, xl - 16, xl - 10, Ys, 2.2, ph);
     });
@@ -81,6 +81,15 @@
     m.touch('nut stays on the threaded length', mm => Math.max(0, xl + 6 - sx(mm), sx(mm) - (xe - 6)), 0.01);
     m.measure('Slide travel per turn', () => pt + ' (one lead)');
     m.setView(xl - 18, -20, xe + 6, Ys + rs + 8);
+    const helix = Math.atan(pt / (TAU * (rs - dth / 2))) * 180 / PI; // at the mean radius of the thread
+    m.analysis = {
+      input: { label: 'Screw', unit: '°', fn: () => drv.body.getAngle() * 180 / PI },
+      outputs: [{ label: 'Slide', unit: 'mm', fn: sx }],
+      keys: ['ratio'],
+      extra: [{ label: 'Travel per turn (the lead)', unit: 'mm', reduce: 'value', fn: () => pt },
+        { label: 'Helix angle of the thread', unit: '°', reduce: 'value', fn: () => helix, digits: 1,
+          warn: v => v > 7 ? 'A thread this steep no longer holds by friction: a push on the slide can turn the screw back.' : null }]
+    };
   };
   /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
   // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
@@ -109,4 +118,8 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[103] = screwSlide();
+  S[103].params = [
+    { key: 'pitch', label: 'Pitch (lead) of the screw', min: 1.5, max: 10, step: 0.1, value: 4.2, unit: 'mm' },
+    { key: 'r', label: 'Screw radius', min: 2.5, max: 7, step: 0.1, value: 3.6, unit: 'mm' }
+  ];
 })();

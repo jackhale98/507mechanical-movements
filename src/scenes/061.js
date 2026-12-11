@@ -94,6 +94,15 @@
         R.text('friction band', xH + 6, -30, { size: 9, align: 'left' }); R.text('and weight', xH + 6, -34, { size: 9, align: 'left' });
       } });
     m.measure('Shaft speed', () => ['0', '1×', '2×'][K.stages(m.phase(), [3.6, 3.6, 3.6])[0]] + ' the band pulley speed');
+    const D = [3.6, 3.6, 3.6], A = (t, k) => K.piecewise(t, D, [st(0), st(1), st(2)].map(s => s.w[k] || 0));
+    m.analysis = {
+      input: { label: 'Upper shaft (band drum)', unit: '°', fn: mm => A(mm.phase(), 'up') * 180 / PI },
+      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => A(mm.phase(), 'shaft') * 180 / PI }, { label: 'Right-hand pulley (carrier)', unit: '°', fn: mm => A(mm.phase(), 'carrier') * 180 / PI }],
+      keys: ['ratio', 'dwell'],
+      cycle: 10.8,
+      extra: [{ label: 'Shaft ÷ drum, band on the middle pulley', unit: '', reduce: 'value', fn: () => rD / rp, digits: 3 }, { label: 'Shaft ÷ drum, band on the right pulley', unit: '', reduce: 'value', fn: () => 2 * rD / rp, digits: 3 }],
+      notes: ['The curves run through Brown’s three settings in turn: band on the loose pulley, on the middle pulley, on the right-hand pulley.']
+    };
   }
   // the carrier pulley is driven from the large drum; the third bevel is fast on a fourth pulley driven from the small pulley above,
   // by an open band (same way: its turning is taken from the double speed) or a crossed band (added to it)
@@ -827,5 +836,9 @@
     m.measure('Rope drawn in each turn', () => (-wR * RW).toFixed(1));
     m.setView(-30, -26, 36, 21);
   }
-  S[61] = m => diffTwoSpeed(m);
+  S[61] = m => diffTwoSpeed(m, m.params);
+  S[61].params = [
+    { key: 'rD', label: 'Band drum on the upper shaft, radius', min: 3, max: 12, step: 0.5, value: 7, unit: 'mm' },
+    { key: 'rp', label: 'Pulleys on the lower shaft, radius', min: 5, max: 13, step: 0.5, value: 9, unit: 'mm' }
+  ];
 })();

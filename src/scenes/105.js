@@ -1,4 +1,4 @@
-/* No. 105. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 105. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): pitch, reach of the cross-bar, turns of the bar per stroke. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -52,7 +52,7 @@
   // The screw turns in a nut fixed in the frame, so it moves endways one lead per turn and drives the ram below it (the ram is guided
   // and does not turn). The cross-bar with its balls is seen edge on; its ends swing towards and away from us as it turns.
   const screwPress = (o = {}) => m => {
-    const rs = o.r ?? 3.4, pt = o.pitch ?? 5, hand = o.hand ?? 1, Lh = o.bar ?? 30, A = o.amp ?? 1.4 * TAU;
+    const P = m.params, rs = o.r ?? 3.4, pt = P.pitch ?? o.pitch ?? 5, hand = o.hand ?? 1, Lh = P.bar ?? o.bar ?? 30, A = P.turns != null ? P.turns * TAU : o.amp ?? 1.4 * TAU;
     m.baseSpeed = 0.7;
     const th = t => -A * (0.5 - 0.5 * Math.cos(t)); // turned down and back
     const Y = t => hand * pt * th(t) / TAU;      // screw rise
@@ -69,7 +69,7 @@
       // the ram hangs from the screw's foot (a swivel) and slides in the lower arm without turning
       const rb = work + (y - Ymin); R.rect(-5, rb, 10, yBot + y - rb, 'steel', 1.2); R.rect(-6.5, rb, 13, 2.4, 'iron', 1); R.circle(0, yBot + y, 2.2, 'brass', 1);
       R.rect(-8, -24, 3, 5, 'iron', 1.1); R.rect(5, -24, 3, 5, 'iron', 1.1); R.hatchRect(-8, -24, 3, 5, 1.2); R.hatchRect(5, -24, 3, 5, 1.2);
-      screwAt(R, 0, 0, PI / 2, { x0: yBot + y, x1: yTop + y, r: rs, d: 1.4, p: pt, hand, ang: a, xr: 0 });
+      screwAt(R, 0, 0, PI / 2, { x0: yBot + y, x1: yTop + y, r: rs, d: Math.min(1.4, 0.3 * pt), p: pt, hand, ang: a, xr: 0 });
       R.rect(-7, yN - 3, 14, 7, 'iron', 1.2); R.hatchRect(-7, yN - 3, 14, 7, 1.6); // the nut
       // the cross-bar: ends at x = +-Lh cos a, depth -+Lh sin a (the end nearer us drawn last)
       const yb = yTop + y + 3, c = Math.cos(a), s = Math.sin(a), ends = [[Lh * c, -Lh * s], [-Lh * c, Lh * s]].sort((p, q) => p[1] - q[1]);
@@ -79,11 +79,19 @@
       R.circle(ends[1][0], yb, 4.2, 'iron', 1.1);
     });
     const ry = mm => Y(mm.phase()), ta = mm => th(mm.phase());
-    m.rel('screw (and ram) moves one lead per turn of the bar; a clockwise turn (from above) lowers it', ta, ry, hand * pt / TAU, 0.01);
+    m.rel('screw (and ram) moves one lead per turn of the bar; a clockwise turn (from above) lowers it', ta, ry, hand * pt / TAU, 0.01, mm => Math.sin(mm.phase()) > 0.05); // on the way down: down and back sum to nothing
     m.touch('ram comes down onto the work and never into it', mm => Math.max(0, work - (work + ry(mm) - Ymin)), 0.001);
     m.touch('ram stays in its guide', mm => { const top = yBot + ry(mm), bot = work + ry(mm) - Ymin; return Math.max(0, -19 - top, bot - (-24)); }, 0.001);
     m.measure('Ram travel per turn', () => pt + ' (one lead)');
-    m.setView(-36, -48, 36, 40);
+    m.setView(-Math.max(36, Lh + 6), -48, Math.max(36, Lh + 6), 40);
+    m.analysis = {
+      input: { label: 'Cross-bar', unit: '°', fn: mm => ta(mm) * 180 / PI },
+      outputs: [{ label: 'Ram', unit: 'mm', fn: ry }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Thrust on the ram ÷ force at the balls (no friction)', unit: '', reduce: 'value', fn: () => TAU * Lh / pt, digits: 0 },
+        { label: 'Ram travel per turn (the lead)', unit: 'mm', reduce: 'value', fn: () => pt }],
+      notes: ['The heavy balls on the bar store energy as it is swung round: it is their momentum, as much as the screw’s leverage, that strikes the blow.']
+    };
   };
   /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
   // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
@@ -112,4 +120,10 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[105] = screwPress();
+  S[105].params = [
+    { key: 'pitch', label: 'Pitch (lead) of the screw', min: 2, max: 8, step: 0.1, value: 5, unit: 'mm' },
+    { key: 'bar', label: 'Reach of the cross-bar (centre to ball)', min: 10, max: 50, step: 1, value: 30, unit: 'mm' },
+    { key: 'turns', label: 'Turns of the bar per stroke', min: 0.4, max: 2.5, step: 0.1, value: 1.4, unit: '' }
+  ];
+  S[105].feasible = p => p.pitch * p.turns > 9 ? `The ram would travel ${(p.pitch * p.turns).toFixed(1)} mm, more than its guide allows (9 mm): fewer turns or a finer pitch.` : null;
 })();

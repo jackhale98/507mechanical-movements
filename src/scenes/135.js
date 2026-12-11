@@ -1,4 +1,4 @@
-/* No. 135: Paris Mint valve gear: a rounded triangular tappet on a turning disk works a yoke and valve-rod up and down. */
+/* No. 135: Paris Mint valve gear: a rounded triangular tappet on a turning disk works a yoke and valve-rod up and down. Parametric (Tune panel): side of the triangle, rounding of its corners, place of the shaft. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -12,7 +12,7 @@
      Exact: the yoke's place is the tappet's support function (its highest point above the shaft) for the current angle.
      Parameters: triangle width w0, corner radius rc, shaft position d below the upper corner. */
   const triTappet = (o = {}) => m => {
-    const w0 = o.w0 ?? 36, rc = o.rc ?? 3, W = w0 + 2 * rc, R0 = w0 / Math.sqrt(3), d = o.d ?? 0.39 * W;
+    const P0 = m.params, w0 = P0.w0 ?? o.w0 ?? 36, rc = P0.rc ?? o.rc ?? 3, W = w0 + 2 * rc, R0 = w0 / Math.sqrt(3), d = o.d ?? (P0.df ?? 0.39) * W;
     const s = [0, R0 + rc - d]; // the shaft, in the triangle's frame (centroid at the origin, a corner straight up)
     const Vs = [0, 1, 2].map(i => { const a = PI / 2 + i * TAU / 3; return [R0 * Math.cos(a) - s[0], R0 * Math.sin(a) - s[1]]; }); // corners relative to the shaft
     const Vd = [0, 1, 2].map(i => PI / 2 + i * TAU / 3); // their directions from the centroid
@@ -26,10 +26,11 @@
     const Yk = th => hUp(th) - W / 2; // the yoke's centre (its opening is W high)
     m.baseSpeed = 0.8;
     const disk = m.kin(0, 0, 0, 1); disk.label = 'disk';
-    m.draw(disk, R => { R.circle(0, 0, 36, 'iron', 1.2); R.circle(0, 0, 34.6, null, 0.5); R.circle(0, 30, 2.2, 'paper', 1); });
+    const rmax = shape.reduce((v, q) => Math.max(v, Math.hypot(q[0], q[1])), 0), Rdk = Math.max(36, rmax + 3); // the tappet's reach from the shaft
+    m.draw(disk, R => { R.circle(0, 0, Rdk, 'iron', 1.2); R.circle(0, 0, Rdk - 1.4, null, 0.5); R.circle(0, Rdk - 6, 2.2, 'paper', 1); });
     m.script(disk, t => ({ x: 0, y: 0, a: t }));
     const yoke = m.kin(0, 0, 0, 2); yoke.label = 'yoke and valve-rod';
-    const hw = 31, T = 5, gap = W / 2;
+    const hw = Math.max(31, rmax + 1), T = 5, gap = W / 2;
     m.draw(yoke, R => { const g = R.g; g.beginPath(); g.rect(-hw - T, -gap - T, 2 * (hw + T), 2 * (gap + T)); g.rect(-hw, -gap, 2 * hw, 2 * gap); R.fillStroke('steel', 1.3);
       for (const sg of [-1, 1]) { R.rect(-3, sg > 0 ? gap + T : -gap - T - 44, 6, 44, 'steel', 1.1); R.poly([[-5, 0], [-2.5, 4], [2.5, 4], [5, 0], [2.5, -4], [-2.5, -4]].map(([x, y]) => [x, sg * (gap + T + 5) + y]), 'steel', 1); } });
     m.script(yoke, t => ({ x: 0, y: Yk(t), a: 0 }));
@@ -44,7 +45,18 @@
     m.touch('and the bottom bar at the same time (constant width)', mm => { const th = tap.body.getAngle(), y = yoke.body.getPosition().y; return minY(th) - (y - gap); }, 0.03);
     let lo = 1e9, hi = -1e9; for (let i = 0; i < 720; i++) { const v = Yk(i / 720 * TAU); lo = Math.min(lo, v); hi = Math.max(hi, v); }
     m.measure('Valve travel', () => (hi - lo).toFixed(1) + ' (one double stroke per turn)');
-    m.setView(-50, -gap - T - 42, 50, gap + T + 42);
+    const xm = Math.max(50, hw + T + 14, Rdk + 6);
+    m.setView(-xm, -gap - T - 42, xm, gap + T + 42);
+    m.analysis = {
+      input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Valve-rod', unit: 'mm', fn: () => yoke.body.getPosition().y }],
+      keys: ['travel', 'dwell', 'ratio', 'accel']
+    };
   };
   S[135] = triTappet();
+  S[135].params = [
+    { key: 'w0', label: 'Side of the triangle (corner to corner)', min: 20, max: 48, step: 0.5, value: 36, unit: 'mm' },
+    { key: 'rc', label: 'Rounding of the corners', min: 1, max: 8, step: 0.25, value: 3, unit: 'mm' },
+    { key: 'df', label: 'Shaft below the top corner, share of the width', min: 0.2, max: 0.6, step: 0.01, value: 0.39, unit: '' }
+  ];
 })();

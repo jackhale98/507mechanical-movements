@@ -1,12 +1,12 @@
-/* No. 144. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 144. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): number of crosses, lever length, swing of the levers. */
 (function () {
   'use strict';
   const { S, deg } = window.SceneKit;
   S[144] = m => { // lazy tongs, as Brown draws them: three crosses of levers pinned at their middles and ends, with a pair of half-length
     // links at each end meeting at a joint where a rod is fastened. The middle pin of the right-hand cross is held on a post. Moving the
     // rod at the right a little in and out moves the rod at the left the other way, three times as far.
-    const n = 3, l = 12, P = [30, 6];
-    const ang = t => deg(38) + deg(14) * Math.sin(t); // half-angle of the levers to the horizontal
+    const { n, amp } = m.params, l = m.params.L / 2, P = [30, 6];
+    const ang = t => deg(38) + deg(amp) * Math.sin(t); // half-angle of the levers to the horizontal
     const dx = t => 2 * l * Math.cos(ang(t)), hh = t => l * Math.sin(ang(t));
     const cx = (t, i) => P[0] - i * dx(t);              // middle pin of cross i (i = 0 on the post)
     const Rx = t => P[0] + dx(t), Lx = t => P[0] - n * dx(t); // end joints where the rods are fastened
@@ -38,8 +38,21 @@
       w = Math.max(w, dist(half(hRa, 1), end(bars[1].b, 1)), dist(half(hRb, 1), end(bars[0].b, 1)), dist(half(hLa, 1), end(bars[2 * n - 1].b, 0)), dist(half(hLb, 1), end(bars[2 * n - 2].b, 0)));
       return w; }, 0.02);
     m.touch('the post pin stays put', () => dist(end(bars[0].b, 0.5), P), 0.01);
-    m.rel('left rod moves ' + n + ' times as far as the right rod, the other way', mm => Rx(mm.phase()), mm => Lx(mm.phase()), -n);
-    m.setView(-50, -20, 74, 22);
+    m.rel('left rod moves ' + n + ' times as far as the right rod, the other way', mm => Rx(mm.phase()), mm => Lx(mm.phase()), -n, 0.03, mm => Math.cos(mm.phase()) > 0.05); // one way: in and out sum to nothing
+    const dxMax = 2 * l * Math.cos(deg(38 - amp)), hMax = l * Math.sin(deg(38 + amp));
+    m.setView(Math.min(-50, P[0] - n * dxMax - 22), Math.min(-20, P[1] - hMax - 4), Math.max(74, P[0] + dxMax + 22), Math.max(22, P[1] + hMax + 4));
+    m.analysis = {
+      input: { label: 'Right rod', unit: 'mm', fn: mm => Rx(mm.phase()) },
+      outputs: [{ label: 'Left rod', unit: 'mm', fn: mm => Lx(mm.phase()) }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Left rod’s travel ÷ right rod’s', unit: '', reduce: 'value', fn: () => n, digits: 0 }],
+      notes: ['The force at the left rod is only 1/' + n + ' of that at the right (less friction at ' + (4 * n + 2) + ' pins): the tongs trade force for reach.']
+    };
     m.measure('Left rod moves', () => n + ' times the right rod, the other way');
   };
+  S[144].params = [
+    { key: 'n', label: 'Crosses of levers', min: 1, max: 6, step: 1, value: 3, unit: '' },
+    { key: 'L', label: 'Length of each lever', min: 12, max: 32, step: 1, value: 24, unit: 'mm' },
+    { key: 'amp', label: 'Swing of the levers each way (about 38° to the line)', min: 4, max: 30, step: 1, value: 14, unit: '°' }
+  ];
 })();

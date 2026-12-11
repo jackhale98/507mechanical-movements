@@ -1,4 +1,4 @@
-/* No. 91. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 91. Merged from scenes-091.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): stroke (side of the triangle), hub radius. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -30,7 +30,7 @@
   // into the hub, between the two flat faces of a yoke. Breadth w + 2 rho is the same in every direction, so both faces always touch:
   // the yoke stands while the arc about the shaft (or the hub) bears, and moves while a corner sweeps across.
   const triEccentric = (o = {}) => m => {
-    const w = o.w ?? 20, rho = o.rho ?? 3.2, H = w + 2 * rho, s3 = Math.sqrt(3) / 2;
+    const P = m.params, w = P.w ?? o.w ?? 20, rho = P.rho ?? o.rho ?? 3.2, H = w + 2 * rho, s3 = Math.sqrt(3) / 2;
     const V = [[0, 0], [-w / 2, w * s3], [w / 2, w * s3]];
     const inWedge = (u, i) => { const j = (i + 1) % 3, k = (i + 2) % 3, a = [V[j][0] - V[i][0], V[j][1] - V[i][1]], b = [V[k][0] - V[i][0], V[k][1] - V[i][1]];
       const cr = (p, q) => p[0] * q[1] - p[1] * q[0]; return cr(a, u) * cr(a, b) >= 0 && cr(b, u) * cr(b, a) >= 0; };
@@ -68,6 +68,13 @@
     m.rel('yoke stands at the bottom while the hub bears', mm => mm.phase(), yy, 0, 0.02, inDwell(PI, deg(28)));
     m.measure('Yoke', () => 'stands 60°, moves 120°, stands 60°, returns 120° (stroke ' + w + ')');
     m.setView(-hw - th - 6, -(H / 2 + th + rodL + w / 2 - 6), hw + th + 6, H / 2 + th + rodL + w / 2 - 6);
+    m.analysis = {
+      input: { label: 'Eccentric', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      outputs: [{ label: 'Yoke', unit: 'mm', fn: yy }],
+      keys: ['travel', 'dwell', 'ratio', 'accel'],
+      extra: [{ label: 'Breadth of the eccentric (inside of the yoke)', unit: 'mm', reduce: 'value', fn: () => H }],
+      notes: ['The yoke’s speed jumps where a corner of the triangle takes over from an arc: it starts and stops with a knock, worse the faster the shaft turns.']
+    };
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -90,4 +97,9 @@
   const toothH = (d, mm) => { const p = PI * mm, hw = p * 0.25, tw = hw * 0.62, rw = hw * 1.22, a = Math.abs(mod(d + p / 2, p) - p / 2);
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[91] = triEccentric();
+  S[91].params = [
+    { key: 'w', label: 'Stroke (side of the triangle)', min: 8, max: 34, step: 0.5, value: 20, unit: 'mm' },
+    { key: 'rho', label: 'Hub radius (rounding of the corners)', min: 1.5, max: 8, step: 0.1, value: 3.2, unit: 'mm' }
+  ];
+  S[91].feasible = p => p.rho > p.w * 0.35 ? 'The hub is too large for the triangle: its corners would vanish into it and the yoke would barely stop. Keep the hub radius under a third of the stroke.' : null;
 })();
