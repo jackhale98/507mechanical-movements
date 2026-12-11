@@ -360,7 +360,7 @@
   function swipe(el) {
     if (swipeBound) return; swipeBound = true;
     let x0 = 0, y0 = 0, t0 = 0, dx = 0, on = false, dead = false;
-    const ok = e => !e.target.closest('#stage, #stage3d, .plate, .controls, .vtabs, .tplot, input, button, a');
+    const ok = e => !e.target.closest('#stage, #stage3d, .plate.whole, .controls, .vtabs, .tplot, input, button, a'); // Brown's figure swipes like the page; the whole-page view may scroll
     el.addEventListener('touchstart', e => { if (!current || e.touches.length > 1 || !ok(e)) { dead = true; return; } dead = false; on = false; const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); dx = 0; }, { passive: true });
     // once a gesture is read as sideways it owns the touch: the page stops scrolling up and down until the finger lifts
     el.addEventListener('touchmove', e => { if (dead) return; const t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
@@ -422,7 +422,7 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v26';
+  const VERSION = 'mm507-v27';
   // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
   async function shareLink(n, title) {
     const qs = n === current && tunedQuery ? '?' + tunedQuery : '';
