@@ -1,0 +1,80 @@
+/* No. 239: stops for a spur-gear: a click with a claw that rides over the teeth one way and holds the other, and a detent whose tooth drops into each space. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S;
+  const { TAU, PI, mod, smooth } = K;
+  const D = PI / 180, hyp = Math.hypot;
+  const rot = (q, a) => [q[0] * Math.cos(a) - q[1] * Math.sin(a), q[0] * Math.sin(a) + q[1] * Math.cos(a)];
+  function inPoly(pts, x, y) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+  function edgeDist(pts, x, y) { let d = 1e9; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const ax = pts[j][0], ay = pts[j][1], bx = pts[i][0] - ax, by = pts[i][1] - ay;
+    const u = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1))); d = Math.min(d, hyp(x - ax - u * bx, y - ay - u * by)); } return d; }
+  /* Brown's figure (the gear's centre at the origin; units: a twentieth of his figure's width): a spur-gear, and two stops lying on
+     it, each an arm pivoted at its outer end and falling by its weight: on the left a click whose end is a claw with a steep face
+     towards the gear's tooth on its right and a sloping back; on the right a detent ending in a tooth shaped to fill a space between
+     two teeth. The gear is turned (by whatever drives it, not drawn) a tooth at a time clockwise, the way the claw allows: a tooth
+     coming up behind the claw lifts it by its sloping back and it drops into the next space; turned back, a tooth would meet its steep
+     face and push it endwise towards its pivot, which it cannot yield to. The detent's tooth is lifted out of its space by the flanks
+     of the teeth either way and drops into the next: it holds the gear in place, both ways, until a definite force turns it. Each
+     stop's angle is the lowest it can fall to without entering a tooth (worked out by contact at every position of the gear). */
+  const z = 20, pitch = TAU / z, Rt = 17.5, Rr = 13.5;
+  const gearPts = (() => { const o = []; for (let k = 0; k < z; k++) { const c = PI / 2 + k * pitch; for (const [a, r] of [[-0.5, Rr], [-0.3, Rr], [-0.2, Rt], [0.2, Rt], [0.3, Rr]]) o.push([r * Math.cos(c + a * pitch), r * Math.sin(c + a * pitch)]); } return o; })();
+  const gearD = (() => { const o = []; for (let i = 0; i < gearPts.length; i++) { const a = gearPts[i], b = gearPts[(i + 1) % gearPts.length], n = Math.max(1, Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / 0.12)); for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; })();
+  const pl = (r, d) => [r * Math.cos(d * D), r * Math.sin(d * D)];
+  const Q1 = [-22, 8.5], Q2 = [30, 12];
+  const memo = new Map();
+  function design(p) {
+    const key = [p.face].join(); if (memo.has(key)) return memo.get(key);
+    const tipR = Rr + 0.6;
+    // the claw: point in the space at 117 degrees, steep face up to the right (towards the tooth at 108), sloping back to the left
+    const CLAW = [[-22.4, 7.3], pl(Rt + 1.8, 131), pl(Rt + 0.15, 121.9), pl(tipR, 117), pl(Rt + 1.8, 117 - p.face), [-22.4, 9.8]].map(q => [q[0] - Q1[0], q[1] - Q1[1]]);
+    // the detent: a tooth filling the space at 81 degrees, where its arm lifts it straight out along the space
+    const DET = [[30.3, 10.9], pl(Rt + 1.2, 75.2), pl(Rr + 0.5, 78.2), pl(Rr + 0.5, 83.8), pl(Rt + 1.2, 86.8), pl(Rt + 2.8, 87), [30.3, 13.2]].map(q => [q[0] - Q2[0], q[1] - Q2[1]]);
+    const dens = P => { const o = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / 0.12)); for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
+    const mk = (shape, Q) => { const sD = dens(shape); return (f, w) => { // overlap depth of the stop (turned f about Q) with the gear (turned w)
+      const W = shape.map(q => { const r = rot(q, f); return [Q[0] + r[0], Q[1] + r[1]]; }), WD = sD.map(q => { const r = rot(q, f); return [Q[0] + r[0], Q[1] + r[1]]; });
+      const G = gearPts.map(q => rot(q, w)); let d = 0;
+      for (const q of WD) { const r = hyp(q[0], q[1]); if (r > Rt || r < Rr - 1) continue; if (inPoly(G, q[0], q[1])) d = Math.max(d, edgeDist(G, q[0], q[1])); }
+      const bx = Math.min(...W.map(q => q[0])) - 0.1, bX = Math.max(...W.map(q => q[0])) + 0.1, by = Math.min(...W.map(q => q[1])) - 0.1, bY = Math.max(...W.map(q => q[1])) + 0.1;
+      for (const q0 of gearD) { const q = rot(q0, w); if (q[0] < bx || q[0] > bX || q[1] < by || q[1] > bY) continue; if (inPoly(W, q[0], q[1])) d = Math.max(d, edgeDist(W, q[0], q[1])); }
+      return d; }; };
+    const clawOver = mk(CLAW, Q1), detOver = mk(DET, Q2);
+    const fall = (over, start, dir, w) => { let a = start, k = 0; while (over(a + dir * 0.003, w) <= 0 && k++ < 400) a += dir * 0.003; let lo = a, hi = a + dir * 0.003; for (let i = 0; i < 26; i++) { const md = (lo + hi) / 2; if (over(md, w) > 0) hi = md; else lo = md; } return lo; };
+    const NT = 200, R1 = new Float64Array(NT + 1), R2 = new Float64Array(NT + 1);
+    for (let i = 0; i <= NT; i++) { const w = -pitch * i / NT; R1[i] = fall(clawOver, 0.25, -1, w); R2[i] = fall(detOver, -0.25, 1, w); }
+    const R = { CLAW, DET, clawOver, detOver, R1, R2, NT };
+    memo.set(key, R); return R;
+  }
+  S[239] = m => {
+    const G = m._G = design(m.params), { NT } = G, T = [1.0, 0.6], C = 1.6;
+    m.baseSpeed = 1;
+    const wAt = t => { const n = Math.floor(t / C), u = t - n * C; return -(n + (u < T[0] ? smooth(u / T[0]) : 1)) * pitch; };      // clockwise
+    const tab = (A, w, hiSide) => { const f = mod(-w, pitch) / pitch * NT, i = Math.min(NT - 1, Math.floor(f)), v = f - i, a = A[i], b = A[i + 1];
+      return Math.abs(a - b) > 0.02 ? (hiSide > 0 ? Math.max(a, b) : Math.min(a, b)) : a * (1 - v) + b * v; };
+    const clawAng = t => tab(G.R1, wAt(t), 1), detAng = t => tab(G.R2, wAt(t), -1);
+    const gear = m.kin(0, 0, 0, 1); gear.label = 'spur-gear';
+    m.draw(gear, R => { R.poly(gearPts, 'brass', 1.2); R.circle(0, 0, 5, 'brass', 1.1); R.circle(0, 0, 3.6, 'paper', 1); R.line(5, 0, 10, 0, 1.4); });
+    m.script(gear, t => ({ x: 0, y: 0, a: wAt(t) }));
+    m.addPin(gear, m.ground, 0, 0);
+    const claw = m.kin(Q1[0], Q1[1], 0, 2); claw.label = 'click (left)';
+    m.draw(claw, R => { R.poly(G.CLAW, 'steel', 1.1); R.circle(0, 0, 0.6, 'paper', 1); });
+    m.script(claw, t => ({ x: Q1[0], y: Q1[1], a: clawAng(t) }));
+    m.addPin(claw, m.ground, Q1[0], Q1[1]);
+    const det = m.kin(Q2[0], Q2[1], 0, 2); det.label = 'detent (right)';
+    m.draw(det, R => { R.poly(G.DET, 'steel', 1.1); R.circle(0, 0, 0.6, 'paper', 1); });
+    m.script(det, t => ({ x: Q2[0], y: Q2[1], a: detAng(t) }));
+    m.addPin(det, m.ground, Q2[0], Q2[1]);
+    m.drawOver(R => { const t = m.phase(), u = t - Math.floor(t / C) * C; R.text(u < T[0] ? 'turned a tooth on: the click and the detent ride over' : 'held: the detent fills a space, the click’s face stands against a tooth', 4, -20.5, { size: 10 });
+      if (u < T[0]) R.arrowArc(0, 0, Rt + 3, 0.5, -0.4); });
+    m.touch('neither stop ever enters a tooth', mm => { const t = mm.phase(), w = wAt(t); return Math.max(G.clawOver(clawAng(t), w), G.detOver(detAng(t), w)); }, 0.02);
+    m.touch('the click rests on the gear (touching)', mm => { const t = mm.phase(); return G.clawOver(clawAng(t) - 0.01, wAt(t)) > 0 ? 0 : 1; }, 1e-9);
+    m.touch('the detent rests on the gear (touching)', mm => { const t = mm.phase(); return G.detOver(detAng(t) + 0.01, wAt(t)) > 0 ? 0 : 1; }, 1e-9);
+    m.touch('the gear only goes clockwise, a tooth (' + (360 / z) + '°) at a time', mm => { const t = mm.phase(), n = Math.floor(t / C); return wAt(n * C) - wAt(n * C + T[0]) - pitch; }, 1e-9);
+    m.measure('Gear per step', () => 360 / z + '° (one tooth)');
+    m.analysis = { input: { label: 'Gear (clockwise)', unit: '°', fn: mm => -wAt(mm.phase()) / D }, outputs: [{ label: 'Click', unit: '°', fn: mm => clawAng(mm.phase()) / D }, { label: 'Detent', unit: '°', fn: mm => detAng(mm.phase()) / D }], keys: ['travel'], cycle: C,
+      notes: ['The click is a one-way stop: a tooth pushed back against its steep face drives it endwise against its own pivot. The detent holds both ways, but only up to the force that lifts it out of its space.'] };
+    m.setView(-26, -23, 33, 24);
+  };
+  S[239].params = [{ key: 'face', label: 'Lean of the click’s face (from the radius)', min: 0, max: 8, step: 0.5, value: 5, unit: '°' }];
+  S[239].note = 'Brown shows the stops at rest. Here the gear is turned a tooth at a time, clockwise, the only way the left-hand click allows. The right-hand stop is read as a detent whose tooth fills a space; it is set to work one space nearer the top than he draws it, where its arm lifts it straight out along the space (lower down, the flank of the next tooth would bar it from dropping in).';
+})();
