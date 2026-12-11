@@ -234,6 +234,7 @@
         <div class="meta"><a class="fam" href="#list" data-gofam="${m.f}">${esc(famName[m.f])}</a>${m.g.map(g => `<a href="#list" data-gotag="${g}">${esc(tagName[g])}</a>`).join('')}</div>
         <dl class="reads" id="reads"></dl>
         ${anim ? `<section class="fig"><h2>Brown’s figure</h2>${plateHTML(m, false)}</section>` : ''}
+        ${(() => { const nt = (window.NOTES && window.NOTES[n]) || (SC[n] && SC[n].note); return nt ? `<aside class="eng-note"><h2>Note</h2><p>${esc(nt)}</p></aside>` : ''; })()}
         <section class="brown"><h2>In Brown’s words, 1868</h2>${m.b ? `<blockquote>${esc(m.b)}</blockquote><p class="note">Machine-read from a scan of the book, so expect the odd misread word.</p>` : '<p class="note">The scan’s text for this number couldn’t be read cleanly. The summary above is based on it, and the plate shows his figure.</p>'}</section>
         <section class="near"><h2>Related</h2><ol>${near(m).map(x => `<li><a href="#no-${x.n}"><b>${x.n}</b><span>${esc(x.t)}</span>${MOVES(x.n) ? '<i>animated</i>' : ''}</a></li>`).join('')}</ol></section>
       </article>`;
@@ -422,7 +423,7 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v29';
+  const VERSION = 'mm507-v30';
   // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
   async function shareLink(n, title) {
     const qs = n === current && tunedQuery ? '?' + tunedQuery : '';

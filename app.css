@@ -190,6 +190,10 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .fig h2{margin:0 0 8px;font:500 19px var(--cond)}
 .fig .pl{background:var(--sheet)}
 .brown{margin:28px 0 0;padding:16px 0 0;border-top:3px double var(--rule)}
+/* where the animation departs from or corrects Brown: a plain note, set off by a brass rule */
+.eng-note{margin:24px 0 0;padding:2px 0 2px 14px;border-left:3px solid var(--m-brass,#c9a64a);max-width:62ch}
+.eng-note h2{margin:0 0 4px;font:500 17px var(--cond)}
+.eng-note p{margin:0;font:400 15px/1.5 var(--sans);color:var(--ink)}
 .brown h2{margin:0 0 6px;font:500 19px var(--cond)}
 .brown blockquote{margin:0;font:italic 400 17.5px/1.6 var(--serif);max-width:62ch;text-wrap:pretty}
 .brown p.note{margin:10px 0 0;font:400 13.5px/1.45 var(--sans);color:var(--ink2)}
