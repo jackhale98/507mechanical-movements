@@ -55,7 +55,8 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Frame', unit: 'mm', fn: mm => fx(mm.phase()) }, { label: 'Pinion shaft, height', unit: 'mm', fn: mm => py(mm.phase()) }],
+      outputs: [{ label: 'Frame', unit: 'mm', fn: mm => fx(mm.phase()) }, { label: 'Pinion shaft, height', unit: 'mm', fn: mm => py(mm.phase()) },
+        { label: 'Pinion shaft, seen from the frame', kind: 'path', unit: 'mm', x: mm => g(mm.phase())[0], y: mm => g(mm.phase())[1], origin: [0, 0], originLabel: 'x, y in mm from the middle of the row of pins' }],
       keys: ['travel', 'ratio', 'accel'],
       cycle: per / rp
     };

@@ -9,6 +9,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const mod = (a, n) => ((a % n) + n) % n;
   const isAng = u => u === '°';
+  const isPath = o => o.kind === 'path';
   const minus = s => s.replace(/^-/, '−');
 
   /* ---------- numbers ---------- */
@@ -62,7 +63,9 @@
         if (!m.seek(ph0 + i * cyc / N)) { broken = true; break; }
         if (A) {
           const x = A.input.fn(m); xs.push(x); if (!isFinite(x)) broken = true;
-          A.outputs.forEach((o, k) => { const y = o.fn(m); ys[k].push(y); if (!isFinite(y)) broken = true; });
+          A.outputs.forEach((o, k) => {
+            if (isPath(o)) { const px = o.x(m), py = o.y(m); ys[k].push([px, py, !(o.line && o.line.when) || !!o.line.when(m)]); if (!isFinite(px) || !isFinite(py)) broken = true; return; }
+            const y = o.fn(m); ys[k].push(y); if (!isFinite(y)) broken = true; });
           (A.extra || []).forEach((e, k) => exv[k].push(e.fn(m)));
         }
         if (i < 0 || i > N) continue;
@@ -86,9 +89,16 @@
 
   // positions, velocity ratios and accelerations from the samples (index 0 and N + 2 are the extra points either side of the cycle)
   function analyse(A, xs, ys, exv) {
-    const ui = A.input.unit, xr = unwrapSeq(xs, isAng(ui)), span = xr[N + 1] - xr[1], toR = isAng(ui) ? 1 / R2D : 1;
+    let ui = A.input.unit, xr = unwrapSeq(xs, isAng(ui)), byCycle = false;
+    // an input that swings to and fro (a balance, a pendulum) or stands still for a while can't be the axis: then the curves are drawn
+    // against the cycle itself
+    { const d0 = xr[N + 1] - xr[1], tiny = 1e-9 * Math.max(1, Math.abs(d0)); let mono = Math.abs(d0) > tiny;
+      for (let i = 1; mono && i < xr.length; i++) if ((xr[i] - xr[i - 1]) * Math.sign(d0) <= tiny) mono = false;
+      if (!mono) { byCycle = true; ui = '°'; xr = xr.map((_, i) => (i - 1) * 360 / N); } }
+    const span = xr[N + 1] - xr[1], toR = isAng(ui) ? 1 / R2D : 1;
     const X = xr.slice(1, N + 2).map(x => x - xr[1]);
     const outs = A.outputs.map((o, k) => {
+      if (isPath(o)) return pathOut(o, ys[k], xr, toR, ui);
       const ang = isAng(o.unit), yr = unwrapSeq(ys[k], ang), f = ang ? 1 / R2D : 1;
       const rot = ang && Math.abs(yr[N + 1] - yr[1]) > 179; // a turning output is plotted from where it starts
       const Y = yr.slice(1, N + 2).map(y => rot ? y - yr[1] : y), V = [], Ac = [];
@@ -96,9 +106,34 @@
         const h1 = (xr[i] - xr[i - 1]) * toR, h2 = (xr[i + 1] - xr[i]) * toR, d1 = (yr[i] - yr[i - 1]) * f / h1, d2 = (yr[i + 1] - yr[i]) * f / h2;
         V.push((yr[i + 1] - yr[i - 1]) * f / (h1 + h2)); Ac.push(2 * (d2 - d1) / (h1 + h2));
       }
-      return { o, Y, V, A: Ac, vu: ang ? '×' : `${o.unit}/rad`, au: ang ? '/rad' : `${o.unit}/rad²` };
+      return { o, Y, V, A: Ac, rot: rot ? yr[N + 1] - yr[1] : 0, vu: ang ? '×' : `${o.unit}/rad`, au: ang ? '/rad' : `${o.unit}/rad²` };
     });
-    return { X, x0: xr[1], span, outs, exv: exv.map(a => a.slice(1, N + 2)) };
+    return { X, x0: xr[1], span, outs, byCycle, exv: exv.map(a => a.slice(1, N + 2)) };
+  }
+  // a traced point: its path (samples 0..N, the last the same point as the first), its speed along the path per radian of input, and for
+  // a straight-line motion the best straight line over the useful stroke (least squares, then turned and moved to make the greatest
+  // deviation least) and each sample's deviation from it
+  function pathOut(o, s, xr, toR, ui) {
+    const P = s.slice(1, N + 2).map(p => [p[0], p[1]]), on = s.slice(1, N + 2).map(p => p[2]), V = [];
+    for (let i = 1; i <= N + 1; i++) { const h = (xr[i + 1] - xr[i - 1]) * toR; V.push(Math.hypot(s[i + 1][0] - s[i - 1][0], s[i + 1][1] - s[i - 1][1]) / Math.abs(h || 1)); }
+    const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    let fit = null;
+    if (o.line) {
+      const Q = P.slice(0, N).filter((p, i) => on[i]);
+      if (Q.length >= 3) {
+        const cx = Q.reduce((a, p) => a + p[0], 0) / Q.length, cy = Q.reduce((a, p) => a + p[1], 0) / Q.length;
+        let sxx = 0, syy = 0, sxy = 0; for (const p of Q) { const dx = p[0] - cx, dy = p[1] - cy; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+        const band = th => { const sn = Math.sin(th), cs = Math.cos(th); let lo = Infinity, hi = -Infinity; for (const p of Q) { const d = -(p[0] - cx) * sn + (p[1] - cy) * cs; if (d < lo) lo = d; if (d > hi) hi = d; } return [hi - lo, (hi + lo) / 2]; };
+        let th = 0.5 * Math.atan2(2 * sxy, sxx - syy), best = band(th)[0];
+        for (let w = 0.04; w > 1e-7; w /= 4) for (let j = -8; j <= 8; j++) { const t2 = th + j * w / 8, b = band(t2)[0]; if (b < best - 1e-15) { best = b; th = t2; } }
+        const [bw, off] = band(th), sn = Math.sin(th), cs = Math.cos(th);
+        const along = Q.map(p => (p[0] - cx) * cs + (p[1] - cy) * sn), t0 = Math.min(...along), t1 = Math.max(...along);
+        const D = P.map(p => -(p[0] - cx) * sn + (p[1] - cy) * cs - off);
+        fit = { dev: bw / 2, len: t1 - t0, D, c: [cx - off * sn, cy + off * cs], dir: [cs, sn], t0, t1 };
+      }
+    }
+    return { o, path: true, P, on, V, Y: V, box, fit, vu: `${o.unit}/${isAng(ui) ? 'rad' : ui || 'unit'}` };
   }
   function unwrapSeq(a, ang) { if (!ang) return a.slice(); const o = [a[0]]; for (let i = 1; i < a.length; i++) { let d = a[i] - a[i - 1]; d -= 360 * Math.round(d / 360); o.push(o[i - 1] + d); } return o; }
 
@@ -109,9 +144,18 @@
     const still = restsOf(V, eps), nz = v => Math.abs(v) <= 1e-6 * Math.max(1, vabs) ? '0' : num(v);
     const shocks = shockAt(V);
     const unit = O.o.unit;
-    for (const key of A.keys || []) {
-      if (key === 'travel') { const r = Math.max(...O.Y) - Math.min(...O.Y); out.push([isAng(unit) ? 'Swing' : 'Stroke', withUnit(num(r), unit)]); }
-      else if (key === 'ratio') { const rng = vmax - vmin, u = isAng(unit) ? '' : O.vu; out.push([isAng(unit) ? 'Velocity ratio' : 'Velocity per radian of input', rng <= 1e-6 * Math.max(1, vabs) ? withUnit(num(vmax, 3), u) + ', constant' : withUnit(`${nz(vmin)} to ${nz(vmax)}`, u)]); }
+    if (O.path) {
+      const [x0, y0, x1, y1] = O.box;
+      out.push(['Path, width × height', withUnit(`${num(x1 - x0)} × ${num(y1 - y0)}`, unit)]);
+      if (O.fit) out.push([O.o.line.label || 'Straight-line error', withUnit('±' + num(O.fit.dev), unit) + ` over ${withUnit(num(O.fit.len), unit)}` +
+        (O.fit.len > 0 ? ` (${num(100 * O.fit.dev / O.fit.len, O.fit.dev / O.fit.len < 0.001 ? 3 : 2)}%)` : '')]);
+      out.push(['Speed along path', vmax - vmin <= 1e-6 * Math.max(1, vabs) || nz(vmin) === nz(vmax) ? withUnit(num(vmax, 3), O.vu) + ', constant' : withUnit(`${nz(vmin)} to ${nz(vmax)}`, O.vu)]);
+      if ((A.keys || []).includes('dwell')) { let s = 0; for (let i = 0; i < n; i++) s += (t.X[i + 1] - t.X[i]) * (still[i] + still[i + 1]) / 2; out.push(['At rest', s ? `${num(100 * s / t.span, 0)}% of the cycle, ${num(s, 0)}°` : 'never']); }
+    }
+    for (const key of O.path ? [] : A.keys || []) {
+      if (key === 'travel') { if (O.rot) { out.push(['Turned per cycle', withUnit(num(Math.abs(O.rot)), unit)]); continue; } // a turning output: its net turn, not a swing
+        const r = Math.max(...O.Y) - Math.min(...O.Y); out.push([isAng(unit) ? 'Swing' : 'Stroke', withUnit(num(r), unit)]); }
+      else if (key === 'ratio') { const rng = vmax - vmin, u = isAng(unit) ? '' : O.vu; out.push([t.byCycle ? (isAng(unit) ? 'Velocity, ° per ° of the cycle' : 'Velocity per radian of the cycle') : isAng(unit) ? 'Velocity ratio' : 'Velocity per radian of input', rng <= 1e-6 * Math.max(1, vabs) ? withUnit(num(vmax, 3), u) + ', constant' : withUnit(`${nz(vmin)} to ${nz(vmax)}`, u)]); }
       else if (key === 'quickReturn') {
         // input travelled while the output goes each way, with the zero crossings found between samples
         let up = 0, dn = 0; for (let i = 0; i < n; i++) { if (still[i] && still[i + 1]) continue; const a = V[i], b = V[i + 1], w = t.X[i + 1] - t.X[i];
@@ -126,7 +170,7 @@
           out.push(['Acceleration, peak', `unbounded: the speed jumps at ${at.map(x => x + '°').join(' and ')}`]); }
         else out.push(['Acceleration, peak', withUnit(num(Math.max(...O.A.map(Math.abs))), O.au)]);
       }
-      else if (key === 'ma') { const sc = (A.ma && A.ma.scale) || 1; out.push([(A.ma && A.ma.label) || 'Mechanical advantage, least', num(sc / vabs, 2) + (vmin * vmax <= 0 ? ', ∞ at dead centres' : '')]); }
+      else if (key === 'ma' && !t.byCycle) { const sc = (A.ma && A.ma.scale) || 1; out.push([(A.ma && A.ma.label) || 'Mechanical advantage, least', num(sc / vabs, 2) + (vmin * vmax <= 0 ? ', ∞ at dead centres' : '')]); }
     }
     (A.extra || []).forEach((e, j) => {
       const a = t.exv[j], v = e.reduce === 'min' ? Math.min(...a) : e.reduce === 'max' ? Math.max(...a) : e.reduce === 'range' ? Math.max(...a) - Math.min(...a) : a[0];
@@ -157,9 +201,9 @@
     const W = Math.max(200, Math.round(svg.parentNode.clientWidth || 320)), H = o.h || 118, L = 46, Rm = 10, T = 10, B = 22;
     const pw = W - L - Rm, ph = H - T - B, span = X[X.length - 1] || 1;
     const skip = new Set(); if (o.markShock) for (const i of o.shocks || []) { skip.add(i - 1); skip.add(i); skip.add(i + 1); skip.add(i + 2); }
-    const yr = Y.filter((y, i) => !skip.has(i));
+    let yr = Y.filter((y, i) => !skip.has(i) && (!o.mask || o.mask[i]) && isFinite(y)); if (!yr.length) yr = Y.filter(y => isFinite(y)); if (!yr.length) yr = [0];
     let y0 = Math.min(...yr), y1 = Math.max(...yr);
-    if (y1 - y0 < 1e-6 * Math.max(1, Math.abs(y1))) { const c = (y0 + y1) / 2, w = Math.max(Math.abs(c) * 0.25, 1); y0 = c - w; y1 = c + w; }
+    if (y1 - y0 < (o.flatTol || 1e-6) * Math.max(1, Math.abs(y1))) { const c = (y0 + y1) / 2, w = Math.max(Math.abs(c) * 0.25, 1); y0 = c - w; y1 = c + w; }
     else { const pad = (y1 - y0) * 0.08; y0 -= pad; y1 += pad; }
     const sx = x => L + x / span * pw, sy = y => T + (y1 - Math.max(y0 - (y1 - y0), Math.min(y1 + (y1 - y0), y))) / (y1 - y0) * ph;
     const id = 'tp' + (++uid);
@@ -177,7 +221,7 @@
     s += yl(top) + (Math.abs(top - bot) > 1e-9 * Math.max(1, Math.abs(top)) ? yl(bot) : '');
     if (y0 < 0 && y1 > 0 && Math.abs(sy(0) - sy(top)) > 14 && Math.abs(sy(0) - sy(bot)) > 14) s += yl(0, 'z');
     // the curve, broken where the motion has a corner
-    let d = ''; for (let i = 0; i < X.length; i++) { const brk = o.shocks && o.shocks.includes(i - 1) && o.breakAt; d += (i && !brk ? 'L' : 'M') + sx(X[i]).toFixed(1) + ' ' + sy(Y[i]).toFixed(1); }
+    let d = ''; for (let i = 0; i < X.length; i++) { if (o.mask && !o.mask[i]) continue; const brk = (o.shocks && o.shocks.includes(i - 1) && o.breakAt) || (o.mask && !o.mask[i - 1]); d += (i && !brk ? 'L' : 'M') + sx(X[i]).toFixed(1) + ' ' + sy(Y[i]).toFixed(1); }
     s += `<path class="curve" clip-path="url(#${id}c)" d="${d}"/>`;
     for (const i of o.shocks || []) if (o.markShock) { const up = Y[i] + Y[i + 1] >= 0; s += `<text class="inf" x="${sx((X[i] + X[i + 1]) / 2) + 3}" y="${up ? T + 11 : T + ph - 4}">∞</text>`; }
     s += `<g class="cur"><line x1="0" x2="0" y1="${T}" y2="${T + ph}"/><circle r="3.6" cx="0" cy="0"/></g>`;
@@ -185,10 +229,58 @@
     svg.innerHTML = s;
     const cur = svg.querySelector('.cur'), ln = cur.querySelector('line'), dot = cur.querySelector('circle');
     return { L, pw, tiny: (y1 - y0) * 1e-4, at(u) { const i = Math.max(0, Math.min(X.length - 2, Math.floor(u))), f = u - i, x = X[i] + (X[i + 1] - X[i]) * f;
-      const y = Y[i] + (Y[i + 1] - Y[i]) * f, px = sx(x); ln.setAttribute('x1', px); ln.setAttribute('x2', px); dot.setAttribute('cx', px); dot.setAttribute('cy', sy(y)); return y; } };
+      const y = Y[i] + (Y[i + 1] - Y[i]) * f, px = sx(x); ln.setAttribute('x1', px); ln.setAttribute('x2', px); dot.setAttribute('cx', px); dot.setAttribute('cy', sy(y));
+      const off = o.mask && !o.mask[Math.round(u)]; dot.style.visibility = off ? 'hidden' : ''; return off ? NaN : y; } };
+  }
+
+  // draw a traced point's path to equal scales, with a square grid measured from its middle (or from o.origin), the best straight line
+  // over the useful stroke for a straight-line motion, and an arrow for the way round; returns the cursor (a dot on the path) and a picker
+  function pathPlot(svg, O) {
+    const W = Math.max(200, Math.round(svg.parentNode.clientWidth || 320)), L = 46, Rm = 10, T = 10, B = 22, pad = 12, pw = W - L - Rm;
+    const P = O.P, [x0, y0, x1, y1] = O.box, w = x1 - x0, h = y1 - y0, big = Math.max(w, h, 1e-9);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, org = O.o.origin || [cx, cy];
+    const maxH = Math.max(150, Math.min(300, W * 0.7)), minH = 64;
+    let s = (pw - 2 * pad) / Math.max(w, big * 1e-3); if (h * s > maxH - 2 * pad) s = (maxH - 2 * pad) / Math.max(h, 1e-9);
+    const ph = Math.max(minH, h * s + 2 * pad), H = T + ph + B;
+    const sx = x => L + pw / 2 + (x - cx) * s, sy = y => T + ph / 2 - (y - cy) * s;
+    const id = 'tp' + (++uid);
+    let g = `<defs><clipPath id="${id}c"><rect x="${L}" y="${T}" width="${pw}" height="${ph}"/></clipPath></defs>`;
+    // a square grid from the origin, as coarse as the labels need
+    let st = niceStep(Math.max(pw, ph) / s, 4); while (st * s < 38) st = niceStep(st * 2.2, 1);
+    const xa = Math.ceil((cx - pw / 2 / s - org[0]) / st), xb = Math.floor((cx + pw / 2 / s - org[0]) / st), ya = Math.ceil((cy - ph / 2 / s - org[1]) / st), yb = Math.floor((cy + ph / 2 / s - org[1]) / st);
+    const dig = st >= 1 ? 0 : st >= 0.1 ? 1 : 2, lab = v => Math.abs(v) < st * 1e-6 ? '0' : num(v, dig);
+    for (let k = xa; k <= xb; k++) { const X = sx(org[0] + k * st); g += `<line class="${k ? 'grid' : 'zero'}" x1="${X}" x2="${X}" y1="${T}" y2="${T + ph}"/>`;
+      if (X > L + 8 && X < L + pw - 8) g += `<text class="xt" x="${X}" y="${H - 6}" text-anchor="middle">${lab(k * st)}</text>`; }
+    for (let k = ya; k <= yb; k++) { const Y = sy(org[1] + k * st); g += `<line class="${k ? 'grid' : 'zero'}" x1="${L}" x2="${L + pw}" y1="${Y}" y2="${Y}"/>`;
+      if (Y > T + 6 && Y < T + ph - 4) g += `<text class="yt" x="${L - 5}" y="${Y + 4}" text-anchor="end">${lab(k * st)}</text>`; }
+    g += `<rect class="frame" x="${L}" y="${T}" width="${pw}" height="${ph}"/>`;
+    // the best straight line, a little longer than the stroke
+    const F = O.fit;
+    if (F) { const e = (F.t1 - F.t0) * 0.06, a = F.t0 - e, b = F.t1 + e, cxl = F.c[0] + F.dir[0] * (F.t0 + F.t1) / 2, cyl = F.c[1] + F.dir[1] * (F.t0 + F.t1) / 2;
+      const p0 = [cxl + F.dir[0] * (a - (F.t0 + F.t1) / 2), cyl + F.dir[1] * (a - (F.t0 + F.t1) / 2)], p1 = [cxl + F.dir[0] * (b - (F.t0 + F.t1) / 2), cyl + F.dir[1] * (b - (F.t0 + F.t1) / 2)];
+      g += `<line class="best" clip-path="url(#${id}c)" x1="${sx(p0[0])}" y1="${sy(p0[1])}" x2="${sx(p1[0])}" y2="${sy(p1[1])}"/>`; }
+    // the path: the useful stroke heavy, the rest light (all heavy when there is no stroke to pick out)
+    const seg = want => { let d = ''; for (let i = 0; i < P.length; i++) { const on = !F || O.on[i]; if (on !== want) continue; const prevOn = i && (!F || O.on[i - 1]) === want; d += (prevOn ? 'L' : 'M') + sx(P[i][0]).toFixed(1) + ' ' + sy(P[i][1]).toFixed(1); } return d; };
+    if (F) g += `<path class="curve off" clip-path="url(#${id}c)" d="${seg(false)}"/>`;
+    g += `<path class="curve" clip-path="url(#${id}c)" d="${seg(true)}"/>`;
+    // which way round: an arrowhead an eighth of the way through the cycle, if the point is moving there
+    const ia = Math.round(N / 8), q0 = P[ia - 2], q1 = P[ia + 2], tx = sx(q1[0]) - sx(q0[0]), ty = sy(q1[1]) - sy(q0[1]), tl = Math.hypot(tx, ty);
+    if (tl > 1) { const ux = tx / tl, uy = ty / tl, X = sx(P[ia][0]), Y = sy(P[ia][1]);
+      g += `<path class="arr" d="M${(X + ux * 5).toFixed(1)} ${(Y + uy * 5).toFixed(1)}L${(X - ux * 4 - uy * 4).toFixed(1)} ${(Y - uy * 4 + ux * 4).toFixed(1)}L${(X - ux * 4 + uy * 4).toFixed(1)} ${(Y - uy * 4 - ux * 4).toFixed(1)}Z"/>`; }
+    g += `<g class="cur"><circle r="4.2" cx="0" cy="0"/></g>`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+    svg.innerHTML = g;
+    const dot = svg.querySelector('.cur circle');
+    return {
+      at(u) { const i = Math.max(0, Math.min(P.length - 2, Math.floor(u))), f = u - i, x = P[i][0] + (P[i + 1][0] - P[i][0]) * f, y = P[i][1] + (P[i + 1][1] - P[i][1]) * f;
+        dot.setAttribute('cx', sx(x)); dot.setAttribute('cy', sy(y)); return [x - org[0], y - org[1]]; },
+      pick(px, py) { let best = 0, bd = Infinity; for (let i = 0; i < N; i++) { const d = (sx(P[i][0]) - px) ** 2 + (sy(P[i][1]) - py) ** 2; if (d < bd) { bd = d; best = i; } } return best; },
+      fmt: ([x, y]) => `${num(x)}, ${num(y)}${O.o.unit ? ' ' + O.o.unit : ''}`
+    };
   }
 
   /* ---------- the panel ---------- */
+  const FOOT = 'Curves over one cycle of the input; the red line follows the drawing, and you can drag along a curve to move it. Velocity ratio is output movement per radian of input; acceleration is per radian² of input: multiply by ω² for an input turning at ω rad/s. Hatching marks where the output stands still.';
   // opts: { host, n, build, player: () => Player, params, notes (from the address), onParams(params, query), onPause(), share() }
   // o.apply3d(params) -> error | null: a view with dimensions but no 2D player (a parametric 3D view): sliders only, no curves.
   // o.extra(params) -> error | null: a further test (and update) once the 2D trial passes, e.g. the 3D view when it is showing.
@@ -211,7 +303,7 @@
         <div class="tune-out" id="tuneOut"></div>
         <dl class="tune-keys" id="tuneKeys"></dl>
         <div class="tune-plots" id="tunePlots"></div>
-        <p class="tune-foot"${only3 ? ' hidden' : ''}>Curves over one cycle of the input; the red line follows the drawing, and you can drag along a curve to move it. Velocity ratio is output movement per radian of input; acceleration is per radian² of input: multiply by ω² for an input turning at ω rad/s. Hatching marks where the output stands still.</p>
+        <p class="tune-foot"${only3 ? ' hidden' : ''}>${FOOT}</p>
       </div>`;
     o.host.after(el);
     const $ = s => el.querySelector(s), msg = $('#tuneMsg');
@@ -230,13 +322,25 @@
       $('#tuneOut').innerHTML = t.outs.length > 1 ? `<div class="tune-seg" role="group" aria-label="Output to analyse">${t.outs.map((x, k) => `<button type="button" data-o="${k}" aria-pressed="${k === outIx}">${esc(x.o.label)}</button>`).join('')}</div>` : '';
       const O = t.outs[outIx], K = keyNumbers(t, outIx);
       $('#tuneKeys').innerHTML = K.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
-      const xu = A.input.unit, il = A.input.label.toLowerCase();
-      const ang = isAng(O.o.unit), figs = [['Position', `${O.o.label}${O.o.unit ? ', ' + (ang ? 'degrees' : O.o.unit) : ''}`, O.o.unit, O.Y, {}],
-        [ang ? 'Velocity ratio' : 'Velocity', ang ? 'output ÷ input' : O.vu, O.vu, O.V, { breakAt: true }], ['Acceleration', ang ? 'per radian of input' : O.au, O.au, O.A, { markShock: true }]];
-      const box = $('#tunePlots'); box.innerHTML = figs.map(([t1, t2], k) => `<figure class="tplot"><figcaption><b>${t1}</b> <span>${esc(t2)}</span><output data-v="${k}"></output></figcaption><svg role="img" aria-label="${esc(t1)} of the ${esc(O.o.label.toLowerCase())} against ${esc(il)} over one cycle"></svg><span class="xl">${esc(A.input.label)}${xu ? `, ${xu === '°' ? 'degrees' : esc(xu)}` : ''}</span></figure>`).join('');
-      plots = figs.map(([, , u, Y, f], k) => { const svg = box.querySelectorAll('svg')[k], p = plot(svg, t.X, Y, Object.assign({ xu, still: K.still, shocks: K.shocks }, f)); p.out = box.querySelector(`output[data-v="${k}"]`); p.u = u; p.svg = svg; return p; });
+      const xu = t.byCycle ? '°' : A.input.unit, il = t.byCycle ? 'the cycle' : A.input.label.toLowerCase(),
+        xl = t.byCycle ? 'Through the cycle, degrees' : `${esc(A.input.label)}${xu ? `, ${xu === '°' ? 'degrees' : esc(xu)}` : ''}`;
+      const ang = isAng(O.o.unit), lo = esc(O.o.label.toLowerCase()), box = $('#tunePlots');
+      // each figure: [title, subtitle, unit of its readout, aria label, kind ('path' or a curve's samples), plot options, axis label]
+      const figs = O.path ? [['Path', `${O.o.label}, equal scales${O.o.unit ? ', ' + O.o.unit : ''}`, O.o.unit, `The path of the ${lo}, drawn to equal scales`, 'path', {}, esc(O.o.originLabel || `x, y${O.o.unit ? ' in ' + O.o.unit : ''} from the middle of the path`)],
+          ['Speed along the path', O.vu, O.vu, `Speed of the ${lo} along its path against ${esc(il)} over one cycle`, O.V, { flatTol: 2e-3 }, xl]].concat(O.fit ? [
+          ['Off the line', `${O.o.unit ? O.o.unit + ', ' : ''}over the stroke`, O.o.unit, `Deviation of the ${lo} from the best straight line against ${esc(il)}`, O.fit.D, { mask: O.on }, xl]] : [])
+        : [['Position', `${O.o.label}${O.o.unit ? ', ' + (ang ? 'degrees' : O.o.unit) : ''}`, O.o.unit, `Position of the ${lo} against ${esc(il)} over one cycle`, O.Y, {}, xl],
+          [ang && !t.byCycle ? 'Velocity ratio' : 'Velocity', ang ? (t.byCycle ? '° per ° of the cycle' : 'output ÷ input') : O.vu, O.vu, `${ang ? 'Velocity ratio' : 'Velocity'} of the ${lo} against ${esc(il)} over one cycle`, O.V, { breakAt: true }, xl],
+          ['Acceleration', ang ? (t.byCycle ? 'per radian of the cycle' : 'per radian of input') : O.au, O.au, `Acceleration of the ${lo} against ${esc(il)} over one cycle`, O.A, { markShock: true }, xl]];
+      box.innerHTML = figs.map(([t1, t2, , aria, Y, , x], k) => `<figure class="tplot${Y === 'path' ? ' tpath' : ''}"><figcaption><b>${t1}</b> <span>${esc(t2)}</span><output data-v="${k}"></output></figcaption><svg role="img" aria-label="${aria}"></svg><span class="xl">${x}</span></figure>`).join('');
+      plots = figs.map(([, , u, , Y, f], k) => { const svg = box.querySelectorAll('svg')[k];
+        const p = Y === 'path' ? pathPlot(svg, O) : plot(svg, t.X, Y, Object.assign({ xu, still: K.still, shocks: f.mask ? [] : K.shocks }, f));
+        p.out = box.querySelector(`output[data-v="${k}"]`); p.u = u; p.svg = svg; return p; });
+      $('.tune-foot').textContent = O.path ? 'The path is drawn to equal scales; the red dot follows the drawing, and you can drag along a figure to move it. ' + (isAng(xu) ? 'Speed along the path is distance moved per radian of input: multiply by ω for an input turning at ω rad/s.' : `Speed along the path is distance moved per ${xu || 'unit'} of ${il}.`) +
+        (O.fit ? ' For a straight-line motion the dash-dot line is the best straight line over the useful stroke (drawn heavy), placed to make the greatest deviation least.' : '') + ' Hatching marks where the point stands still.' : FOOT;
       plots.forEach(p => bindScrub(p));
-      say(sticky.error, (A.notes || []).concat(K.warns), sticky.notes);
+      const byc = t.byCycle ? [`The ${A.input.label.toLowerCase()} doesn’t move steadily one way, so the curves are drawn against the cycle (one whole cycle = 360°), and rates are per radian of the cycle.`] : [];
+      say(sticky.error, (A.notes || []).concat(K.warns), sticky.notes.concat(byc));
       frame(o.player().m, true);
     }
     let sticky = { error: o.error || null, notes: (o.notes || []).slice() }; // about the address: shown until the next change
@@ -245,18 +349,20 @@
     function frame(m, force) {
       if (!last || !last.an || !plots.length || !el.open) return;
       const A = m.analysis; if (!A) return;
-      const x = mod(A.input.fn(m) - last.x0, last.span);
+      const x = last.byCycle ? mod(m.phase() - last.ph0, A.cycle || TAU) / (A.cycle || TAU) * 360 : mod(A.input.fn(m) - last.x0, last.span);
       const X = last.X; let i = Math.min(N - 1, Math.floor(x / last.span * N)); while (i > 0 && X[i] > x) i--; while (i < N - 1 && X[i + 1] < x) i++;
       const u = i + Math.max(0, Math.min(1, (x - X[i]) / ((X[i + 1] - X[i]) || 1)));
       if (!force && Math.abs(u - lastU) < 0.02) return; lastU = u;
-      plots.forEach(p => { const y = p.at(u); p.out.textContent = (Math.abs(y) <= p.tiny ? '0' : num(y)) + (p.u && p.u !== '×' ? (p.u === '°' ? '°' : '\u202f' + p.u) : ''); });
+      plots.forEach(p => { const y = p.at(u); p.out.textContent = p.fmt ? p.fmt(y) : !isFinite(y) ? '—' : (Math.abs(y) <= p.tiny ? '0' : num(y)) + (p.u && p.u !== '×' ? (p.u === '°' ? '°' : '\u202f' + p.u) : ''); });
     }
     // drag along a plot to put the drawing at that point of the cycle
     function bindScrub(p) {
-      const go = e => { const r = p.svg.getBoundingClientRect(), vbW = p.svg.viewBox.baseVal.width || r.width, px = (e.clientX - r.left) * vbW / r.width;
-        const f = Math.max(0, Math.min(1, (px - p.L) / p.pw)), m = o.player().m, A = m.analysis, cyc = A.cycle || TAU, ph = m.phase();
-        // the input value we want, then the sample whose input is nearest, then that phase in the current cycle
-        const want = f * last.span; let best = 0; for (let i = 0; i <= N; i++) if (Math.abs(last.X[i] - want) < Math.abs(last.X[best] - want)) best = i;
+      const go = e => { const r = p.svg.getBoundingClientRect(), vbW = p.svg.viewBox.baseVal.width || r.width, px = (e.clientX - r.left) * vbW / r.width, py = (e.clientY - r.top) * vbW / r.width;
+        const m = o.player().m, A = m.analysis, cyc = A.cycle || TAU, ph = m.phase();
+        // the input value we want (or on a path, the nearest point of it), then the sample whose input is nearest, then that phase in the current cycle
+        let best = 0;
+        if (p.pick) best = p.pick(px, py);
+        else { const want = Math.max(0, Math.min(1, (px - p.L) / p.pw)) * last.span; for (let i = 0; i <= N; i++) if (Math.abs(last.X[i] - want) < Math.abs(last.X[best] - want)) best = i; }
         const base = ph - mod(ph - last.ph0, cyc); let t = base + best / N * cyc; if (m.swing) t = Math.max(m.swing[0], Math.min(m.swing[1], t));
         if (m.playing) { o.onPause && o.onPause(); m.playing = false; }
         m.seek(t); o.player().renderOnce(); frame(m, true); };
@@ -318,6 +424,11 @@
         m.analysis = {
           input:   { label: 'Crank angle', unit: '°', fn: m => crank.body.getAngle() * 180 / Math.PI },
           outputs: [{ label: 'Crosshead', unit: 'mm', fn: m => slider.body.getPosition().x }],   // first is shown; more get a toggle
+             // a traced point: drawn as its path to equal scales, with its speed along the path; put the movement's real output first
+             //   { label: 'Pin', kind: 'path', unit: 'mm', x: m => .., y: m => .., origin: [x, y] (grid from here; default the path's middle),
+             //     originLabel: 'x, y in mm from the main shaft',
+             //     line: true | { when: m => on the useful stroke?, label } }  (a straight-line motion: shows its greatest deviation
+             //     from the best straight line over the stroke, and a plot of the deviation)
           keys:    ['travel', 'quickReturn', 'ratio', 'dwell', 'accel', 'ma'],                     // generic numbers to show, any order
           ma:      { label: 'Thrust ÷ crank-pin force, least', scale: r },                         // optional, for 'ma' (scale / |velocity ratio|)
           extra:   [{ label: 'Transmission angle, least', unit: '°', reduce: 'min'|'max'|'range'|'value', fn: m => ..., warn: v => v < 30 ? '…' : null }],

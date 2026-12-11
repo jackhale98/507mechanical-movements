@@ -23299,8 +23299,8 @@
     m.measure('Swing', () => 'one way slowly, back quickly');
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => c.body.getAngle() * deg },
-      outputs: [{ label: 'Lever angle', unit: '°', fn: () => wrap(lever.body.getAngle() - a0) * deg },
-        { label: 'Tool point', unit: 'mm', fn: () => { const a = lever.body.getAngle(); return -26 * Math.cos(a) - (-26 * Math.cos(a0)); } }],
+      outputs: [{ label: 'Tool point, along its arc', unit: 'mm', fn: () => 26 * wrap(lever.body.getAngle() - a0) }, // the point 26 behind the pivot, traced by the trail
+        { label: 'Lever angle', unit: '°', fn: () => wrap(lever.body.getAngle() - a0) * deg }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Pin travel along the slot', unit: 'mm', reduce: 'range', fn: () => { const p = pinOf(); return Math.hypot(p[0] - Q[0], p[1] - Q[1]); } }]
     };
@@ -27847,7 +27847,11 @@
     m.touch('the pitman is pinned to the intermediate crank and to the cross-head', () => { const c = at(crank2, r2), p = at(pit, d1), q = at(pit, d1 + d2), h = head.body.getPosition(); return Math.max(Math.hypot(c[0] - p[0], c[1] - p[1]), Math.hypot(q[0] - h.x, q[1] - h.y)); }, 1e-3);
     m.touch('the main crank always turns the same way, once per turn of the other', mm => { const ph = mm.phase(); let d = th1(ph + 0.01) - th1(ph); d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.max(0, -d); }, 1e-9);
     m.measure('Main crank’s effective radius', () => { const q = Pl(m.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]).toFixed(1) + ' (from ' + rMin.toFixed(1) + ' to ' + rMax.toFixed(1) + ')'; });
-    m.analysis = { input: { label: 'Intermediate crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Main crank', unit: '°', fn: mm => th1(mm.phase()) * 180 / PI }, { label: 'Pin from the main shaft', unit: 'mm', fn: mm => { const q = Pl(mm.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]); } }], keys: ['ratio', 'accel'] };
+    m.analysis = { input: { label: 'Intermediate crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [
+      { label: 'Pitman’s pin', kind: 'path', unit: 'mm', x: mm => Pl(mm.phase())[0], y: mm => Pl(mm.phase())[1], origin: C1, originLabel: 'x, y in mm from the main shaft' },
+      { label: 'Cross-head', unit: 'mm', fn: mm => Pr(mm.phase())[0] - (xr0 + xr1) / 2 },
+      { label: 'Main crank', unit: '°', fn: mm => th1(mm.phase()) * 180 / PI },
+      { label: 'Pin from the main shaft', unit: 'mm', fn: mm => { const q = Pl(mm.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]); } }], keys: ['travel', 'quickReturn', 'ratio', 'accel'] };
     m.setView(C1[0] - rMax - 10, Math.min(y0, C1[1] - rMax) - 8, xr1 + 36, Math.max(y1, C1[1] + rMax) + 8);
   };
   S[168] = m => ellipticCrank(m.params)(m);
@@ -27913,7 +27917,11 @@
     m.touch('the pitman is pinned to the intermediate crank and to the cross-head', () => { const c = at(crank2, r2), p = at(pit, d1), q = at(pit, d1 + d2), h = head.body.getPosition(); return Math.max(Math.hypot(c[0] - p[0], c[1] - p[1]), Math.hypot(q[0] - h.x, q[1] - h.y)); }, 1e-3);
     m.touch('the main crank always turns the same way, once per turn of the other', mm => { const ph = mm.phase(); let d = th1(ph + 0.01) - th1(ph); d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.max(0, -d); }, 1e-9);
     m.measure('Pitman end’s distance from the main shaft', () => { const q = Pl(m.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]).toFixed(1) + ' (from ' + rMin.toFixed(1) + ' to ' + rMax.toFixed(1) + ')'; });
-    m.analysis = { input: { label: 'Intermediate crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Main crank', unit: '°', fn: mm => th1(mm.phase()) * 180 / PI }], keys: ['ratio', 'accel'] };
+    m.analysis = { input: { label: 'Intermediate crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [
+      { label: 'Pitman’s end', kind: 'path', unit: 'mm', x: mm => Pl(mm.phase())[0], y: mm => Pl(mm.phase())[1], origin: C1, originLabel: 'x, y in mm from the main shaft' },
+      { label: 'Cross-head', unit: 'mm', fn: mm => Pr(mm.phase())[0] - (xr0 + xr1) / 2 },
+      { label: 'Main crank', unit: '°', fn: mm => th1(mm.phase()) * 180 / PI },
+      { label: 'Pitman’s end from the main shaft', unit: 'mm', fn: mm => { const q = Pl(mm.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]); } }], keys: ['travel', 'quickReturn', 'ratio', 'accel'] };
     m.setView(xr0 - 36, Math.min(y0, C1[1] - r1) - 8, C1[0] + Math.max(r1, x1 - C1[0]) + 10, Math.max(y1, C1[1] + r1) + 8);
   };
   S[169] = m => linkedEllipticCrank(m.params)(m);
@@ -28116,7 +28124,10 @@
     m.rel('the cross-head makes one double stroke per turn of the crank', mm => mm.phase(), crank, -1, 0.01);
     let w0 = Infinity, w1 = -Infinity, h0 = Infinity, h1 = -Infinity; for (let i = 0; i < 360; i++) { const p = pt(i / 360 * TAU); w0 = Math.min(w0, p[0]); w1 = Math.max(w1, p[0]); h0 = Math.min(h0, p[1]); h1 = Math.max(h1, p[1]); }
     m.measure('Egg', () => (w1 - w0).toFixed(1) + ' wide, ' + (h1 - h0).toFixed(1) + ' high');
-    m.analysis = { input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Marked point, height', unit: 'mm', fn: mm => pt(mm.phase())[1] }, { label: 'Marked point, along', unit: 'mm', fn: mm => pt(mm.phase())[0] }, { label: 'Cross-head', unit: 'mm', fn: mm => X(mm.phase()) }], keys: ['travel', 'quickReturn'] };
+    m.analysis = { input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [
+      { label: 'Marked point', kind: 'path', unit: 'mm', x: mm => pt(mm.phase())[0], y: mm => pt(mm.phase())[1], origin: [0, 0], originLabel: 'x, y in mm from the crank shaft' },
+      { label: 'Marked point, height', unit: 'mm', fn: mm => pt(mm.phase())[1] }, { label: 'Marked point, along', unit: 'mm', fn: mm => pt(mm.phase())[0] },
+      { label: 'Cross-head', unit: 'mm', fn: mm => X(mm.phase()) }], keys: ['travel', 'quickReturn', 'ratio', 'accel'] };
     m.setView(-r - 10, -r - 12, L + r + 34, r + 14);
   };
   S[172] = m => eggPath(m.params)(m);
@@ -29558,7 +29569,8 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Frame', unit: 'mm', fn: mm => fx(mm.phase()) }, { label: 'Pinion shaft, height', unit: 'mm', fn: mm => py(mm.phase()) }],
+      outputs: [{ label: 'Frame', unit: 'mm', fn: mm => fx(mm.phase()) }, { label: 'Pinion shaft, height', unit: 'mm', fn: mm => py(mm.phase()) },
+        { label: 'Pinion shaft, seen from the frame', kind: 'path', unit: 'mm', x: mm => g(mm.phase())[0], y: mm => g(mm.phase())[1], origin: [0, 0], originLabel: 'x, y in mm from the middle of the row of pins' }],
       keys: ['travel', 'ratio', 'accel'],
       cycle: per / rp
     };

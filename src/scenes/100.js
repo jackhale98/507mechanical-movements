@@ -37,8 +37,8 @@
     m.measure('Swing', () => 'one way slowly, back quickly');
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => c.body.getAngle() * deg },
-      outputs: [{ label: 'Lever angle', unit: '°', fn: () => wrap(lever.body.getAngle() - a0) * deg },
-        { label: 'Tool point', unit: 'mm', fn: () => { const a = lever.body.getAngle(); return -26 * Math.cos(a) - (-26 * Math.cos(a0)); } }],
+      outputs: [{ label: 'Tool point, along its arc', unit: 'mm', fn: () => 26 * wrap(lever.body.getAngle() - a0) }, // the point 26 behind the pivot, traced by the trail
+        { label: 'Lever angle', unit: '°', fn: () => wrap(lever.body.getAngle() - a0) * deg }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Pin travel along the slot', unit: 'mm', reduce: 'range', fn: () => { const p = pinOf(); return Math.hypot(p[0] - Q[0], p[1] - Q[1]); } }]
     };

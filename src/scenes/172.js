@@ -37,7 +37,10 @@
     m.rel('the cross-head makes one double stroke per turn of the crank', mm => mm.phase(), crank, -1, 0.01);
     let w0 = Infinity, w1 = -Infinity, h0 = Infinity, h1 = -Infinity; for (let i = 0; i < 360; i++) { const p = pt(i / 360 * TAU); w0 = Math.min(w0, p[0]); w1 = Math.max(w1, p[0]); h0 = Math.min(h0, p[1]); h1 = Math.max(h1, p[1]); }
     m.measure('Egg', () => (w1 - w0).toFixed(1) + ' wide, ' + (h1 - h0).toFixed(1) + ' high');
-    m.analysis = { input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Marked point, height', unit: 'mm', fn: mm => pt(mm.phase())[1] }, { label: 'Marked point, along', unit: 'mm', fn: mm => pt(mm.phase())[0] }, { label: 'Cross-head', unit: 'mm', fn: mm => X(mm.phase()) }], keys: ['travel', 'quickReturn'] };
+    m.analysis = { input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [
+      { label: 'Marked point', kind: 'path', unit: 'mm', x: mm => pt(mm.phase())[0], y: mm => pt(mm.phase())[1], origin: [0, 0], originLabel: 'x, y in mm from the crank shaft' },
+      { label: 'Marked point, height', unit: 'mm', fn: mm => pt(mm.phase())[1] }, { label: 'Marked point, along', unit: 'mm', fn: mm => pt(mm.phase())[0] },
+      { label: 'Cross-head', unit: 'mm', fn: mm => X(mm.phase()) }], keys: ['travel', 'quickReturn', 'ratio', 'accel'] };
     m.setView(-r - 10, -r - 12, L + r + 34, r + 14);
   };
   S[172] = m => eggPath(m.params)(m);

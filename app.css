@@ -321,6 +321,14 @@ html,body{overflow-x:clip}
 .tplot svg .cur circle{fill:var(--sheet);stroke:var(--m-accent);stroke-width:1.7}
 .tplot svg .inf{fill:var(--m-accent);font-size:15px}
 .tplot .xl{display:block;text-align:right;font:italic 400 12.5px var(--serif);color:var(--ink2);margin-top:-2px}
+.tpath{grid-column:1/-1}
+.tpath svg{cursor:crosshair}
+.tplot svg .curve.off{stroke:var(--ink2);stroke-width:1}
+.tplot svg .best{stroke:var(--m-accent);stroke-width:1;stroke-dasharray:9 3 2 3}
+.tplot svg .arr{fill:var(--ink)}
+.tune-seg{flex-wrap:wrap;gap:6px;border:0;border-radius:0;overflow:visible;max-width:100%}
+.tune-seg button{border:1px solid var(--rule);border-radius:19px}
+.tune-seg button[aria-pressed=true]{border-color:var(--ink)}
 .tune-foot{margin:16px 0 0;font:400 13.5px/1.5 var(--sans);color:var(--ink2);max-width:62ch}
 .tune-none{font:italic 400 15px var(--serif);color:var(--ink2)}
 @media (prefers-reduced-motion:reduce){.tune .chev{transition:none}}
