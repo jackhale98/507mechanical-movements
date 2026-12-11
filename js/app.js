@@ -167,11 +167,15 @@
   let navHint = null; // 'next' | 'prev' | 'fade': how the next route change should animate
   // between movements: the page in view slides off one side and the next slides in from the other, like turning a card.
   // fromDx: where a swipe left the page. Done with the Web Animations API so it behaves the same in every browser.
-  let sliding = false;
+  let sliding = false, slideAt = 0;
+  // put the page back square: no leftover drag offset, fade or unfinished slide (also on coming back to the app)
+  function settlePage() { detail.getAnimations().forEach(a => a.cancel()); detail.style.transition = ''; detail.style.transform = ''; detail.style.opacity = ''; sliding = false; }
+  window.addEventListener('pageshow', settlePage);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (!sliding || performance.now() - slideAt > 1500)) settlePage(); });
   function slideTo(k, dir, fromDx = 0) {
     if (k < 1 || k > 507) return;
     if (reduced || wide.matches || !detail.animate || sliding) { go(k, 'fade'); return; }
-    sliding = true; const W = innerWidth;
+    sliding = true; slideAt = performance.now(); const W = innerWidth;
     const out = detail.animate([{ transform: `translateX(${fromDx}px)`, opacity: 1 }, { transform: `translateX(${-dir * W}px)`, opacity: 0.4 }],
       { duration: Math.max(90, 200 * (1 - Math.abs(fromDx) / W)), easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
     out.finished.then(() => { navHint = dir > 0 ? 'slide-next' : 'slide-prev'; location.hash = '#no-' + k; });
@@ -375,6 +379,8 @@
         const d = dx; el.style.transform = ''; el.style.opacity = '';
         slideTo(k, d < 0 ? 1 : -1, d);
       } else { el.style.transition = 'transform .28s cubic-bezier(.2,.8,.2,1), opacity .28s'; el.style.transform = ''; el.style.opacity = ''; } }, { passive: true });
+    // the system took the touch (a call, the app switcher, a scroll it claimed): spring back
+    el.addEventListener('touchcancel', () => { if (!on) return; on = false; el.style.transition = 'transform .28s cubic-bezier(.2,.8,.2,1), opacity .28s'; el.style.transform = ''; el.style.opacity = ''; }, { passive: true });
   }
   function markCurrent() { document.querySelectorAll('.row.current').forEach(r => r.classList.remove('current')); if (current) { const r = document.querySelector(`.row[data-n="${current}"]`); if (r) r.classList.add('current'); } }
 
@@ -404,7 +410,7 @@
         .finished.finally(() => { sliding = false; });
       return;
     }
-    sliding = false;
+    settlePage();
     if (!document.startViewTransition || reduced || !routed) { update(); routed = true; root.style.removeProperty('--swipe-dx'); return; }
     root.dataset.nav = wide.matches ? 'wide' : kind;
     const vt = document.startViewTransition(update);
@@ -423,7 +429,7 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v32';
+  const VERSION = 'mm507-v33';
   // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
   async function shareLink(n, title) {
     const qs = n === current && tunedQuery ? '?' + tunedQuery : '';

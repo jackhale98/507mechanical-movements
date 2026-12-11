@@ -2,7 +2,6 @@
 window.NOTES = {
   9: 'Two straight cones do not keep an open belt exactly equally tight at every position. Here the lower cone is given a very slight swelling in the middle (about half a unit, too little to see) so that the belt stays equally tight wherever it is shifted.',
   10: 'Brown gives no profile for these pulleys. The upper one is hollowed so that the speed changes by a hyperbolic law, and the lower one is shaped to keep the open belt equally tight; it then comes out swelling, as Brown draws it.',
-  14: "Brown's figure shows four sheaves in each block; three are used here, so by his rule the power needed is one-sixth of the weight rather than one-eighth.",
   15: 'Brown gives the power as 1 to 7, but only six strands carry the lower block; the seventh is the hauling end. The hand therefore moves six times as far as the load, and the advantage is 6 to 1.',
   19: "Brown's doubling rule fits only No. 22, where each cord runs from a fixed point to the centre of the next movable pulley. Here the cords end in small pulleys on the weight, each taking twice the pull of its cord, so the advantage works out at 2 + 6 + 18 = 26 to 1.",
   20: "Brown's doubling rule fits only No. 22, where each cord runs from a fixed point to the centre of the next movable pulley. Here each cord is fastened to the weight itself, so the pulls add as 1 + 2 + 4 and the advantage is 7 to 1.",
