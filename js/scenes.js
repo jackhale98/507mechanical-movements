@@ -33993,6 +33993,1135 @@
   S[270].feasible = p => p.rr > (p.ra + p.rr) * Math.sin(Math.PI / 6) ? 'Six rollers that large will not go round an axle that small: they would overlap.' : 2 * p.rr + p.ra > 11.5 ? 'The rollers and axle are too large for the pulley’s boss.' : null;
 })();
 
+/* ---- src/scenes/271.js ---- */
+/* No. 271: two-pawl ratchet bar: a hand lever carries two pawls on opposite sides of its pivot; as it rocks, one pawl pushes the toothed bar while the other returns over the teeth, so the bar goes on in both strokes. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI, rad = d => d * PI / 180;
+  const mod = (a, n) => ((a % n) + n) % n;
+  /* Brown's side view: the toothed bar lies along a bed, over a roller at the left end; a post at the right carries the hand lever,
+     and two long pawls run from the lever, one pinned above its pivot and one below, to the teeth. Rocking the lever moves the
+     pins opposite ways, so one pawl pushes the bar to the left while the other slides back over the slopes of the teeth.
+     The bar is pushed by contact only: the lever's swing is given (a sine); a pawl tip pushing on the upright face of a tooth
+     drives the bar, a tip moving back rides up the slope and drops into the next notch. That run is worked out once over the
+     swing, repeated until it settles, and played back exactly periodically. The bar is endless (its ends are out of view). */
+  const memo = new Map();
+  function build(p) {
+    const key = JSON.stringify(p); if (memo.has(key)) return memo.get(key);
+    const { pitch, h, A, e } = p, Pv = [34, 11], lam0 = rad(35), mu = rad(55), L = [44, p.l2], N = 480;
+    const lam = t => lam0 + rad(A) * Math.sin(TAU * t);
+    const pins = t => { const a = lam(t) + mu, c = Math.cos(a), s = Math.sin(a); return [[Pv[0] + e * c, Pv[1] + e * s], [Pv[0] - e * c, Pv[1] - e * s]]; };
+    const sl = h / pitch;
+    const rootTip = (P, Lp) => P[0] - Math.sqrt(Lp * Lp - (P[1] + h) ** 2);
+    const slopeTip = (P, Lp, x0) => { // tip on the slope y = sl (x - x0) - h, the left intersection with the circle (P, Lp)
+      const c = -sl * x0 - h - P[1], a2 = 1 + sl * sl, b2 = 2 * (-P[0] + sl * c), c2 = P[0] * P[0] + c * c - Lp * Lp, d = Math.sqrt(b2 * b2 - 4 * a2 * c2);
+      return (-b2 - d) / (2 * a2); };
+    // one run of the contact from a given setting of the bar under the pawls; the setting decides which steady feed it falls into
+    function run(bStart) {
+      let b = bStart; const k = [0, 1].map(j => Math.floor((rootTip(pins(0)[j], L[j]) - b) / pitch));
+      const step = t => { const P = pins(t);
+        for (let it = 0; it < 4; it++) for (let j = 0; j < 2; j++) {
+          for (let n = 0; n < 50; n++) { const x0 = b + k[j] * pitch; if (slopeTip(P[j], L[j], x0) > x0 + pitch) k[j]++; else break; }   // over the top: drops into the next notch
+          const xr = rootTip(P[j], L[j]); if (xr < b + k[j] * pitch) b = xr - k[j] * pitch;                                         // against a face: pushes the bar
+        }
+        return { b, k: k.slice() }; };
+      const periods = [];
+      for (let rep = 0; rep < 14; rep++) { const tab = []; for (let i = 0; i <= N; i++) tab.push(step(rep + i / N)); periods.push(tab);
+        if (rep >= 2) { const pr = periods[rep - 1], adv = tab[N].b - tab[0].b, dk = tab[0].k[0] - pr[0].k[0]; let er = 0;
+          for (let i = 0; i <= N; i++) er = Math.max(er, Math.abs(tab[i].b - pr[i].b - adv), Math.abs(tab[i].k[0] - pr[i].k[0] - dk), Math.abs(tab[i].k[1] - pr[i].k[1] - dk)); if (er < 1e-9) break; } }
+      return periods.slice(-2);
+    }
+    // the bar set in at a few places along a tooth: the setting that feeds furthest per swing is used (the most continuous feed)
+    let best = null; for (let q = 0; q < 6; q++) { const r = run(-q * pitch / 6), a = r[1][0].b - r[1][N].b; if (!best || a > best.a + 1e-6) best = { r, a }; }
+    const [prev, tab] = best.r, adv = tab[N].b - tab[0].b, nT = Math.round(-adv / pitch), dk = tab[0].k[0] - prev[0].k[0];
+    let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i].b - prev[i].b - adv), Math.abs(tab[i].k[0] - prev[i].k[0] - dk), Math.abs(tab[i].k[1] - prev[i].k[1] - dk));
+    if (dk !== nT) repErr += 1;
+    // exactly periodic: the run's numerical excess over a whole number of teeth (~1e-12) is spread over the swing
+    const ex = adv + nT * pitch, B = tab.map((s, i) => s.b - ex * i / N), KK = tab.map(s => s.k);
+    // the pawls' tips from the bar's place and the notch each pawl is in (so a tip is always exactly on the teeth)
+    const tipAt = (P, j, b, kk) => { let x0 = b + kk * pitch, x = slopeTip(P, L[j], x0); if (x > x0 + pitch) { x0 += pitch; x = slopeTip(P, L[j], x0); } return x >= x0 ? [x, sl * (x - x0) - h] : [x0, -h]; };
+    // advance in each stroke of the lever (the first half swing: pins moving one way; the second: the other)
+    const half = B[N / 2] - B[0], half2 = B[N] - B[N / 2];
+    let moving = 0; for (let i = 0; i < N; i++) if (B[i + 1] < B[i] - 1e-9) moving++;
+    const r = { p, Pv, lam, pins, L, N, B, KK, tipAt, adv: nT * pitch, nT, repErr, half, half2, moving: moving / N, sl };
+    memo.set(key, r); if (memo.size > 30) memo.delete(memo.keys().next().value);
+    return r;
+  }
+  const at = (E, t) => { const k = Math.floor(t), f = (t - k) * E.N, i = Math.min(E.N - 1, Math.floor(f)), u = f - i;
+    const b = -k * E.adv + E.B[i] * (1 - u) + E.B[i + 1] * u, P = E.pins(t);
+    return { b, tips: [0, 1].map(j => E.tipAt(P[j], j, b, E.KK[i][j] + k * E.nT)) }; };
+  S[271] = m => {
+    const E = build(m.params), { pitch, h } = m.params, Pv = E.Pv, per = 2.2;
+    m.baseSpeed = 1 / per;                                     // phase = number of full swings of the lever
+    const yb = -6, xL = -70, xR = 70, rr = 4.2, xr = -44;      // bar bottom, its (out of view) ends, the roller under its left end
+    // profile of the teeth in world x for bar offset b: faces (upright, facing right) at b + k pitch; slope rising to the right
+    const prof = (x, b) => -h + h * mod(x - b, pitch) / pitch;
+    m.drawUnder(R => { // the frame: bed, feet, the post, ground
+      R.ground(-56, -20, 50, -20);
+      R.rect(-38, -13, 70, yb - 0.4 + 13, 'wood', 1.1);
+      R.rect(-30, -20, 8, 7, 'wood', 1); R.rect(6, -20, 8, 7, 'wood', 1);
+      R.rect(32, -20, 4, Pv[1] + 20 - 1.5, 'wood', 1.1);
+      R.rect(xr - 1.2, -20, 2.4, 20 + yb - rr, 'wood', 1);
+    });
+    const roller = m.kin(xr, yb - rr, 0, 0); roller.label = 'roller';
+    m.draw(roller, R => { R.circle(0, 0, rr, 'iron', 1.1); R.circle(0, 0, 1, 'paper', 1); R.line(1.2, 0, rr - 0.6, 0, 1.2); });
+    m.script(roller, t => ({ x: xr, y: yb - rr, a: -at(E, t).b / rr }));
+    m.addPin(roller, m.ground, xr, yb - rr);
+    m.drawUnder(R => { // the bar, endless: its teeth drawn from the bar's offset
+      const b = at(E, m.phase()).b, pts = [[xL, yb], [xL, prof(xL, b)]];
+      for (let f = b + Math.ceil((xL - b) / pitch) * pitch; f < xR; f += pitch) pts.push([f, 0], [f, -h]);
+      pts.push([xR, prof(xR, b)], [xR, yb]); R.poly(pts, 'iron', 1.1);
+      for (let x = b + Math.ceil((xL - b) / (6 * pitch)) * 6 * pitch; x < xR; x += 6 * pitch) R.circle(x + pitch * 0.5, (yb - h) / 2, 0.55, 'paper', 0.8); // marks to follow the bar by
+    });
+    const lever = m.kin(Pv[0], Pv[1], 0, 3); lever.label = 'hand lever';
+    m.draw(lever, R => { // handle along the lever angle, a short cross-arm carrying the two pawl pins
+      R.link(20, 3, 'steel', [0], null, []);
+      R.g.save(); R.g.rotate(rad(55)); R.g.translate(-m.params.e, 0); R.link(2 * m.params.e, 3.2, 'steel', [0, 2 * m.params.e], null, []); R.g.restore();
+      R.rect(17, -2.1, 6, 4.2, 'wood', 1);
+    });
+    m.script(lever, t => ({ x: Pv[0], y: Pv[1], a: E.lam(t) }));
+    m.addPin(lever, m.ground, Pv[0], Pv[1]);
+    const pawls = [0, 1].map(j => {
+      const pw = m.kin(0, 0, 0, 4 + j); pw.label = j ? 'lower pawl' : 'upper pawl';
+      m.draw(pw, R => { R.link(E.L[j], 1.8, j ? 'brass' : 'steel', [0], null, []); });
+      const pose = t => { const P = E.pins(t)[j], q = at(E, t).tips[j]; return { x: P[0], y: P[1], a: Math.atan2(q[1] - P[1], q[0] - P[0]) }; };
+      m.script(pw, pose);
+      const P0 = E.pins(0)[j]; m.addPin(pw, lever, P0[0], P0[1]);
+      return pw;
+    });
+    m.drawOver(R => {
+      R.text('bar moves this way', -22, 6, { size: 10 }); R.line(-34, 3.2, -10, 3.2, 1, 'accent');
+      R.path([[-35, 3.2], [-32, 4.3], [-32, 2.1]]); R.g.fillStyle = R.col('accent'); R.g.fill();
+    });
+    // ---- what must hold
+    m.touch('contact run: the bar goes on a whole number of teeth per swing of the lever, the same in every swing', () => E.repErr + Math.abs(E.adv / pitch - E.nT) + (E.nT >= 1 ? 0 : 1), 1e-6);
+    let last = null;
+    m.touch('the bar never goes back (to the right)', mm => { const b = at(E, mm.phase()).b, l = last; last = b; return l == null ? 0 : Math.max(0, b - l); }, 1e-9);
+    m.touch('each pawl lies on the teeth: its tip on a slope or in the root against an upright face', mm => { const t = mm.phase(), s = at(E, t); let w = 0;
+      for (const j of [0, 1]) { const q = s.tips[j], u = mod(q[0] - s.b, pitch); const dSlope = Math.abs(q[1] - prof(q[0], s.b)), dFace = (u < 1e-6 || pitch - u < 1e-6) ? Math.abs(q[1] + h) : 1e9; w = Math.max(w, Math.min(dSlope, dFace)); }
+      return w; }, 0.02);
+    m.touch('each pawl keeps its length from its pin on the lever to its tip', mm => { const t = mm.phase(), s = at(E, t), P = E.pins(t); return Math.max(...[0, 1].map(j => Math.abs(Math.hypot(s.tips[j][0] - P[j][0], s.tips[j][1] - P[j][1]) - E.L[j]))); }, 0.03);
+    m.touch('the bar goes on in both strokes of the lever (each stroke gives at least a quarter of the swing’s travel)', () => Math.max(0, 0.25 - Math.min(E.half, E.half2) / (-E.adv)), 1e-9);
+    m.measure('Bar travel per swing', () => E.nT + ' teeth (' + E.adv.toFixed(1) + ' mm)');
+    m.measure('Bar moving', () => (E.moving * 100).toFixed(0) + '% of the time');
+    m.analysis = {
+      input: { label: 'Lever swing', unit: '°', fn: mm => mm.phase() * 360 },
+      outputs: [{ label: 'Bar travel (to the left)', unit: 'mm', fn: mm => -at(E, mm.phase()).b }, { label: 'Lever angle', unit: '°', fn: mm => (E.lam(mm.phase()) - rad(35)) * 180 / PI }],
+      keys: ['travel', 'dwell'], cycle: 1,
+      extra: [{ label: 'Time the bar stands still', unit: '%', reduce: 'value', fn: () => (1 - E.moving) * 100, warn: v => v > 40 ? 'The bar stands still for much of the swing: the pawls give more of an intermittent than a continuous feed.' : null }],
+      notes: ['Each pawl pushes while its pin moves left; the other drops into a fresh notch on its way back. The lost motion at the start of each stroke is the distance from where a pawl drops in to the face it then meets.']
+    };
+    m.setView(-50, -24, 60, 40);
+  };
+  S[271].params = [
+    { key: 'pitch', label: 'Tooth pitch', min: 2, max: 6, step: 0.1, value: 2.4, unit: 'mm' },
+    { key: 'h', label: 'Tooth depth', min: 0.6, max: 3, step: 0.1, value: 1.2, unit: 'mm' },
+    { key: 'A', label: 'Lever swing each way', min: 8, max: 30, step: 0.5, value: 22, unit: '°' },
+    { key: 'e', label: 'Pawl pins from the pivot', min: 2, max: 6, step: 0.1, value: 3.8, unit: 'mm' },
+    { key: 'l2', label: 'Lower pawl', min: 30, max: 40, step: 0.1, value: 37.4, unit: 'mm' }
+  ];
+  S[271].note = 'The bar is shown endless (its ends are out of view), and the lever is drawn with a short cross-arm carrying the two pawl pins, one above and one below its pivot; the pawl lengths are chosen so that each pawl drops into a notch just before its stroke begins, which gives the nearly continuous feed Brown describes.';
+  S[271].feasible = p => 2 * p.e * Math.sin(p.A * PI / 180) < p.pitch ? 'The stroke of each pawl is shorter than a tooth: a pawl could not reach the next notch on its own way back, and the bar may stall.' : null;
+})();
+
+/* ---- src/scenes/273.js ---- */
+/* No. 273: spreading rods: four equal links pinned in a lozenge; bringing the side rods A, B together thrusts the end rods C, D apart, and back. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  /* Brown's figure: a lozenge of four equal links pinned at its corners; at each corner a rod runs outward through a fixed guide,
+     A and B across, C and D up and down. A and B are worked in and out together (a steady to-and-fro), and C and D follow:
+     with half-widths x across and y up, x² + y² = l² for link length l. Everything is placed exactly from that. */
+  S[273] = m => {
+    const { l, x0, a } = m.params, per = 3.2, gw = 3.2;
+    m.baseSpeed = 1 / per;                                    // phase = number of to-and-fro strokes of A and B
+    const X = t => x0 + a * Math.cos(TAU * t), Y = t => Math.sqrt(l * l - X(t) ** 2);
+    const xMax = x0 + a, yMax = Math.sqrt(l * l - (x0 - a) ** 2), yMin = Math.sqrt(l * l - xMax ** 2);
+    const rodX = xMax - (x0 - a) + 5.5 + gw / 2 + 2, rodY = yMax - yMin + 5.5 + gw / 2 + 2;   // long enough to stay in the guides
+    // the four rods, each sliding in its own fixed guide
+    const rods = [['A', 1, 0], ['B', -1, 0], ['C', 0, 1], ['D', 0, -1]].map(([name, sx, sy], i) => {
+      const r = m.kin(0, 0, 0, 1); r.label = 'rod ' + name;
+      const horiz = sy === 0, dir = horiz ? (name === 'A' ? -1 : 1) : sy;      // outward direction along its line
+      m.draw(r, R => { if (horiz) R.rect(dir < 0 ? -rodX : 0, -1, rodX, 2, 'steel', 1); else R.rect(-1, dir < 0 ? -rodY : 0, 2, rodY, 'steel', 1); R.circle(0, 0, 1.9, 'iron', 1); R.circle(0, 0, 0.7, 'paper', 0.8); });
+      m.script(r, t => horiz ? { x: dir * X(t), y: 0, a: 0 } : { x: 0, y: dir * Y(t), a: 0 });
+      return { r, horiz, dir, name };
+    });
+    // the fixed guides: a short block on each rod's line, beyond the corner's furthest reach
+    m.drawUnder(R => { R.dash(-xMax - 14, 0, xMax + 14, 0, 0.6); R.dash(0, -yMax - 14, 0, yMax + 14, 0.6); });
+    m.drawOver(R => {
+      for (const q of rods) { const g = q.horiz ? xMax + 5.5 : yMax + 5.5;
+        if (q.horiz) { R.rect(q.dir * g - gw / 2, -2.6, gw, 5.2, 'iron', 1); R.hatchRect(q.dir * g - gw / 2, -2.6, gw, 5.2, 1.2); }
+        else { R.rect(-2.6, q.dir * g - gw / 2, 5.2, gw, 'iron', 1); R.hatchRect(-2.6, q.dir * g - gw / 2, 5.2, gw, 1.2); } }
+    });
+    // the links: A–C, C–B, B–D, D–A
+    const corner = (n, t) => n === 'A' ? [-X(t), 0] : n === 'B' ? [X(t), 0] : n === 'C' ? [0, Y(t)] : [0, -Y(t)];
+    const links = [['A', 'C'], ['C', 'B'], ['B', 'D'], ['D', 'A']].map(([p, q], i) => {
+      const k = m.kin(0, 0, 0, 2 + (i % 2)); k.label = 'link ' + p + q;
+      m.draw(k, R => R.link(l, 2.6, i % 2 ? 'brass' : 'steel', [0, l], null, []));
+      m.script(k, t => { const P = corner(p, t), Q = corner(q, t); return { x: P[0], y: P[1], a: Math.atan2(Q[1] - P[1], Q[0] - P[0]) }; });
+      const P0 = corner(p, 0), Q0 = corner(q, 0); m.addPin(k, rods.find(r => r.name === p).r, P0[0], P0[1]); m.addPin(k, rods.find(r => r.name === q).r, Q0[0], Q0[1]);
+      return { k, p, q };
+    });
+    m.drawOver(R => { const t = m.phase(), x = X(t), y = Y(t);
+      R.text('A', -x - 3, 4, { size: 12 }); R.text('B', x + 3, 4, { size: 12 }); R.text('C', 4.5, y + 3, { size: 12 }); R.text('D', 4.5, -y - 3, { size: 12 }); });
+    // ---- what must hold
+    const pos = q => { const p = q.r.body.getPosition(); return [p.x, p.y]; };
+    m.touch('every link keeps its length between its two corner pins', () => Math.max(...links.map(L => { const P = pos(rods.find(r => r.name === L.p)), Q = pos(rods.find(r => r.name === L.q)); return Math.abs(Math.hypot(Q[0] - P[0], Q[1] - P[1]) - l); })), 1e-6);
+    m.touch('A and B stay on the cross line, C and D on the upright', () => Math.max(...rods.map(q => Math.abs(q.horiz ? pos(q)[1] : pos(q)[0]))), 1e-9);
+    let last = null;
+    m.touch('A and B brought together thrust C and D apart, and the reverse', () => { const x = pos(rods[1])[0], y = pos(rods[2])[1], L = last; last = [x, y]; return L ? Math.max(0, (x - L[0]) * (y - L[1])) * 1e3 : 0; }, 1e-9);
+    m.measure('A–B apart', () => (2 * X(m.phase())).toFixed(1) + ' mm');
+    m.measure('C–D apart', () => (2 * Y(m.phase())).toFixed(1) + ' mm');
+    const ext = Math.max(xMax + 2 * a + 12, yMax + yMax - yMin + 12);
+    m.setView(-ext, -ext, ext, ext);
+    m.analysis = {
+      input: { label: 'A–B apart', unit: 'mm', fn: () => 2 * X(m.phase()) },
+      outputs: [{ label: 'C–D apart', unit: 'mm', fn: () => 2 * Y(m.phase()) }],
+      keys: ['travel', 'ratio'], cycle: 1,
+      notes: ['The links keep (half A–B)² + (half C–D)² = l². C–D moves fastest against A–B when the lozenge is nearly flat across; near a square it moves about as much as A–B.']
+    };
+  };
+  S[273].params = [
+    { key: 'l', label: 'Link length', min: 10, max: 30, step: 0.5, value: 18, unit: 'mm' },
+    { key: 'x0', label: 'Mid half-width A–B', min: 4, max: 25, step: 0.5, value: 12.5, unit: 'mm' },
+    { key: 'a', label: 'Stroke of A and B, each way', min: 0.5, max: 10, step: 0.5, value: 4, unit: 'mm' }
+  ];
+  S[273].feasible = p => p.x0 + p.a >= p.l * 0.97 ? 'At full spread A and B would pull the lozenge flat: the links are too short for that width.' : p.x0 - p.a < 1.5 ? 'A and B would meet in the middle.' : null;
+})();
+
+/* ---- src/scenes/274.js ---- */
+/* No. 274: parabolic governor: the balls run on parabolic arms fixed to the spindle, so they stand at any height at one speed; rods from their wheels work the sleeve. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  /* Brown's elevation: the spindle C D; two curved arms B fixed to its head and turning with it; on each, an anti-friction wheel L
+     carrying a ball K; rods F from the wheels' axles down to the sleeve, which slides on the spindle. The wheel centres run on the
+     parabola y = x²/(2c) about the spindle (the arm's working face is that curve set off by the wheel's radius). On a parabola the
+     balls balance where ω²·x = g·dy/dx = g·x/c, i.e. at ω² = g/c whatever their height: the governor is isochronous, and the
+     least change of speed sends the balls the whole way in or out. Here the engine's speed is made to wander a hair either side of
+     that speed, and the balls run slowly out and in, raising and lowering the sleeve. As in the other governors, everything turns
+     about the spindle, so in elevation each arm is seen at its own angle (its sideways reach times cos of the angle). */
+  S[274] = m => {
+    const { c, lF, x0, x1 } = m.params, rw = 1.9, rb = 4.6, yv = -4, yTop = 38, xs = 2.6, Om = 2.4, Tb = 9;
+    m.baseSpeed = 1;                                                         // phase = seconds
+    const xb = t => (x0 + x1) / 2 - (x1 - x0) / 2 * Math.cos(TAU * t / Tb);  // ball (wheel centre) distance from the spindle
+    const yb = x => yv + x * x / (2 * c);
+    const ySl = x => yb(x) - Math.sqrt(lF * lF - (x - xs) ** 2);             // the rods' lower pins, on the sleeve
+    const phi = t => Om * t;
+    // the arm: working face = the centre path offset outward-down by the wheel radius; then a sweep up to the head
+    const xA0 = Math.max(1.5, x0 - 3), xA1 = x1 + 4, face = [];
+    for (let i = 0; i <= 30; i++) { const x = xA0 + (xA1 - xA0) * i / 30, n = Math.hypot(x / c, 1); face.push([x + rw * (x / c) / n, yb(x) - rw / n]); }
+    const top = [7.5, yTop - 1.5], end = face[face.length - 1], back = [];
+    for (let i = 0; i <= 16; i++) { const u = i / 16, q = [end[0] + 8 * Math.sin(PI * u * 0.9) + (top[0] - end[0]) * u, end[1] + (top[1] - end[1]) * u]; back.push(q); }
+    const armPts = face.concat(back), armOut = armPts.map(q => [q[0] + 1.6, q[1]]);   // a flat bar 1.6 wide (seen side on)
+    const proj = (pts, s) => pts.map(q => [q[0] * s, q[1]]);
+    m.drawOver(R => {
+      const t = m.phase(), f = phi(t), x = xb(t), y = yb(x), ys = ySl(x);
+      const sides = [0, PI].map(k => ({ cs: Math.cos(f + k), sn: Math.sin(f + k) })).sort((A, B) => A.sn - B.sn);  // far side first
+      const arm = sd => { const s = sd.cs; const a = proj(armPts, s), b = proj(armOut, s).reverse(); R.poly(a.concat(b), 'iron', 1); };
+      const ball = sd => { const s = sd.cs; R.circle(x * s, y, rb, 'iron', 1.2); R.circle(x * s, y, rw + 0.5, 'brass', 1); R.circle(x * s, y, rw - 0.6, null, 0.6); R.circle(x * s, y, 0.6, 'paper', 0.6); };
+      const rod = sd => { const s = sd.cs; R.line(x * s, y, xs * s, ys, 2.6); R.line(x * s, y, xs * s, ys, 1.2, 'steel'); R.circle(xs * s, ys, R.lw(3), 'paper', 1); };
+      arm(sides[0]); rod(sides[0]); ball(sides[0]);
+      R.rect(-1.4, -50, 2.8, yTop + 52, 'steel', 1);                               // the spindle, C to D
+      R.rect(-2.3, ys - 3, 4.6, 12, 'brass', 1); R.rect(-3.2, ys - 1.3, 6.4, 2.6, 'brass', 1);   // the sleeve and its collar
+      R.rect(-2.6, 2, 5.2, 6, 'iron', 1);                                          // the block on the spindle at the arms' feet
+      R.poly([[-9, yTop - 2.6], [9, yTop - 2.6], [9, yTop + 0.4], [2, yTop + 1.6], [-2, yTop + 1.6], [-9, yTop + 0.4]], 'iron', 1);  // the head
+      for (const s of [-1, 1]) R.circle(top[0] * s * Math.abs(Math.cos(f)), yTop - 1.5, 1.2, 'paper', 1);
+      R.circle(0, yTop + 3.4, 1.6, 'steel', 1);
+      arm(sides[1]); rod(sides[1]); ball(sides[1]);
+      R.text('C', 4, yTop + 4.5, { size: 11 }); R.text('D', 4.5, -48, { size: 11 }); R.text('B', -(x1 + 10), yTop - 8, { size: 11 });
+      R.text('F', -(xs + 5), ys + 2, { size: 11 });
+      const dx = xb(t + 0.05) - x; R.text(dx > 1e-6 ? 'a hair fast: balls run out, sleeve rises' : dx < -1e-6 ? 'a hair slow: balls run in, sleeve falls' : '', 0, -56, { size: 10 });
+    });
+    // ---- what must hold
+    const st = mm => { const x = xb(mm.phase()); return { x, y: yb(x), ys: ySl(x) }; };
+    m.touch('each wheel L runs on its arm (its centre one wheel radius from the arm’s face)', mm => { const s = st(mm); let d = 1e9;
+      for (let i = 0; i + 1 < face.length; i++) { const a = face[i], b = face[i + 1], bx = b[0] - a[0], by = b[1] - a[1], u = Math.max(0, Math.min(1, ((s.x - a[0]) * bx + (s.y - a[1]) * by) / (bx * bx + by * by))); d = Math.min(d, Math.hypot(s.x - a[0] - u * bx, s.y - a[1] - u * by)); }
+      return d - rw; }, 0.01);
+    m.touch('each rod F keeps its length from the wheel’s axle to the sleeve', mm => { const s = st(mm); return Math.hypot(s.x - xs, s.y - s.ys) - lF; }, 1e-9);
+    let last = null;
+    m.touch('balls running out raise the sleeve, running in lower it', mm => { const s = st(mm), L = last; last = s; return L ? Math.max(0, -(s.x - L.x) * (s.ys - L.ys)) * 1e3 : 0; }, 1e-9);
+    m.measure('Sleeve height', () => (ySl(xb(m.phase())) - ySl(x0)).toFixed(1) + ' mm above its lowest');
+    m.measure('Balancing speed', () => 'the same at every height');
+    m.setView(-50, -60, 50, 46);
+    m.analysis = {
+      input: { label: 'Ball radius of turning', unit: 'mm', fn: mm => xb(mm.phase()) },
+      outputs: [{ label: 'Sleeve height', unit: 'mm', fn: mm => ySl(xb(mm.phase())) - ySl(x0) }, { label: 'Ball height', unit: 'mm', fn: mm => yb(xb(mm.phase())) - yb(x0) }],
+      keys: ['travel', 'ratio'], cycle: Tb,
+      notes: ['On a parabola every height balances at the one speed ω² = g/c, so this governor has no fixed speed for each load: it is isochronous, and in practice so sensitive that it hunts. A smaller c means a higher speed.']
+    };
+  };
+  S[274].params = [
+    { key: 'c', label: 'Parabola parameter c (y = x²/2c)', min: 6, max: 30, step: 0.5, value: 12, unit: 'mm' },
+    { key: 'lF', label: 'Rods F', min: 14, max: 40, step: 0.5, value: 25, unit: 'mm' },
+    { key: 'x0', label: 'Balls in: radius', min: 4, max: 14, step: 0.5, value: 8.5, unit: 'mm' },
+    { key: 'x1', label: 'Balls out: radius', min: 8, max: 22, step: 0.5, value: 16, unit: 'mm' }
+  ];
+  S[274].feasible = p => p.x1 <= p.x0 + 1 ? 'The balls need room to run out: make the outer radius larger than the inner.' : p.lF <= p.x1 - 2.6 + 2 ? 'The rods are too short to reach the sleeve when the balls are out.' : null;
+  S[274].note = 'Each ball is taken to be on the axle of its wheel L (Brown draws it just beside the wheel), so the ball’s centre runs on the parabola; the arms are drawn with a working face that is the parabola set off by the wheel’s radius.';
+})();
+
+/* ---- src/scenes/275.js ---- */
+/* No. 275: worm and rack: turning the worm, its axis along the rack, moves the rack one thread's lead per turn. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  const mod = (a, n) => ((a % n) + n) % n;
+  /* Brown's figure: an upright rack, its teeth facing right, and beside it a worm on an upright spindle, the threads standing in
+     the spaces of the rack. Seen from the side, the worm's thread meets the rack along the worm's left edge, where its axial
+     section is a row of trapezoidal teeth; the rack's teeth are cut to that section (inclined to the thread's helix across the
+     rack's face, which is not seen here). Turning the worm, the thread at its left edge moves along the axis by one lead per turn,
+     and the rack with it. The worm is turned to and fro through a few turns so the rack goes up and down. Single thread: lead = pitch. */
+  function prof(u, rc, ro) { // thread radius at axial fraction u of a lead (crest in the middle)
+    u = mod(u, 1); const a = Math.abs(u - 0.5);
+    return a < 0.13 ? ro : a > 0.3 ? rc : ro - (ro - rc) * (a - 0.13) / 0.17;
+  }
+  S[275] = m => {
+    const { lead, ro, turns } = m.params, rc = ro - 0.62 * lead, half = 2.5 * lead + 4, per = 7, cl = 0.15;
+    m.baseSpeed = 1 / per;                                            // phase = number of to-and-fro cycles
+    const phi = t => TAU * turns * (1 - Math.cos(TAU * t)) / 2;     // worm angle: turned through `turns` and back
+    const yR = t => -lead * phi(t) / TAU;                           // rack: the thread at the worm's left edge goes down as the worm turns on
+    const xr = -ro - cl;                                            // rack's tooth line (its tips reach -rc - cl)
+    // the worm: silhouette from the thread's axial section at its two edges, crest lines across its near face
+    const uAt = (y, th, f) => (y - lead * (th - f) / TAU) / lead;   // axial fraction at height y on azimuth th (x = r cos th, near side th in 0..PI)
+    m.drawOver(R => {
+      const f = phi(m.phase()), y0 = -half, y1 = half, n = 160, left = [], right = [];
+      R.rect(-1.6, y1, 3.2, 14, 'steel', 1); R.rect(-1.6, y0 - 14, 3.2, 14, 'steel', 1);            // the spindle
+      for (let i = 0; i <= n; i++) { const y = y0 + (y1 - y0) * i / n; right.push([prof(uAt(y, 0, f), rc, ro), y]); left.push([-prof(uAt(y, PI, f), rc, ro), y]); }
+      R.poly(right.concat(left.reverse()), 'steel', 1.1);
+      // crest and root edges of the thread on the near face (azimuth 0..PI), clipped to the worm's length
+      const g = R.g; g.save(); g.beginPath(); g.rect(-ro - 1, y0, 2 * ro + 2, y1 - y0); g.clip();
+      for (let k = -8; k <= 8; k++) for (const [u, r, w] of [[0.37, ro, 0.8], [0.63, ro, 0.8], [0.2, rc, 0.5], [0.8, rc, 0.5]]) {
+        const pts = []; for (let i = 0; i <= 24; i++) { const th = PI * i / 24; pts.push([r * Math.cos(th), lead * ((th - f) / TAU + k + u)]); }
+        R.polyline(pts, 'ink', w); }
+      g.restore();
+      // the turning handle mark: a flat on the spindle's top seen side-on
+      const s = Math.cos(f); R.rect(-1.6, y1 + 10, 3.2, 2, 'brass', 0.8); R.line(0, y1 + 11, 3.5 * s, y1 + 11, 1.6);
+      R.arrowArc(0, y1 + 17, 4, PI * 1.25, PI * 1.75);
+    });
+    // the rack: teeth cut to the thread's axial section (with a little clearance)
+    const rack = m.kin(0, 0, 0, 1); rack.label = 'rack';
+    const rackLen = 2 * half + 2 * turns * lead + 12, rackPts = (() => { const pts = [], n = 400, ya = -rackLen / 2, yb = rackLen / 2;
+      pts.push([xr - 6.5, ya]); for (let i = 0; i <= n; i++) { const y = ya + (yb - ya) * i / n; pts.push([-prof(uAt(y, PI, 0), rc, ro) - cl, y]); } pts.push([xr - 6.5, yb]); return pts; })();
+    m.draw(rack, R => { R.poly(rackPts, 'iron', 1.1); for (let y = -rackLen / 2 + 3; y < rackLen / 2; y += 4 * lead) R.circle(xr - 4.2, y, 0.6, 'paper', 0.7); });
+    m.script(rack, t => ({ x: 0, y: yR(t), a: 0 }));
+    m.drawUnder(R => { for (const s of [-1, 1]) R.guide(xr - 6.5 - 0.6, s * (half + 8), xr - 6.5 - 0.6, s * (half + 8) - s * 10, -s); R.mount(0, -half - 16, 'down'); });
+    m.drawOver(R => { const dy = yR(m.phase() + 0.01) - yR(m.phase()); R.text(dy < -1e-9 ? 'rack going down' : dy > 1e-9 ? 'rack going up' : '', ro + 9, -half - 4, { size: 10 }); });
+    // ---- what must hold
+    m.rel('the rack moves one lead per turn of the worm (down as the worm turns on)', mm => phi(mm.phase()), mm => rack.body.getPosition().y, -lead / TAU, 1e-4, mm => { const f = ((mm.phase() % 1) + 1) % 1; return f > 0.02 && f < 0.48; });   // one way only (to and fro would cancel)
+    m.touch('the rack’s teeth stay in the worm’s thread at its left edge (rack and thread in the same axial phase)', mm => { const d = rack.body.getPosition().y + lead * phi(mm.phase()) / TAU;
+      return (mod(d / lead + 0.5, 1) - 0.5) * lead; }, 1e-6);
+    m.measure('Rack travel', () => (yR(m.phase())).toFixed(1) + ' mm');
+    m.measure('Per turn of the worm', () => lead.toFixed(1) + ' mm (one lead)');
+    const H = half + Math.max(18, turns * lead / 2 + 6);
+    m.setView(-ro - 27, -H - 4, ro + 19, H + 6);
+    m.analysis = {
+      input: { label: 'Worm angle', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Rack', unit: 'mm', fn: mm => yR(mm.phase()) }],
+      keys: ['travel', 'ratio'], cycle: 1,
+      notes: ['One turn of the worm moves the rack one lead (here one pitch: a single thread). The rack cannot drive the worm back: the thread is too flat.']
+    };
+  };
+  S[275].params = [
+    { key: 'lead', label: 'Thread lead (= pitch)', min: 2.5, max: 8, step: 0.1, value: 5, unit: 'mm' },
+    { key: 'ro', label: 'Worm outside radius', min: 4, max: 14, step: 0.5, value: 7, unit: 'mm' },
+    { key: 'turns', label: 'Turns each way', min: 1, max: 6, step: 0.5, value: 3, unit: '' }
+  ];
+  S[275].feasible = p => p.ro - 0.62 * p.lead < 1.8 ? 'The thread is too deep for the worm: nothing would be left of its core.' : null;
+})();
+
+/* ---- src/scenes/276.js ---- */
+/* No. 276: cam and rod: a three-lobed cam between two rollers on the rod gives it three to-and-fro strokes per turn, the rollers held to the cam both ways. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  /* Brown's figure: a three-lobed cam on its shaft between two rollers, one each side, carried by the rod, which runs across
+     behind the cam (the text breaks off: "...gives a reciprocating rectilinear motion to [the rod]"). With two rollers on a
+     line through the shaft at a fixed distance apart the cam must have constant breadth across them: the roller centres run on
+     the pitch curve rho = c + a cos 3phi, and rho(phi) + rho(phi + 180°) = 2c for every phi, so both rollers bear at once
+     and the rod is driven both ways with no spring. The cam's outline is that curve set in by the roller radius. The rod has a
+     long slot where it passes the shaft. */
+  const memo = new Map();
+  function camOutline(c, a, rr) {
+    const k = [c, a, rr].join(); if (memo.has(k)) return memo.get(k);
+    const N = 720, P = [], out = [];
+    for (let i = 0; i < N; i++) { const f = TAU * i / N, r = c + a * Math.cos(3 * f), dr = -3 * a * Math.sin(3 * f);
+      const tx = dr * Math.cos(f) - r * Math.sin(f), ty = dr * Math.sin(f) + r * Math.cos(f), l = Math.hypot(tx, ty);
+      P.push([r * Math.cos(f), r * Math.sin(f)]); out.push([r * Math.cos(f) - rr * ty / l, r * Math.sin(f) + rr * tx / l]); }
+    const res = { pitch: P, prof: out }; memo.set(k, res); return res;
+  }
+  S[276] = m => {
+    const { c, a, rr } = m.params, O = camOutline(c, a, rr), rho = f => c + a * Math.cos(3 * f);
+    const cam = m.body(0, 0, 0, 'dynamic', { z: 2 }); cam.label = 'cam';
+    m.hitCircle(cam, c - a - rr);
+    m.draw(cam, R => { R.poly(O.prof, 'iron', 1.2); R.circle(0, 0, 4.2, 'steel', 1); R.circle(0, 0, 1.8, 'paper', 1); R.line(4.2, 0, c - a - rr - 1, 0, 1.2); });
+    m.pivot(cam, 0, 0, m.ground, { noMount: true });
+    // the rod: its pins at the two roller axles; x of the right roller = rho(-theta)
+    const xRod = th => rho(-th) - c;                                     // rod displacement from mid stroke
+    const rod = m.kin(0, 0, 0, 1); rod.label = 'rod';
+    const yk = 2.2, lw = c + rr + 4;
+    m.draw(rod, R => {
+      R.rect(-c - 60, -yk, 55, 2 * yk, 'steel', 1.1);               // the rod coming from the left
+      R.poly([[-c, -yk - 1.2], [-c, yk + 1.2], [c, yk + 1.2], [c, -yk - 1.2]], 'steel', 1.1);  // behind the cam, between the rollers
+      R.g.save(); R.g.setLineDash([R.lw(4), R.lw(2.5)]); R.rect(-a - 5.5, -2, 2 * a + 11, 4, null, 0.7); R.g.restore();   // the slot round the shaft
+      for (const s of [-1, 1]) { R.rect(s > 0 ? c : -c - 5, -4.5, 5, 9, 'steel', 1.1); R.circle(s * c, 0, rr, 'brass', 1.1); R.circle(s * c, 0, 1, 'paper', 0.9); }
+      R.rect(c + 5, -yk, 12, 2 * yk, 'steel', 1.1);                     // its tail, through the right-hand guide
+    });
+    m.script(rod, th => ({ x: xRod(th), y: 0, a: 0 }));
+    m.drawUnder(R => { for (const x of [-c - 30, c + 13]) for (const s of [-1, 1]) R.guide(x - 5, s * (yk + 0.4), x + 5, s * (yk + 0.4), -s); });
+    m.drawOver(R => { R.text('cam', 0, -c - a - 3, { size: 10 }); });
+    m.drive(cam, 0.9);
+    // ---- what must hold
+    const gap = (mm, s) => { const th = cam.body.getAngle(), x = rod.body.getPosition().x + s * c, cs = Math.cos(-th), sn = Math.sin(-th), qx = x * cs, qy = x * sn; let d = 1e9;
+      const P = O.prof; for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], bx = B[0] - A[0], by = B[1] - A[1], u = Math.max(0, Math.min(1, ((qx - A[0]) * bx + (qy - A[1]) * by) / (bx * bx + by * by))); d = Math.min(d, Math.hypot(qx - A[0] - u * bx, qy - A[1] - u * by)); }
+      return d - rr; };
+    m.touch('the right roller bears on the cam', mm => gap(mm, 1), 0.005);
+    m.touch('the left roller bears on the cam at the same time (constant breadth: no spring needed)', mm => gap(mm, -1), 0.005);
+    m.rel('passing mid stroke (cam at 30°, 150°, 270°) the rod moves 3a per radian, to the left', mm => m.angleOf(cam), mm => rod.body.getPosition().x, -3 * a, 0.03, mm => { const f = (m.angleOf(cam) % (TAU / 3) + TAU / 3) % (TAU / 3); return Math.abs(f - PI / 6) < 0.05; });
+    m.measure('Rod position', () => xRod(cam.body.getAngle()).toFixed(2) + ' mm from mid stroke');
+    m.setView(-c - 40, -c - a - 10, c + 26, c + a + 10);
+    m.analysis = {
+      input: { label: 'Cam angle', unit: '°', fn: () => m.angleOf(cam) * 180 / PI },
+      outputs: [{ label: 'Rod', unit: 'mm', fn: () => rod.body.getPosition().x }],
+      keys: ['travel', 'quickReturn', 'dwell', 'accel'],
+      extra: [{ label: 'Pressure angle, greatest', unit: '°', reduce: 'max', fn: () => { const th = cam.body.getAngle(), f = -th, r = rho(f), dr = -3 * a * Math.sin(3 * f); return Math.abs(Math.atan2(dr, r)) * 180 / PI; },
+        warn: v => v > 35 ? `The cam’s flank meets the rollers at up to ${v.toFixed(0)}° from the line of the rod: heavy side thrust and wear.` : null }],
+      notes: ['Three strokes each way per turn, simple harmonic in the cam angle (rho = c + a cos 3φ). The breadth across the rollers is the same in every position, so the rod is held both ways.']
+    };
+  };
+  S[276].params = [
+    { key: 'c', label: 'Mean radius to the roller centres', min: 8, max: 20, step: 0.5, value: 13, unit: 'mm' },
+    { key: 'a', label: 'Stroke each way (lobe height)', min: 0.5, max: 4.5, step: 0.1, value: 3, unit: 'mm' },
+    { key: 'rr', label: 'Roller radius', min: 1.5, max: 5, step: 0.1, value: 3, unit: 'mm' }
+  ];
+  S[276].feasible = p => { const Rk = (p.c + p.a) ** 2 / (p.c + p.a + 9 * p.a); // radius of the pitch curve at a lobe's tip
+    if (p.rr >= Rk * 0.95) return 'The rollers are too big for the lobes: the cam outline would fold over itself at the tips.';
+    if (p.c - p.a - p.rr < 5) return 'The cam would be too thin round its shaft.'; return null; };
+  S[276].note = 'Brown’s text breaks off and his figure does not show what joins the two rollers; here they are on one rod that passes behind the cam with a slot round the shaft, and the cam is given constant breadth across the rollers so both always bear.';
+})();
+
+/* ---- src/scenes/278.js ---- */
+/* No. 278: Otis's safety stop: while the rope holds the platform, its pull keeps the pawls in; if the rope breaks, a spring drives the pin down and the elbow levers throw the pawls into the ratchets on the uprights. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+  /* Brown's front view: the fixed uprights A with ratchet teeth up their inner faces; between them the head B of the platform;
+     the rope a made fast to a pin b that slides up and down through B; a bow spring c under B pressing the pin down; from the
+     pin two elbow levers (bell cranks pivoted on B) whose lower ends are the pawls d beside the uprights. The pin passes through
+     a slot in the inner arm of each lever, so each lever's inner arm always points at the pin.
+     The cycle: the platform is hoisted (the rope's pull holds the pin up against the spring, the pawls in, clear of the teeth);
+     it hangs; the rope breaks: the spring drives the pin down, the levers throw the pawls out, and the platform, falling freely,
+     lands with both pawls on the next ledge of the ratchets and stops. A new rope is made fast, takes the weight off the pawls,
+     draws the pin up (pawls in), and the platform is let down to the start. The fall and the catch are worked out from contact. */
+  S[278] = m => {
+    const { p, s1, lv } = m.params, T = 12, td = 2.2, g = 2.2e4;   // tooth pitch, pin travel, lever's pawl arm; g in drawing units per (phase)^2
+    m.baseSpeed = 1 / T;
+    const Q = [26, 3], yPin0 = 5, beamY0 = 8, beamY1 = 14;           // lever pivot (right; left mirrored), pin's cross-pin height when up (platform frame)
+    const armAng = s => Math.atan2(yPin0 - s - Q[1], -Q[0]);         // right lever's inner arm: pointing at the pin's cross-pin
+    const beta = (-PI / 2 - 0.13) - armAng(0);                      // the elbow: pawl arm this far round from the inner arm
+    const tipL = s => { const a = armAng(s) + beta; return [Q[0] + lv * Math.cos(a), Q[1] + lv * Math.sin(a)]; };   // right pawl tip, platform frame
+    const xu = tipL(s1)[0] + 0.5;                                   // upright's inner face: the thrown-out pawl reaches just short of it
+    const xTeeth = xu - td;                                          // tooth tips
+    const halfB = xTeeth - 0.8;                                      // the platform head clears the teeth
+    // ---- the timetable (phase 0..1): hoist, hang, rope breaks, fall and catch, new rope, let down
+    const H = 4.35 * p, tA = 0.3, tB = 0.36, tau = 0.012, tR0 = 0.7, tR1 = 0.715, tR2 = 0.745, tL = 0.77;
+    const sAt = t => t < tB ? 0 : t < tR1 ? s1 * sm((t - tB) / tau) : s1 * (1 - sm((t - tR1) / (tR2 - tR1)));   // pin pushed down by the spring
+    // fall: free fall from H at tB until a pawl tip comes down on a ledge (ledges at world y = k p)
+    const tipW = (t, Y) => { const q = tipL(sAt(t)); return [q[0], Y + q[1]]; };
+    const yTip0 = tipW(tB, H)[1], ledge = Math.floor(yTip0 / p - 1e-9) * p;
+    const fallY = t => H - 0.5 * g * (t - tB) ** 2;
+    let lo = tB, hi = tB + 0.2; for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (tipW(mid, fallY(mid))[1] > ledge) lo = mid; else hi = mid; }
+    const tC = lo, Yc = fallY(tC), outAtCatch = tipW(tC, Yc)[0] > xTeeth + 0.3;
+    const eps = 1;
+    const Y = t => t < tA ? H * sm(t / tA) : t < tB ? H : t < tC ? fallY(t) : t < tR0 ? Yc : t < tL ? Yc + eps * sm((t - tR0) / (tR1 - tR0)) : (Yc + eps) * (1 - sm((t - tL) / (1 - tL)));
+    const ropeOn = t => t < tB || t >= tR0;
+    const ph = mm => ((mm.phase() % 1) + 1) % 1;
+    // ---- drawing
+    const top = 4.9 * p + 28, bot = -22;
+    m.drawUnder(R => { // the uprights with their ratchets
+      for (const sg of [-1, 1]) { R.rect(sg > 0 ? xu : -xu - 7, bot - 4, 7, top - bot + 8, 'wood', 1.1);
+        const pts = []; for (let k = Math.floor((bot - 4) / p); k * p < top + 4; k++) { const y = k * p; pts.push([sg * xu, y - p + 0.001], [sg * xTeeth, y], [sg * xu, y]); }
+        R.poly(pts.filter(q => q[1] > bot - 4 && q[1] < top + 4).concat([[sg * xu, top + 4], [sg * xu, bot - 4]]).map(q => q), 'iron', 0.9); }
+      R.text('A', -xu - 3.5, top - 4, { size: 12 }); R.text('A', xu + 3.5, top - 4, { size: 12 });
+    });
+    const plat = m.kin(0, 0, 0, 2); plat.label = 'platform';
+    m.draw(plat, R => {
+      R.rect(-halfB, beamY0, 2 * halfB, beamY1 - beamY0, 'wood', 1.1);                 // the head B
+      R.rect(-halfB + 3, -20, 2 * halfB - 6, 28, null, 1.1); R.rect(-halfB + 6, -20, 2 * halfB - 12, 25, 'paper', 1);  // its frame
+      for (const sg of [-1, 1]) { R.rect(sg * Q[0] - 1.6, Q[1] - 1.6, 3.2, 3.2, 'iron', 0.9); }
+      R.text('B', -9, beamY1 + 3.5, { size: 12 });
+    });
+    m.script(plat, t => ({ x: 0, y: Y(((t % 1) + 1) % 1), a: 0 }));
+    const pin = m.kin(0, 0, 0, 3); pin.label = 'pin b';
+    m.draw(pin, R => { R.rect(-1.1, yPin0 - 1, 2.2, beamY1 + 6 - yPin0, 'steel', 1); R.circle(0, beamY1 + 7, 2, 'steel', 1); R.circle(0, beamY1 + 7, 1, 'paper', 0.8);
+      R.rect(-2.6, yPin0 + 1.2, 5.2, 1.4, 'steel', 0.9); R.circle(0, yPin0, 0.8, 'paper', 0.8); });
+    m.script(pin, t => { const u = ((t % 1) + 1) % 1; return { x: 0, y: Y(u) - sAt(u), a: 0 }; });
+    m.addPin(pin, plat, 0, yPin0);
+    const levers = [1, -1].map(sg => {
+      const lev = m.kin(0, 0, 0, 4); lev.label = sg > 0 ? 'right elbow lever and pawl' : 'left elbow lever and pawl';
+      m.draw(lev, R => { // drawn in the lever's own frame (x along the inner arm), mirrored for the left one
+        const li = Math.hypot(Q[0], Q[1] - yPin0) + 3; R.link(li, 2.4, 'steel', [0], [li - 8, li], []);
+        R.g.save(); R.g.rotate(beta); R.poly([[-1.3, 1.3], [lv - 3, 0.4], [lv, 0], [lv - 1.2, -2.4], [-1.3, -1.3]], 'steel', 1); R.circle(0, 0, 1.3, 'steel', 1); R.poly([[lv, 0], [lv - 1.2, -2.4], [lv - 3.6, -1.8], [lv - 3, 0.4]], 'iron', 0.9); R.circle(0, 0, 0.6, 'paper', 0.6); R.g.restore(); });
+      m.script(lev, t => { const u = ((t % 1) + 1) % 1, a = armAng(sAt(u)), yy = Y(u); return sg > 0 ? { x: Q[0], y: yy + Q[1], a } : { x: -Q[0], y: yy + Q[1], a: PI - a }; });
+      m.addPin(lev, plat, sg * Q[0], Q[1]);
+      return lev;
+    });
+    // mirror: the left lever is the right one reflected; its frame is rotated, so flip its drawing about the arm
+    levers[1].draws = levers[1].draws.map(fn => R => { R.g.scale(1, -1); fn(R); });
+    m.drawOver(R => { const t = ph(m), yy = Y(t), s = sAt(t), yc = yy + yPin0 - s + 2.6;
+      // the bow spring c: ends fixed under B, middle on the pin's collar
+      const pts = []; for (let i = 0; i <= 20; i++) { const u = -1 + 2 * i / 20; pts.push([u * 15, yy + beamY0 - 0.4 + (yc - (yy + beamY0 - 0.4)) * (1 - u * u)]); } R.polyline(pts, 'ink', 2.2); R.polyline(pts, 'steel', 1);
+      R.text('c', 8, (yy + beamY0 + yc) / 2 - 2.5, { size: 11 });
+      // the rope a: whole, or broken (the stub hangs from the eye)
+      const eye = yy - s + beamY1 + 9;
+      if (ropeOn(t)) { R.rope([[0, eye], [0, top + 10]], 1.6); R.text('a', 3, top - 2, { size: 11 }); }
+      else { R.rope([[0, eye], [0.6, eye + 5], [-0.4, eye + 8]], 1.6); const fly = top - 6 + (t - tB) * 300; if (fly < top + 10) R.rope([[0, fly], [0, top + 10]], 1.6); }
+      for (const sg of [-1, 1]) { const q = tipL(s); R.text('d', sg * (q[0] - 5), yy + q[1] - 1, { size: 11 }); }
+      R.text('b', 3.4, eye - 4, { size: 11 });
+      const cap = t < tA ? 'hoisting: the rope holds the pin up, pawls in' : t < tB ? 'hanging on the rope' : t < tC ? 'rope broken: the spring throws the pawls out' : t < tR0 ? 'caught: the pawls rest on the ratchets' : t < tL ? 'new rope: it takes the weight, the pawls come in' : 'lowering';
+      R.text(cap, 0, bot - 9, { size: 10 });
+    });
+    // ---- what must hold
+    const pawlTips = mm => { const t = ph(mm), q = tipL(sAt(t)), yy = plat.body.getPosition().y; return [[q[0], yy + q[1]], [-q[0], yy + q[1]]]; };
+    const inTooth = (x, y) => { const ax = Math.abs(x); if (ax <= xTeeth) return 0; const k = Math.ceil(y / p - 1e-12), yl = k * p, depthY = yl - y, wx = td * (1 - depthY / p); return ax > xu - wx ? Math.min(ax - (xu - wx), depthY) : 0; };
+    m.touch('no pawl ever inside a ratchet tooth', mm => Math.max(...pawlTips(mm).map(q => inTooth(q[0], q[1]))), 1e-6);
+    m.touch('while the pin is held up, both pawls are clear inside the tooth tips', mm => sAt(ph(mm)) > 1e-9 ? 0 : Math.max(0, ...pawlTips(mm).map(q => Math.abs(q[0]) - (xTeeth - 0.3))), 1e-9);
+    m.touch('the rope broken, the pawls come down on a ledge and the platform stops there', mm => { const t = ph(mm); if (t < tC || t >= tR0) return 0; return Math.max(...pawlTips(mm).map(q => Math.abs(q[1] - ledge))) + (outAtCatch ? 0 : 1); }, 1e-6);
+    m.touch('each lever’s inner arm keeps the pin in its slot (the arm points at the pin)', mm => { const pp = pin.body.getPosition(), cy = pp.y + yPin0; let w = 0;
+      for (const lv2 of levers) { const o = lv2.body.getPosition(), a = lv2.body.getAngle(); w = Math.max(w, Math.abs(-Math.sin(a) * (pp.x - o.x) + Math.cos(a) * (cy - o.y))); } return w; }, 1e-6);
+    m.measure('Pin b', () => sAt(ph(m)) > 1e-6 ? 'down (spring): pawls out' : 'up (rope): pawls in');
+    m.setView(-xu - 14, bot - 14, xu + 14, top + 6);
+    m.analysis = {
+      input: { label: 'Time through the cycle', unit: '%', fn: mm => ph(mm) * 100 },
+      outputs: [{ label: 'Platform height', unit: 'mm', fn: mm => plat.body.getPosition().y }, { label: 'Pawl throw', unit: 'mm', fn: mm => tipL(sAt(ph(mm)))[0] - tipL(0)[0] }],
+      keys: ['travel'], cycle: 1,
+      extra: [{ label: 'Drop before the catch', unit: 'mm', reduce: 'value', fn: () => H - Yc, warn: v => v > p ? 'The platform falls more than a tooth before it is caught: the pawls are thrown out too slowly or the teeth are too fine.' : null }],
+      notes: ['The drop before the catch is at most one tooth: a finer pitch catches sooner. The pawls must be thrown out further than the teeth project, and fast enough to be out before the platform has fallen a tooth.']
+    };
+  };
+  S[278].params = [
+    { key: 'p', label: 'Ratchet pitch', min: 4, max: 10, step: 0.5, value: 6, unit: 'mm' },
+    { key: 's1', label: 'Pin travel under the spring', min: 3, max: 9, step: 0.5, value: 6, unit: 'mm' },
+    { key: 'lv', label: 'Pawl arm of the levers', min: 10, max: 20, step: 0.5, value: 15, unit: 'mm' }
+  ];
+  S[278].note = 'Brown’s small figure does not show how the elbow levers take hold of the pin; here the pin passes through a slot in the inner arm of each lever. The ratchet teeth are shown along the whole of the uprights, and the cycle includes making fast a new rope and letting the platform down so that it repeats.';
+  S[278].feasible = p => { const Q = [26, 3], aa = s => Math.atan2(5 - s - 3, -26), b = (-PI / 2 - 0.13) - aa(0), x = s => Q[0] + p.lv * Math.cos(aa(s) + b);
+    return x(p.s1) - x(0) < 2.2 + 1.2 ? 'The pawls are not thrown out far enough to reach past the ratchet teeth: lengthen the pawl arms or the pin’s travel.' : null; };
+})();
+
+/* ---- src/scenes/279.js ---- */
+/* No. 279: crank and slotted cross-head, with Clayton's sliding journal-box on the crank-wrist: taper linings and gibs, set up by screws, take up wear. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI;
+  /* Brown's figure: the slotted cross-head (its rods going off either side), the crank behind it (dotted), and in the slot the
+     box on the crank-wrist: two taper lining pieces round the wrist and two taper gibs outside them, with a screw over each
+     gib. Screwing a gib down wedges its lining in, tightening the box on the wrist, and at the same time sets the box out to the
+     sides of the slot. Here the crank turns steadily: the box rides up and down the slot with the wrist, the cross-head goes to
+     and fro (x = r cos theta, a pure harmonic motion), and the gibs are shown set down a little, the screws turning to follow. */
+  S[279] = m => {
+    const { r, rw, take } = m.params, li = 2.2, gb = 1.8, W = 2 * (rw + li + gb), Hb = 2 * rw + 4.4, top = Hb / 2 + 8, hs = r + top + 0.6;   // slot half-length: room for the screws over the box
+    const fx = W / 2 + 7, fy = hs + 5;
+    const crank = m.body(0, 0, 0, 'dynamic', { z: 0 }); crank.label = 'crank';
+    m.hitCircle(crank, 3);
+    m.pivot(crank, 0, 0, m.ground, { noMount: true });
+    m.drive(crank, 1.1);
+    const pinAt = th => [r * Math.cos(th), r * Math.sin(th)];
+    // the cross-head
+    const xh = m.kin(r, 0, 0, 1); xh.label = 'slotted cross-head';
+    const frame = [[-fx + 4, -fy], [fx - 4, -fy], [fx + 3, -9], [fx + 3, 9], [fx - 4, fy], [-fx + 4, fy], [-fx - 3, 9], [-fx - 3, -9]];
+    m.draw(xh, R => {
+      for (const s of [-1, 1]) R.rect(s > 0 ? fx + 2 : -fx - 2 - 70, -3, 70, 6, 'steel', 1.1);
+      R.poly(frame, 'iron', 1.2); R.rect(-W / 2, -hs, W, 2 * hs, 'paper', 1.1);
+    });
+    m.script(xh, th => ({ x: pinAt(th)[0], y: 0, a: 0 }));
+    m.drawUnder(R => { for (const x of [-fx - r - 22, fx + r + 22]) for (const s of [-1, 1]) R.guide(x - 6, s * 3.6, x + 6, s * 3.6, -s); });
+    // the box: linings (tapered, thicker at the top) and gibs (tapered the other way) between the wrist and the slot's sides
+    const box = m.kin(r, 0, 0, 2); box.label = 'journal-box';
+    const tp = 0.5;                                                                 // taper of each piece across its height
+    m.draw(box, R => {
+      for (const s of [-1, 1]) {
+        const xo = s * (rw + li), arc = [];
+        for (let i = 0; i <= 16; i++) { const a = -PI / 2 + i / 16 * PI; arc.push([s * rw * Math.cos(a), rw * Math.sin(a)]); }
+        const lining = [[s * 0, Hb / 2 - 0.4], [xo + s * tp / 2, Hb / 2 - 0.4], [xo - s * tp / 2, -Hb / 2 + 0.4], [0, -Hb / 2 + 0.4], [0, -rw]].concat(arc.reverse()).concat([[0, rw]]);
+        R.poly(lining, 'brass', 1);
+        // the gib: wedge between the lining's sloped back and the slot wall, set down by `take`
+        const gib = [[xo + s * tp / 2, Hb / 2 - 0.4 + 2.4 - take], [s * W / 2, Hb / 2 - 0.4 + 2.4 - take], [s * W / 2, -Hb / 2 + 0.4], [xo - s * tp / 2, -Hb / 2 + 0.4]];
+        R.poly(gib, 'steel', 1);
+        // its screw, through a lug on the lining
+        const sx = s * (rw + li + gb / 2) - s * 0.2, sy = Hb / 2 - 0.4 + 2.4 - take;
+        R.rect(sx - 0.6, sy, 1.2, 4.5 + take, 'steel', 0.8); R.rect(sx - 1.5, sy + 3.2 + take, 3, 1.6, 'iron', 0.9); R.rect(sx - 1.1, sy + 4.8 + take, 2.2, 1.2, 'steel', 0.8);
+      }
+      R.rect(-W / 2 + 0.2, Hb / 2 - 0.4, W - 0.4, 1.2, 'brass', 0.8);
+    });
+    m.script(box, th => { const p = pinAt(th); return { x: p[0], y: p[1], a: 0 }; });
+    m.addPin(box, crank, r, 0);
+    // the crank behind, dotted; the wrist (cut) in the box
+    m.drawOver(R => { const th = crank.body.getAngle(), p = pinAt(th), g = R.g;
+      g.save(); g.setLineDash([R.lw(5), R.lw(3)]); g.beginPath(); g.arc(0, 0, 5, 0, 2 * PI); g.strokeStyle = R.col('ink'); g.lineWidth = R.lw(1); g.stroke();
+      const n = [-Math.sin(th), Math.cos(th)]; g.beginPath(); g.moveTo(5 * n[0], 5 * n[1]); g.lineTo(p[0] + rw * n[0], p[1] + rw * n[1]); g.moveTo(-5 * n[0], -5 * n[1]); g.lineTo(p[0] - rw * n[0], p[1] - rw * n[1]); g.stroke(); g.restore();
+      const c = []; for (let i = 0; i < 32; i++) { const a = i / 32 * 2 * PI; c.push([p[0] + rw * Math.cos(a), p[1] + rw * Math.sin(a)]); }
+      R.poly(c, 'steel', 1.1); R.hatchPoly(c, 1.2);
+      R.centre(0, 0, 4); R.text('crank (behind)', 0, -fy - 6, { size: 9.5 });
+    });
+    // ---- what must hold
+    const pin = () => pinAt(crank.body.getAngle());
+    m.touch('the box stays on the crank-wrist (box centre = wrist centre)', () => { const p = pin(), b = box.body.getPosition(); return Math.hypot(b.x - p[0], b.y - p[1]); }, 1e-9);
+    m.touch('the box stays in the slot: its sides on the slot’s sides (box and cross-head in line across)', () => box.body.getPosition().x - xh.body.getPosition().x, 1e-9);
+    m.touch('the box and its screws stay within the slot’s length', () => Math.max(0, box.body.getPosition().y + top - hs, -box.body.getPosition().y + Hb / 2 - hs), 1e-9);
+    m.touch('the cross-head keeps to its line, at x = r cos(crank angle)', () => Math.abs(xh.body.getPosition().y) + Math.abs(xh.body.getPosition().x - r * Math.cos(crank.body.getAngle())), 1e-9);
+    m.measure('Cross-head', () => xh.body.getPosition().x.toFixed(1) + ' mm');
+    m.setView(-fx - r - 32, -fy - 12, fx + r + 32, fy + 12);
+    m.analysis = {
+      input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
+      outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => xh.body.getPosition().x }, { label: 'Box up the slot', unit: 'mm', fn: () => box.body.getPosition().y }],
+      keys: ['travel', 'quickReturn', 'accel', 'ma'], ma: { label: 'Thrust ÷ wrist force, least', scale: r },
+      notes: ['A slotted cross-head gives a pure harmonic motion: no connecting rod, so no angularity. The box slides the whole height of the slot each turn; the gibs take up wear on both the wrist and the slot.']
+    };
+  };
+  S[279].params = [
+    { key: 'r', label: 'Crank radius', min: 6, max: 20, step: 0.5, value: 11, unit: 'mm' },
+    { key: 'rw', label: 'Wrist radius', min: 2.5, max: 6, step: 0.1, value: 4.2, unit: 'mm' },
+    { key: 'take', label: 'Gibs set down (wear taken up)', min: 0, max: 1.5, step: 0.1, value: 0.6, unit: 'mm' }
+  ];
+})();
+
+/* ---- src/scenes/281.js ---- */
+/* No. 281: grooved disk and lever: a pin on the lever runs in a closed groove cut in the face of the disk, so each turn of the disk rocks the lever once. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  /* Brown's figure: a disk on a shaft in an A-frame; a long lever pivoted at the top of a post on the right and lying across the
+     disk's face, with a pin running in a kidney-shaped groove cut in that face. The groove is generated here from the motion it
+     is to give: lever angle psi(theta) = psi0 + A (sin theta + k sin 2theta) for disk angle theta; the groove is the path of the pin
+     seen from the turning disk, so the pin is always exactly on it. k skews the motion (and gives the groove its kidney form). */
+  const memo = new Map();
+  S[281] = m => {
+    const { A, k, l } = m.params, Rd = 21, P = [17, 27], wg = 2.6, rp = 1.05;
+    const O = [0, 0], d0 = Math.hypot(P[0] - O[0], P[1] - O[1]);
+    // lever's mean angle: the pin's mean place at about 0.45 of the disk's radius, below-right of the centre
+    const aPO = Math.atan2(O[1] - P[1], O[0] - P[0]), c0 = (l * l + d0 * d0 - 100) / (2 * l * d0), psi0 = aPO + Math.acos(Math.max(-1, Math.min(1, c0)));
+    const psi = th => psi0 + A * PI / 180 * (Math.sin(th) + k * Math.sin(2 * th));
+    const pinW = th => { const a = psi(th); return [P[0] + l * Math.cos(a), P[1] + l * Math.sin(a)]; };
+    const key = [A, k, l].join();
+    let groove = memo.get(key);
+    if (!groove) { groove = []; for (let i = 0; i < 720; i++) { const th = TAU * i / 720, q = pinW(th), c = Math.cos(-th), s = Math.sin(-th); groove.push([q[0] * c - q[1] * s, q[0] * s + q[1] * c]); } memo.set(key, groove); if (memo.size > 30) memo.delete(memo.keys().next().value); }
+    const off = (pts, d) => pts.map((q, i) => { const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty); return [q[0] + d * ty / L, q[1] - d * tx / L]; });
+    const gO = off(groove, wg / 2), gI = off(groove, -wg / 2);
+    // the stand: an A-frame and the lever's post
+    m.drawUnder(R => {
+      R.ground(-34, -34, 40, -34);
+      R.poly([[-22, -34], [-17, -34], [1.5, 0], [-1.5, 0]], 'wood', 1); R.poly([[22, -34], [17, -34], [-1.5, 0], [1.5, 0]], 'wood', 1);
+      R.rect(-30, -34, 60, 3.5, 'wood', 1);
+      R.poly([[P[0] + 1, P[1]], [P[0] + 3.5, P[1] - 1], [P[0] + 9, -34], [P[0] + 5.5, -34]], 'wood', 1);
+    });
+    const disk = m.body(0, 0, 0, 'dynamic', { z: 1 }); disk.label = 'grooved disk';
+    m.hitCircle(disk, Rd);
+    m.draw(disk, R => { const g = R.g; R.circle(0, 0, Rd, 'iron', 1.2); R.circle(0, 0, Rd - 1.5, null, 0.6);
+      g.beginPath(); g.moveTo(gO[0][0], gO[0][1]); for (const q of gO) g.lineTo(q[0], q[1]); g.closePath(); g.moveTo(gI[0][0], gI[0][1]); for (const q of gI) g.lineTo(q[0], q[1]); g.closePath(); R.fillStroke('paper', 1);
+      R.circle(0, 0, 3.6, 'steel', 1); R.circle(0, 0, 1.4, 'paper', 1); });
+    m.pivot(disk, 0, 0, m.ground, { noMount: true });
+    const lever = m.kin(P[0], P[1], 0, 3); lever.label = 'lever';
+    const tail = l + 26;
+    m.draw(lever, R => { R.link(tail, 3, 'steel', [0, l], null, []); R.circle(l, 0, rp, 'brass', 0.9); });
+    m.script(lever, th => ({ x: P[0], y: P[1], a: psi(th) }));
+    m.addPin(lever, m.ground, P[0], P[1]);
+    m.drive(disk, 0.9);
+    m.drawOver(R => R.arrowArc(0, 0, Rd + 3, 0.5, 1.2));
+    // ---- what must hold
+    const pinDisk = () => { const th = disk.body.getAngle(), a = lever.body.getAngle(), q = [P[0] + l * Math.cos(a), P[1] + l * Math.sin(a)], c = Math.cos(-th), s = Math.sin(-th); return [q[0] * c - q[1] * s, q[0] * s + q[1] * c]; };
+    m.touch('the lever’s pin runs on the middle of the groove', () => { const q = pinDisk(); let d = 1e9; for (let i = 0; i < groove.length; i++) { const a = groove[i], b = groove[(i + 1) % groove.length], bx = b[0] - a[0], by = b[1] - a[1], u = Math.max(0, Math.min(1, ((q[0] - a[0]) * bx + (q[1] - a[1]) * by) / (bx * bx + by * by))); d = Math.min(d, Math.hypot(q[0] - a[0] - u * bx, q[1] - a[1] - u * by)); } return d; }, 0.01);
+    m.touch('the groove stays on the disk’s face, clear of the hub', () => { let w = 0; for (const q of groove) { const r = Math.hypot(q[0], q[1]); w = Math.max(w, r + wg / 2 - (Rd - 1.5), 3.6 + 0.5 - (r - wg / 2)); } return Math.max(0, w); }, 1e-9);
+    m.measure('Lever swing', () => ((Math.max(...[...Array(73)].map((_, i) => psi(i * TAU / 72))) - Math.min(...[...Array(73)].map((_, i) => psi(i * TAU / 72)))) * 180 / PI).toFixed(1) + '° per turn');
+    m.setView(-36, -38, 44, 40);
+    m.analysis = {
+      input: { label: 'Disk angle', unit: '°', fn: () => m.angleOf(disk) * 180 / PI },
+      outputs: [{ label: 'Lever angle', unit: '°', fn: () => (lever.body.getAngle() - psi0) * 180 / PI }],
+      keys: ['travel', 'quickReturn', 'accel'],
+      notes: ['The groove is the pin’s path seen from the disk, so any motion that repeats once a turn can be cut into it; k makes the lever go one way faster than it comes back.']
+    };
+  };
+  S[281].params = [
+    { key: 'A', label: 'Swing of the lever (each way, about)', min: 3, max: 14, step: 0.5, value: 9, unit: '°' },
+    { key: 'k', label: 'Skew of the motion', min: 0, max: 0.5, step: 0.05, value: 0.3, unit: '' },
+    { key: 'l', label: 'Pivot to pin', min: 22, max: 36, step: 0.5, value: 28, unit: 'mm' }
+  ];
+  S[281].note = 'Brown does not give the groove’s form beyond his drawing; here it is generated from a chosen motion of the lever (a skewed harmonic swing), which gives a groove of the same kidney shape.';
+})();
+
+/* ---- src/scenes/282.js ---- */
+/* No. 282: disk, pin and slotted bar: a crank pin in the slot of an upright bar rocks it on a centre near its foot; a toothed sector there works a rack to and fro, and a cord from its top raises and lowers a weight. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  /* Brown's figure: in an arched frame, a disk with a pin (its crank shown dotted); the pin works in a long slot in an upright
+     bar centred near the bottom; the bar's top end swings in a curved guide; a toothed sector on the bar's foot works a
+     horizontal rack along the bottom; from the bar's top a cord goes over a pulley to a weight. All exact from the disk angle:
+     the bar lies along the line from its centre through the pin; rack x = sector pitch radius x bar angle; the weight hangs on
+     the cord's constant length (straight run on the true tangent to the pulley, then the wrap). */
+  const memo = new Map();
+  S[282] = m => {
+    const { r, e, z } = m.params, MK = window.MechKit, mm = 1.2, rs = mm * z / 2;
+    const O = [0, 10], Pv = [0, O[1] - e], Lb = 40 + e, Pu = [27, 47], rho = 3.6;
+    const pinAt = th => [O[0] + r * Math.cos(th), O[1] + r * Math.sin(th)];
+    const alpha = th => { const p = pinAt(th); return Math.atan2(p[1] - Pv[1], p[0] - Pv[0]); };
+    const delta = th => alpha(th) - PI / 2, p = TAU / z, sig0 = -PI / 2 + p / 2;
+    const top = th => { const a = alpha(th); return [Pv[0] + Lb * Math.cos(a), Pv[1] + Lb * Math.sin(a)]; };
+    const cord = th => { // from the bar's top over the pulley (clockwise wrap) and down: returns [tangent point, wrap angle, run length]
+      const T = top(th), dx = T[0] - Pu[0], dy = T[1] - Pu[1], d = Math.hypot(dx, dy), b = ((Math.atan2(dy, dx) % TAU) + TAU) % TAU, at = b - Math.acos(rho / d);
+      const tp = [Pu[0] + rho * Math.cos(at), Pu[1] + rho * Math.sin(at)]; return { T, tp, at, len: Math.hypot(T[0] - tp[0], T[1] - tp[1]) + rho * at }; };
+    const c0 = cord(PI / 2); let cMax = 0; for (let i = 0; i < 72; i++) cMax = Math.max(cMax, cord(i * TAU / 72).len);
+    const Lc = cMax + 12;                                              // cord length: the weight's top 5 below the pulley at the highest
+    const yW = th => Pu[1] - (Lc - cord(th).len);
+    const k = [z, mm].join(); let gOut = memo.get(k); if (!gOut) { gOut = MK.gearOutline(z, rs, mm); memo.set(k, gOut); }
+    const secPts = (() => { const out = [], lim = (Math.ceil(Math.asin(r / e) / p) + 1) * p + 1e-6, cA = -PI / 2 - sig0, rel = q => ((Math.atan2(q[1], q[0]) - cA + PI) % TAU + TAU) % TAU - PI;   // the teeth round the bottom (in the sector's own frame)
+      for (const q of gOut) if (Math.abs(rel(q)) < lim) out.push(q); out.sort((a, b) => rel(a) - rel(b));
+      const rf = rs - 1.25 * mm, end = a => [rf * Math.cos(cA + a), rf * Math.sin(cA + a)]; return [end(-lim)].concat(out, [end(lim)]); })();
+    // the frame
+    m.drawUnder(R => {
+      R.ground(-40, -30, 46, -30);
+      for (const x of [-26, 22]) R.rect(x, -30, 4, 66, 'wood', 1);
+      const arc = (rad, a0, a1) => K.arcPts(Pv[0], Pv[1], rad, a0, a1, 30);
+      const ga = Math.asin(24 / (Lb - 2)), band = arc(Lb - 4.5, PI / 2 - ga, PI / 2 + ga).concat(arc(Lb + 0.5, PI / 2 + ga, PI / 2 - ga));
+      R.poly(band, 'wood', 1); R.polyline(arc(Lb - 2, PI / 2 - ga + 0.04, PI / 2 + ga - 0.04), 'ink', 2.2); R.polyline(arc(Lb - 2, PI / 2 - ga + 0.04, PI / 2 + ga - 0.04), 'paper', 1.2);
+      R.rect(-30, -30, 60, 3, 'wood', 1);
+      R.rect(23, Pu[1] - 1, 6, 2, 'wood', 1);
+      for (const x of [-30, 25]) R.rect(x, Pv[1] - rs - 1.25 * mm - 5.6, 6, 4, 'iron', 1);   // rack guides
+    });
+    const disk = m.body(O[0], O[1], 0, 'dynamic', { z: 0 }); disk.label = 'disk';
+    m.hitCircle(disk, r + 5);
+    m.draw(disk, R => { R.circle(0, 0, r + 6, 'iron', 1.2); R.circle(0, 0, 2.2, 'steel', 1); const g = R.g; g.save(); g.setLineDash([R.lw(4), R.lw(3)]); R.line(-2, 1.6, r, 1.6, 0.8, 'ink'); R.line(-2, -1.6, r, -1.6, 0.8, 'ink'); g.restore(); });
+    m.pivot(disk, O[0], O[1], m.ground, { noMount: true });
+    const bar = m.kin(Pv[0], Pv[1], PI / 2, 2); bar.label = 'slotted bar';
+    m.draw(bar, R => { R.link(Lb, 3.8, 'steel', [0, Lb], [e - r - 1, e + r + 1], []);
+});
+    m.script(bar, th => ({ x: Pv[0], y: Pv[1], a: alpha(th) }));
+    const sector = m.kin(Pv[0], Pv[1], sig0, 2); sector.label = 'toothed sector';
+    m.draw(sector, R => { R.poly([[0, 0]].concat(secPts), 'brass', 1); R.circle(0, 0, 1.3, 'paper', 1); });
+    m.script(sector, th => ({ x: Pv[0], y: Pv[1], a: sig0 + delta(th) }));
+    m.addPin(bar, m.ground, Pv[0], Pv[1]);
+    const rack = m.kin(0, Pv[1] - rs, 0, 1); rack.label = 'rack';
+    const pitch = PI * mm, rk = (() => { const pts = [[-34, -4.5]], hw = pitch / 4, tw = hw * 0.62, rw = hw * 1.22; for (let i = -12; i <= 12; i++) { const c = i * pitch; if (c < -32 || c > 32) continue; pts.push([c - rw, -1.25 * mm], [c - hw, 0], [c - tw, mm], [c + tw, mm], [c + hw, 0], [c + rw, -1.25 * mm]); } pts.push([34, -4.5]); return pts; })();
+    m.draw(rack, R => R.poly(rk, 'iron', 1.1));
+    m.script(rack, th => ({ x: rs * delta(th), y: Pv[1] - rs, a: 0 }));
+    const pul = m.kin(Pu[0], Pu[1], 0, 3); pul.label = 'pulley';
+    m.draw(pul, R => R.pulley(rho, 'iron', 0));
+    m.script(pul, th => ({ x: Pu[0], y: Pu[1], a: -(cord(th).len - c0.len) / rho }));
+    m.addPin(pul, m.ground, Pu[0], Pu[1]);
+    const wt = m.kin(Pu[0] + rho, yW(PI / 2), 0, 3); wt.label = 'weight';
+    m.draw(wt, R => R.weight(0, 0, 5, 7));
+    m.script(wt, th => ({ x: Pu[0] + rho, y: yW(th), a: 0 }));
+    m.drawOver(R => { const th = disk.body.getAngle(), c = cord(th), p = pinAt(th);
+      R.rope([c.T, c.tp].concat(K.arcPts(Pu[0], Pu[1], rho, c.at, 0, 8)).concat([[Pu[0] + rho, yW(th)]]), 1.1);
+      R.circle(p[0], p[1], 1.5, 'brass', 1); R.circle(c.T[0], c.T[1], R.lw(3), 'paper', 1); });
+    m.drive(disk, 0.9);
+    // ---- what must hold
+    const pinNow = () => pinAt(disk.body.getAngle());
+    m.touch('the pin stays in the bar’s slot (on the bar’s centre line, within the slot)', () => { const p = pinNow(), a = bar.body.getAngle(), dx = p[0] - Pv[0], dy = p[1] - Pv[1], along = dx * Math.cos(a) + dy * Math.sin(a);
+      return Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) + Math.max(0, e - r - along, along - (e + r)); }, 1e-9);
+    m.rel('the rack moves with the sector’s pitch circle (sector radius × bar angle)', mm2 => sector.body.getAngle(), mm2 => rack.body.getPosition().x, rs, 1e-3, () => { const th = disk.body.getAngle(); return delta(th + 0.01) > delta(th); });   // while the bar swings one way
+    m.touch('sector and rack teeth stay in step (a tooth gap of the sector over each rack tooth)', () => { const a = sector.body.getAngle() - sig0, x = rack.body.getPosition().x; return x - rs * a; }, 1e-9);
+    m.touch('the cord keeps its length (the weight hangs on it)', () => { const c = cord(disk.body.getAngle()); return c.len + (Pu[1] - wt.body.getPosition().y) - Lc; }, 1e-9);
+    m.measure('Rack travel', () => (2 * rs * Math.asin(r / e)).toFixed(1) + ' mm');
+    m.setView(-40, -34, 46, 54);
+    m.analysis = {
+      input: { label: 'Disk angle', unit: '°', fn: () => m.angleOf(disk) * 180 / PI },
+      outputs: [{ label: 'Rack', unit: 'mm', fn: () => rack.body.getPosition().x }, { label: 'Weight', unit: 'mm', fn: () => wt.body.getPosition().y }, { label: 'Bar angle', unit: '°', fn: () => (bar.body.getAngle() - PI / 2) * 180 / PI }],
+      keys: ['travel', 'quickReturn', 'accel'],
+      notes: ['The bar swings through 2·asin(r/e) either way of upright: equal times out and back, since the bar’s centre is on the line through the disk’s centre.']
+    };
+  };
+  S[282].note = 'Brown’s figure is small at the top: the bar’s upper end is taken to swing in the curved guide and to work the weight by a cord passing over the pulley at the top right.';
+  S[282].params = [
+    { key: 'r', label: 'Crank pin radius', min: 4, max: 12, step: 0.5, value: 8, unit: 'mm' },
+    { key: 'e', label: 'Disk centre above the bar’s centre', min: 14, max: 30, step: 0.5, value: 22, unit: 'mm' },
+    { key: 'z', label: 'Teeth of the full circle of the sector', min: 10, max: 24, step: 1, value: 14, unit: '' }
+  ];
+  S[282].feasible = p => p.r >= p.e - 6 ? 'The pin would come too near the bar’s centre: the slot would run into the sector.' : null;
+})();
+
+/* ---- src/scenes/283.js ---- */
+/* No. 283: handle, pinion and two racks: rocking the handle turns the pinion, which drives one rack down as the other goes up, working the two barrels of a small air pump. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  /* Brown's figure: a pinion with a hand lever on its arbor between two upright racks, their teeth facing it; each rack is the
+     piston rod of one barrel of the pump, below the base; posts with caps carry the arbor and guide the racks. Rocking the
+     handle through its swing turns the pinion to and fro; the racks move opposite ways, each by the pinion's pitch radius times
+     its angle (rack teeth cut to the pinion's pitch). */
+  const memo = new Map();
+  function rackPts(len, mm, side) { // upright rack, teeth facing +x (side 1) or -x (side -1), pitch line at x = 0, a tooth gap at y = 0
+    const pitch = PI * mm, hw = pitch / 4, tw = hw * 0.62, rw = hw * 1.22, back = 4.5, pts = [[-side * back, -len / 2], [-side * 1.25 * mm, -len / 2]];
+    for (let i = -40; i <= 40; i++) { const c = (i + 0.5) * pitch; if (c < -len / 2 + 1 || c > len / 2 - 1) continue; pts.push([-side * 1.25 * mm, c - rw], [0, c - hw], [side * mm, c - tw], [side * mm, c + tw], [0, c + hw], [-side * 1.25 * mm, c + rw]); }
+    pts.push([-side * 1.25 * mm, len / 2], [-side * back, len / 2]); return pts;
+  }
+  S[283] = m => {
+    const { z, mm, A } = m.params, rp = mm * z / 2, MK = window.MechKit, per = 2.6, swing = A * PI / 180;
+    m.baseSpeed = 1 / per;
+    const th = t => swing * Math.sin(TAU * t);
+    const k = [z, mm].join(); let gO = memo.get(k); if (!gO) { gO = MK.gearOutline(z, rp, mm); memo.set(k, gO); }
+    const yc = 30, rackLen = 2 * (rp + 10 + rp * swing) + 2, yBase = -2, xr = rp + 2.25;   // rack length: always in both guides
+    m.drawUnder(R => {
+      R.rect(-36, yBase - 4, 72, 4, 'wood', 1.1); R.ground(-40, yBase - 4, 40, yBase - 4);
+      for (const s of [-1, 1]) { // the barrels below the base, the posts above it
+        R.rect(s * xr - 5, yBase - 26, 10, 22, 'brass', 1.1); R.rect(s * xr - 5.8, yBase - 5, 11.6, 1.6, 'brass', 1);
+        R.rect(s * (rp + 16) - 3.5, yBase, 7, 30, 'iron', 1.1); R.rect(s * (rp + 16) - 4.5, yBase + 30, 9, 5, 'iron', 1); R.rect(s * (rp + 16) - 1, yBase + 35, 2, 3, 'steel', 0.8);
+      }
+      R.rect(-rp - 18, yc - 1.5, 2 * rp + 36, 3, null, 0.6);
+      for (const s of [-1, 1]) for (const y of [yc + rp + 4, yc - rp - 10]) R.rect(s > 0 ? rp + 4.6 : -rp - 7.6, y, 3, 6, 'iron', 1);   // rack guides, on the racks' backs
+    });
+    const racks = [-1, 1].map(s => { // left rack (teeth to the right) goes down as the pinion turns anticlockwise
+      const rk = m.kin(s * rp, yc, 0, 1); rk.label = s < 0 ? 'left rack (piston rod)' : 'right rack (piston rod)';
+      const pts = rackPts(rackLen, mm, -s), bot = -rackLen / 2;
+      m.draw(rk, R => { R.poly(pts, 'iron', 1.1); const rod = yc - rackLen / 2 - (yBase - 15); R.rect(s * 2.25 - 1, bot - rod, 2, rod, 'steel', 0.9); R.rect(s * 2.25 - 4.2, bot - rod - 2, 8.4, 2.4, 'steel', 0.9); });
+      m.script(rk, t => ({ x: s * rp, y: yc + s * rp * th(t), a: 0 }));
+      return rk;
+    });
+    const pin = m.kin(0, yc, 0, 2); pin.label = 'pinion and handle';
+    m.draw(pin, R => { R.gearBody(gO, rp, mm, 'brass', 'solid', 1);
+      const L = rp + 16, pts = []; for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push([-u * L * 0.55, u * L * 0.84 + 3 * Math.sin(PI * u)]); }
+      R.polyline(pts, 'ink', 4); R.polyline(pts, 'steel', 2.2); const e = pts[pts.length - 1]; R.circle(e[0], e[1], 1.8, 'wood', 1); });
+    m.script(pin, t => ({ x: 0, y: yc, a: th(t) }));
+    m.addPin(pin, m.ground, 0, yc);
+    
+    // ---- what must hold
+    const ang = () => pin.body.getAngle();
+    m.touch('left rack in step with the pinion (moves down rp·θ as the pinion turns anticlockwise by θ)', () => racks[0].body.getPosition().y - (yc - rp * ang()), 1e-9);
+    m.touch('right rack in step with the pinion (moves up rp·θ)', () => racks[1].body.getPosition().y - (yc + rp * ang()), 1e-9);
+    m.rel('the racks move equal and opposite', mm2 => racks[0].body.getPosition().y, mm2 => racks[1].body.getPosition().y, -1, 1e-6, mm2 => { const f = ((mm2.phase() % 1) + 1) % 1; return f > 0.27 && f < 0.73; });   // over the handle's down stroke
+    m.touch('the racks stay in their guides', () => Math.max(0, ...racks.map(r => Math.abs(r.body.getPosition().y - yc) + rp + 10 - rackLen / 2)), 1e-9);
+    m.measure('Stroke of each piston', () => (2 * rp * swing).toFixed(1) + ' mm');
+    m.setView(-rp - 30, yBase - 30, rp + 30, yc + rackLen / 2 + rp * swing + 4);
+    m.analysis = {
+      input: { label: 'Handle angle', unit: '°', fn: () => ang() * 180 / PI },
+      outputs: [{ label: 'Left piston', unit: 'mm', fn: () => racks[0].body.getPosition().y - yc }, { label: 'Right piston', unit: 'mm', fn: () => racks[1].body.getPosition().y - yc }],
+      keys: ['travel', 'ratio'], cycle: 1,
+      notes: ['Each rack moves the pinion’s pitch radius for every radian of the handle: one piston rises as the other falls, so the pump draws on every stroke.']
+    };
+  };
+  S[283].params = [
+    { key: 'z', label: 'Pinion teeth (even, so a tooth faces each rack)', min: 8, max: 20, step: 2, value: 12, unit: '' },
+    { key: 'mm', label: 'Module (tooth size)', min: 0.8, max: 2, step: 0.1, value: 1.3, unit: 'mm' },
+    { key: 'A', label: 'Handle swing each way', min: 15, max: 70, step: 1, value: 45, unit: '°' }
+  ];
+})();
+
+/* ---- src/scenes/284.js ---- */
+/* No. 284: saw-mill carriage feed: a crank rocks a bell-crank whose upright arm draws a catch over a ratchet-wheel; a pinion on the ratchet's shaft feeds the carriage's rack. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  const mod = (a, n) => ((a % n) + n) % n;
+  /* Brown's figure: the crank at the bottom right; a rod up to the horizontal arm of a bell-crank whose fulcrum a is at the top
+     left; the bell-crank's upright arm carries the catch, which lies over the ratchet-wheel; a small pawl at the left holds the
+     wheel; a pinion on the ratchet's shaft (behind it) works the rack along the carriage. The feed is set by a screw in the
+     bell-crank (here: where the rod takes hold of the horizontal arm). The rod and bell-crank are an exact four-bar; the wheel is
+     turned by contact only: the catch's tip pulls on the faces of the teeth and slides back over their slopes, the wheel never
+     going back (the holding pawl). That run is worked out once over a turn of the crank and played back exactly periodically. */
+  const memo = new Map();
+  function build(p) {
+    const key = JSON.stringify(p); if (memo.has(key)) return memo.get(key);
+    const { Lh, z } = p, R = 10, h = 1.1, pt = TAU / z, A = [0, 22], C0 = [30, -12], rc = 4, Lv = 10.5, Lc = 8.8, N = 480;
+    const Hx = A[0] + Lh, Lr = Math.hypot(Hx - C0[0], A[1] - C0[1]);                 // the rod: its length makes the arm level at mid stroke
+    const gam = th => K.fourBar(C0, A, rc, Lr, Lh, th, -1).psi;                      // bell-crank angle (horizontal arm)
+    const Vof = th => { const g = gam(th) - PI / 2; return [A[0] + Lv * Math.cos(g), A[1] + Lv * Math.sin(g)]; };   // the catch's pin on the upright arm
+    // teeth: faces at wheel-frame angles k pt (upper end of each gap); in gap k the radius rises from R - h at the face, going clockwise, to R
+    const rAt = (phi, f) => R - h + h * (f - phi) / pt;                             // f: the gap's face angle (world), phi in [f - pt, f]
+    const dist = (V, phi, f) => { const r = rAt(phi, f); return Math.hypot(r * Math.cos(phi) - V[0], r * Math.sin(phi) - V[1]) - Lc; };
+    const rootTip = V => { const q = K.cc([0, 0], R - h, V, Lc, 1), q2 = K.cc([0, 0], R - h, V, Lc, -1), s = q[0] > q2[0] ? q : q2; return Math.atan2(s[1], s[0]); };
+    const slopeTip = (V, f) => { let lo = f - pt, hi = f; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (dist(V, mid, f) > 0) lo = mid; else hi = mid; } return (lo + hi) / 2; };
+    function run(W0) {
+      let W = W0; let k = Math.ceil((rootTip(Vof(0)) - W) / pt);
+      const step = th => { const V = Vof(th);
+        for (let it = 0; it < 4; it++) {
+          for (let n = 0; n < 40; n++) { const f = W + k * pt; if (dist(V, f - pt, f) < 0) k--; else break; }     // over the top of a tooth: drops into the next gap
+          const fr = rootTip(V); if (fr > W + k * pt) W = fr - k * pt;                                              // on a face: pulls the wheel round
+        }
+        return { W, k }; };
+      const periods = [];
+      for (let rep = 0; rep < 14; rep++) { const tab = []; for (let i = 0; i <= N; i++) tab.push(step(TAU * (rep + i / N))); periods.push(tab);
+        if (rep >= 2) { const pr = periods[rep - 1], adv = tab[N].W - tab[0].W, dk = tab[0].k - pr[0].k; let er = 0; for (let i = 0; i <= N; i++) er = Math.max(er, Math.abs(tab[i].W - pr[i].W - adv), Math.abs(tab[i].k - pr[i].k - dk)); if (er < 1e-9) break; } }
+      return periods.slice(-2);
+    }
+    let best = null; for (let q = 0; q < 4; q++) { const r = run(q * pt / 4), a = r[1][N].W - r[1][0].W; if (!best || a > best.a + 1e-6) best = { r, a }; }
+    const [prev, tab] = best.r, adv = tab[N].W - tab[0].W, nT = Math.round(adv / pt), dk = tab[0].k - prev[0].k;
+    let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i].W - prev[i].W - adv), Math.abs(tab[i].k - prev[i].k - dk));
+    if (dk !== -nT) repErr += 1;
+    const ex = adv - nT * pt, Wt = tab.map((s, i) => s.W - ex * i / N), Kt = tab.map(s => s.k);
+    let moving = 0; for (let i = 0; i < N; i++) if (Wt[i + 1] > Wt[i] + 1e-9) moving++;
+    const r = { p, R, h, pt, A, C0, rc, Lr, Lv, Lc, Lh, gam, Vof, rAt, slopeTip, rootTip, dist, N, Wt, Kt, adv: nT * pt, nT, repErr, moving: moving / N, z };
+    memo.set(key, r); if (memo.size > 30) memo.delete(memo.keys().next().value);
+    return r;
+  }
+  const at = (E, th) => { const c = Math.floor(th / TAU), f = (th / TAU - c) * E.N, i = Math.min(E.N - 1, Math.floor(f)), u = f - i;
+    const W = c * E.adv + E.Wt[i] * (1 - u) + E.Wt[i + 1] * u, k = E.Kt[i] - c * E.nT, V = E.Vof(th);
+    let fA = W + k * E.pt; if (E.dist(V, fA - E.pt, fA) < 0) fA -= E.pt;                               // between samples the tip may just have dropped
+    const fr = E.rootTip(V), phi = fr >= fA ? fA : E.slopeTip(V, fA), r = E.rAt(phi, fA);
+    return { W, V, tip: [r * Math.cos(phi), r * Math.sin(phi)], phi, face: fA }; };
+  function ratchetPts(z, R, h) { // faces at k pt; going anticlockwise each slope falls from R (just after the face before) to R - h at the face
+    const pt = TAU / z, out = []; for (let k = 0; k < z; k++) { const f = k * pt; for (let j = 6; j >= 1; j--) { const r = R - h + h * j / 6; out.push([r * Math.cos(f - pt * j / 6 + (j === 6 ? 1e-4 : 0)), r * Math.sin(f - pt * j / 6 + (j === 6 ? 1e-4 : 0))]); } out.push([(R - h) * Math.cos(f), (R - h) * Math.sin(f)]); } return out; }
+  S[284] = m => {
+    const E = build(m.params), { R, h, pt, A, C0, rc, Lr, Lv, Lc, Lh } = E, rpn = 3.6, yRack = rpn, outline = ratchetPts(E.z, R, h);
+    const crank = m.body(C0[0], C0[1], 0, 'dynamic', { z: 1 }); crank.label = 'crank';
+    m.hitCircle(crank, 3);
+    m.draw(crank, R2 => { R2.circle(0, 0, rc + 2.4, 'iron', 1.1); R2.circle(0, 0, 1, 'paper', 1); R2.circle(rc, 0, 0.9, 'paper', 1); });
+    m.pivot(crank, C0[0], C0[1]);
+    const pinC = () => { const a = crank.body.getAngle(); return [C0[0] + rc * Math.cos(a), C0[1] + rc * Math.sin(a)]; };
+    const th = () => m.angleOf(crank);
+    // the frame and carriage
+    m.drawUnder(R2 => {
+      R2.rect(-3, -24, 4.5, 52, 'wood', 1); R2.rect(-22, -24, 4, 40, 'wood', 1); R2.rect(36, -24, 4, 40, 'wood', 1);
+      R2.rect(-24, -14, 66, 3, 'wood', 1); R2.ground(-28, -24, 46, -24);
+      // the carriage with its rack below, endless (ends out of view), moving with the pinion's pitch circle
+      const x = -rpn * at(E, th()).W, pitch = 2 * PI * rpn / 12, hw = pitch / 4, tw = hw * 0.62, rw = hw * 1.22, pts = [[-40, yRack + 9]];
+      for (let c = x + Math.ceil((-40 - x) / pitch) * pitch; c < 60; c += pitch) pts.push([c - rw, yRack + 1.25 * 0.6], [c - hw, yRack], [c - tw, yRack - 0.6], [c + tw, yRack - 0.6], [c + hw, yRack], [c + rw, yRack + 1.25 * 0.6]);
+      pts.push([60, yRack + 9]); R2.poly(pts, 'wood', 1); R2.text('carriage', -15, yRack + 5.5, { size: 10 });
+      for (let c = x + Math.ceil((-40 - x) / 12) * 12; c < 60; c += 12) R2.circle(c, yRack + 7, 0.6, 'paper', 0.7);
+    });
+    const wheel = m.kin(0, 0, 0, 2); wheel.label = 'ratchet-wheel';
+    m.draw(wheel, R2 => { R2.poly(outline, 'iron', 1); R2.circle(0, 0, R - h - 1.6, 'paper', 0.8); for (let i = 0; i < 4; i++) { R2.g.save(); R2.g.rotate(i * PI / 2); R2.rect(0, -0.8, R - h - 1.2, 1.6, 'iron', 0.8); R2.g.restore(); }
+      R2.circle(0, 0, 2.4, 'iron', 1); R2.circle(0, 0, 1, 'paper', 1);
+      const g = R2.g; g.save(); g.setLineDash([R2.lw(3), R2.lw(2)]); g.beginPath(); g.arc(0, 0, rpn, 0, TAU); g.strokeStyle = R2.col('ink'); g.lineWidth = R2.lw(0.8); g.stroke(); g.restore(); });
+    m.script(wheel, t => ({ x: 0, y: 0, a: at(E, t).W }));
+    m.addPin(wheel, m.ground, 0, 0);
+    const bell = m.kin(A[0], A[1], 0, 3); bell.label = 'bell-crank';
+    m.draw(bell, R2 => { R2.link(Lh + 3, 2.6, 'steel', [0, Lh], null, []); R2.g.save(); R2.g.rotate(-PI / 2); R2.link(Lv, 2.6, 'steel', [0, Lv], null, []); R2.rect(2, -1.7, 4.5, 3.4, 'iron', 0.9); R2.g.restore(); R2.rect(Lh - 3, -1.8, 6, 3.6, null, 0.7); });
+    m.script(bell, t => ({ x: A[0], y: A[1], a: E.gam(t) }));
+    m.addPin(bell, m.ground, A[0], A[1]);
+    const rod = m.kin(0, 0, 0, 2); rod.label = 'rod';
+    m.draw(rod, R2 => R2.link(Lr, 2, 'steel', [0, Lr], null, []));
+    m.script(rod, t => { const P = [C0[0] + rc * Math.cos(t), C0[1] + rc * Math.sin(t)], g = E.gam(t), H = [A[0] + Lh * Math.cos(g), A[1] + Lh * Math.sin(g)]; return { x: P[0], y: P[1], a: Math.atan2(H[1] - P[1], H[0] - P[0]) }; });
+    m.addPin(rod, crank, C0[0] + rc, C0[1]);
+    const catchP = m.kin(0, 0, 0, 4); catchP.label = 'catch';
+    m.draw(catchP, R2 => { const pts = []; for (let i = 0; i <= 16; i++) { const u = i / 16; pts.push([Lc * u, 2.4 * Math.sin(PI * u)]); } R2.polyline(pts, 'ink', 3.4); R2.polyline(pts, 'steel', 1.8); R2.circle(0, 0, 0.8, 'paper', 0.8); });
+    m.script(catchP, t => { const s = at(E, t); return { x: s.V[0], y: s.V[1], a: Math.atan2(s.tip[1] - s.V[1], s.tip[0] - s.V[0]) }; });
+    // the holding pawl at the left: rests on the teeth (passively), so the wheel can only go anticlockwise
+    const Qh = [-11.5, 8.5], Lp = 6.2;
+    const holdTip = W => { // its tip on the profile: find the gap whose slope it meets
+      const q = K.cc([0, 0], R - h, Qh, Lp, -1), q2 = K.cc([0, 0], R - h, Qh, Lp, 1), s = q[1] > q2[1] ? q : q2, fr = Math.atan2(s[1], s[0]);
+      let f = W + Math.ceil((fr - W) / pt - 1e-9) * pt; // face at or after the root-tip angle
+      const d = phi => { const r = E.rAt(phi, f); return Math.hypot(r * Math.cos(phi) - Qh[0], r * Math.sin(phi) - Qh[1]) - Lp; };
+      let lo = f - pt, hi = f; if (d(lo) * d(hi) > 0) return [(R - h) * Math.cos(fr), (R - h) * Math.sin(fr)];
+      for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (d(mid) * d(lo) > 0) lo = mid; else hi = mid; }
+      const r = E.rAt(lo, f); return [r * Math.cos(lo), r * Math.sin(lo)]; };
+    m.drawOver(R2 => { const s = at(E, th()), q = holdTip(s.W); R2.g.save(); R2.g.translate(Qh[0], Qh[1]); R2.g.rotate(Math.atan2(q[1] - Qh[1], q[0] - Qh[0])); R2.link(Lp, 1.8, 'steel', [0], null, []); R2.g.restore(); R2.pinAt(Qh[0], Qh[1]);
+      R2.text('a', A[0] - 3, A[1] + 2.5, { size: 11 }); R2.arrowArc(0, 0, R + 2.5, 2.0, 2.6); });
+    m.drive(crank, 1.4);
+    // ---- what must hold
+    m.touch('contact run: the wheel goes on a whole number of teeth per turn of the crank, the same every turn', () => E.repErr + (E.nT >= 1 ? 0 : 1), 1e-6);
+    let last = null;
+    m.touch('the ratchet-wheel never turns back', () => { const w = at(E, th()).W, l = last; last = w; return l == null ? 0 : Math.max(0, l - w); }, 1e-9);
+    m.touch('the catch’s tip lies on the teeth (on a slope, or in the root against a face)', () => { const s = at(E, th()), r = Math.hypot(s.tip[0], s.tip[1]); return Math.abs(r - E.rAt(s.phi, s.face)); }, 1e-6);
+    m.touch('the catch keeps its length, from its pin on the bell-crank to its tip', () => { const s = at(E, th()); return Math.hypot(s.tip[0] - s.V[0], s.tip[1] - s.V[1]) - Lc; }, 0.02);
+    m.touch('the rod keeps its length between crank pin and bell-crank', () => { const P = pinC(), g = bell.body.getAngle(); return Math.hypot(A[0] + Lh * Math.cos(g) - P[0], A[1] + Lh * Math.sin(g) - P[1]) - Lr; }, 1e-6);
+    m.measure('Feed per turn of the crank', () => E.nT + ' tooth' + (E.nT > 1 ? 's' : '') + ' = ' + (E.adv * rpn).toFixed(2) + ' mm of carriage');
+    m.setView(-28, -28, 46, 34);
+    m.analysis = {
+      input: { label: 'Crank angle', unit: '°', fn: () => th() * 180 / PI },
+      outputs: [{ label: 'Carriage travel', unit: 'mm', fn: () => rpn * at(E, th()).W }, { label: 'Bell-crank', unit: '°', fn: () => E.gam(th()) * 180 / PI }],
+      keys: ['travel', 'dwell'],
+      notes: ['The feed per stroke is a whole number of teeth: moving the rod’s hold along the bell-crank’s arm (Brown’s screw) changes the swing and so how many teeth the catch takes each stroke.']
+    };
+  };
+  S[284].params = [
+    { key: 'Lh', label: 'Rod’s hold on the bell-crank (the feed screw)', min: 16, max: 34, step: 0.5, value: 24, unit: 'mm' },
+    { key: 'z', label: 'Ratchet teeth', min: 20, max: 48, step: 1, value: 32, unit: '' }
+  ];
+  S[284].note = 'The pinion on the ratchet’s shaft is behind the wheel and is shown dotted; the carriage is shown endless. The feed screw is taken to set where the rod takes hold of the bell-crank’s horizontal arm.';
+})();
+
+/* ---- src/scenes/285.js ---- */
+/* No. 285: lathe tailstock: turning the hand-wheel turns the screw, which runs the spindle carrying the centre in and out of the head. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  const mod = (a, n) => ((a % n) + n) % n;
+  /* Brown's figure: the movable head of a lathe, its barrel cut open: inside, the screw, held endwise in the head's back and
+     turned by the hand-wheel (seen edge on at the right, its handle sticking out), and the spindle, a sliding sleeve with the
+     screw's nut inside it, carrying the centre at its left end. The spindle is kept from turning (a key in the barrel), so a
+     turn of the screw moves it one lead along. Turning the wheel to the right (clockwise seen from the handle) runs the centre
+     out to the work; for that the screw is cut left-handed. The wheel is turned a few turns forward and back. The head's
+     clamp (the wing nut on top) and the bolt to the bed are shown at rest. */
+  S[285] = m => {
+    const { lead, turns, rw } = m.params, per = 7;
+    m.baseSpeed = 1 / per;
+    const phi = t => TAU * turns * (1 - Math.cos(TAU * t)) / 2;             // hand-wheel angle, clockwise seen from the handle
+    const xS0 = -14, xSp = t => xS0 - lead * phi(t) / TAU;                    // spindle's right end
+    const yA = 13, rb = 3.6, rsc = 1.7, xBack = 22, xWheel = 27, Lsp = 30;    // axis height, bore and screw radii, back of the head, wheel
+    m.drawUnder(R => {
+      R.ground(-46, -12, 46, -12);
+      // the head: base with its window, the barrel housing cut open along the axis
+      R.poly([[-24, -12], [24, -12], [24, -9], [20, -7], [20, 6], [24, 8], [24, yA - rb - 2.5], [-26, yA - rb - 2.5], [-26, 8], [-20, 6], [-20, -7], [-24, -9]], 'iron', 1.1);
+      R.poly([[-13, -4], [13, -4], [15, -2], [15, 3], [13, 5], [-13, 5], [-15, 3], [-15, -2]], 'paper', 1);
+      for (const s of [-1, 1]) { const y0 = s > 0 ? yA + rb : yA - rb - 2.5; R.rect(-26, y0, xBack + 26, 2.5, 'iron', 1); R.hatchRect(-26, y0, xBack + 26, 2.5, 1.2); }
+      R.rect(xBack - 3, yA - rb, 3, 2 * rb, 'iron', 1); R.hatchRect(xBack - 3, yA - rb, 3, 2 * rb, 1.2);
+      R.rect(-26, yA - rb, 1.2, 2 * rb, null, 0.6);
+      // clamp on top, bolt below
+      R.rect(-2, yA + rb + 2.5, 4, 3, 'steel', 1); R.poly([[-6, yA + rb + 6.5], [-1, yA + rb + 5.5], [1, yA + rb + 5.5], [6, yA + rb + 6.5], [6, yA + rb + 7.5], [-6, yA + rb + 7.5]], 'steel', 1);
+      R.rect(-1.2, -18, 2.4, 14, 'steel', 1); R.rect(-4, -19.5, 8, 2, 'steel', 1);
+      R.rect(-46, -14, 92, 2, 'wood', 0.8);
+    });
+    // the spindle (a sleeve) with the centre
+    const sp = m.kin(xS0, yA, 0, 2); sp.label = 'spindle';
+    m.draw(sp, R => { R.rect(-Lsp, -rb + 0.25, Lsp, 2 * rb - 0.5, 'steel', 1.1); R.poly([[-Lsp, -2.4], [-Lsp - 7, 0], [-Lsp, 2.4]], 'steel', 1.1);
+      R.g.save(); R.g.setLineDash([R.lw(3), R.lw(2)]); R.rect(-12, -rsc - 0.3, 12, 2 * rsc + 0.6, null, 0.7); R.g.restore(); R.text('nut', -6, rb + 1.6, { size: 8 }); });
+    m.script(sp, t => ({ x: xSp(t), y: yA, a: 0 }));
+    // the screw, axially fixed, turning: its thread drawn in side view (left-hand: near-side crests lean '/')
+    m.drawOver(R => { const t = m.phase(), f = phi(t), xL = xSp(t), x1 = xBack - 3, g = R.g;
+      R.rect(xL, yA - rsc, x1 - xL, 2 * rsc, 'steel', 1);
+      g.save(); g.beginPath(); g.rect(xL, yA - rsc, x1 - xL, 2 * rsc); g.clip();
+      for (let k = -40; k <= 40; k++) { const x0 = mod(-lead * f / TAU, lead) + k * lead + xS0 - 40; const pts = []; for (let i = 0; i <= 12; i++) { const th = PI * i / 12; pts.push([x0 - lead * th / TAU, yA + rsc * Math.cos(th)]); } R.polyline(pts, 'ink', 0.7); }
+      g.restore();
+      R.rect(x1, yA - 1.2, xWheel - x1, 2.4, 'steel', 1);                  // the screw's neck through the back, to the wheel
+      // the hand-wheel edge on, its handle: y = rw cos(phi); behind the wheel when sin(phi) > 0
+      const hy = yA + rw * 0.78 * Math.cos(f), behind = Math.sin(f) > 0;
+      const handle = () => { R.rect(xWheel + 1, hy - 0.7, 6, 1.4, 'steel', 0.9); R.circle(xWheel + 7.5, hy, 1.4, 'wood', 1); };
+      if (behind) { g.save(); g.globalAlpha = 0.45; handle(); g.restore(); }
+      R.rect(xWheel - 1, yA - rw, 2.2, 2 * rw, 'iron', 1.1); R.rect(xWheel - 2, yA - 2.2, 4.2, 4.4, 'iron', 1);
+      if (!behind) handle();
+      const tt = t, dx = xSp(tt + 0.01) - xSp(tt); R.text(dx < -1e-9 ? 'centre running out' : dx > 1e-9 ? 'centre drawn back' : '', 0, -26, { size: 10 });
+    });
+    // ---- what must hold
+    m.rel('the spindle moves one lead per turn of the wheel (toward the work as the wheel turns to the right)', mm => phi(mm.phase()), mm => sp.body.getPosition().x, -lead / TAU, 1e-4, mm => { const f = ((mm.phase() % 1) + 1) % 1; return f > 0.02 && f < 0.48; });   // while the wheel turns forward
+    m.touch('the screw’s nut stays in step with the thread (spindle position and thread phase agree)', mm => { const d = sp.body.getPosition().x - xS0 + lead * phi(mm.phase()) / TAU; return (mod(d / lead + 0.5, 1) - 0.5) * lead; }, 1e-6);
+    m.touch('the spindle stays in the barrel (its end past the front, the nut on the screw)', mm => { const x = sp.body.getPosition().x; return Math.max(0, -26 - x + 2, x - (xBack - 4)); }, 1e-9);
+    m.measure('Centre moved', () => (xSp(m.phase()) - xS0).toFixed(1) + ' mm');
+    m.setView(-64, -30, 40, 42);
+    m.analysis = {
+      input: { label: 'Hand-wheel', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Centre', unit: 'mm', fn: mm => xSp(mm.phase()) - xS0 }],
+      keys: ['travel', 'ratio', 'ma'], cycle: 1, ma: { label: 'Thrust ÷ force at the handle (frictionless)', scale: rw * 0.78 },
+      notes: ['One turn moves the centre one lead; the leverage is the handle’s circle over the lead (2π·r / lead), less a large share lost to friction in the thread.']
+    };
+  };
+  S[285].params = [
+    { key: 'lead', label: 'Screw lead', min: 1, max: 4, step: 0.1, value: 2, unit: 'mm' },
+    { key: 'turns', label: 'Turns each way', min: 1, max: 6, step: 0.5, value: 4, unit: '' },
+    { key: 'rw', label: 'Hand-wheel radius', min: 5, max: 12, step: 0.5, value: 9, unit: 'mm' }
+  ];
+  S[285].feasible = p => p.lead * p.turns > 22 ? 'The spindle would run out of the barrel: fewer turns or a finer lead.' : null;
+  S[285].note = 'For the centre to run out to the work when the wheel is turned to the right, as is usual, the screw is shown cut left-handed; Brown does not say which.';
+})();
+
+/* ---- src/scenes/286.js ---- */
+/* No. 286: toe and lifter for poppet valves: a curved toe on a rock-shaft wipes under a lifter on the valve's lifting rod and raises it. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  /* Brown's figure: the rock-shaft (cut, at the lower right) with its curved toe reaching to the left; above it the lifter, a
+     tapering plate fixed to the upright lifting-rod at the right. The rock-shaft rocks to and fro; while the toe is down the
+     lifter rests (the valve on its seat); as the toe comes up it meets the lifter's flat under-face and raises it and the rod,
+     the touching point running along the toe's curved back. The lifter's height is exactly the highest point of the toe under
+     it (or its seat), so they always touch while lifting and never pass through each other. */
+  const memo = new Map();
+  function toe(L, bow) { // the toe's outline in its own frame (rock-shaft at the origin), and its upper working edge
+    const k = L + ':' + bow; if (memo.has(k)) return memo.get(k);
+    const up = [], lo = [], n = 80, rh = 5.2;
+    for (let i = 0; i <= n; i++) { const u = i / n, x = -L * u, y = 4.6 - 1.6 * u + bow * Math.sin(PI * u) * (1 - 0.3 * u); up.push([x, y]); }
+    for (let i = 0; i <= 40; i++) { const u = i / 40, x = -L + (L - 2) * u, y = 2.6 - 7.4 * Math.pow(u, 1.6) + 1.2 * Math.sin(PI * u); lo.push([x, y]); }
+    const hub = []; for (let i = 0; i <= 24; i++) { const a = -PI / 2 + i / 24 * (PI / 2 + Math.asin(4.6 / rh)); hub.push([rh * Math.cos(a), rh * Math.sin(a)]); }
+    const r = { up }; r.outline = lo.concat([[0, -rh]]).concat(hub.slice(1)).concat(up); r.rh = rh; memo.set(k, r); return r;
+  }
+  S[286] = m => {
+    const { L, A, seat } = m.params, T = toe(L, 2.6), per = 2.4, Am = A * PI / 180;
+    m.baseSpeed = 1 / per;
+    const rock = t => Am / 2 * Math.cos(TAU * t);                              // from +A/2 (toe down: anticlockwise) to -A/2 (toe up) and back
+    const xR = 8.6, xL0 = -L - 6;                                              // the rod's line; the lifter's far end
+    const H = a => { let h = -1e9; const c = Math.cos(a), s = Math.sin(a); for (const q of T.up) { const x = q[0] * c - q[1] * s, y = q[0] * s + q[1] * c; if (x > xL0 && x < xR) h = Math.max(h, y); } return h; };
+    const yRest = 4.6 + seat;                                                   // lifter's under-face on its seat
+    const yLift = t => Math.max(yRest, H(rock(t)));
+    m.drawUnder(R => { R.rect(xR - 3.5, yRest + 16, 7, 3, 'iron', 1); R.hatchRect(xR - 3.5, yRest + 16, 7, 3, 1.2); R.rect(xR - 3.5, -24, 7, 3, 'iron', 1); R.hatchRect(xR - 3.5, -24, 7, 3, 1.2);
+      });
+    const lifter = m.kin(0, yRest, 0, 2); lifter.label = 'lifter and lifting-rod';
+    m.draw(lifter, R => { R.rect(xR - 1.6, -60, 3.2, 82, 'steel', 1.1); R.poly([[xL0, 0], [xR + 3, 0], [xR + 3, 8], [xL0 + 8, 6.2], [xL0, 2.4]], 'iron', 1.1); R.rect(xR - 2.6, 0, 5.6, 9.4, 'iron', 1); });
+    m.script(lifter, t => ({ x: 0, y: yLift(t), a: 0 }));
+    const shaft = m.kin(0, 0, 0, 3); shaft.label = 'rock-shaft and toe';
+    m.draw(shaft, R => { R.poly(T.outline, 'steel', 1.1); const c = []; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; c.push([3 * Math.cos(a), 3 * Math.sin(a)]); } R.poly(c, 'iron', 1); R.hatchPoly(c, 1); });
+    m.script(shaft, t => ({ x: 0, y: 0, a: rock(t) }));
+    m.addPin(shaft, m.ground, 0, 0);
+    m.drawOver(R => { const t = m.phase(); R.text(yLift(t) > yRest + 1e-6 ? 'toe lifting the valve' : 'valve on its seat', -L / 2, -16, { size: 10 }); });
+    // ---- what must hold
+    const gapNow = mm => { const a = shaft.body.getAngle(); return lifter.body.getPosition().y - H(a); };
+    m.touch('the toe never passes into the lifter', mm => Math.max(0, -gapNow(mm)), 1e-9);
+    m.touch('while the valve is off its seat the lifter rests on the toe (they touch)', mm => lifter.body.getPosition().y > yRest + 1e-9 ? gapNow(mm) : 0, 1e-9);
+    m.touch('the lifter only moves up and down along the rod’s line', mm => Math.abs(lifter.body.getPosition().x), 1e-12);
+    m.measure('Valve lift', () => (yLift(m.phase()) - yRest).toFixed(2) + ' mm');
+    m.setView(-L - 10, -26, 22, 30);
+    m.analysis = {
+      input: { label: 'Rock-shaft angle', unit: '°', fn: mm => -(rock(mm.phase()) - Am / 2) * 180 / PI },
+      outputs: [{ label: 'Valve lift', unit: 'mm', fn: mm => yLift(mm.phase()) - yRest }],
+      keys: ['travel', 'dwell', 'accel'], cycle: 1,
+      notes: ['The valve stands on its seat until the toe comes up to the lifter, then lifts; the further the touching point runs out along the toe, the faster the lift for the same turn of the shaft.']
+    };
+  };
+  S[286].note = 'Brown gives no curves for the toe; the toe’s back is drawn as a smooth convex curve, and the lift is taken as the highest point of the toe under the lifter’s flat face, so they always touch while lifting.';
+  S[286].params = [
+    { key: 'L', label: 'Toe length', min: 18, max: 44, step: 0.5, value: 32, unit: 'mm' },
+    { key: 'A', label: 'Rock-shaft swing', min: 10, max: 40, step: 1, value: 26, unit: '°' },
+    { key: 'seat', label: 'Lifter above the toe at rest (lost motion)', min: 0, max: 4, step: 0.1, value: 1.2, unit: 'mm' }
+  ];
+})();
+
+/* ---- src/scenes/287.js ---- */
+/* No. 287: Pickering's governor: the balls are carried on bowed flat springs between a collar fixed on the spindle and a sliding sleeve; as the speed rises they bow the springs out and draw the sleeve up. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  /* Brown's elevation: the spindle with a fixed collar at the top and a sliding sleeve below; flat springs run from collar to
+     sleeve, each with a ball at its middle (three springs, two seen fully). Each spring keeps its length; bowed out by w at its
+     middle its ends come together, so the sleeve rises. The balls stand where the spring's pull balances the centrifugal force:
+     m ω² (r0 + w) = k w, so w = m ω² r0 / (k − m ω²). The spring is drawn as a half sine between its ends (length kept exact).
+     The engine's speed is made to wander; everything turns with the spindle, so in elevation each spring is seen at its own angle. */
+  const arcLen = (h, w, r0) => { let L = 0, px = r0, py = 0; for (let i = 1; i <= 64; i++) { const u = i / 64, x = r0 + w * Math.sin(PI * u), y = h * u; L += Math.hypot(x - px, y - py); px = x; py = y; } return L; };
+  S[287] = m => {
+    const { Ls, r0, sens } = m.params, yt = 22, w0 = sens * r0 / (1 - sens), Om = 3, nu = 0.35, eps = 0.06, rb = 3.4, ns = 3;
+    m.baseSpeed = 1;                                                           // phase = seconds
+    const om = t => 1 + eps * Math.sin(nu * t);                                // speed, as a fraction of the mean
+    // spring rate chosen so that the bow is w0 at the mean speed; sens = m ω0² / k (how near the springs are to giving way)
+    const wOf = t => { const q = sens * om(t) ** 2; return q * r0 / (1 - q); };
+    const hOf = w => { let lo = 1, hi = Ls; for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (arcLen(mid, w, r0) > Ls) hi = mid; else lo = mid; } return (lo + hi) / 2; };
+    const az = t => Om * (t + eps / nu * (1 - Math.cos(nu * t)));             // spindle angle (speed om)
+    m.drawOver(R => {
+      const t = m.phase(), w = wOf(t), h = hOf(w), ys = yt - h, f = az(t);
+      const items = []; for (let k = 0; k < ns; k++) { const a = f + k * TAU / ns; items.push({ c: Math.cos(a), s: Math.sin(a) }); }
+      items.sort((A, B) => A.s - B.s);
+      const spring = it => { const pts = []; for (let i = 0; i <= 30; i++) { const u = i / 30; pts.push([(r0 + w * Math.sin(PI * u)) * it.c, yt - h * u]); } R.polyline(pts, 'ink', 3.2); R.polyline(pts, 'steel', 1.6);
+        R.g.save(); R.g.translate((r0 + w) * it.c, yt - h / 2); R.g.scale(1, 0.62); R.circle(0, 0, rb, 'iron', 1.2); R.g.restore(); };
+      const back = items.filter(it => it.s < 0), front = items.filter(it => it.s >= 0);
+      back.forEach(spring);
+      R.rect(-1.1, -38, 2.2, yt + 48, 'steel', 1);                             // the spindle
+      R.poly([[-2, yt + 10], [2, yt + 10], [0.8, yt + 13], [-0.8, yt + 13]], 'steel', 1); R.circle(0, yt + 13.6, 1.1, 'steel', 1);
+      R.rect(-r0 - 1, yt - 0.6, 2 * r0 + 2, 3.2, 'brass', 1.1); R.rect(-r0 + 1, yt + 2.6, 2 * r0 - 2, 2.2, 'brass', 1);   // the fixed collar
+      R.rect(-r0 - 1, ys - 2.6, 2 * r0 + 2, 3.2, 'brass', 1.1); R.rect(-2.4, ys - 11, 4.8, 8.4, 'brass', 1);               // the sliding sleeve
+      for (let i = 0; i < 3; i++) R.rect(-3.6 + i * 0.4, ys - 11 - 2.2 * (i + 1), 7.2 - i * 0.8, 1.8, 'brass', 0.9);    // its grooved collar (to the valve lever)
+      front.forEach(spring);
+      const dw = wOf(t + 0.1) - w; R.text(dw > 1e-6 ? 'faster: springs bow out, sleeve rises' : dw < -1e-6 ? 'slower: springs straighten, sleeve falls' : '', 0, -44, { size: 10 });
+    });
+    // ---- what must hold
+    m.touch('each spring keeps its length between collar and sleeve', mm => { const w = wOf(mm.phase()); return arcLen(hOf(w), w, r0) - Ls; }, 1e-6);
+    m.touch('the balls stand where the springs balance the centrifugal force: k·w = m·ω²·(r0 + w)', mm => { const t = mm.phase(), w = wOf(t); return w / (sens * om(t) ** 2 * (r0 + w)) - 1; }, 1e-9);
+    let last = null;
+    m.touch('faster raises the sleeve', mm => { const t = mm.phase(), y = yt - hOf(wOf(t)), o = om(t), L = last; last = [o, y]; return L ? Math.max(0, -(o - L[0]) * (y - L[1])) * 1e3 : 0; }, 1e-9);
+    m.measure('Speed', () => (om(m.phase()) * 100).toFixed(1) + '% of the mean');
+    m.measure('Sleeve', () => (yt - hOf(wOf(m.phase())) - (yt - hOf(w0))).toFixed(2) + ' mm from its mean place');
+    m.setView(-30, -50, 30, 40);
+    m.analysis = {
+      input: { label: 'Time', unit: 's', fn: mm => mm.phase() },
+      outputs: [{ label: 'Sleeve height', unit: 'mm', fn: mm => yt - hOf(wOf(mm.phase())) }, { label: 'Speed', unit: '%', fn: mm => om(mm.phase()) * 100 }],
+      keys: ['travel'], cycle: TAU / nu,
+      notes: ['The nearer the springs are to giving way (m·ω²/k close to 1), the more the sleeve moves for a small change of speed: a more sensitive governor, but one that hunts more readily.']
+    };
+  };
+  S[287].note = 'Each spring is drawn as a half sine of fixed length between the collar and the sleeve (Brown draws its bow but not its law), and the balls are placed where the spring’s pull equals the centrifugal force. Three springs are assumed; two are seen fully in Brown’s view.';
+  S[287].params = [
+    { key: 'Ls', label: 'Spring length', min: 30, max: 60, step: 0.5, value: 44, unit: 'mm' },
+    { key: 'r0', label: 'Collar radius (where the springs are fixed)', min: 2, max: 8, step: 0.5, value: 4, unit: 'mm' },
+    { key: 'sens', label: 'm·ω²/k at the mean speed', min: 0.2, max: 0.8, step: 0.05, value: 0.6, unit: '' }
+  ];
+  S[287].feasible = p => p.sens * (1.06) ** 2 >= 0.97 ? 'At the top speed the springs would give way entirely (m·ω² ≥ k).' : null;
+})();
+
 /* ---- src/scenes/288.js ---- */
 /* No. 288. Merged from scenes-escapements.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
 (function () {
@@ -34554,6 +35683,702 @@
       view: [-27, -31, 27, 42] });
     pendulum(m, [0, 38], E, 1, 64, 4);
   };
+})();
+
+/* ---- src/scenes/290.js ---- */
+/* No. 290: a pendulum escapement: the pendulum is a ring hung on a spring round the escape-wheel; two pallets inside the ring take the wheel's teeth by turns as it swings. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
+  const pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
+  /* ---- contact-built escapement (the same small engine is copied into each escapement of this group) ----
+     The wheel (one tooth outline repeated every pitch p, solid inside radius rr) turns about the origin and is always urged
+     forward (sgn: +1 anticlockwise, -1 clockwise). The escaping piece (polygons in its own frame) is moved by a given law
+     pose(t) (or each its own), t = phase (one full swing per unit). At each instant the wheel stands as far forward as the piece lets it: if the
+     piece has moved into a tooth the wheel is driven back (recoil); then it goes forward until a tooth meets the piece. Swing after
+     swing is run until one repeats the one before; that swing is played back, made exactly periodic. */
+  const hyp = (x, y) => Math.sqrt(x * x + y * y);
+  function inPoly(pts, x, y) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+  function edgeDist(pts, x, y) { let d = 1e9; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const ax = pts[j][0], ay = pts[j][1], bx = pts[i][0] - ax, by = pts[i][1] - ay;
+    const u = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1))); d = Math.min(d, hyp(x - ax - u * bx, y - ay - u * by)); } return d; }
+  const sampleEdges = (pts, d) => { const o = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = hyp(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / d));
+    for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
+  const boxOf = pts => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, x1, y0, y1]; };
+  function escRun(cfg) {
+    // cfg.layers: [{ tooth, off, rr, Rt, pieces }]: teeth in different planes (front and back studs, crown and spur teeth), each met
+    // only by its own pieces; or tooth / rr / Rt / pieces given once for a plain wheel
+    const t0 = Date.now(), { z, sgn, pose } = cfg, p = 2 * Math.PI / z, N = cfg.N || 300, ds = cfg.ds || 0.1;
+    const KC = [], KS = []; for (let k = 0; k < z; k++) { KC.push(Math.cos(k * p)); KS.push(Math.sin(k * p)); }
+    const layers = (cfg.layers || [{ tooth: cfg.tooth, rr: cfg.rr, Rt: cfg.Rt, pieces: cfg.pieces, off: 0 }]).map(L => {
+      const tooth = L.off ? L.tooth.map(q => [q[0] * Math.cos(L.off) - q[1] * Math.sin(L.off), q[0] * Math.sin(L.off) + q[1] * Math.cos(L.off)]) : L.tooth;
+      const tB = boxOf(tooth), tC = [(tB[0] + tB[1]) / 2, (tB[2] + tB[3]) / 2], tA = tooth.map(q => Math.atan2(q[1], q[0]));
+      return { tooth, rr: L.rr || 0, Rt: L.Rt, tB, tS: sampleEdges(tooth, ds), tC, tR: Math.max(...tooth.map(q => hyp(q[0] - tC[0], q[1] - tC[1]))), aLo: Math.min(...tA), aHi: Math.max(...tA),
+        pcs: L.pieces.map(pc0 => { const pts = pc0.pts || pc0, b = boxOf(pts), c = [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2]; return { pts, pose: pc0.pose || pose, s: sampleEdges(pts, ds), b, c, r: Math.max(...pts.map(q => hyp(q[0] - c[0], q[1] - c[1]))) }; }) }; });
+    function inWheel(L, x, y, deep) { // a wheel-frame point against layer L's teeth: 0 outside, else (deep) how far inside
+      const r = hyp(x, y); if (r >= L.Rt) return 0; if (r <= L.rr) return deep ? L.rr - r + 1e-3 : 1;
+      const ang = Math.atan2(y, x); let best = 0;
+      for (let k = Math.ceil((ang - L.aHi) / p); k * p <= ang - L.aLo; k++) { const j = ((k % z) + z) % z, c = KC[j], s = KS[j], qx = x * c + y * s, qy = y * c - x * s;
+        if (qx < L.tB[0] || qx > L.tB[1] || qy < L.tB[2] || qy > L.tB[3] || !inPoly(L.tooth, qx, qy)) continue; if (!deep) return 1; best = Math.max(best, edgeDist(L.tooth, qx, qy)); }
+      return best; }
+    function contact(a, t, deep) { // a: the wheel's forward turn; returns true (or the worst overlap when deep)
+      const W = sgn * a, cW = Math.cos(W), sW = Math.sin(W), cw = cW, sw = -sW; let worst = 0;
+      for (const L of layers) for (const pc of L.pcs) { const P = pc.pose(t), c = Math.cos(P.a), s = Math.sin(P.a);
+        const pcx = P.x + pc.c[0] * c - pc.c[1] * s, pcy = P.y + pc.c[0] * s + pc.c[1] * c; if (hyp(pcx, pcy) - pc.r > L.Rt) continue;
+        for (const q of pc.s) { const wx = P.x + q[0] * c - q[1] * s, wy = P.y + q[0] * s + q[1] * c; if (wx * wx + wy * wy >= L.Rt * L.Rt) continue;
+          const d = inWheel(L, wx * cw - wy * sw, wx * sw + wy * cw, deep); if (d > 0) { if (!deep) return true; worst = Math.max(worst, d); } }
+        for (let k = 0; k < z; k++) { const ca = cW * KC[k] - sW * KS[k], sa = sW * KC[k] + cW * KS[k], tcx = L.tC[0] * ca - L.tC[1] * sa, tcy = L.tC[0] * sa + L.tC[1] * ca;
+          if (hyp(tcx - pcx, tcy - pcy) > L.tR + pc.r) continue;
+          for (const q of L.tS) { const wx = q[0] * ca - q[1] * sa - P.x, wy = q[0] * sa + q[1] * ca - P.y, lx = wx * c + wy * s, ly = -wx * s + wy * c;
+            if (lx < pc.b[0] || lx > pc.b[1] || ly < pc.b[2] || ly > pc.b[3] || !inPoly(pc.pts, lx, ly)) continue; if (!deep) return true; worst = Math.max(worst, edgeDist(pc.pts, lx, ly)); } }
+      }
+      return deep ? worst : false; }
+    let nHit = 0; const hit = (a, t) => (nHit++, contact(a, t, false)), eps = cfg.eps || p / 45, tiny = 1e-9;
+    let trouble = 0;
+    const bis = (lo, hi, t) => { for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo - tiny; };
+    function settle(a, t) {
+      const h0 = hit(a, t); if (!h0 && hit(a + 2e-7, t)) return a;     // still held where it was
+      if (h0) { let n = 1; while (n < 600 && hit(a - n * eps, t)) n++; if (n >= 600) { trouble++; return a; } return bis(a - n * eps, a - (n - 1) * eps, t); }   // driven back: it stays against the piece
+      let lo = a, n = 0; while (n < 1200 && !hit(lo + eps, t)) { lo += eps; n++; } if (n >= 1200) trouble++;
+      return bis(lo, lo + eps, t); }
+    let a = cfg.a0 || 0; const periods = [];
+    for (let rep = 0; rep < (cfg.reps || 10); rep++) { const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { a = settle(a, rep + i / N); tab[i] = a; } periods.push(tab);
+      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 1e-7 && rep >= 2) break; } }
+    const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0], nT = Math.round(adv / p);
+    let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - prev[i] - adv));
+    const ex = adv - nT * p, tabP = Float64Array.from(tab); { let i0 = 1; while (i0 < N && Math.abs(tab[i0] - tab[i0 - 1]) < 1e-6) i0++; for (let i = i0; i <= N; i++) tabP[i] -= ex * (i - i0 + 1) / (N - i0 + 1); }
+    const aAt = t => { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; };
+    let rec = 0, hi = -1e9; for (let i = 0; i <= N; i++) { hi = Math.max(hi, tab[i]); rec = Math.max(rec, hi - tab[i]); }
+    let worst = 0; for (let i = 0; i < N; i += 2) { const u = (i + 0.5) / N; worst = Math.max(worst, contact(aAt(u), u, true)); }
+    let still = 0; for (let i = 0; i < N; i++) if (Math.abs(tabP[i + 1] - tabP[i]) < 1e-5) still++;
+    return { nHit, p, N, aAt, tab: tabP, adv, nT, repErr, trouble, rec, worst, still: still / N, contact, ms: Date.now() - t0, periods: periods.length };
+  }
+  const escMemo = new Map();
+  const escCached = (key, mk) => { if (!escMemo.has(key)) { escMemo.set(key, mk()); if (escMemo.size > 24) escMemo.delete(escMemo.keys().next().value); } return escMemo.get(key); };
+  // the declared checks every contact-built escapement makes
+  function escChecks(m, E, wheel, sgn, label) {
+    m.touch('contact run: the wheel goes on exactly ' + (E.nT === 1 ? 'one tooth' : E.nT + ' teeth') + ' per full swing, the same every swing (' + (sgn > 0 ? 'anticlockwise' : 'clockwise') + ')',
+      () => E.repErr / E.p + E.trouble + (E.nT >= 1 ? 0 : 1), 1e-6);
+    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.02);
+    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.02);
+    m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - sgn * E.aAt(mm.phase()))) , 1e-6);
+  }
+  /* Brown's figure (his text says only "another kind of pendulum escapement"): the pendulum hangs from a spring C; its bob is a
+     ring that surrounds the escape-wheel D, with a rod K below it; the wheel turns clockwise on a fixed arbor at the ring's
+     centre; two pallets project inward from the ring, A on the right and B on the left. As the ring swings left, A moves in among
+     the teeth and B out; a tooth coming down on the right lands on A's upper face; as the ring swings right A draws out from
+     under it and B comes in on the left, where a tooth coming up meets B's lower face. So the wheel goes on half a tooth at each
+     beat, the teeth sliding off the pallets' corners as they escape. Worked out by contact (see the engine above): the pallets'
+     faces are flat, not arcs about the point of suspension, so the wheel recoils a little as a pallet goes deeper. */
+  S[290] = m => {
+    const { amp, depth, yP } = m.params, z = 6, p = TAU / z, R = 10, rr = 7, Ls = 40, ri = 13, h = 1.8, xi = R - depth + 0.4;
+    const key = [amp, depth, yP].join();
+    const tooth = [pol(rr - 0.8, 0), pol(rr, 0), pol(R, -0.08)];
+    for (let i = 1; i <= 10; i++) { const u = i / 10; tooth.push(pol(R - (R - rr) * Math.pow(u, 1.5), -0.08 + u * (0.62 * p + 0.08))); }
+    tooth.push(pol(rr - 0.8, 0.62 * p));
+    const th = t => amp * PI / 180 * Math.sin(TAU * t);
+    const pose = t => { const a = th(t); return { x: Ls * Math.sin(a), y: Ls - Ls * Math.cos(a), a }; };
+    const A = [[xi, yP - h / 2], [ri + 1, yP - h / 2], [ri + 1, yP + h / 2], [xi, yP + h / 2]];
+    const B = [[-ri - 1, yP - h / 2], [-xi, yP - h / 2], [-xi, yP + h / 2], [-ri - 1, yP + h / 2]];
+    const E = escCached(key, () => escRun({ z, sgn: -1, tooth, rr, Rt: R + 0.01, pose, pieces: [A, B] }));
+    m.baseSpeed = 1 / 2.6;                                                   // phase = full swings of the pendulum
+    // the wheel's outline from the tooth
+    const outline = []; for (let k = 0; k < z; k++) { for (let i = 1; i < tooth.length - 1; i++) { const q = tooth[i], c = Math.cos(k * p), s = Math.sin(k * p); outline.push([q[0] * c - q[1] * s, q[0] * s + q[1] * c]); }
+      for (let i = 1; i < 6; i++) outline.push(pol(rr, (k + 0.62 + 0.38 * i / 6) * p)); }
+    const wheel = m.kin(0, 0, 0, 1); wheel.label = 'escape-wheel';
+    m.draw(wheel, R2 => { R2.poly(outline, 'brass', 1.1); R2.circle(0, 0, rr - 2.2, 'paper', 0.8); for (let i = 0; i < 3; i++) { R2.g.save(); R2.g.rotate(i * TAU / 3 + 0.4); R2.rect(0, -0.8, rr - 1.8, 1.6, 'brass', 0.8); R2.g.restore(); } R2.circle(0, 0, 2.2, 'brass', 1); R2.circle(0, 0, 0.9, 'paper', 1); });
+    m.script(wheel, t => ({ x: 0, y: 0, a: -E.aAt(t) }));
+    m.addPin(wheel, m.ground, 0, 0);
+    const ring = m.kin(0, 0, 0, 2); ring.label = 'pendulum (ring)';
+    m.draw(ring, R2 => { const g = R2.g;
+      R2.rect(-0.35, ri + 1.6, 0.7, Ls - ri - 4, 'steel', 0.8);                                  // the suspension spring C
+      R2.rect(-1.6, ri + 1.2, 3.2, 2.6, 'iron', 1); R2.rect(-1.6, -ri - 4.2, 3.2, 3, 'iron', 1);
+      g.beginPath(); g.arc(0, 0, ri + 2, 0, TAU); g.moveTo(ri, 0); g.arc(0, 0, ri, 0, TAU, true); R2.fillStroke('iron', 1.1);
+      R2.rect(-1.4, -ri - 32, 2.8, 29, 'iron', 1);                                                // the rod K
+      R2.poly(A, 'steel', 1); R2.poly(B, 'steel', 1); });
+    m.script(ring, t => { const P = pose(t); return { x: P.x, y: P.y, a: P.a }; });
+    m.drawUnder(R2 => { R2.rect(-4, Ls - 0.5, 8, 2.2, 'iron', 1); R2.hatchRect(-4, Ls + 1.7, 8, 1.6, 1.2); R2.rect(-1, Ls - 2.5, 2, 2.4, 'steel', 0.8); });
+    m.drawOver(R2 => { const P = pose(m.phase()), c = Math.cos(P.a), s = Math.sin(P.a), at = (x, y) => [P.x + x * c - y * s, P.y + x * s + y * c];
+      const lA = at(ri - 1.7, yP + 2.3), lB = at(-ri + 1.7, yP + 2.3), lK = at(2.8, -ri - 7), lC = at(2.2, ri + 9);
+      R2.text('A', lA[0], lA[1], { size: 11 }); R2.text('B', lB[0], lB[1], { size: 11 }); R2.text('K', lK[0], lK[1], { size: 11 }); R2.text('C', lC[0], lC[1], { size: 11 }); R2.text('D', 3.2, -1.2, { size: 11 });
+      R2.arrowArc(0, 0, rr - 3.4, 2.4, 1.6); });
+    escChecks(m, E, wheel, -1, 'pallets');
+    m.measure('Recoil of the wheel', () => (E.rec / p).toFixed(2) + ' tooth');
+    m.measure('Wheel per swing', () => E.nT + ' tooth (half a tooth a beat)');
+    m.setView(-32, -48, 32, 46);
+    m.analysis = {
+      input: { label: 'Pendulum swing', unit: '°', fn: mm => mm.phase() * 360 },
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) * 180 / PI }, { label: 'Pendulum angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
+      keys: ['travel'], cycle: 1,
+      extra: [{ label: 'Recoil', unit: '° of the wheel', reduce: 'value', fn: () => E.rec * 180 / PI }],
+      notes: ['A recoil escapement: the flat pallets go deeper among the teeth after they have caught one and drive the wheel back a little. Too small a swing and a pallet never clears the tips; too large and it strikes the wheel’s body.']
+    };
+  };
+  S[290].params = [
+    { key: 'amp', label: 'Swing of the pendulum (each way)', min: 2, max: 4.5, step: 0.1, value: 3, unit: '°' },
+    { key: 'depth', label: 'Reach of the pallets among the teeth', min: 0.6, max: 2.6, step: 0.1, value: 0.8, unit: 'mm' },
+    { key: 'yP', label: 'Pallets above the wheel’s centre', min: 0, max: 4, step: 0.1, value: 2.5, unit: 'mm' }
+  ];
+  S[290].feasible = p => { const dx = 40 * Math.sin(p.amp * PI / 180), xi = 10 - p.depth + 0.4;
+    if (xi + dx < 10.3) return 'The swing is too small: a pallet never comes clear of the teeth, so the wheel cannot escape.';
+    if (xi - dx < 7.3) return 'The swing is too large for this reach: a pallet would strike the body of the wheel.'; return null; };
+  S[290].note = 'Brown gives no description beyond the figure. The pallets are drawn as plain flat-faced blocks, set a little above the wheel’s centre so that with his six teeth one pallet locks while the other stands half a tooth from the next.';
+})();
+
+/* ---- src/scenes/292.js ---- */
+/* No. 292: stud (pin-pallet) escapement for large clocks: studs stand out from both faces of the wheel, and two pallets, one in front and one behind, take them by turns on arcs struck from the pallets' axis: a dead-beat. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI, D = PI / 180;
+  const pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
+  /* ---- contact-built escapement (the same small engine is copied into each escapement of this group) ----
+     The wheel (one tooth outline repeated every pitch p, solid inside radius rr) turns about the origin and is always urged
+     forward (sgn: +1 anticlockwise, -1 clockwise). The escaping piece (polygons in its own frame) is moved by a given law
+     pose(t) (or each its own), t = phase (one full swing per unit). At each instant the wheel stands as far forward as the piece lets it: if the
+     piece has moved into a tooth the wheel is driven back (recoil); then it goes forward until a tooth meets the piece. Swing after
+     swing is run until one repeats the one before; that swing is played back, made exactly periodic. */
+  const hyp = (x, y) => Math.sqrt(x * x + y * y);
+  function inPoly(pts, x, y) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+  function edgeDist(pts, x, y) { let d = 1e9; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const ax = pts[j][0], ay = pts[j][1], bx = pts[i][0] - ax, by = pts[i][1] - ay;
+    const u = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1))); d = Math.min(d, hyp(x - ax - u * bx, y - ay - u * by)); } return d; }
+  const sampleEdges = (pts, d) => { const o = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = hyp(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / d));
+    for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
+  const boxOf = pts => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, x1, y0, y1]; };
+  function escRun(cfg) {
+    // cfg.layers: [{ tooth, off, rr, Rt, pieces }]: teeth in different planes (front and back studs, crown and spur teeth), each met
+    // only by its own pieces; or tooth / rr / Rt / pieces given once for a plain wheel
+    const t0 = Date.now(), { z, sgn, pose } = cfg, p = 2 * Math.PI / z, N = cfg.N || 300, ds = cfg.ds || 0.1;
+    const KC = [], KS = []; for (let k = 0; k < z; k++) { KC.push(Math.cos(k * p)); KS.push(Math.sin(k * p)); }
+    const layers = (cfg.layers || [{ tooth: cfg.tooth, rr: cfg.rr, Rt: cfg.Rt, pieces: cfg.pieces, off: 0 }]).map(L => {
+      const tooth = L.off ? L.tooth.map(q => [q[0] * Math.cos(L.off) - q[1] * Math.sin(L.off), q[0] * Math.sin(L.off) + q[1] * Math.cos(L.off)]) : L.tooth;
+      const tB = boxOf(tooth), tC = [(tB[0] + tB[1]) / 2, (tB[2] + tB[3]) / 2], tA = tooth.map(q => Math.atan2(q[1], q[0]));
+      return { tooth, rr: L.rr || 0, Rt: L.Rt, tB, tS: sampleEdges(tooth, ds), tC, tR: Math.max(...tooth.map(q => hyp(q[0] - tC[0], q[1] - tC[1]))), aLo: Math.min(...tA), aHi: Math.max(...tA),
+        pcs: L.pieces.map(pc0 => { const pts = pc0.pts || pc0, b = boxOf(pts), c = [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2]; return { pts, pose: pc0.pose || pose, s: sampleEdges(pts, ds), b, c, r: Math.max(...pts.map(q => hyp(q[0] - c[0], q[1] - c[1]))) }; }) }; });
+    function inWheel(L, x, y, deep) { // a wheel-frame point against layer L's teeth: 0 outside, else (deep) how far inside
+      const r = hyp(x, y); if (r >= L.Rt) return 0; if (r <= L.rr) return deep ? L.rr - r + 1e-3 : 1;
+      const ang = Math.atan2(y, x); let best = 0;
+      for (let k = Math.ceil((ang - L.aHi) / p); k * p <= ang - L.aLo; k++) { const j = ((k % z) + z) % z, c = KC[j], s = KS[j], qx = x * c + y * s, qy = y * c - x * s;
+        if (qx < L.tB[0] || qx > L.tB[1] || qy < L.tB[2] || qy > L.tB[3] || !inPoly(L.tooth, qx, qy)) continue; if (!deep) return 1; best = Math.max(best, edgeDist(L.tooth, qx, qy)); }
+      return best; }
+    function contact(a, t, deep) { // a: the wheel's forward turn; returns true (or the worst overlap when deep)
+      const W = sgn * a, cW = Math.cos(W), sW = Math.sin(W), cw = cW, sw = -sW; let worst = 0;
+      for (const L of layers) for (const pc of L.pcs) { const P = pc.pose(t), c = Math.cos(P.a), s = Math.sin(P.a);
+        const pcx = P.x + pc.c[0] * c - pc.c[1] * s, pcy = P.y + pc.c[0] * s + pc.c[1] * c; if (hyp(pcx, pcy) - pc.r > L.Rt) continue;
+        for (const q of pc.s) { const wx = P.x + q[0] * c - q[1] * s, wy = P.y + q[0] * s + q[1] * c; if (wx * wx + wy * wy >= L.Rt * L.Rt) continue;
+          const d = inWheel(L, wx * cw - wy * sw, wx * sw + wy * cw, deep); if (d > 0) { if (!deep) return true; worst = Math.max(worst, d); } }
+        for (let k = 0; k < z; k++) { const ca = cW * KC[k] - sW * KS[k], sa = sW * KC[k] + cW * KS[k], tcx = L.tC[0] * ca - L.tC[1] * sa, tcy = L.tC[0] * sa + L.tC[1] * ca;
+          if (hyp(tcx - pcx, tcy - pcy) > L.tR + pc.r) continue;
+          for (const q of L.tS) { const wx = q[0] * ca - q[1] * sa - P.x, wy = q[0] * sa + q[1] * ca - P.y, lx = wx * c + wy * s, ly = -wx * s + wy * c;
+            if (lx < pc.b[0] || lx > pc.b[1] || ly < pc.b[2] || ly > pc.b[3] || !inPoly(pc.pts, lx, ly)) continue; if (!deep) return true; worst = Math.max(worst, edgeDist(pc.pts, lx, ly)); } }
+      }
+      return deep ? worst : false; }
+    let nHit = 0; const hit = (a, t) => (nHit++, contact(a, t, false)), eps = cfg.eps || p / 45, tiny = 1e-9;
+    let trouble = 0;
+    const bis = (lo, hi, t) => { for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo - tiny; };
+    function settle(a, t) {
+      const h0 = hit(a, t); if (!h0 && hit(a + 2e-7, t)) return a;     // still held where it was
+      if (h0) { let n = 1; while (n < 600 && hit(a - n * eps, t)) n++; if (n >= 600) { trouble++; return a; } return bis(a - n * eps, a - (n - 1) * eps, t); }   // driven back: it stays against the piece
+      let lo = a, n = 0; while (n < 1200 && !hit(lo + eps, t)) { lo += eps; n++; } if (n >= 1200) trouble++;
+      return bis(lo, lo + eps, t); }
+    let a = cfg.a0 || 0; const periods = [];
+    for (let rep = 0; rep < (cfg.reps || 10); rep++) { const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { a = settle(a, rep + i / N); tab[i] = a; } periods.push(tab);
+      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 1e-7 && rep >= 2) break; } }
+    const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0], nT = Math.round(adv / p);
+    let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - prev[i] - adv));
+    const ex = adv - nT * p, tabP = Float64Array.from(tab); { let i0 = 1; while (i0 < N && Math.abs(tab[i0] - tab[i0 - 1]) < 1e-6) i0++; for (let i = i0; i <= N; i++) tabP[i] -= ex * (i - i0 + 1) / (N - i0 + 1); }
+    const aAt = t => { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; };
+    let rec = 0, hi = -1e9; for (let i = 0; i <= N; i++) { hi = Math.max(hi, tab[i]); rec = Math.max(rec, hi - tab[i]); }
+    let worst = 0; for (let i = 0; i < N; i += 2) { const u = (i + 0.5) / N; worst = Math.max(worst, contact(aAt(u), u, true)); }
+    let still = 0; for (let i = 0; i < N; i++) if (Math.abs(tabP[i + 1] - tabP[i]) < 1e-5) still++;
+    return { nHit, p, N, aAt, tab: tabP, adv, nT, repErr, trouble, rec, worst, still: still / N, contact, ms: Date.now() - t0, periods: periods.length };
+  }
+  const escMemo = new Map();
+  const escCached = (key, mk) => { if (!escMemo.has(key)) { escMemo.set(key, mk()); if (escMemo.size > 24) escMemo.delete(escMemo.keys().next().value); } return escMemo.get(key); };
+  // the declared checks every contact-built escapement makes
+  function escChecks(m, E, wheel, sgn, label) {
+    m.touch('contact run: the wheel goes on exactly ' + (E.nT === 1 ? 'one tooth' : E.nT + ' teeth') + ' per full swing, the same every swing (' + (sgn > 0 ? 'anticlockwise' : 'clockwise') + ')',
+      () => E.repErr / E.p + E.trouble + (E.nT >= 1 ? 0 : 1), 1e-6);
+    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.02);
+    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.02);
+    m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - sgn * E.aAt(mm.phase()))) , 1e-6);
+  }
+  /* Brown's figure: part of a large wheel with studs on its rim, arranged alternately on the front and the back face; the pallet
+     arms hang from the axis F, the arm G A carrying the front pallet, the arm H B the back pallet (working behind the wheel); the
+     wheel turns clockwise, its studs coming down past the pallets on the right. Each pallet's working face is an arc struck from F,
+     so while a stud rests on it the wheel stands dead still (dead-beat); the pallet's end is bevelled, and the stud sliding over
+     the bevel gives the impulse; then the wheel drops until a stud of the other face lands on the other pallet. The two pallets
+     lie at the same distance from F; front and back studs are half a pitch apart, so each beat moves the wheel half a pitch.
+     Worked out by contact, each pallet against its own row of studs only (the hidden back studs and back pallet are dotted). */
+  S[292] = m => {
+    const { A, e, di } = m.params, z = 24, p = TAU / z, Rs = 22, rp = 0.8, d = 38, hI = 1.0;
+    const phX = 32 * D, X = pol(Rs, phX), u = [-Math.sin(phX), Math.cos(phX)], F = [X[0] + d * u[0], X[1] + d * u[1]];
+    const psX = Math.atan2(X[1] - F[1], X[0] - F[0]), rL = d;
+    const stud = []; for (let i = 0; i < 12; i++) { const q = pol(rp, i * TAU / 12); stud.push([q[0] + Rs, q[1]]); }
+    const arc = (r, a0, a1, n = 24) => { const o = []; for (let i = 0; i <= n; i++) o.push(pol(r, a0 + (a1 - a0) * i / n)); return o; };
+    const Lf = (A + 2.5) * D;
+    const front = arc(rL, psX - Lf, psX + e * D).concat(arc(rL + hI, psX + (e + di) * D, psX - Lf));
+    const back = arc(rL, psX + Lf, psX - e * D).concat(arc(rL + hI, psX - (e + di) * D, psX + Lf));
+    const th = t => A * D * Math.sin(TAU * t), pose = t => ({ x: F[0], y: F[1], a: th(t) });
+    const E = escCached([A, e, di].join(), () => escRun({ z, sgn: -1, pose, a0: m.params.a0 || 0, N: 240, ds: 0.12, layers: [{ tooth: stud, Rt: Rs + rp + 0.01, pieces: [front], off: 0 }, { tooth: stud, Rt: Rs + rp + 0.01, pieces: [back], off: p / 2 }] }));
+    m.baseSpeed = 1 / 2.4;
+    const wheel = m.kin(0, 0, 0, 1); wheel.label = 'stud wheel';
+    const dashed = (R2, fn) => { R2.g.save(); R2.g.setLineDash([R2.lw(3), R2.lw(2)]); fn(); R2.g.restore(); };
+    m.draw(wheel, R2 => { const g = R2.g;
+      g.beginPath(); g.arc(0, 0, Rs + 2, 0, TAU); g.moveTo(Rs - 2, 0); g.arc(0, 0, Rs - 2, 0, TAU, true); R2.fillStroke('brass', 1.1);
+      for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * PI / 2 + 0.3); R2.rect(0, -1.3, Rs - 1.6, 2.6, 'brass', 1); g.restore(); } R2.circle(0, 0, 3, 'brass', 1); R2.circle(0, 0, 1.1, 'paper', 1);
+      for (let k = 0; k < z; k++) { const q = pol(Rs, k * p); R2.circle(q[0], q[1], rp, 'steel', 0.8); }
+      });
+    m.script(wheel, t => ({ x: 0, y: 0, a: -E.aAt(t) }));
+    m.addPin(wheel, m.ground, 0, 0);
+    const anchor = m.kin(F[0], F[1], 0, 3); anchor.label = 'pallets';
+    const fa = psX - Lf, ba = psX + Lf, fr = pol(rL + hI / 2, fa), br = pol(rL + hI / 2, ba), Gp = pol(4.2, psX - 0.9), Hp = pol(4.2, psX + 0.9), Bk = pol(rL + 4, ba + 0.12);
+    m.drawUnder(R2 => { const a = th(m.phase()); R2.g.save(); R2.g.translate(F[0], F[1]); R2.g.rotate(a);   // the arm H B to the back pallet, behind the wheel
+      R2.poly([[Hp[0], Hp[1]], [Bk[0], Bk[1]], [br[0], br[1]], [Bk[0] - 1.5, Bk[1] + 0.6], [Hp[0] - 1.4, Hp[1] + 0.4]], 'steel', 1); R2.g.restore(); });
+    m.draw(anchor, R2 => { // the arm G A carrying the front pallet
+      R2.poly([[Gp[0], Gp[1]], [fr[0] - 0.9, fr[1]], [fr[0] + 0.9, fr[1]], [Gp[0] + 1.4, Gp[1]]], 'steel', 1);
+      R2.poly(front, 'steel', 1.1);
+      R2.circle(0, 0, 4.4, 'iron', 1.1); R2.circle(0, 0, 1.4, 'paper', 1); });
+    m.drawOver(R2 => { const a = th(m.phase()), c = Math.cos(a), s = Math.sin(a), W = -E.aAt(m.phase()), g = R2.g;
+      // hidden behind the wheel, shown faint and dotted: the back studs and the back pallet
+      g.save(); g.globalAlpha = 0.45; for (let k = 0; k < z; k++) { const q = pol(Rs, W + (k + 0.5) * p); R2.circle(q[0], q[1], rp, 'iron', 0.6); } R2.poly(back.map(q => [F[0] + q[0] * c - q[1] * s, F[1] + q[0] * s + q[1] * c]), 'iron', 0.6); g.restore();
+      dashed(R2, () => { for (let k = 0; k < z; k++) { const q = pol(Rs, W + (k + 0.5) * p); R2.circle(q[0], q[1], rp, null, 0.7); } R2.poly(back.map(q => [F[0] + q[0] * c - q[1] * s, F[1] + q[0] * s + q[1] * c]), null, 0.9); });
+      R2.text('F', F[0] - 6, F[1] + 2, { size: 11 }); const q1 = [F[0] + fr[0] * c - fr[1] * s, F[1] + fr[0] * s + fr[1] * c], q2 = [F[0] + Bk[0] * c - Bk[1] * s, F[1] + Bk[0] * s + Bk[1] * c]; R2.text('A', q1[0] - 2, q1[1] - 2.4, { size: 11 }); R2.text('B', q2[0] + 2.4, q2[1], { size: 11 }); R2.arrowArc(0, 0, Rs + 4.5, 0.25, -0.25); });
+    m.script(anchor, t => ({ x: F[0], y: F[1], a: th(t) }));
+    m.addPin(anchor, m.ground, F[0], F[1]);
+    escChecks(m, E, wheel, -1, 'pallets');
+    m.measure('Wheel at rest', () => (E.still * 100).toFixed(0) + '% of the time (dead-beat)');
+    m.setView(X[0] - 32, X[1] - 22, X[0] + 22, F[1] + 7);
+  };
+  S[292].note = 'Brown’s studs are drawn as small wedges; here they are round pins, 24 on each face, so that each pallet is thinner than the half-space between a front and a back stud, which the action needs. The pallets swing a little more than his drawing suggests so that each clears its stud. The hidden back studs and back pallet are shown faint.';
+  S[292].params = [
+    { key: 'A', label: 'Swing of the pallets (each way)', min: 3, max: 7, step: 0.1, value: 4.5, unit: '°' },
+    { key: 'e', label: 'Lock (pallet past the stud’s path)', min: 0.3, max: 2, step: 0.1, value: 1, unit: '°' },
+    { key: 'di', label: 'Impulse bevel', min: 0.5, max: 2.5, step: 0.1, value: 1.4, unit: '°' }
+  ];
+})();
+
+/* ---- src/scenes/295.js ---- */
+/* No. 295: the cylinder escapement, in plan: the wedge-shaped teeth of the escape-wheel rest by turns on the outside and the inside of the balance's half-cut cylinder, and give it impulse as they slide past its edges. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI, D = PI / 180;
+  const pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)], rot = (pts, a) => pts.map(q => [q[0] * Math.cos(a) - q[1] * Math.sin(a), q[0] * Math.sin(a) + q[1] * Math.cos(a)]);
+  /* ---- contact-built escapement (the same small engine is copied into each escapement of this group) ----
+     The wheel (one tooth outline repeated every pitch p, solid inside radius rr) turns about the origin and is always urged
+     forward (sgn: +1 anticlockwise, -1 clockwise). The escaping piece (polygons in its own frame) is moved by a given law
+     pose(t) (or each its own), t = phase (one full swing per unit). At each instant the wheel stands as far forward as the piece lets it: if the
+     piece has moved into a tooth the wheel is driven back (recoil); then it goes forward until a tooth meets the piece. Swing after
+     swing is run until one repeats the one before; that swing is played back, made exactly periodic. */
+  const hyp = (x, y) => Math.sqrt(x * x + y * y);
+  function inPoly(pts, x, y) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+  function edgeDist(pts, x, y) { let d = 1e9; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const ax = pts[j][0], ay = pts[j][1], bx = pts[i][0] - ax, by = pts[i][1] - ay;
+    const u = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1))); d = Math.min(d, hyp(x - ax - u * bx, y - ay - u * by)); } return d; }
+  const sampleEdges = (pts, d) => { const o = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = hyp(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / d));
+    for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
+  const boxOf = pts => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, x1, y0, y1]; };
+  function escRun(cfg) {
+    // cfg.layers: [{ tooth, off, rr, Rt, pieces }]: teeth in different planes (front and back studs, crown and spur teeth), each met
+    // only by its own pieces; or tooth / rr / Rt / pieces given once for a plain wheel
+    const t0 = Date.now(), { z, sgn, pose } = cfg, p = 2 * Math.PI / z, N = cfg.N || 300, ds = cfg.ds || 0.1;
+    const KC = [], KS = []; for (let k = 0; k < z; k++) { KC.push(Math.cos(k * p)); KS.push(Math.sin(k * p)); }
+    const layers = (cfg.layers || [{ tooth: cfg.tooth, rr: cfg.rr, Rt: cfg.Rt, pieces: cfg.pieces, off: 0 }]).map(L => {
+      const tooth = L.off ? L.tooth.map(q => [q[0] * Math.cos(L.off) - q[1] * Math.sin(L.off), q[0] * Math.sin(L.off) + q[1] * Math.cos(L.off)]) : L.tooth;
+      const tB = boxOf(tooth), tC = [(tB[0] + tB[1]) / 2, (tB[2] + tB[3]) / 2], tA = tooth.map(q => Math.atan2(q[1], q[0]));
+      return { tooth, rr: L.rr || 0, Rt: L.Rt, tB, tS: sampleEdges(tooth, ds), tC, tR: Math.max(...tooth.map(q => hyp(q[0] - tC[0], q[1] - tC[1]))), aLo: Math.min(...tA), aHi: Math.max(...tA),
+        pcs: L.pieces.map(pc0 => { const pts = pc0.pts || pc0, b = boxOf(pts), c = [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2]; return { pts, pose: pc0.pose || pose, s: sampleEdges(pts, ds), b, c, r: Math.max(...pts.map(q => hyp(q[0] - c[0], q[1] - c[1]))) }; }) }; });
+    function inWheel(L, x, y, deep) { // a wheel-frame point against layer L's teeth: 0 outside, else (deep) how far inside
+      const r = hyp(x, y); if (r >= L.Rt) return 0; if (r <= L.rr) return deep ? L.rr - r + 1e-3 : 1;
+      const ang = Math.atan2(y, x); let best = 0;
+      for (let k = Math.ceil((ang - L.aHi) / p); k * p <= ang - L.aLo; k++) { const j = ((k % z) + z) % z, c = KC[j], s = KS[j], qx = x * c + y * s, qy = y * c - x * s;
+        if (qx < L.tB[0] || qx > L.tB[1] || qy < L.tB[2] || qy > L.tB[3] || !inPoly(L.tooth, qx, qy)) continue; if (!deep) return 1; best = Math.max(best, edgeDist(L.tooth, qx, qy)); }
+      return best; }
+    function contact(a, t, deep) { // a: the wheel's forward turn; returns true (or the worst overlap when deep)
+      const W = sgn * a, cW = Math.cos(W), sW = Math.sin(W), cw = cW, sw = -sW; let worst = 0;
+      for (const L of layers) for (const pc of L.pcs) { const P = pc.pose(t), c = Math.cos(P.a), s = Math.sin(P.a);
+        const pcx = P.x + pc.c[0] * c - pc.c[1] * s, pcy = P.y + pc.c[0] * s + pc.c[1] * c; if (hyp(pcx, pcy) - pc.r > L.Rt) continue;
+        for (const q of pc.s) { const wx = P.x + q[0] * c - q[1] * s, wy = P.y + q[0] * s + q[1] * c; if (wx * wx + wy * wy >= L.Rt * L.Rt) continue;
+          const d = inWheel(L, wx * cw - wy * sw, wx * sw + wy * cw, deep); if (d > 0) { if (!deep) return true; worst = Math.max(worst, d); } }
+        for (let k = 0; k < z; k++) { const ca = cW * KC[k] - sW * KS[k], sa = sW * KC[k] + cW * KS[k], tcx = L.tC[0] * ca - L.tC[1] * sa, tcy = L.tC[0] * sa + L.tC[1] * ca;
+          if (hyp(tcx - pcx, tcy - pcy) > L.tR + pc.r) continue;
+          for (const q of L.tS) { const wx = q[0] * ca - q[1] * sa - P.x, wy = q[0] * sa + q[1] * ca - P.y, lx = wx * c + wy * s, ly = -wx * s + wy * c;
+            if (lx < pc.b[0] || lx > pc.b[1] || ly < pc.b[2] || ly > pc.b[3] || !inPoly(pc.pts, lx, ly)) continue; if (!deep) return true; worst = Math.max(worst, edgeDist(pc.pts, lx, ly)); } }
+      }
+      return deep ? worst : false; }
+    let nHit = 0; const hit = (a, t) => (nHit++, contact(a, t, false)), eps = cfg.eps || p / 45, tiny = 1e-9;
+    let trouble = 0;
+    const bis = (lo, hi, t) => { for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo - tiny; };
+    function settle(a, t) {
+      const h0 = hit(a, t); if (!h0 && hit(a + 2e-7, t)) return a;     // still held where it was
+      if (h0) { let n = 1; while (n < 600 && hit(a - n * eps, t)) n++; if (n >= 600) { trouble++; return a; } return bis(a - n * eps, a - (n - 1) * eps, t); }   // driven back: it stays against the piece
+      let lo = a, n = 0; while (n < 1200 && !hit(lo + eps, t)) { lo += eps; n++; } if (n >= 1200) trouble++;
+      return bis(lo, lo + eps, t); }
+    let a = cfg.a0 || 0; const periods = [];
+    for (let rep = 0; rep < (cfg.reps || 10); rep++) { const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { a = settle(a, rep + i / N); tab[i] = a; } periods.push(tab);
+      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 1e-7 && rep >= 2) break; } }
+    const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0], nT = Math.round(adv / p);
+    let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - prev[i] - adv));
+    const ex = adv - nT * p, tabP = Float64Array.from(tab); { let i0 = 1; while (i0 < N && Math.abs(tab[i0] - tab[i0 - 1]) < 1e-6) i0++; for (let i = i0; i <= N; i++) tabP[i] -= ex * (i - i0 + 1) / (N - i0 + 1); }
+    const aAt = t => { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; };
+    let rec = 0, hi = -1e9; for (let i = 0; i <= N; i++) { hi = Math.max(hi, tab[i]); rec = Math.max(rec, hi - tab[i]); }
+    let worst = 0; for (let i = 0; i < N; i += 2) { const u = (i + 0.5) / N; worst = Math.max(worst, contact(aAt(u), u, true)); }
+    let still = 0; for (let i = 0; i < N; i++) if (Math.abs(tabP[i + 1] - tabP[i]) < 1e-5) still++;
+    return { nHit, p, N, aAt, tab: tabP, adv, nT, repErr, trouble, rec, worst, still: still / N, contact, ms: Date.now() - t0, periods: periods.length };
+  }
+  const escMemo = new Map();
+  const escCached = (key, mk) => { if (!escMemo.has(key)) { escMemo.set(key, mk()); if (escMemo.size > 24) escMemo.delete(escMemo.keys().next().value); } return escMemo.get(key); };
+  // the declared checks every contact-built escapement makes
+  function escChecks(m, E, wheel, sgn, label) {
+    m.touch('contact run: the wheel goes on exactly ' + (E.nT === 1 ? 'one tooth' : E.nT + ' teeth') + ' per full swing, the same every swing (' + (sgn > 0 ? 'anticlockwise' : 'clockwise') + ')',
+      () => E.repErr / E.p + E.trouble + (E.nT >= 1 ? 0 : 1), 1e-6);
+    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.02);
+    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.02);
+    m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - sgn * E.aAt(mm.phase()))) , 1e-6);
+  }
+  /* Brown's 295 (294 shows the cylinder in perspective): part of the escape-wheel, turning to the right at the top, its teeth
+     a, b, c wedges raised on stalks; the cylinder A B, a tube cut away to rather more than half its round, on the balance's
+     arbor (the balance is drawn here as a light ring over it). A tooth's point rests on the outside of the cylinder while the
+     balance swings (the outside is a circle about the arbor: the wheel stands still); when the cylinder's edge comes round, the
+     wedge's slope slides along the edge, pushing the cylinder round (impulse), and the tooth goes inside, where its point rests
+     on the inner face; on the return swing the other edge passes, the wedge pushes it, and the tooth leaves as the next one comes
+     against the outside. At the level of the stalks the cylinder is cut away further (the passage), so they can go through.
+     Worked out by contact: the wedges against the cylinder, the stalks against what is left of it at their level. */
+  const shell = (ri, ro, a0, a1, n = 40) => { const o = []; for (let i = 0; i <= n; i++) o.push(pol(ro, a0 + (a1 - a0) * i / n)); for (let i = n; i >= 0; i--) o.push(pol(ri, a0 + (a1 - a0) * i / n)); return o; };
+  S[295] = m => {
+    const { Ab, span } = m.params, z = 15, p = TAU / z, R = 12, yc = 0.3, L = 2.0, hw = 0.55, ri = 1.15, wt = 0.22, low = 90, phi0 = 90, C = [0, R + yc];
+    const head = [[-L / 2, R - 0.02], [L / 2, R], [-L / 2, R + hw]], stalk = [[-L / 2, R - 3], [-L / 2 + 0.35, R - 3], [-L / 2 + 0.35, R], [-L / 2, R]];
+    const tooth = rot(head, -PI / 2), st = rot(stalk, -PI / 2);
+    const th = t => Ab * D * Math.sin(TAU * t), pose = t => ({ x: C[0], y: C[1], a: th(t) });
+    const shHead = shell(ri, ri + wt, (phi0 - span / 2) * D, (phi0 + span / 2) * D), shLow = shell(ri, ri + wt, (phi0 + span / 2 - low) * D, (phi0 + span / 2) * D);
+    const E = escCached([Ab, span].join(), () => escRun({ z, sgn: -1, pose, N: 480, ds: 0.1,
+      layers: [{ tooth, Rt: R + hw + 0.05, pieces: [shHead], off: PI / 2 }, { tooth: st, Rt: R + 0.05, pieces: [shLow], off: PI / 2 }] }));
+    m.baseSpeed = 1 / 2.6;
+    const wheel = m.kin(0, 0, 0, 1); wheel.label = 'escape-wheel';
+    m.draw(wheel, R2 => { const g = R2.g; g.beginPath(); g.arc(0, 0, R - 3, 0, TAU); g.moveTo(R - 4.2, 0); g.arc(0, 0, R - 4.2, 0, TAU, true); R2.fillStroke('brass', 1);
+      for (let k = 0; k < z; k++) { const a = k * p; R2.poly(rot(stalk, a), 'brass', 0.9); R2.poly(rot(head, a), 'brass', 1); } });
+    m.script(wheel, t => ({ x: 0, y: 0, a: -E.aAt(t) }));
+    m.addPin(wheel, m.ground, 0, 0);
+    const cyl = m.kin(C[0], C[1], 0, 3); cyl.label = 'cylinder (on the balance)';
+    m.draw(cyl, R2 => { const g = R2.g;
+      g.save(); g.setLineDash([R2.lw(3), R2.lw(2)]); R2.poly(shLow.map(q => [q[0] * 0.999, q[1] * 0.999]), null, 0.7); g.restore();
+      R2.poly(shHead, 'steel', 1.1);
+      // the balance above, light: rim and three arms
+      g.save(); g.globalAlpha = 0.35; g.beginPath(); g.arc(0, 0, 5.6, 0, TAU); g.moveTo(5.2, 0); g.arc(0, 0, 5.2, 0, TAU, true); R2.fillStroke('brass', 0.8);
+      for (let i = 0; i < 3; i++) { g.save(); g.rotate(i * TAU / 3 + PI / 2); R2.rect(1.6, -0.25, 3.7, 0.5, 'brass', 0.6); g.restore(); } g.restore(); });
+    m.script(cyl, t => ({ x: C[0], y: C[1], a: th(t) }));
+    m.addPin(cyl, m.ground, C[0], C[1]);
+    m.drawOver(R2 => { const t = m.phase(), a = th(t), q1 = pol(ri + 1.0, a + (phi0 - span / 2) * D), q2 = pol(ri + 1.0, a + (phi0 + span / 2) * D);
+      R2.text('A', C[0] + q1[0], C[1] + q1[1], { size: 10 }); R2.text('B', C[0] + q2[0], C[1] + q2[1], { size: 10 });
+      R2.line(-6, R - 5, -3.3, R - 5, 1.2, 'accent'); R2.path([[-3, R - 5], [-3.4, R - 4.85], [-3.4, R - 5.15]]); R2.g.fillStyle = R2.col('accent'); R2.g.fill(); });
+    escChecks(m, E, wheel, -1, 'cylinder');
+    m.measure('Wheel per vibration', () => 'half a tooth: a tooth in, then out');
+    m.setView(-7.5, R - 6.5, 7.5, R + 5.5);
+    m.analysis = {
+      input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) * 180 / PI }, { label: 'Balance angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell'], cycle: 1,
+      notes: ['A frictional rest escapement: the wheel stands still with a tooth’s point pressing on the cylinder, outside or inside, and the cylinder is never free of the wheel. Each tooth gives two impulses, one entering and one leaving.']
+    };
+  };
+  S[295].params = [
+    { key: 'Ab', label: 'Swing of the balance (each way)', min: 90, max: 170, step: 5, value: 120, unit: '°' },
+    { key: 'span', label: 'Cylinder left standing (of its round)', min: 185, max: 215, step: 1, value: 200, unit: '°' }
+  ];
+  S[295].note = 'Brown draws several positions of the cylinder over one stretch of the wheel; here one cylinder works with the wheel in motion. The light ring over it is the balance (not in his figure), shown so the swing can be followed; the cylinder’s cut at the level of the stalks is dotted.';
+})();
+
+/* ---- src/scenes/296.js ---- */
+/* No. 296: the lever escapement: the balance's pin enters the notch of the lever at the middle of each vibration and swings it; the pallets on the lever's anchor let the wheel go a tooth's half and take its impulse, which the lever hands on to the balance. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI, D = PI / 180;
+  const pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)], rot = (q, a) => [q[0] * Math.cos(a) - q[1] * Math.sin(a), q[0] * Math.sin(a) + q[1] * Math.cos(a)];
+  /* ---- contact-built escapement (the same small engine is copied into each escapement of this group) ----
+     The wheel (one tooth outline repeated every pitch p, solid inside radius rr) turns about the origin and is always urged
+     forward (sgn: +1 anticlockwise, -1 clockwise). The escaping piece (polygons in its own frame) is moved by a given law
+     pose(t) (or each its own), t = phase (one full swing per unit). At each instant the wheel stands as far forward as the piece lets it: if the
+     piece has moved into a tooth the wheel is driven back (recoil); then it goes forward until a tooth meets the piece. Swing after
+     swing is run until one repeats the one before; that swing is played back, made exactly periodic. */
+  const hyp = (x, y) => Math.sqrt(x * x + y * y);
+  function inPoly(pts, x, y) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+  function edgeDist(pts, x, y) { let d = 1e9; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const ax = pts[j][0], ay = pts[j][1], bx = pts[i][0] - ax, by = pts[i][1] - ay;
+    const u = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1))); d = Math.min(d, hyp(x - ax - u * bx, y - ay - u * by)); } return d; }
+  const sampleEdges = (pts, d) => { const o = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = hyp(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / d));
+    for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
+  const boxOf = pts => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, x1, y0, y1]; };
+  function escRun(cfg) {
+    // cfg.layers: [{ tooth, off, rr, Rt, pieces }]: teeth in different planes (front and back studs, crown and spur teeth), each met
+    // only by its own pieces; or tooth / rr / Rt / pieces given once for a plain wheel
+    const t0 = Date.now(), { z, sgn, pose } = cfg, p = 2 * Math.PI / z, N = cfg.N || 300, ds = cfg.ds || 0.1;
+    const KC = [], KS = []; for (let k = 0; k < z; k++) { KC.push(Math.cos(k * p)); KS.push(Math.sin(k * p)); }
+    const layers = (cfg.layers || [{ tooth: cfg.tooth, rr: cfg.rr, Rt: cfg.Rt, pieces: cfg.pieces, off: 0 }]).map(L => {
+      const tooth = L.off ? L.tooth.map(q => [q[0] * Math.cos(L.off) - q[1] * Math.sin(L.off), q[0] * Math.sin(L.off) + q[1] * Math.cos(L.off)]) : L.tooth;
+      const tB = boxOf(tooth), tC = [(tB[0] + tB[1]) / 2, (tB[2] + tB[3]) / 2], tA = tooth.map(q => Math.atan2(q[1], q[0]));
+      return { tooth, rr: L.rr || 0, Rt: L.Rt, tB, tS: sampleEdges(tooth, ds), tC, tR: Math.max(...tooth.map(q => hyp(q[0] - tC[0], q[1] - tC[1]))), aLo: Math.min(...tA), aHi: Math.max(...tA),
+        pcs: L.pieces.map(pc0 => { const pts = pc0.pts || pc0, b = boxOf(pts), c = [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2]; return { pts, pose: pc0.pose || pose, s: sampleEdges(pts, ds), b, c, r: Math.max(...pts.map(q => hyp(q[0] - c[0], q[1] - c[1]))) }; }) }; });
+    function inWheel(L, x, y, deep) { // a wheel-frame point against layer L's teeth: 0 outside, else (deep) how far inside
+      const r = hyp(x, y); if (r >= L.Rt) return 0; if (r <= L.rr) return deep ? L.rr - r + 1e-3 : 1;
+      const ang = Math.atan2(y, x); let best = 0;
+      for (let k = Math.ceil((ang - L.aHi) / p); k * p <= ang - L.aLo; k++) { const j = ((k % z) + z) % z, c = KC[j], s = KS[j], qx = x * c + y * s, qy = y * c - x * s;
+        if (qx < L.tB[0] || qx > L.tB[1] || qy < L.tB[2] || qy > L.tB[3] || !inPoly(L.tooth, qx, qy)) continue; if (!deep) return 1; best = Math.max(best, edgeDist(L.tooth, qx, qy)); }
+      return best; }
+    function contact(a, t, deep) { // a: the wheel's forward turn; returns true (or the worst overlap when deep)
+      const W = sgn * a, cW = Math.cos(W), sW = Math.sin(W), cw = cW, sw = -sW; let worst = 0;
+      for (const L of layers) for (const pc of L.pcs) { const P = pc.pose(t), c = Math.cos(P.a), s = Math.sin(P.a);
+        const pcx = P.x + pc.c[0] * c - pc.c[1] * s, pcy = P.y + pc.c[0] * s + pc.c[1] * c; if (hyp(pcx, pcy) - pc.r > L.Rt) continue;
+        for (const q of pc.s) { const wx = P.x + q[0] * c - q[1] * s, wy = P.y + q[0] * s + q[1] * c; if (wx * wx + wy * wy >= L.Rt * L.Rt) continue;
+          const d = inWheel(L, wx * cw - wy * sw, wx * sw + wy * cw, deep); if (d > 0) { if (!deep) return true; worst = Math.max(worst, d); } }
+        for (let k = 0; k < z; k++) { const ca = cW * KC[k] - sW * KS[k], sa = sW * KC[k] + cW * KS[k], tcx = L.tC[0] * ca - L.tC[1] * sa, tcy = L.tC[0] * sa + L.tC[1] * ca;
+          if (hyp(tcx - pcx, tcy - pcy) > L.tR + pc.r) continue;
+          for (const q of L.tS) { const wx = q[0] * ca - q[1] * sa - P.x, wy = q[0] * sa + q[1] * ca - P.y, lx = wx * c + wy * s, ly = -wx * s + wy * c;
+            if (lx < pc.b[0] || lx > pc.b[1] || ly < pc.b[2] || ly > pc.b[3] || !inPoly(pc.pts, lx, ly)) continue; if (!deep) return true; worst = Math.max(worst, edgeDist(pc.pts, lx, ly)); } }
+      }
+      return deep ? worst : false; }
+    let nHit = 0; const hit = (a, t) => (nHit++, contact(a, t, false)), eps = cfg.eps || p / 45, tiny = 1e-9;
+    let trouble = 0;
+    const bis = (lo, hi, t) => { for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo - tiny; };
+    function settle(a, t) {
+      const h0 = hit(a, t); if (!h0 && hit(a + 2e-7, t)) return a;     // still held where it was
+      if (h0) { let n = 1; while (n < 600 && hit(a - n * eps, t)) n++; if (n >= 600) { trouble++; return a; } return bis(a - n * eps, a - (n - 1) * eps, t); }   // driven back: it stays against the piece
+      let lo = a, n = 0; while (n < 1200 && !hit(lo + eps, t)) { lo += eps; n++; } if (n >= 1200) trouble++;
+      return bis(lo, lo + eps, t); }
+    let a = cfg.a0 || 0; const periods = [];
+    for (let rep = 0; rep < (cfg.reps || 10); rep++) { const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { a = settle(a, rep + i / N); tab[i] = a; } periods.push(tab);
+      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 1e-7 && rep >= 2) break; } }
+    const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0], nT = Math.round(adv / p);
+    let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - prev[i] - adv));
+    const ex = adv - nT * p, tabP = Float64Array.from(tab); { let i0 = 1; while (i0 < N && Math.abs(tab[i0] - tab[i0 - 1]) < 1e-6) i0++; for (let i = i0; i <= N; i++) tabP[i] -= ex * (i - i0 + 1) / (N - i0 + 1); }
+    const aAt = t => { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; };
+    let rec = 0, hi = -1e9; for (let i = 0; i <= N; i++) { hi = Math.max(hi, tab[i]); rec = Math.max(rec, hi - tab[i]); }
+    let worst = 0; for (let i = 0; i < N; i += 2) { const u = (i + 0.5) / N; worst = Math.max(worst, contact(aAt(u), u, true)); }
+    let still = 0; for (let i = 0; i < N; i++) if (Math.abs(tabP[i + 1] - tabP[i]) < 1e-5) still++;
+    return { nHit, p, N, aAt, tab: tabP, adv, nT, repErr, trouble, rec, worst, still: still / N, contact, ms: Date.now() - t0, periods: periods.length };
+  }
+  const escMemo = new Map();
+  const escCached = (key, mk) => { if (!escMemo.has(key)) { escMemo.set(key, mk()); if (escMemo.size > 24) escMemo.delete(escMemo.keys().next().value); } return escMemo.get(key); };
+  // the declared checks every contact-built escapement makes
+  function escChecks(m, E, wheel, sgn, label) {
+    m.touch('contact run: the wheel goes on exactly ' + (E.nT === 1 ? 'one tooth' : E.nT + ' teeth') + ' per full swing, the same every swing (' + (sgn > 0 ? 'anticlockwise' : 'clockwise') + ')',
+      () => E.repErr / E.p + E.trouble + (E.nT >= 1 ? 0 : 1), 1e-6);
+    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.02);
+    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.02);
+    m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - sgn * E.aAt(mm.phase()))) , 1e-6);
+  }
+  /* Brown's figure: the escape-wheel A (pointed teeth, turning clockwise); above it the anchor B with its two pallets, fixed to the
+     lever E C (pivoted at B), with the notch E at its left end; at the left the roller D on the balance's arbor, carrying the pin.
+     The balance swings through a large arc. Only near the middle of each vibration is its pin in the notch: then it swings the
+     lever from one banking to the other (the lever's angle is exactly where the notch's centre line passes through the pin);
+     the rest of the time the lever lies against its banking and the balance swings free. The wheel is worked by contact with the
+     pallets, which are made dead-beat in the usual way: a locking face struck from the anchor's centre, then an impulse face
+     generated from the motion it is to give (the tooth's tip turning the wheel half a tooth, less the drop, while the anchor
+     goes through the impulse angle). So at each passage of the pin: unlocking (wheel still), impulse (the tooth drives the
+     pallet, and the lever drives the balance through the pin), drop, lock on the other pallet, and the lever runs to its banking.
+     Built in a frame where the wheel turns anticlockwise and drawn mirrored, as Brown has it. */
+  function pallets(c) { // canonical: wheel anticlockwise at the origin, anchor centre P = (0, d); returns the two pallet outlines (anchor frame)
+    const { z, R, d, n, lam, imp, Al, drop, thick } = c, p = TAU / z, P = [0, d], span = n * p, phE = PI / 2 - span / 2, phX = PI / 2 + span / 2, dl = p / 2 - drop * p, ext = 1.5 * D;
+    const tip = f => pol(R, f), loc = (q, th) => rot([q[0] - P[0], q[1] - P[1]], -th);
+    return [0, 1].map(side => {
+      const g = side ? -1 : 1, ph0 = side ? phX : phE, knots = [[-g * (Al + ext), ph0], [g * lam, ph0], [g * (lam + imp), ph0 + dl]], face = [], nrm = [];
+      for (let j = 0; j + 1 < knots.length; j++) { const [ta, fa] = knots[j], [tb, fb] = knots[j + 1], m2 = Math.max(2, Math.ceil(Math.abs(tb - ta) / (0.12 * D)));
+        for (let i = j ? 1 : 0; i <= m2; i++) { const t = ta + (tb - ta) * i / m2, f = fa + (fb - fa) * i / m2; face.push(loc(tip(f), t)); nrm.push(rot([-Math.sin(f), Math.cos(f)], -t)); } }
+      const back = [];
+      for (let i = face.length - 1; i >= 0; i--) { const a = face[Math.max(0, i - 1)], b = face[Math.min(face.length - 1, i + 1)]; let nx = a[1] - b[1], ny = b[0] - a[0]; const l = Math.hypot(nx, ny) || 1;
+        nx /= l; ny /= l; if (nx * nrm[i][0] + ny * nrm[i][1] < 0) { nx = -nx; ny = -ny; } back.push([face[i][0] + nx * thick, face[i][1] + ny * thick]); }
+      return face.concat(back);
+    });
+  }
+  S[296] = m => {
+    const { Ab, lam, imp } = m.params, z = 15, R = 10, rr = 6.6, d = 11.6, Al = (lam + imp + 1.2) * D, Lc = 15, rq = 2.1, rD = 2.7, per = 3.4;
+    const c = { z, R, d, n: 2.5, lam: lam * D, imp: imp * D, Al, drop: 0.1, thick: 0.8 }, p = TAU / z;
+    // the lever, worked by the balance's pin (canonical: lever along +x, balance centre Q = P + (Lc, 0))
+    const fPin = tb => Math.atan2(-rq * Math.sin(tb), Lc - rq * Math.cos(tb));
+    const thB = t => Ab * D * Math.sin(TAU * t);
+    const lever = t => { let tb = thB(t); tb = Math.max(-PI / 2, Math.min(PI / 2, tb)); return Math.max(-Al, Math.min(Al, fPin(tb))); };
+    // the world is the mirror image (x -> -x): wheel clockwise, lever to the left; the anchor's world angle is -lever
+    const mir = pts => pts.map(q => [-q[0], q[1]]);
+    const key = [Ab, lam, imp].join();
+    const pal = escCached('p' + key, () => pallets(c).map(mir));
+    const tooth = mir([pol(rr - 0.8, -0.35 * p), pol(rr, -0.35 * p), pol(R, 0), pol(rr, 0.03 * p), pol(rr - 0.8, 0.03 * p)]);
+    const pose = t => ({ x: 0, y: d, a: -lever(t) });
+    const E = escCached(key, () => escRun({ z, sgn: -1, tooth, rr, Rt: R + 0.01, pose, pieces: pal, N: 360 }));
+    m.baseSpeed = 1 / per;
+    const outline = []; for (let k = 0; k < z; k++) for (let i = 1; i <= 3; i++) outline.push(rot(tooth[i], k * p));
+    const wheel = m.kin(0, 0, 0, 1); wheel.label = 'escape-wheel A';
+    m.draw(wheel, R2 => { const g = R2.g; R2.poly(outline, 'brass', 1.05); R2.circle(0, 0, rr - 1.6, 'paper', 0.9);
+      for (let i = 0; i < 3; i++) { g.save(); g.rotate(i * TAU / 3 + 0.5); R2.poly([[0, -0.9], [rr - 1.4, -1.6], [rr - 1.4, 1.6], [0, 0.9]], 'brass', 0.9); g.restore(); }
+      R2.circle(0, 0, 1.6, 'brass', 1); R2.circle(0, 0, 0.6, 'paper', 0.8); });
+    m.script(wheel, t => ({ x: 0, y: 0, a: -E.aAt(t) }));
+    m.addPin(wheel, m.ground, 0, 0);
+    const anc = m.kin(0, d, 0, 3); anc.label = 'lever E C with the anchor B';
+    const Ln = Lc - rq - 0.2;
+    // the anchor's arms reach from its centre to the pallets, outside the circle of the tips
+    const arms = pal.map(q => { const c0 = q.reduce((a, b) => [a[0] + b[0] / q.length, a[1] + b[1] / q.length], [0, 0]); return c0; });
+    m.draw(anc, R2 => {
+      R2.poly([[-Ln - 1.4, 1.6], [-Ln - 1.4, -1.6], [-6, -1], [6, -1.4], [9, -1.2], [10.5, 0], [9, 1.2], [6, 1.4], [-6, 1]], 'steel', 1.05);
+      R2.poly([[-Ln - 1.5, 0.75], [-Ln + 1.2, 0.75], [-Ln + 1.2, -0.75], [-Ln - 1.5, -0.75]], 'paper', 0.9);   // the notch E
+      for (const c0 of arms) { const L = Math.hypot(c0[0], c0[1]), u = [c0[0] / L, c0[1] / L], n = [-u[1] * 0.7, u[0] * 0.7];
+        R2.poly([[n[0], n[1]], [c0[0] + n[0] * 0.6, c0[1] + n[1] * 0.6], [c0[0] - n[0] * 0.6, c0[1] - n[1] * 0.6], [-n[0], -n[1]]], 'steel', 1); }
+      for (const q of pal) R2.poly(q, 'steel', 1.05);
+      R2.circle(0, 0, 1.3, 'paper', 1); R2.circle(0, 0, 0.5, 'ink', 0.5); });
+    m.script(anc, t => ({ x: 0, y: d, a: -lever(t) }));
+    m.addPin(anc, m.ground, 0, d);
+    const Qw = [-Lc, d];
+    const bal = m.kin(Qw[0], Qw[1], 0, 2); bal.label = 'roller D (on the balance)';
+    m.draw(bal, R2 => { R2.circle(0, 0, rD, 'brass', 1.1); R2.circle(0, 0, 0.7, 'paper', 0.9); });
+    m.script(bal, t => ({ x: Qw[0], y: Qw[1], a: -thB(t) }));   // mirrored: the pin, at angle 0 toward the lever
+    m.addPin(bal, m.ground, Qw[0], Qw[1]);
+    m.drawUnder(R2 => { for (const s of [-1, 1]) { const q = rot([-9.2, s * 2.4], 0); R2.circle(q[0], q[1] + d + s * 0.0, 0.55, 'iron', 0.8); } });   // banking pins
+    m.drawOver(R2 => { const tb = thB(m.phase()); R2.circle(Qw[0] + rq * Math.cos(-tb), Qw[1] + rq * Math.sin(-tb), 0.55, 'steel', 0.9); R2.text('A', 1.8, -2.4, { size: 11 }); R2.text('B', 1.6, d + 2.6, { size: 11 }); R2.text('C', 11.6, d + 1, { size: 11 }); R2.text('D', Qw[0], Qw[1] - rD - 2, { size: 11 });
+      const a = -lever(m.phase()), e = [-Ln * Math.cos(a), d - Ln * Math.sin(a)]; R2.text('E', e[0] + 1.4, e[1] + 2.4, { size: 11 }); R2.arrowArc(0, 0, R + 2.2, 0.35, -0.35); });
+    // ---- what must hold
+    escChecks(m, E, wheel, -1, 'pallets');
+    m.touch('while the lever moves, the balance’s pin is in its notch (on the notch’s centre line)', mm => { const t = mm.phase(), l = lever(t), l2 = lever(t + 1e-4); if (Math.abs(l2 - l) < 1e-12) return 0;
+      const tb = thB(t), pin = [Qw[0] + rq * Math.cos(-tb), Qw[1] + rq * Math.sin(-tb)], a = -l, u = [-Math.cos(a), -Math.sin(a)], v = [pin[0], pin[1] - d]; return Math.abs(u[0] * v[1] - u[1] * v[0]); }, 1e-9);
+    m.touch('the lever never passes its bankings', mm => Math.max(0, Math.abs(lever(mm.phase())) - Al), 1e-12);
+    m.measure('Wheel at rest', () => (E.still * 100).toFixed(0) + '% of the time');
+    m.setView(-22, -13, 14, 21);
+    m.analysis = {
+      input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) * 180 / PI }, { label: 'Lever', unit: '°', fn: mm => lever(mm.phase()) * 180 / PI }],
+      keys: ['travel', 'dwell'], cycle: 1,
+      notes: ['The balance is free of the escapement except while its pin is in the notch (about ±' + (Math.asin(Math.tan(Al) * Lc / rq) * 180 / PI || 0).toFixed(0) + '° of its swing): that is what makes the lever escapement a detached escapement.']
+    };
+  };
+  S[296].params = [
+    { key: 'Ab', label: 'Swing of the balance (each way)', min: 120, max: 300, step: 5, value: 220, unit: '°' },
+    { key: 'lam', label: 'Lock', min: 0.8, max: 2.5, step: 0.1, value: 1.5, unit: '°' },
+    { key: 'imp', label: 'Impulse angle of the anchor', min: 2.5, max: 5, step: 0.1, value: 3.6, unit: '°' }
+  ];
+  S[296].note = 'Brown gives no proportions. The pallets are cut as dead-beat pallets (locking faces struck from the anchor’s centre, impulse faces generated from the motion they give), as in his Nos. 289 and 303; the balance’s roller is drawn beneath the lever, the pin rising into the notch.';
+  S[296].feasible = p => (p.lam + p.imp + 1.2) * PI / 180 >= Math.asin(2.1 / 15) * 0.97 ? 'The lever’s swing would be more than the pin can give it: less lock or impulse.' : null;
+})();
+
+/* ---- src/scenes/297.js ---- */
+/* No. 297: an escapement with a lantern wheel: an arm swinging on a centre above the wheel carries two pallets that take the wheel's pins by turns. */
+(function () {
+  'use strict';
+  const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI, D = PI / 180;
+  const pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
+  /* ---- contact-built escapement (the same small engine is copied into each escapement of this group) ----
+     The wheel (one tooth outline repeated every pitch p, solid inside radius rr) turns about the origin and is always urged
+     forward (sgn: +1 anticlockwise, -1 clockwise). The escaping piece (polygons in its own frame) is moved by a given law
+     pose(t) (or each its own), t = phase (one full swing per unit). At each instant the wheel stands as far forward as the piece lets it: if the
+     piece has moved into a tooth the wheel is driven back (recoil); then it goes forward until a tooth meets the piece. Swing after
+     swing is run until one repeats the one before; that swing is played back, made exactly periodic. */
+  const hyp = (x, y) => Math.sqrt(x * x + y * y);
+  function inPoly(pts, x, y) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+  function edgeDist(pts, x, y) { let d = 1e9; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const ax = pts[j][0], ay = pts[j][1], bx = pts[i][0] - ax, by = pts[i][1] - ay;
+    const u = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1))); d = Math.min(d, hyp(x - ax - u * bx, y - ay - u * by)); } return d; }
+  const sampleEdges = (pts, d) => { const o = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = hyp(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / d));
+    for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
+  const boxOf = pts => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, x1, y0, y1]; };
+  function escRun(cfg) {
+    // cfg.layers: [{ tooth, off, rr, Rt, pieces }]: teeth in different planes (front and back studs, crown and spur teeth), each met
+    // only by its own pieces; or tooth / rr / Rt / pieces given once for a plain wheel
+    const t0 = Date.now(), { z, sgn, pose } = cfg, p = 2 * Math.PI / z, N = cfg.N || 300, ds = cfg.ds || 0.1;
+    const KC = [], KS = []; for (let k = 0; k < z; k++) { KC.push(Math.cos(k * p)); KS.push(Math.sin(k * p)); }
+    const layers = (cfg.layers || [{ tooth: cfg.tooth, rr: cfg.rr, Rt: cfg.Rt, pieces: cfg.pieces, off: 0 }]).map(L => {
+      const tooth = L.off ? L.tooth.map(q => [q[0] * Math.cos(L.off) - q[1] * Math.sin(L.off), q[0] * Math.sin(L.off) + q[1] * Math.cos(L.off)]) : L.tooth;
+      const tB = boxOf(tooth), tC = [(tB[0] + tB[1]) / 2, (tB[2] + tB[3]) / 2], tA = tooth.map(q => Math.atan2(q[1], q[0]));
+      return { tooth, rr: L.rr || 0, Rt: L.Rt, tB, tS: sampleEdges(tooth, ds), tC, tR: Math.max(...tooth.map(q => hyp(q[0] - tC[0], q[1] - tC[1]))), aLo: Math.min(...tA), aHi: Math.max(...tA),
+        pcs: L.pieces.map(pc0 => { const pts = pc0.pts || pc0, b = boxOf(pts), c = [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2]; return { pts, pose: pc0.pose || pose, s: sampleEdges(pts, ds), b, c, r: Math.max(...pts.map(q => hyp(q[0] - c[0], q[1] - c[1]))) }; }) }; });
+    function inWheel(L, x, y, deep) { // a wheel-frame point against layer L's teeth: 0 outside, else (deep) how far inside
+      const r = hyp(x, y); if (r >= L.Rt) return 0; if (r <= L.rr) return deep ? L.rr - r + 1e-3 : 1;
+      const ang = Math.atan2(y, x); let best = 0;
+      for (let k = Math.ceil((ang - L.aHi) / p); k * p <= ang - L.aLo; k++) { const j = ((k % z) + z) % z, c = KC[j], s = KS[j], qx = x * c + y * s, qy = y * c - x * s;
+        if (qx < L.tB[0] || qx > L.tB[1] || qy < L.tB[2] || qy > L.tB[3] || !inPoly(L.tooth, qx, qy)) continue; if (!deep) return 1; best = Math.max(best, edgeDist(L.tooth, qx, qy)); }
+      return best; }
+    function contact(a, t, deep) { // a: the wheel's forward turn; returns true (or the worst overlap when deep)
+      const W = sgn * a, cW = Math.cos(W), sW = Math.sin(W), cw = cW, sw = -sW; let worst = 0;
+      for (const L of layers) for (const pc of L.pcs) { const P = pc.pose(t), c = Math.cos(P.a), s = Math.sin(P.a);
+        const pcx = P.x + pc.c[0] * c - pc.c[1] * s, pcy = P.y + pc.c[0] * s + pc.c[1] * c; if (hyp(pcx, pcy) - pc.r > L.Rt) continue;
+        for (const q of pc.s) { const wx = P.x + q[0] * c - q[1] * s, wy = P.y + q[0] * s + q[1] * c; if (wx * wx + wy * wy >= L.Rt * L.Rt) continue;
+          const d = inWheel(L, wx * cw - wy * sw, wx * sw + wy * cw, deep); if (d > 0) { if (!deep) return true; worst = Math.max(worst, d); } }
+        for (let k = 0; k < z; k++) { const ca = cW * KC[k] - sW * KS[k], sa = sW * KC[k] + cW * KS[k], tcx = L.tC[0] * ca - L.tC[1] * sa, tcy = L.tC[0] * sa + L.tC[1] * ca;
+          if (hyp(tcx - pcx, tcy - pcy) > L.tR + pc.r) continue;
+          for (const q of L.tS) { const wx = q[0] * ca - q[1] * sa - P.x, wy = q[0] * sa + q[1] * ca - P.y, lx = wx * c + wy * s, ly = -wx * s + wy * c;
+            if (lx < pc.b[0] || lx > pc.b[1] || ly < pc.b[2] || ly > pc.b[3] || !inPoly(pc.pts, lx, ly)) continue; if (!deep) return true; worst = Math.max(worst, edgeDist(pc.pts, lx, ly)); } }
+      }
+      return deep ? worst : false; }
+    let nHit = 0; const hit = (a, t) => (nHit++, contact(a, t, false)), eps = cfg.eps || p / 45, tiny = 1e-9;
+    let trouble = 0;
+    const bis = (lo, hi, t) => { for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo - tiny; };
+    function settle(a, t) {
+      const h0 = hit(a, t); if (!h0 && hit(a + 2e-7, t)) return a;     // still held where it was
+      if (h0) { let n = 1; while (n < 600 && hit(a - n * eps, t)) n++; if (n >= 600) { trouble++; return a; } return bis(a - n * eps, a - (n - 1) * eps, t); }   // driven back: it stays against the piece
+      let lo = a, n = 0; while (n < 1200 && !hit(lo + eps, t)) { lo += eps; n++; } if (n >= 1200) trouble++;
+      return bis(lo, lo + eps, t); }
+    let a = cfg.a0 || 0; const periods = [];
+    for (let rep = 0; rep < (cfg.reps || 10); rep++) { const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { a = settle(a, rep + i / N); tab[i] = a; } periods.push(tab);
+      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 1e-7 && rep >= 2) break; } }
+    const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0], nT = Math.round(adv / p);
+    let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - prev[i] - adv));
+    const ex = adv - nT * p, tabP = Float64Array.from(tab); { let i0 = 1; while (i0 < N && Math.abs(tab[i0] - tab[i0 - 1]) < 1e-6) i0++; for (let i = i0; i <= N; i++) tabP[i] -= ex * (i - i0 + 1) / (N - i0 + 1); }
+    const aAt = t => { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; };
+    let rec = 0, hi = -1e9; for (let i = 0; i <= N; i++) { hi = Math.max(hi, tab[i]); rec = Math.max(rec, hi - tab[i]); }
+    let worst = 0; for (let i = 0; i < N; i += 2) { const u = (i + 0.5) / N; worst = Math.max(worst, contact(aAt(u), u, true)); }
+    let still = 0; for (let i = 0; i < N; i++) if (Math.abs(tabP[i + 1] - tabP[i]) < 1e-5) still++;
+    return { nHit, p, N, aAt, tab: tabP, adv, nT, repErr, trouble, rec, worst, still: still / N, contact, ms: Date.now() - t0, periods: periods.length };
+  }
+  const escMemo = new Map();
+  const escCached = (key, mk) => { if (!escMemo.has(key)) { escMemo.set(key, mk()); if (escMemo.size > 24) escMemo.delete(escMemo.keys().next().value); } return escMemo.get(key); };
+  // the declared checks every contact-built escapement makes
+  function escChecks(m, E, wheel, sgn, label) {
+    m.touch('contact run: the wheel goes on exactly ' + (E.nT === 1 ? 'one tooth' : E.nT + ' teeth') + ' per full swing, the same every swing (' + (sgn > 0 ? 'anticlockwise' : 'clockwise') + ')',
+      () => E.repErr / E.p + E.trouble + (E.nT >= 1 ? 0 : 1), 1e-6);
+    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.02);
+    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.02);
+    m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - sgn * E.aAt(mm.phase()))) , 1e-6);
+  }
+  /* Brown's figure: a disk with eight round pins near its edge (a lantern wheel) turning anticlockwise, and an arm A, hung from a
+     centre above (dotted), carrying two flat pallets B and C set aslant (shown cut); B lies outside the circle of pins and C
+     inside it. As the arm swings one way B comes in across the pins' path and stops a pin; the other way B draws out and C comes
+     across, a pin sliding along a pallet's face as it escapes. Worked out by contact: the pallets' slant makes it a recoil
+     escapement. Brown gives no sizes; the pallets' places and slants were chosen near his drawing so that one pin passes per
+     swing with both pallets working. */
+  function bar(c, ang, L, w) { const u = [Math.cos(ang), Math.sin(ang)], n = [-u[1], u[0]];
+    return [[c[0] - u[0] * L / 2 - n[0] * w / 2, c[1] - u[1] * L / 2 - n[1] * w / 2], [c[0] + u[0] * L / 2 - n[0] * w / 2, c[1] + u[1] * L / 2 - n[1] * w / 2], [c[0] + u[0] * L / 2 + n[0] * w / 2, c[1] + u[1] * L / 2 + n[1] * w / 2], [c[0] - u[0] * L / 2 + n[0] * w / 2, c[1] - u[1] * L / 2 + n[1] * w / 2]]; }
+  S[297] = m => {
+    const { A, rp } = m.params, z = 8, p = TAU / z, R = 10, Rd = 12.6, Sp = [7.5, 20];
+    const pin = []; for (let i = 0; i < 14; i++) { const q = pol(rp, i * TAU / 14); pin.push([q[0] + R, q[1]]); }
+    const B = bar([8.5 - Sp[0], 11.0 - Sp[1]], 28.4 * D, 5.56, 0.9), C = bar([5.4 - Sp[0], 5.12 - Sp[1]], -30.6 * D, 5.95, 0.9);
+    const th = t => A * D * Math.sin(TAU * t), pose = t => ({ x: Sp[0], y: Sp[1], a: th(t) });
+    const E = escCached([A, rp].join(), () => escRun({ z, sgn: 1, tooth: pin, rr: 0, Rt: R + rp + 0.01, pose, pieces: [B, C] }));
+    m.baseSpeed = 1 / 2.4;
+    const wheel = m.kin(0, 0, 0, 1); wheel.label = 'lantern wheel';
+    m.draw(wheel, R2 => { R2.circle(0, 0, Rd, 'iron', 1.2); R2.circle(0, 0, 3, 'paper', 1); R2.circle(0, 0, 1.6, 'steel', 1); R2.hatchPoly(K.arcPts(0, 0, 1.6, 0, TAU, 16), 0.9);
+      for (let k = 0; k < z; k++) { const q = pol(R, k * p); R2.circle(q[0], q[1], rp, 'paper', 1); } });
+    m.script(wheel, t => ({ x: 0, y: 0, a: E.aAt(t) }));
+    m.addPin(wheel, m.ground, 0, 0);
+    const arm = m.kin(Sp[0], Sp[1], 0, 3); arm.label = 'arm A with pallets B, C';
+    m.draw(arm, R2 => { const g = R2.g;
+      g.save(); g.setLineDash([R2.lw(4), R2.lw(3)]); const cB = [8.5 - Sp[0], 11 - Sp[1]], cC = [5.4 - Sp[0], 5.12 - Sp[1]];
+      R2.polyline([[-1.6, 0.6], [cC[0] - 1.8, cC[1] + 1.4], [cC[0] - 0.8, cC[1] + 0.2], [cB[0] + 1.6, cB[1] + 0.6], [1.6, 0.6]], 'ink', 0.8, true); g.restore();
+      for (const pc of [B, C]) { R2.poly(pc, 'steel', 1); R2.hatchPoly(pc, 0.8); }
+      R2.circle(0, 0, 1.4, 'paper', 1); R2.circle(0, 0, 0.5, 'ink', 0.5); });
+    m.script(arm, t => ({ x: Sp[0], y: Sp[1], a: th(t) }));
+    m.addPin(arm, m.ground, Sp[0], Sp[1]);
+    m.drawOver(R2 => { const a = th(m.phase()), c = Math.cos(a), s = Math.sin(a), at = (x, y) => [Sp[0] + (x - Sp[0]) * c - (y - Sp[1]) * s, Sp[1] + (x - Sp[0]) * s + (y - Sp[1]) * c];
+      const lB = at(11.6, 12.4), lC = at(4.2, 3.4), lA = at(9.6, 16.5); R2.text('B', lB[0], lB[1], { size: 11 }); R2.text('C', lC[0], lC[1], { size: 11 }); R2.text('A', lA[0], lA[1], { size: 11 });
+      R2.arrowArc(0, 0, R - 3.4, 2.2, 3.0); });
+    escChecks(m, E, wheel, 1, 'pallets');
+    m.measure('Recoil of the wheel', () => (E.rec / p).toFixed(2) + ' pin-space');
+    m.setView(-15, -15, 17, 23);
+    m.analysis = {
+      input: { label: 'Arm swing', unit: '°', fn: mm => mm.phase() * 360 },
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => E.aAt(mm.phase()) * 180 / PI }, { label: 'Arm angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
+      keys: ['travel'], cycle: 1,
+      notes: ['One pin passes for each full swing, half a space at each beat. The slanted pallets push the wheel back a little as they go in (recoil).']
+    };
+  };
+  S[297].params = [
+    { key: 'A', label: 'Swing of the arm (each way)', min: 9, max: 14, step: 0.1, value: 11.3, unit: '°' },
+    { key: 'rp', label: 'Pin radius', min: 1.0, max: 1.5, step: 0.05, value: 1.3, unit: 'mm' }
+  ];
+  S[297].note = 'Brown gives no sizes or description beyond naming the parts; the pallets’ places and slants were chosen close to his drawing so that, with the arm swinging about the centre he shows above the wheel, both pallets work and one pin passes for each full swing.';
 })();
 
 /* ---- src/scenes/302.js ---- */
