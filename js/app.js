@@ -312,7 +312,7 @@
   function buildReads() {
     const dl = $('#reads'); if (!dl || !player) return;
     const ms = player.m.measures; dl.hidden = !ms.length;
-    dl.innerHTML = ms.map(([k, f]) => `<dt>${esc(k)}</dt><dd>${esc(f())}</dd>`).join('');
+    dl.innerHTML = ms.map(([k, f]) => { let v = ''; try { v = f(player.m); } catch (e) { v = ''; } return `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`; }).join(''); // measures may read the mech
   }
   function togglePlay() { ctl.playing = !ctl.playing; syncCtl(); }
   // swipe between movements: the page follows the finger, and a long enough or quick enough swipe carries on to the next one
@@ -382,7 +382,7 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v21';
+  const VERSION = 'mm507-v22';
   // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
   async function shareLink(n, title) {
     const url = location.href.split('#')[0] + '#no-' + n, text = `No. ${n}: ${title}`;
