@@ -49,5 +49,6 @@
     { key: 'r0', label: 'Radius of the thread', min: 8, max: 30, step: 0.5, value: 15, unit: 'mm' },
     { key: 'step', label: 'Part of the turn over which the thread steps', min: 15, max: 120, step: 1, value: 40, unit: '°' }
   ];
-  S[29].feasible = p => p.p * p.z / TAU > p.r0 + 6 ? 'The gear would be wider than the thread’s circle: its far side would foul the disk’s shaft. Use fewer or finer teeth, or a larger thread.' : null;
+  S[29].feasible = p => p.p * p.z / TAU > p.r0 + 6 ? 'The gear would be wider than the thread’s circle: its far side would foul the disk’s shaft. Use fewer or finer teeth, or a larger thread.'
+    : 1.5 * p.p / (p.r0 * p.step * Math.PI / 180) > 0.8 ? `Stepping one tooth over only ${p.step}° of the turn, the thread runs so steeply across the gear’s teeth that it would cut into them. Spread the step over more of the turn, or make the thread’s circle larger or the pitch finer.` : null;
 })();

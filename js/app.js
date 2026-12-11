@@ -340,7 +340,7 @@
   let tune3 = null, params3 = null;
   function mount3(mod, s3, n) {
     const T = window.Tune, decl = mod.paramDecl(n), own = decl && !(SC[n] && SC[n].params);
-    let p = tune ? tune.params() : null, init = null;
+    let p = player && player.m ? Object.assign({}, player.m.params) : tune ? tune.params() : null, init = null; // the dimensions the drawing is built to (not a setting the panel refused)
     if (own && T) {
       if (params3 && params3.n === n) p = params3.p;
       else { init = T.parse({ params: decl }, detailQuery); p = init.params;
@@ -429,7 +429,7 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v41';
+  const VERSION = 'mm507-v42';
   // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
   async function shareLink(n, title) {
     const qs = n === current && tunedQuery ? '?' + tunedQuery : '';

@@ -42,5 +42,9 @@
     { key: 'rx', label: 'Rod from the shaft', min: 6, max: 26, step: 0.5, value: 14, unit: 'mm' },
     { key: 'Rd', label: 'Plate radius', min: 14, max: 32, step: 0.5, value: 24, unit: 'mm' }
   ];
-  S[95].feasible = p => p.rx + 2.5 > p.Rd ? 'The rod would run off the edge of the plate: keep it at least 2.5 mm inside the rim.' : (p.rx < 3 + 2.5 ? 'The rod would foul the shaft.' : null);
+  // where the ball bears, measured along the tilted plate from its centre (the same rule as the 3D view's reach95)
+  const reach = p => { const t = p.tilt * Math.PI / 180, c0 = 3.6, y = (c0 + p.rx * Math.sin(t)) / Math.cos(t); return Math.sqrt(p.rx * p.rx + y * y - c0 * c0); };
+  S[95].feasible = p => p.rx + 2.5 > p.Rd ? 'The rod would run off the edge of the plate: keep it at least 2.5 mm inside the rim.'
+    : p.rx < 3 + 2.5 ? 'The rod would foul the shaft.'
+    : reach(p) + 1.8 > p.Rd + 1e-9 ? `Tilted ${p.tilt}°, the plate’s rim comes in under the rod: at the top of its stroke the ball would bear ${reach(p).toFixed(1)} mm from the plate’s centre, measured along the plate, too near the rim of a ${p.Rd} mm plate. Tilt it less, bring the rod in, or make the plate larger.` : null;
 })();
