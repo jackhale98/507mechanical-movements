@@ -1,10 +1,10 @@
-/* No. 56. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 56: lathe back gear thrown in and out by an eccentric slot in a lever. Parametric (Tune panel): teeth on the pinion and wheel, module. */
 (function () {
   'use strict';
   const { S, PI, TAU, clamp, deg, smooth } = window.SceneKit;
   S[56] = m => { // lathe back gear: the large wheel's shaft runs in a slot cut eccentric to the lever's fulcrum. Pressing the lever down
     // draws the shaft back along a horizontal guide, out of gear with the pinion on the spindle; raising it puts it back in.
-    const zP = 10, zW = 34, mm = 1.2, rP = zP * mm / 2, rW = zW * mm / 2, F = [-14, 0], rho0 = 14, e = 8, lamOut = -0.5, ang = deg(20);
+    const { zP, zW, mod: mm } = m.params, rP = zP * mm / 2, rW = zW * mm / 2, F = [-14, 0], rho0 = 14, e = 8, lamOut = -0.5, ang = deg(20);
     const Pc = [(rW + rP) * Math.cos(ang), (rW + rP) * Math.sin(ang)];
     const u = 0.8, w = 5 * TAU / zP / (3.5 * u); // the pinion turns a whole number of teeth while the wheel stands, so they mesh again
     const oP = window.MechKit.gearOutline(zP, rP, mm, false), oW = window.MechKit.gearOutline(zW, rW, mm, false);
@@ -28,6 +28,22 @@
       R.pinAt(F[0], F[1]); R.circle(S[0], S[1], 1.4, 'paper', 1); R.circle(Pc[0], Pc[1], 1.4, 'paper', 1);
       R.text(q.out > 0.95 ? 'lever down: wheel drawn back, out of gear' : q.out < 0.05 ? 'lever up: in gear' : '', 6, 36, { size: 11 }); });
     m.touch('in gear, the wheel sits at the meshing distance', mm2 => { const q = st(mm2.phase()); if (q.out > 0) return 0; const S = [F[0] + rho0, 0]; return Math.hypot(Pc[0] - S[0], Pc[1] - S[1]) - (rW + rP); }, 0.01);
-    m.setView(-36, -40, 40, 40);
+    m.touch('drawn back, the wheel clears the pinion', () => { const S0 = [F[0] + rho0 + e * lamOut, 0]; return Math.max(0, (rW + mm) + (rP + mm) + 0.3 - Math.hypot(Pc[0] - S0[0], Pc[1] - S0[1])); }, 0.001);
+    const grow = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], R2D = 180 / PI;
+    m.setView(...grow([-36, -40, 40, 40], [-rW - 8, -40, Pc[0] + rP + 6, Math.max(Pc[1] + rP + 4, rW + 4)]));
+    m.analysis = {
+      input: { label: 'Spindle (pinion)', unit: '°', fn: mm2 => st(mm2.phase()).psi * R2D },
+      outputs: [{ label: 'Back-gear wheel', unit: '°', fn: mm2 => -st(mm2.phase()).run * zP / zW * R2D }],
+      keys: ['ratio', 'dwell'], cycle: 7 * u,
+      extra: [{ label: 'Wheel speed in gear', unit: '× the spindle', reduce: 'value', fn: () => zP / zW, digits: 3 },
+        { label: 'Clearance between tips when drawn back', unit: 'mm', reduce: 'value', fn: () => { const S0 = [F[0] + rho0 + e * lamOut, 0]; return Math.hypot(Pc[0] - S0[0], Pc[1] - S0[1]) - (rW + rP + 2 * mm); } }]
+    };
   };
+  S[56].params = [
+    { key: 'zP', label: 'Teeth on the spindle pinion', min: 8, max: 24, step: 1, value: 10, unit: '' },
+    { key: 'zW', label: 'Teeth on the back-gear wheel', min: 20, max: 50, step: 1, value: 34, unit: '' },
+    { key: 'mod', label: 'Module (tooth size)', min: 0.6, max: 1.6, step: 0.1, value: 1.2, unit: 'mm' }
+  ];
+  // the lever draws the wheel's shaft back 4 mm along the guide, which takes it about 3.8 mm further from the pinion
+  S[56].feasible = p => 2 * p.mod + 0.3 > 4 * Math.cos(20 / 180 * Math.PI) ? 'The teeth are too deep for the lever’s throw: drawn back, the wheel would still catch the pinion. Use a smaller module.' : null;
 })();

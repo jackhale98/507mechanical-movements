@@ -1,7 +1,9 @@
 /* No. 29: disk wheel and spur gear. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
 (function () {
   'use strict';
-  const { S, TAU, drumSide, smooth, clamp, mod } = window.SceneKit;
+  const { S, PI, TAU, drumSide, smooth, clamp, mod } = window.SceneKit;
+  const deg = 180 / PI;
+  const grow = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
   // Plan view, as Brown draws it. The thread on the disk's face is a single turn that runs round at one radius for most of the turn and
   // steps out by one tooth pitch over a short stretch; its two ends overlap with a gap between them. The spur gear's shaft lies across the
   // disk face, so its lowest teeth straddle the thread like a rack. While the circular part passes under the gear the thread holds it still;
@@ -23,14 +25,29 @@
       R.rect(xc - 1.1, -RD - 8, 2.2, 2 * RD + 16, 'steel', 1);
       for (const s of [-1, 1]) { R.rect(xc - 3.5, s * (RD + 5) - 2, 7, 4, 'iron', 1); R.hatchRect(xc - 3.5, s * (RD + 5) - 2, 7, 4, 1.3); }
       drumSide(R, xc, 0, w, 2 * rw + 2, gearSurf(ph), { vertical: true, r: 1, fill: 'brass', teeth: true, pitch: p, shaft: false });
-      R.text(advance(ph) % 1 > 0.001 && advance(ph) % 1 < 0.999 ? 'the step in the thread moves the gear one tooth' : 'the circular thread holds the gear', 0, -RD - 12, { size: 10.5 }); });
+      R.text(advance(ph) % 1 > 0.001 && advance(ph) % 1 < 0.999 ? 'the step in the thread moves the gear one tooth' : 'the circular thread holds the gear', 0, -Math.max(RD + 8, rw + 2) - 4, { size: 10.5 }); });
     // checks: the gear moves exactly one tooth per revolution, and only while the step passes; its lowest teeth stay with the thread
     m.touch('one tooth per revolution', mm => advance(mm.phase() + TAU) - advance(mm.phase()) - 1, 1e-9);
     m.touch('gear stands while the circular part of the thread passes', mm => { const u = mod(mm.phase(), TAU); return u > dl && u < TAU - 0.01 ? (advance(mm.phase() + 0.01) - advance(mm.phase())) * 100 : 0; }, 1e-9);
     m.touch('the thread under the gear moves with the gear’s lowest teeth', mm => { const ph = mm.phase(), u = mod(ph, TAU); if (u < 0.02 || u > TAU - 0.02) return 0;
       return (underGear(ph) - r0) - (p - (advance(ph) - Math.floor(ph / TAU)) * p); }, 1e-6);
-    m.setView(-30, -41, 34, 36);
+    const half = Math.max(RD + 8, rw + 2);
+    m.setView(...grow([-30, -41, 34, 36], [-RD - 4, -half - 7, xc + Math.max(w, 4) + 4, half]));
+    m.analysis = {
+      input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * deg },
+      outputs: [{ label: 'Spur gear', unit: '°', fn: mm => advance(mm.phase()) * 360 / z }],
+      keys: ['dwell', 'ratio', 'accel'],
+      extra: [{ label: 'Gear advance per turn of the disk', unit: '°', reduce: 'value', fn: () => 360 / z, digits: 1 },
+        { label: 'Turns of the disk per turn of the gear', unit: '', reduce: 'value', fn: () => z, digits: 0 }]
+    };
     m.measure('Gear advance', () => 'one tooth per turn of the disk');
   };
-  S[29] = disk29();
+  S[29] = m => { const { z, p, r0, step } = m.params; disk29({ z, pitch: p, r0, shift: step / deg, RD: Math.max(26, r0 + p + 8) })(m); };
+  S[29].params = [
+    { key: 'z', label: 'Teeth on the spur gear', min: 8, max: 48, step: 1, value: 24, unit: '' },
+    { key: 'p', label: 'Tooth pitch (thread step)', min: 1.2, max: 5, step: 0.1, value: 2.6, unit: 'mm' },
+    { key: 'r0', label: 'Radius of the thread', min: 8, max: 30, step: 0.5, value: 15, unit: 'mm' },
+    { key: 'step', label: 'Part of the turn over which the thread steps', min: 15, max: 120, step: 1, value: 40, unit: '°' }
+  ];
+  S[29].feasible = p => p.p * p.z / TAU > p.r0 + 6 ? 'The gear would be wider than the thread’s circle: its far side would foul the disk’s shaft. Use fewer or finer teeth, or a larger thread.' : null;
 })();

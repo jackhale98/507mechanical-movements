@@ -1,4 +1,4 @@
-/* No. 46. Merged from scenes-fixes-a.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 46: fusee and spring box. Parametric (Tune panel): spring box radius, fusee end radii, height, groove pitch. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -19,7 +19,7 @@
      The profile is worked out so that spring pull x fusee radius stays constant for a spring whose pull falls linearly as it uncoils.
      Winding (the key turns the fusee back) draws the chain back onto the fusee. */
   S[46] = m => {
-    const xb = -18, Rb = 12, xF = 18, yTop = 12, yBot = -12, p = 3, r0 = 4.6, rEnd = 12, Th = TAU * (yTop - yBot) / p, N = 2000;
+    const { Rb, r0, rEnd, H, p } = m.params, xb = -6 - Rb, xF = 6 + rEnd, yTop = H / 2, yBot = -H / 2, Th = TAU * (yTop - yBot) / p, N = 2000;
     // integrate dthb/dthf = rf/Rb with rf = r0 * T(0) / T(thb), T(thb) = 1 - c*thb; choose c so the fusee ends at rEnd
     const build = c => { const tb = new Float64Array(N + 1), rf = new Float64Array(N + 1); tb[0] = 0; for (let i = 0; i <= N; i++) { rf[i] = r0 / (1 - c * tb[i]); if (i < N) { const h = Th / N, mid = tb[i] + rf[i] / Rb * h / 2; tb[i + 1] = tb[i] + r0 / (1 - c * mid) / Rb * h; } } return { tb, rf, bad: tb.some((v, i) => !(1 - c * v > 0.05) || (i > 0 && !(v > tb[i - 1]))) }; };
     let lo = 0, hi = 1; for (let k = 0; k < 60; k++) { const c = (lo + hi) / 2, b = build(c); if (b.bad || b.rf[N] > rEnd) hi = c; else lo = c; }
@@ -36,27 +36,44 @@
     m.drawOver(R => {
       const ph = m.phase(), tf = thf(ph), tb = tbAt(tf), yc = yAt(tf), rc = rfAt(tf), g = R.g, sv = tb * Rb;
       // arbors (fixed) and the barrel
-      R.rect(xb - 1.2, -22, 2.4, 44, 'steel', 1); R.rect(xF - 1.2, -24, 2.4, 46, 'steel', 1);
+      R.rect(xb - 1.2, yBot - 10, 2.4, H + 20, 'steel', 1); R.rect(xF - 1.2, yBot - 12, 2.4, H + 22, 'steel', 1);
       const bt = yTop + 3, bbm = yBot - 3; R.rect(xb - Rb, bbm, 2 * Rb, bt - bbm, 'brass', 1.1); R.rect(xb - Rb - 0.6, bt - 1.2, 2 * Rb + 1.2, 1.8, 'brass', 1); R.rect(xb - Rb - 0.6, bbm - 0.6, 2 * Rb + 1.2, 1.8, 'brass', 1);
       for (let k = 0; k < 12; k++) { const a = k * TAU / 12 - tb, c = Math.cos(a); if (c < 0.05) continue; const x = xb + Rb * Math.sin(a); R.line(x, bbm + 1.2, x, bt - 1.2, 0.3 + 0.5 * c); }
       // chain on the barrel: wound on since the watch was last wound, at the heights the fusee then had
-      for (let j = 0; j >= -12; j--) { const pts = []; for (let i = 0; i <= 24; i++) { const al = -PI / 2 + PI * i / 24, bb2 = al + tb + TAU * j; if (bb2 > tb + 1e-9 || bb2 < 0) continue; pts.push([xb + Rb * Math.sin(al), yAt(thfOfTb(bb2))]); } if (pts.length > 1) chain(R, pts, sv); }
+      for (let j = 0; j >= -Math.ceil(B.tb[N] / TAU) - 1; j--) { const pts = []; for (let i = 0; i <= 24; i++) { const al = -PI / 2 + PI * i / 24, bb2 = al + tb + TAU * j; if (bb2 > tb + 1e-9 || bb2 < 0) continue; pts.push([xb + Rb * Math.sin(al), yAt(thfOfTb(bb2))]); } if (pts.length > 1) chain(R, pts, sv); }
       // the fusee, large end down, on its great wheel
       const prof = []; for (let i = 0; i <= 30; i++) { const y = yTop + 1.5 - (yTop - yBot + 3) * i / 30; prof.push([xF + rfY(clamp(y, yBot, yTop)), y]); }
       const fpoly = prof.concat(prof.slice().reverse().map(q => [2 * xF - q[0], q[1]]));
-      R.rect(xF - 14, yBot - 4.4, 28, 2.6, 'brass', 1.1); R.poly(fpoly, 'brass', 1.1);
+      R.rect(xF - Math.max(14, rEnd + 2), yBot - 4.4, 2 * Math.max(14, rEnd + 2), 2.6, 'brass', 1.1); R.poly(fpoly, 'brass', 1.1);
       // its spiral groove on the near side (moves down as the fusee unwinds), the chain still on it below the point where it leaves
-      for (let j = -1; j <= 10; j++) { const gp = [], cp = []; for (let i = 0; i <= 24; i++) { const al = -PI / 2 + PI * i / 24, be = al + tf + TAU * j; if (be < 0 || be > Th) continue; const y = yAt(be), q = [xF + rfY(y) * Math.sin(al), y]; gp.push(q); if (be >= tf) cp.push(q); }
+      for (let j = -1; j <= Math.ceil(Th / TAU) + 1; j++) { const gp = [], cp = []; for (let i = 0; i <= 24; i++) { const al = -PI / 2 + PI * i / 24, be = al + tf + TAU * j; if (be < 0 || be > Th) continue; const y = yAt(be), q = [xF + rfY(y) * Math.sin(al), y]; gp.push(q); if (be >= tf) cp.push(q); }
         if (gp.length > 1) R.polyline(gp, 'ink', 0.5); if (cp.length > 1) chain(R, cp, sv); }
       // the free run of chain, from where it leaves the fusee to where it reaches the barrel
       chain(R, [[xF, yc], [xb, yc]], sv);
-      R.text(running(ph) ? 'running down: chain leaves the fusee at radius ' + rc.toFixed(1) : 'winding: the key turns the fusee back', 0, 24, { size: 10.5 });
-      R.text('spring box', xb, -27, { size: 10 }); R.text('fusee', xF, -27, { size: 10 });
+      R.text(running(ph) ? 'running down: chain leaves the fusee at radius ' + rc.toFixed(1) : 'winding: the key turns the fusee back', 0, yTop + 12, { size: 10.5 });
+      R.text('spring box', xb, yBot - 15, { size: 10 }); R.text('fusee', xF, yBot - 15, { size: 10 });
     });
     m.touch('barrel and fusee pay out the same chain', mm => { const ph = mm.phase(), e = 1e-3, t0 = thf(ph - e), t1 = thf(ph + e); return Rb * (tbAt(t1) - tbAt(t0)) - rfAt(thf(ph)) * (t1 - t0); }, 2e-3);
     m.touch('spring pull × fusee radius stays constant', mm => { const tf = thf(mm.phase()); return (1 - cS * tbAt(tf)) * rfAt(tf) / r0 - 1; }, 0.01);
     m.touch('running down, the chain leaves the fusee from the small end toward the large', mm => { const ph = mm.phase(); const e = 0.01; if (!running(ph) || !running(ph + e)) return 0; return Math.max(0, yAt(thf(ph + e)) - yAt(thf(ph))) + Math.max(0, rfAt(thf(ph)) - rfAt(thf(ph + e))); }, 1e-9);
-    m.setView(-36, -30, 36, 28);
+    const grow = (u, v) => [Math.min(u[0], v[0]), Math.min(u[1], v[1]), Math.max(u[2], v[2]), Math.max(u[3], v[3])], deg = 180 / PI;
+    m.setView(...grow([-36, -30, 36, 28], [xb - Rb - 6, yBot - 18, xF + Math.max(14, rEnd) + 4, yTop + 16]));
+    m.analysis = {
+      input: { label: 'Fusee turned', unit: '°', fn: mm => thf(mm.phase()) * deg },
+      outputs: [{ label: 'Chain leaves the fusee at radius', unit: 'mm', fn: mm => rfAt(thf(mm.phase())) }, { label: 'Spring box (barrel)', unit: '°', fn: mm => -tbAt(thf(mm.phase())) * deg }],
+      keys: ['travel', 'ratio'], cycle: Tc,
+      extra: [{ label: 'Spring’s pull when run down, of its pull when wound', unit: '%', reduce: 'value', fn: () => 100 * (1 - cS * B.tb[N]), digits: 0 },
+        { label: 'Turns of the fusee from wound to run down', unit: '', reduce: 'value', fn: () => Th / TAU, digits: 1 },
+        { label: 'Turns of the spring box', unit: '', reduce: 'value', fn: () => B.tb[N] / TAU, digits: 2 }]
+    };
     m.measure('Chain on the fusee at radius', () => rfAt(thf(m.phase())).toFixed(1) + ' (small end when wound, large end when run down)');
   };
+  S[46].params = [
+    { key: 'Rb', label: 'Spring box radius', min: 6, max: 18, step: 0.5, value: 12, unit: 'mm' },
+    { key: 'r0', label: 'Fusee, small end radius', min: 2, max: 8, step: 0.1, value: 4.6, unit: 'mm' },
+    { key: 'rEnd', label: 'Fusee, large end radius', min: 6, max: 18, step: 0.5, value: 12, unit: 'mm' },
+    { key: 'H', label: 'Height of the fusee', min: 12, max: 40, step: 1, value: 24, unit: 'mm' },
+    { key: 'p', label: 'Pitch of the chain’s spiral groove', min: 1.5, max: 5, step: 0.1, value: 3, unit: 'mm' }
+  ];
+  S[46].feasible = p => p.r0 >= p.rEnd ? 'The large end of the fusee must be larger than the small end.' : null;
 })();

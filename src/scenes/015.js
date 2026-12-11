@@ -1,19 +1,37 @@
-/* No. 15. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 15: White's pulleys. Parametric (Tune panel): grooves in each block, groove radius unit. */
 (function () {
   'use strict';
   const { S, CEIL, ropes } = window.SceneKit;
   // the load's travel, from the advantage the scene solved for (hand travel per unit of load travel; negative = the load falls)
   const ropeCheck = (m, amp, n, why) => { const ma = parseFloat(m.measures.find(q => q[0] === 'Hand travel per unit of load travel')[1]());
     const dh = mm => -amp * (0.5 - 0.5 * Math.cos(mm.phase()));
-    m.rel('hand pulls down, load rises 1/' + n + ' as far (' + why + ')', dh, mm => -dh(mm) / ma, -1 / n); };
-  // 15: White's pulleys: each block is one solid piece with grooves of radius 2, 4, 6 (top) and 1, 3, 5 (bottom), in proportion
-  // to the speeds of the strands, so every groove of a block turns at the same rate and nothing slips
-  S[15] = m => { const u = 1.4, top = 30, bot = -6;
-    ropes(m, { ceiling: [-14, 14, CEIL], amp: 12, load: 'b1', view: [-26, -40, 24, 44],
-      el: { t3: { x: 0, y: top, r: 6 * u, fixed: true, hook: CEIL }, t2: { x: 0, y: top, r: 4 * u, fixed: true }, t1: { x: 0, y: top, r: 2 * u, fixed: true },
-        b3: { x: 0, y: bot, r: 5 * u, grp: 'L' }, b2: { x: 0, y: bot, r: 3 * u, grp: 'L' }, b1: { x: 0, y: bot, r: 1 * u, grp: 'L', hangLoad: true, weight: [12, 8] },
-        k: { x: -u, y: top, fixed: true }, h: { x: -6 * u - 6, y: -20, hand: true } },
-      ropes: [['k', 'b1:l', 't1:r', 'b2:l', 't2:r', 'b3:l', 't3:r', 'h']] });
-    ropeCheck(m, 12, 6, 'six strands hold the lower block');
+    m.rel('hand pulls down, load rises 1/' + n + ' as far (' + why + ')', dh, mm => -dh(mm) / ma, -1 / n, 0.03, mm => Math.sin(mm.phase()) > 0.05); }; // checked while the hand pulls
+  // for the Tune panel: the hand's pull (in and out over the cycle) against the load's rise, and the advantage the rope solution gives
+  const ropeAnalysis = (m, amp, extraNotes) => { const ma = parseFloat(m.measures.find(q => q[0] === 'Hand travel per unit of load travel')[1]()), deg = 180 / Math.PI;
+    const dh = mm => -amp * (0.5 - 0.5 * Math.cos(mm.phase()));
+    m.analysis = {
+      input: { label: 'Hand pulled down', unit: 'mm', fn: mm => -dh(mm) },
+      outputs: [{ label: 'Load raised', unit: 'mm', fn: mm => -dh(mm) / ma }],
+      keys: ['travel', 'ratio'],
+      extra: [{ label: 'Hand travel per unit of load travel', unit: '', reduce: 'value', fn: () => ma, digits: 2 },
+        { label: 'Pull at the hand to hold 100 N, without friction', unit: 'N', reduce: 'value', fn: () => 100 / ma, digits: 1 }],
+      notes: extraNotes || []
+    }; };
+  // 15: White's pulleys: each block is one solid piece with grooves of radius 2, 4, .. 2n units (top) and 1, 3, .. 2n - 1 (bottom), in
+  // proportion to the speeds of the strands, so every groove of a block turns at the same rate and nothing slips (Brown: three grooves each)
+  S[15] = m => { const { n, u } = m.params, top = 30, bot = -6, el = {}, rope = ['k'];
+    for (let i = 1; i <= n; i++) { el['t' + i] = Object.assign({ x: 0, y: top, r: 2 * i * u, fixed: true }, i === n ? { hook: CEIL } : {});
+      el['b' + i] = Object.assign({ x: 0, y: bot, r: (2 * i - 1) * u, grp: 'L' }, i === 1 ? { hangLoad: true, weight: [12, 8] } : {});
+      rope.push('b' + i + ':l', 't' + i + ':r'); }
+    el.k = { x: -u, y: top, fixed: true }; el.h = { x: -2 * n * u - 6, y: -20, hand: true }; rope.push('h');
+    const R = 2 * n * u, w = Math.max(26, R + 12);
+    ropes(m, { ceiling: [-Math.max(14, R + 2), Math.max(14, R + 2), CEIL], amp: 12, load: 'b1', view: [-w, Math.min(-40, bot - (2 * n - 1) * u - 22), Math.max(24, R + 6), 44], el, ropes: [rope] });
+    ropeCheck(m, 12, 2 * n, 2 * n + ' strands hold the lower block');
+    ropeAnalysis(m, 12);
   };
+  S[15].params = [
+    { key: 'n', label: 'Grooves in each block', min: 1, max: 5, step: 1, value: 3, unit: '' },
+    { key: 'u', label: 'Groove radius unit', min: 0.8, max: 2.4, step: 0.1, value: 1.4, unit: 'mm' }
+  ];
+  S[15].feasible = p => 2 * p.n * p.u + (2 * p.n - 1) * p.u > 32 ? 'The two blocks would meet: use fewer grooves or a smaller unit.' : null;
 })();

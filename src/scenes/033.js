@@ -1,4 +1,4 @@
-/* No. 33. Merged from scenes-fixes-a.js. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 33: elliptical gears turning on their centres. Parametric (Tune panel): eccentricity, size, teeth. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
@@ -31,7 +31,7 @@
      other. Speed ratio from (1-e)/(1+e) to (1+e)/(1-e), twice a turn, set by the ratio of the axes as Brown says. The follower's angle comes from
      rolling (K.rollingTable); teeth are laid off at equal arc lengths along both pitch curves, a tooth of one meeting a gap of the other. */
   S[33] = m => {
-    const e = 0.22, p = 14, f = psi => p / (1 - e * Math.cos(2 * psi)), d = 2 * p / (1 - e * e), A = [-d / 2, 0], B = [d / 2, 0], z = 24;
+    const { e, p, z } = m.params, f = psi => p / (1 - e * Math.cos(2 * psi)), d = 2 * p / (1 - e * e), A = [-d / 2, 0], B = [d / 2, 0];
     const g1 = psi => f(psi + PI / 2); // driver: long axis upright at the start
     const map = K.rollingTable(g1, r1 => d - r1, 4096);
     const N = 1440, c1 = [], c2 = [];
@@ -52,7 +52,22 @@
     m.touch('follower pitch curve is the same oval, turned a quarter turn', mm2 => { const ph = mm2.phase(); return (d - g1(-ph)) - f(PI - map(ph)); }, 0.01);
     m.touch('pitch curves roll without slip (r1 w1 = -r2 w2)', mm2 => { const ph = mm2.phase(), ee = 1e-3, w2 = (map(ph + ee) - map(ph - ee)) / (2 * ee), r1 = g1(-ph); return (r1 + (d - r1) * w2) / r1; }, 0.01);
     m.touch('one turn of the follower for each turn of the driver', () => map(TAU) + TAU, 1e-3);
-    m.setView(-36, -22, 36, 22);
+    const grow = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], rM = p / (1 - e) + 2, deg = 180 / PI;
+    m.setView(...grow([-36, -22, 36, 22], [-d / 2 - rM, -rM, d / 2 + rM, rM]));
+    m.analysis = {
+      input: { label: 'Driver', unit: '°', fn: () => drv.body.getAngle() * deg },
+      outputs: [{ label: 'Follower', unit: '°', fn: () => fol.body.getAngle() * deg }],
+      keys: ['ratio', 'accel'],
+      extra: [{ label: 'Follower speed, least', unit: '× the driver', reduce: 'value', fn: () => (1 - e) / (1 + e), digits: 2 }, { label: 'most', unit: '× the driver', reduce: 'value', fn: () => (1 + e) / (1 - e), digits: 2 },
+        { label: 'Long axis ÷ short axis of each gear', unit: '', reduce: 'value', fn: () => (1 + e) / (1 - e), digits: 2 }, { label: 'Centre distance', unit: 'mm', reduce: 'value', fn: () => d }]
+    };
     m.measure('Follower speed', () => { const ph = m.phase(), r1 = g1(-ph); return (r1 / (d - r1)).toFixed(2) + ' × the driver (from ' + ((1 - e) / (1 + e)).toFixed(2) + ' to ' + ((1 + e) / (1 - e)).toFixed(2) + ')'; });
   };
+  S[33].params = [
+    { key: 'e', label: 'Eccentricity (how oval)', min: 0.02, max: 0.4, step: 0.01, value: 0.22, unit: '' },
+    { key: 'p', label: 'Size (mean radius)', min: 8, max: 22, step: 0.5, value: 14, unit: 'mm' },
+    { key: 'z', label: 'Teeth on each gear', min: 12, max: 48, step: 2, value: 24, unit: '' }
+  ];
+  // the sharpest bend of the pitch oval is at the ends of its long axis, radius of curvature p / (1 + 3e); the teeth's roots must not fold there
+  S[33].feasible = p => { const mm = 2 * p.p / p.z * (1 + p.e * p.e / 2), rho = p.p / (1 + 3 * p.e); return 1.25 * mm > 0.4 * rho ? 'The teeth are too coarse for the sharp ends of the oval: use more teeth, a larger gear or a rounder one.' : null; };
 })();

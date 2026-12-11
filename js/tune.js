@@ -1,6 +1,6 @@
 /* Tune and analyse: change a parametric movement's dimensions, check that they work, and plot its motion over one cycle.
    A scene opts in with S[n].params = [{ key, label, min, max, step, value, unit }] (read back as m.params), optionally
-   S[n].feasible = p => null | 'why it can't work', and m.analysis = { input, outputs, keys, extra, ma, notes, cycle } set in its build
+   S[n].feasible = p => null | 'why it can't work', and m.analysis = { input, outputs, keys, extra, ma, notes (information), warns (cautions), cycle } set in its build
    (see the guide at the end of this file). Everything here runs on a fresh offscreen Mech; the visible player is only rebuilt
    with dimensions that passed. Plots are plain inline SVG in the drafting style of the drawing. */
 (function () {
@@ -340,7 +340,7 @@
         (O.fit ? ' For a straight-line motion the dash-dot line is the best straight line over the useful stroke (drawn heavy), placed to make the greatest deviation least.' : '') + ' Hatching marks where the point stands still.' : FOOT;
       plots.forEach(p => bindScrub(p));
       const byc = t.byCycle ? [`The ${A.input.label.toLowerCase()} doesn’t move steadily one way, so the curves are drawn against the cycle (one whole cycle = 360°), and rates are per radian of the cycle.`] : [];
-      say(sticky.error, (A.notes || []).concat(K.warns), sticky.notes.concat(byc));
+      say(sticky.error, (A.warns || []).concat(K.warns), sticky.notes.concat(A.notes || [], byc));
       frame(o.player().m, true);
     }
     let sticky = { error: o.error || null, notes: (o.notes || []).slice() }; // about the address: shown until the next change
