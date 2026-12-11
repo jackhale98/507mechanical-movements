@@ -179,6 +179,7 @@
       g.save(); g.translate(Dc[0], Dc[1]); g.rotate(-ph); R.circle(0, 0, RD, 'iron', 1.2); R.circle(0, 0, 3, 'steel', 1); R.line(3, 0, 7, 0, 1.4); g.restore();
       for (let j = 0; j < nP; j++) { const c = pinAt(ph, j); R.circle(c[0], c[1], rpin, 'steel', 1); }
       polyAt(R, star, Sc[0], Sc[1], k.s, 'brass', 1.1); R.circle(Sc[0], Sc[1], 2.4, 'steel', 1);
+      { const a = k.s; R.line(Sc[0] + 2.4 * Math.cos(a), Sc[1] + 2.4 * Math.sin(a), Sc[0] + (Ri - 1) * Math.cos(a), Sc[1] + (Ri - 1) * Math.sin(a), 1.8); } // a mark, so each step of the star is seen
       R.poly(dropAt(k.d), 'iron', 1.15);
       R.poly(pawlAt(k.d, k.b), 'steel', 1.1);
       const dp = xf([dropPin], P, k.d, P)[0]; R.circle(dp[0], dp[1], rdp, 'steel', 1);
@@ -186,6 +187,13 @@
       R.circle(P[0], P[1], 2.6, 'steel', 1); R.line(P[0] - 1.6, P[1] - 1.2, P[0] + 1.6, P[1] + 1.2, 0.9);
       const tl = xf([[-15.2, 11.2]], P, k.d, P)[0]; g.beginPath(); g.moveTo(-26, 3); g.quadraticCurveTo(-18, 3.5, tl[0], tl[1]); g.strokeStyle = R.colors.ink; g.lineWidth = R.lw(2.6); g.stroke();
       R.rect(-28, 0.5, 4, 5, 'iron', 1); R.hatchRect(-28, 0.5, 4, 5, 1.2);
+      // motion cues: the disk turns steadily (clockwise); the star's arrow and the caption show each jump
+      R.arrowArc(Dc[0], Dc[1], RD + 2.5, -0.35, -1.25, 'accent');
+      const f = mod(ph, T) / T * (tab.length - 1), jump = f >= i0 - 3 && f < i0 + 0.3 * (tab.length - 1), lifted = k.d > 0.003;
+      if (jump) R.arrowArc(Sc[0], Sc[1], Ro + 2.5, PI + 0.9, PI + 0.1, 'accent');
+      R.text(jump ? 'the drop falls: the star jumps one point' : lifted ? 'a pin lifts the drop and the pawl' : 'the drop rests; the star stands', 4, 13.5, { size: 10.5, color: jump ? 'accent' : 'ink' });
+      R.text('star-wheel', Sc[0], Sc[1] - Ro - 4, { size: 9.5 }); R.text('disk', Dc[0], Dc[1] - RD - 4, { size: 9.5 });
+      R.text('spring', -26, -2.5, { size: 9.5 }); R.text('drop', 5, 2, { size: 9.5 }); R.text('pawl', 4, -23.5, { size: 9.5 });
     });
     // checks: the star moves only while the drop falls; the pawl never cuts into the star; a lifted drop rests on a pin
     let i0 = -1, i1 = -1; tab.forEach((r, i) => { if (i && Math.abs(r[2] - tab[i - 1][2]) > 1e-9) { if (i0 < 0) i0 = i; i1 = i; } });
@@ -195,7 +203,7 @@
     m.touch('a lifted drop rests on a pin', mm => { const ph = mm.phase(), k = q(ph); if (k.d < 0.003 || q(ph - 0.01).d > k.d + 1e-5) return 0; /* resting, or falling */ const dp = dropAt(k.d); let g = 1e9; for (let j = 0; j < nP; j++) g = Math.min(g, sdist(pinAt(ph, j), dp) - rpin); return g; }, 0.08);
     m.touch('one point of the star per pin', () => drift + pS, 1e-6);
     m.measure('Star wheel', () => 'one point per pin of the disk');
-    m.setView(-30, -32, 38, 16);
+    m.setView(-31, -33, 39, 17);
     m.drawUnder(R => { if (o.debug) R.circle(Dc[0], Dc[1], rr, null, 0.4); });
   }
   /* ================= 64, 66, 67: worm-driven jumps ================= */

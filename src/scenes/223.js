@@ -48,6 +48,15 @@
     m.script(up, ph => ({ x: U[0], y: U[1], a: ph }));
     m.script(lo, ph => ({ x: Lc[0], y: Lc[1], a: low(ph) }));
     m.addPin(up, m.ground, U[0], U[1]); m.addPin(lo, m.ground, Lc[0], Lc[1]);
+    // motion cues: the driving upper shaft's arrow, the lower shaft's (its length as its speed), which pair is in gear, and the planes' colours
+    const xT = R + mo + 9;
+    m.drawOver(R2 => { const ph = m.phase(), fr = front(ph), rA = R + mo + 1.8, h = 0.45, k = fr ? zR / zr : zr / zR;
+      R2.arrowArc(U[0], U[1], rA, PI / 2 - h, PI / 2 + h, 'accent');
+      R2.arrowArc(Lc[0], Lc[1], rA, -PI / 2 + h * k, -PI / 2 - h * k, 'accent');
+      R2.text(fr ? 'front pair in gear:' : 'back pair in gear:', xT, 5, { size: 11, align: 'left' }); R2.text(fr ? 'lower shaft fast' : 'lower shaft slow', xT, -1, { size: 11, align: 'left' });
+      R2.rect(xT, U[1] + 2, 4, 3, 'brass', 1); R2.text('front plane', xT + 6, U[1] + 3.5, { size: 9.5, align: 'left' });
+      R2.rect(xT, U[1] - 4, 4, 3, 'iron', 1); R2.text('back plane', xT + 6, U[1] - 2.5, { size: 9.5, align: 'left' });
+      R2.text('driver', U[0] + rA * Math.cos(PI / 2 - h) + 2, U[1] + rA * Math.sin(PI / 2 - h), { size: 9.5, align: 'left', color: 'accent' }); });
     // checks
     const inner = (a, b) => mm => { const f = mod(mm.phase(), TAU); return f > a + 0.03 && f < b - 0.03; };
     m.rel('front pair in gear: lower turns ' + (zR / zr).toFixed(3) + '× the upper, the other way', up, lo, -zR / zr, 0.005, inner(0, a1));
@@ -63,7 +72,7 @@
       extra: [{ label: 'Teeth in each sector pair', unit: '', reduce: 'value', fn: () => n, digits: 0 },
         { label: 'Upper turn spent on the fast pair', unit: '°', reduce: 'value', fn: () => a1 * 180 / PI, digits: 0 }]
     };
-    const s = R + mo + 3; m.setView(-s - 6, Lc[1] - s, s + 6, U[1] + s);
+    const s = R + mo + 3; m.setView(-s - 3, Lc[1] - s, xT + 26, U[1] + s);
   };
   S[223] = planeSectors();
   S[223].params = [

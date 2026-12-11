@@ -42,9 +42,14 @@
     m.addPin(drv, m.ground, 0, 0);
     const pn = m.kin(P[0], P[1], pin(0), 2); pn.label = 'pinion';
     const po = window.MechKit.gearOutline(zp, rp, mo, false);
-    m.draw(pn, R => { R.poly(po, 'brass', 1.15); R.circle(0, 0, rp * 0.45, 'iron', 1); R.hatchPoly(K.arcPts(0, 0, rp * 0.35, 0, TAU, 24), 1.2); R.line(rp * 0.45, 0, rp - 1.25 * mo, 0, 1.6); });
+    m.draw(pn, R => { R.poly(po, 'steel', 1.15); R.circle(0, 0, rp * 0.45, 'iron', 1); R.hatchPoly(K.arcPts(0, 0, rp * 0.35, 0, TAU, 24), 1.2); R.line(rp * 0.45, 0, rp - 1.25 * mo, 0, 1.6); });
     m.script(pn, ph => ({ x: P[0], y: P[1], a: pin(ph) }));
     m.addPin(pn, m.ground, P[0], P[1]);
+    // motion cues: the driver's steady arrow, the pinion's arrow (it flips at each change, longer for the quick return) and a caption
+    m.drawOver(R => { const ph = m.phase(), ext = engagedExt(ph), c = PI, h = ext ? 0.35 : 0.8, rA = rp + mo + 2.5;
+      R.arrowArc(0, 0, re + mo + 3, PI / 2 - 0.5, PI / 2 + 0.5, 'accent'); R.text('driver', (re + mo + 3) * Math.cos(PI / 2 - 0.5) + 2, (re + mo + 3) * Math.sin(PI / 2 - 0.5) + 1, { size: 9.5, align: 'left', color: 'accent' });
+      R.arrowArc(P[0], P[1], rA, ext ? c + h : c - h, ext ? c - h : c + h, 'accent');
+      const y = re + mo + 10; R.text(ext ? 'small wheel in gear:' : 'ring in gear:', 0, y + 6, { size: 11 }); R.text(ext ? 'pinion slow, the other way' : 'pinion quick, the same way', 0, y, { size: 11 }); });
     // checks
     const inner = (lo, hi) => mm => { const f = mod(mm.phase(), TAU); return f > lo + 0.05 && f < hi - 0.05; };
     m.rel('small wheel in gear: pinion turns ' + (ze / zp) + '× the wheel, the other way (slow)', drv, pn, -ze / zp, 0.01, inner(0, Ae));

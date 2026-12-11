@@ -1,5 +1,6 @@
 /* Notes shown on a movement's page where the animation departs from, interprets or corrects Brown. Keyed by number. */
 window.NOTES = {
+  179: "The reversing lever's floor pivot is set under the link's mid-travel so the lever stands upright as in Brown's figure; it is drawn slightly shorter than his. The eccentric, its stud and the half-round projection are shown enlarged in the inset.",
   9: 'Two straight cones do not keep an open belt exactly equally tight at every position. Here the lower cone is given a very slight swelling in the middle (about half a unit, too little to see) so that the belt stays equally tight wherever it is shifted.',
   10: 'Brown gives no profile for these pulleys. The upper one is hollowed so that the speed changes by a hyperbolic law, and the lower one is shaped to keep the open belt equally tight; it then comes out swelling, as Brown draws it.',
   15: 'Brown gives the power as 1 to 7, but only six strands carry the lower block; the seventh is the hauling end. The hand therefore moves six times as far as the load, and the advantage is 6 to 1.',

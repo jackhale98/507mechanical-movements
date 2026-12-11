@@ -129,7 +129,24 @@
     m.script(hang, ph => { const q = P(ph); return { x: q.Hp[0], y: q.Hp[1], a: Math.atan2(q.Sd[1] - q.Hp[1], q.Sd[0] - q.Hp[0]) }; });
 
     const names = { 2: 'full forward gear', 1: 'forward, cutting off early', 0: 'mid gear: the valve all but stands', '-1': 'backward, cutting off early', '-2': 'full backward gear' };
-    m.drawOver(R => { const s = sched(m.phase()); R.text(s.held ? names[s.k] : 'lever moved to the next notch', -20, -26, { size: 11 }); });
+    /* For legibility the link and die, which are small at the scale of the whole gear, are repeated enlarged in a circle below, with the
+       shaft's direction of turning and the names of the parts. */
+    const F0 = pose(0, h0).st.slice(0, 2), Mi = 2, Ri = 25, Ci = [F0[0] + 22, -57];
+    const redraw = R => { const g = R.g; for (const fn of m.under) { g.save(); fn(R, m); g.restore(); }
+      for (const part of m.parts.slice().sort((a, b) => a.z - b.z)) { const bd = part.body, p = bd.getPosition(); g.save(); g.translate(p.x, p.y); g.rotate(bd.getAngle()); R.cur = part;
+        const faint = part === rocker || part === hang; if (faint) g.globalAlpha = 0.35; for (const d of part.draws) { g.save(); d(R, m, part); g.restore(); } g.globalAlpha = 1;
+        if (part.pinsLocal) for (const [x, y] of part.pinsLocal) { g.save(); g.translate(x, y); R.pinDot(0); g.restore(); } g.restore(); } };
+    m.drawOver(R => { const ph = m.phase(), s = sched(ph), g = R.g, F = P(ph).st.slice(0, 2); // the enlarged view follows the link
+      R.arrowArc(O[0], O[1], rs + e + 3, -0.6, 0.6, 'accent');
+      { const r = 9.5, q = Math.atan2(Ci[1] - F[1], Ci[0] - F[0]), dd = Math.hypot(Ci[0] - F[0], Ci[1] - F[1]), b = Math.asin((Ri - r) / dd);
+        g.save(); g.setLineDash([R.lw(4), R.lw(3)]); g.beginPath(); g.arc(F[0], F[1], r, 0, TAU); g.strokeStyle = R.col('ink'); g.lineWidth = R.lw(1); g.stroke();
+        for (const sg of [1, -1]) { const n = q + sg * (PI / 2 + b); R.line(F[0] + r * Math.cos(n), F[1] + r * Math.sin(n), Ci[0] + Ri * Math.cos(n), Ci[1] + Ri * Math.sin(n), 0.8, 'faint'); } g.restore(); }
+      g.save(); g.beginPath(); g.arc(Ci[0], Ci[1], Ri, 0, TAU); g.fillStyle = R.col('paper'); g.fill(); g.clip();
+      const px = R.px; R.px = px / Mi; g.translate(Ci[0], Ci[1]); g.scale(Mi, Mi); g.translate(-F[0], -F[1]); redraw(R); R.px = px; g.restore();
+      R.circle(Ci[0], Ci[1], Ri, null, 1.6); R.text('link and die, enlarged', Ci[0] - Ri - 3, Ci[1] - 12, { size: 9.5, align: 'right' }); R.text('(rocker and hanger light)', Ci[0] - Ri - 3, Ci[1] - 17.5, { size: 9, align: 'right' });
+      R.text('reversing lever', -42, 28, { size: 9.5 }); R.text('rocker', 3.5, 3.5, { size: 9.5, align: 'left' });
+      R.text('eccentric rods', 26, -25, { size: 9.5 }); R.text('hanger', -15, -9, { size: 9.5 });
+      R.text(s.held ? names[s.k] : 'lever moved to the next notch', -64, -38, { size: 11, align: 'left' }); });
     m.measure('Valve travel', () => { const s = sched(m.phase()); if (!s.held) return '—'; const t = travel[s.k]; return (t[1] - t[0]).toFixed(2) + ' (full gear ' + (travel[2][1] - travel[2][0]).toFixed(2) + ')'; });
 
     // ---- checks
@@ -148,7 +165,7 @@
       m.rel(names[k].split(',')[0] + ': the valve moves ' + (kr < 0 ? 'against' : 'with') + ' the forward eccentric, ' + Math.abs(kr).toFixed(2) + ' times (link theory, within 15%)', xfs, vxs, kr, 0.15, mm => { const s = sched(mm.phase()); return s.held && s.k === k && steep(mm); }); }
     const vmid = (travel[0][0] + travel[0][1]) / 2, full = travel[2][1] - travel[2][0];
     m.touch('mid gear: the valve barely moves (only by the rods\' angularity: under a third of the full-gear travel)', mm => { const s = sched(mm.phase()); return s.held && s.k === 0 ? Math.max(0, Math.abs(vx(mm) - vmid) - full / 3 / 2) : 0; }, 1e-6);
-    m.setView(-66, -30, Math.max(62, O[0] + rs + e + 8), 26);
+    m.setView(-66, -83, Math.max(64, O[0] + rs + e + 8), 31);
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Crank angle (full forward gear)', unit: '°', fn: mm => mm.phase() * deg },

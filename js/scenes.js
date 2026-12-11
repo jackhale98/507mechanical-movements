@@ -4108,6 +4108,7 @@
       g.save(); g.translate(Dc[0], Dc[1]); g.rotate(-ph); R.circle(0, 0, RD, 'iron', 1.2); R.circle(0, 0, 3, 'steel', 1); R.line(3, 0, 7, 0, 1.4); g.restore();
       for (let j = 0; j < nP; j++) { const c = pinAt(ph, j); R.circle(c[0], c[1], rpin, 'steel', 1); }
       polyAt(R, star, Sc[0], Sc[1], k.s, 'brass', 1.1); R.circle(Sc[0], Sc[1], 2.4, 'steel', 1);
+      { const a = k.s; R.line(Sc[0] + 2.4 * Math.cos(a), Sc[1] + 2.4 * Math.sin(a), Sc[0] + (Ri - 1) * Math.cos(a), Sc[1] + (Ri - 1) * Math.sin(a), 1.8); } // a mark, so each step of the star is seen
       R.poly(dropAt(k.d), 'iron', 1.15);
       R.poly(pawlAt(k.d, k.b), 'steel', 1.1);
       const dp = xf([dropPin], P, k.d, P)[0]; R.circle(dp[0], dp[1], rdp, 'steel', 1);
@@ -4115,6 +4116,13 @@
       R.circle(P[0], P[1], 2.6, 'steel', 1); R.line(P[0] - 1.6, P[1] - 1.2, P[0] + 1.6, P[1] + 1.2, 0.9);
       const tl = xf([[-15.2, 11.2]], P, k.d, P)[0]; g.beginPath(); g.moveTo(-26, 3); g.quadraticCurveTo(-18, 3.5, tl[0], tl[1]); g.strokeStyle = R.colors.ink; g.lineWidth = R.lw(2.6); g.stroke();
       R.rect(-28, 0.5, 4, 5, 'iron', 1); R.hatchRect(-28, 0.5, 4, 5, 1.2);
+      // motion cues: the disk turns steadily (clockwise); the star's arrow and the caption show each jump
+      R.arrowArc(Dc[0], Dc[1], RD + 2.5, -0.35, -1.25, 'accent');
+      const f = mod(ph, T) / T * (tab.length - 1), jump = f >= i0 - 3 && f < i0 + 0.3 * (tab.length - 1), lifted = k.d > 0.003;
+      if (jump) R.arrowArc(Sc[0], Sc[1], Ro + 2.5, PI + 0.9, PI + 0.1, 'accent');
+      R.text(jump ? 'the drop falls: the star jumps one point' : lifted ? 'a pin lifts the drop and the pawl' : 'the drop rests; the star stands', 4, 13.5, { size: 10.5, color: jump ? 'accent' : 'ink' });
+      R.text('star-wheel', Sc[0], Sc[1] - Ro - 4, { size: 9.5 }); R.text('disk', Dc[0], Dc[1] - RD - 4, { size: 9.5 });
+      R.text('spring', -26, -2.5, { size: 9.5 }); R.text('drop', 5, 2, { size: 9.5 }); R.text('pawl', 4, -23.5, { size: 9.5 });
     });
     // checks: the star moves only while the drop falls; the pawl never cuts into the star; a lifted drop rests on a pin
     let i0 = -1, i1 = -1; tab.forEach((r, i) => { if (i && Math.abs(r[2] - tab[i - 1][2]) > 1e-9) { if (i0 < 0) i0 = i; i1 = i; } });
@@ -4124,7 +4132,7 @@
     m.touch('a lifted drop rests on a pin', mm => { const ph = mm.phase(), k = q(ph); if (k.d < 0.003 || q(ph - 0.01).d > k.d + 1e-5) return 0; /* resting, or falling */ const dp = dropAt(k.d); let g = 1e9; for (let j = 0; j < nP; j++) g = Math.min(g, sdist(pinAt(ph, j), dp) - rpin); return g; }, 0.08);
     m.touch('one point of the star per pin', () => drift + pS, 1e-6);
     m.measure('Star wheel', () => 'one point per pin of the disk');
-    m.setView(-30, -32, 38, 16);
+    m.setView(-31, -33, 39, 17);
     m.drawUnder(R => { if (o.debug) R.circle(Dc[0], Dc[1], rr, null, 0.4); });
   }
   /* ================= 64, 66, 67: worm-driven jumps ================= */
@@ -26397,12 +26405,25 @@
       // the valve lever: forked on the collar, pivoted on the frame
       const q = [0 + 3.5, yc + 25.5], a = Math.atan2(q[1] - Lp[1], q[0] - Lp[0]);
       g.save(); g.translate(Lp[0], Lp[1]); g.rotate(a); R.link(50, 3.4, 'wood', [0], [36, 47], []); g.restore(); R.pinAt(Lp[0], Lp[1]); R.circle(q[0], q[1], R.lw(3), 'paper', 1);
-      R.text('speed ' + (w(t) / w0).toFixed(2) + ' x: the cross-head lags ' + Math.round(lag(t) * 180 / PI) + ' degrees and stands ' + hOf(lag(t)).toFixed(1) + ' up', 4, yb - 27, { size: 9.5 });
+      // the spindle's turning: an arrow round it below the dish (the near side moves to the left)
+      { const ya = yb - 16, rx = 9, ry = 2.4, pts = []; for (let i = 0; i <= 24; i++) { const f = 0.25 + (PI - 0.5) * i / 24; pts.push([rx * Math.cos(f), ya - ry * Math.sin(f)]); }
+        R.polyline(pts, 'accent', 1.4); const e = pts[pts.length - 1], al = R.lw(7); R.poly([[e[0] - 0.4, e[1] + 0.1], [e[0] + al, e[1] + al * 0.45], [e[0] + al * 0.85, e[1] - al * 0.5]], 'accent', 0.5); }
+      R.text('inclined planes', -26, yb - 17, { size: 9.5 }); R.line(-22, yb - 14, -rho + 1.5, yb + 3, 0.8, 'faint'); 
+      R.text('valve lever', Lp[0] + 2, Lp[1] - 8, { size: 9.5 });
+      // one plane unrolled, with a roller where the lag puts it: the faster, the further it stands up the slope
+      { const X0 = 40, sx = 28 / PI, sy = 1.1, YB = y0 - 32, d = lag(t), pr = []; for (let i = 0; i <= 60; i++) { const u = dTop * i / 60; pr.push([X0 + u * sx, YB + hOf(u) * sy]); }
+        R.poly([[X0, YB]].concat(pr, [[X0 + PI * sx, YB]]), 'brass', 1.1);
+        const k = sy / sx * rho * c * d, L = Math.hypot(k, 1), px = X0 + d * sx - 2 * k / L, py = YB + hOf(d) * sy + 2 / L;
+        R.line(px, py, px, py + 7, 1.6); R.rect(px - 4, py + 7, 8, 2.4, 'iron', 1); R.circle(px, py, 2, 'steel', 1.1);
+        R.line(X0, YB - 2.5, X0 + d * sx, YB - 2.5, 1, 'accent'); R.line(X0, YB - 1.2, X0, YB - 3.8, 1, 'accent'); R.line(X0 + d * sx, YB - 1.2, X0 + d * sx, YB - 3.8, 1, 'accent');
+        R.text('lag ' + Math.round(d * 180 / PI) + '°', X0 + Math.max(d * sx, 9) / 2, YB - 6, { size: 9.5, color: 'accent' });
+        R.text('one plane unrolled', X0 + 14, YB + 31, { size: 9.5 });
+        R.text('speed ' + (w(t) / w0).toFixed(2) + '×', X0 + 14, YB + 26, { size: 9.5 }); }
     });
     m.touch('the rollers stand on the inclined planes', mm => { const t = mm.phase(), d = mod(spindle.body.getAngle() - head.body.getAngle(), TAU); return head.body.getPosition().y - (y0 + hOf(Math.min(d, dMax))); }, 0.01);
     m.touch('the planes\' push balances the air\'s drag on the fans: c d proportional to w^2', mm => { const t = mm.phase(); return c * lag(t) - c * dMax * (w(t) / wMax) ** 2; }, 1e-9);
     m.rel('the cross-head is carried round with the spindle', spindle, head, 1, 0.12);
-    m.setView(-40, y0 - 4 - 34, 52, 36);
+    m.setView(-40, y0 - 4 - 34, 72, 36);
   };
   S[147] = fanGovernor();
 })();
@@ -26454,6 +26475,13 @@
     m.rel('pinion and wheel turn opposite ways, as zw : zp', wh, pn, -zw / zp, 0.01);
     m.touch('the crank\'s roller rides on the groove\'s centre line', mm2 => { const b = cr.body.getAngle(), q = [Pv[0] + Lk * Math.cos(b), Pv[1] + Lk * Math.sin(b)], th = wh.body.getAngle(), f = Math.atan2(q[1], q[0]) - th; return Math.hypot(q[0], q[1]) - rf(f); }, 0.01);
     let lo = 1e9, hi = -1e9; for (let i = 0; i < 360; i++) { const b = beta(i / 360 * TAU); lo = Math.min(lo, b); hi = Math.max(hi, b); }
+    // motion cues: the pinion drives (arrow), the wheel turns the other way, the crank's swing between its extremes (dashed) with a double arrow
+    m.drawOver(R => { const g = R.g, rA = rp + mm + 2.5, rW = rw + mm + 2;
+      R.arrowArc(Cp[0], Cp[1], rA, PI / 2 - 0.6, PI / 2 + 0.5, 'accent');
+      R.arrowArc(0, 0, rW, PI / 2 + 0.25, PI / 2 - 0.35, 'accent');
+      g.save(); g.setLineDash([R.lw(4), R.lw(3)]); for (const b of [lo, hi]) R.line(Pv[0], Pv[1], Pv[0] + (Lk + 3) * Math.cos(b), Pv[1] + (Lk + 3) * Math.sin(b), 0.9, 'accent'); g.restore();
+      const rS = Lk + 6, bm = (lo + hi) / 2; R.arrowArc(Pv[0], Pv[1], rS, bm, lo - 0.01, 'accent'); R.arrowArc(Pv[0], Pv[1], rS, bm, hi + 0.01, 'accent');
+      R.text('pinion (driver)', Cp[0], -rp - mm - 5, { size: 10 }); R.text('crank', Pv[0] - 13, Pv[1] + 8.5, { size: 10 }); });
     m.measure('Crank swing', () => ((hi - lo) * 180 / PI).toFixed(1) + ' degrees, twice per turn of the wheel');
     m.setView(-rw - 2 * rp - 12, -rw - 8, Pv[0] + 12, rw + 8);
   };
@@ -26559,18 +26587,21 @@
     m.drawUnder(R => { R.rect(G[0] - 3.4, G[1] - 1.5, 6.8, 3, 'iron', 1); });
     m.drawOver(R => { const t = m.phase(), a = th(t), k = active(t), s = slide(t), g = R.g;
       g.save(); g.rotate(a); R.poly(cams[k], 'brass', 1.2); R.circle(0, 0, 4.5, 'paper', 1); R.hatchPoly(window.MechKit.circlePts(4.5, 24), 0.9); R.circle(0, 0, 4.5, null, 1.1); g.restore();
+      R.arrowArc(0, 0, Rb + lifts[n - 1] + 3, 1.25 * PI, 1.05 * PI - 0.5, 'accent'); // the shaft turns clockwise
       // side view of the shaft below: the cams edge-on, sliding along; the dashed line is the roller's plane
-      const y0 = -34, w = 6, gp = 2;
-      R.rect(-46, y0 - 0.9, 30, 1.8, 'steel', 0.9);
-      for (let j = 0; j < n; j++) { const x = -40 + (j - s) * (w + gp) + 12, hh = Rb + lifts[j]; R.rect(x - w / 2, y0 - hh * 0.35, w, 2 * hh * 0.35, j === k ? 'brass' : 'iron', 1); }
-      g.save(); g.setLineDash([R.lw(3), R.lw(2)]); R.line(-28, y0 - 7, -28, y0 + 7, 0.9); g.restore();
-      R.text('cam ' + (k + 1) + ' of ' + n + (Math.abs(s - Math.round(s)) > 0.01 || mod(t + PI, 2 * TAU) < 0.8 ? ' (shaft sliding)' : ''), -28, y0 - 11, { size: 10 });
+      const y0 = -40, w = 6, gp = 2.5, xr = -18, xs = j => xr + (j - s) * (w + gp), sliding = Math.abs(s - Math.round(s)) > 0.01 || mod(t + PI, 2 * TAU) < 0.8;
+      R.rect(xs(0) - w / 2 - 3, y0 - 1.1, (n - 1) * (w + gp) + w + 6, 2.2, 'steel', 1);
+      for (let j = 0; j < n; j++) { const x = xs(j), hh = Rb + lifts[j]; R.rect(x - w / 2, y0 - hh * 0.5, w, hh, j === k ? 'brass' : 'iron', j === k ? 1.4 : 1); }
+      g.save(); g.setLineDash([R.lw(3), R.lw(2)]); R.line(xr, y0 - 11, xr, y0 + 11, 1); g.restore();
+      if (sliding) { const dir = Math.sign(idx(blk(t)) - idx(blk(t) - 1)) || 1, ya = y0 + 12.5; R.line(xr - 9, ya, xr + 9, ya, 1.4, 'accent'); const e = xr - dir * 9; R.poly([[e, ya], [e + dir * 3, ya + 1.4], [e + dir * 3, ya - 1.4]], 'accent', 0.5); }
+      R.text('side view: cam ' + (k + 1) + ' of ' + n + (sliding ? ', shaft sliding' : ' in use'), -49, -21.5, { size: 10, align: 'left' });
+      R.text('lever', P[0] + 14, P[1] + 7, { size: 10 }); R.text('valve-rod', G[0] - 3, G[1] + 4.5, { size: 10, align: 'right' });
     });
     m.touch('the roller rests on the cam in use', mm => gap(lever.body.getAngle(), world(cams[active(mm.phase())], shaft.body.getAngle())), 0.02);
     m.touch('the shaft slides only while the roller is on the common base circle', mm => { const t = mm.phase(), s = slide(t); if (Math.abs(s - Math.round(s)) < 1e-6 && mod(t + PI, 2 * TAU) >= 0.8) return 0; const b = lever.body.getAngle(), q = [P[0] + Lr * Math.cos(b), P[1] + Lr * Math.sin(b)]; return Math.hypot(q[0], q[1]) - Rb - rr > 0.05 ? 1 : 0; }, 0.01);
     m.rel('the cams turn with the shaft', mm => mm.phase(), shaft, -1, 0.001);
     m.measure('Valve-rod travel per cam', () => { const out = []; for (let k = 0; k < n; k++) { let lo = 1e9, hi = -1e9; for (let i = 0; i < 90; i++) { const W = world(cams[k], i / 90 * TAU), b = settle(W), y = Le * Math.sin(b); lo = Math.min(lo, y); hi = Math.max(hi, y); } out.push((hi - lo).toFixed(1)); } cache.t = null; return out.join(', '); });
-    m.setView(-48, -50, 30, 26);
+    m.setView(-50, -52, 30, 25);
   };
   S[150] = expansionCams();
 })();
@@ -28036,7 +28067,7 @@
     const valve = (psi, dy) => { const { Q, P } = pinAt(psi, dy), g = Math.atan2(P[1] - Q[1], P[0] - Q[0]) + psi; return g; }; // the rock-shaft's angle on the cylinder
     const g0 = valve(0, 0);
     m.baseSpeed = 1;
-    m.drawOver(R => { const t = m.phase(), L = link(t), dy = slideDy(t), psi = cyl(L.c), pp = pinAt(psi, dy), gg = R.g;
+    const drawAll = (R, t) => { const L = link(t), dy = slideDy(t), psi = cyl(L.c), pp = pinAt(psi, dy), gg = R.g;
       // cylinder axis, dashed, and the crank
       const kp = [C[0] + rc * Math.cos(L.c + PI / 2), C[1] + rc * Math.sin(L.c + PI / 2)];
       gg.save(); gg.setLineDash([R.lw(6), R.lw(3), R.lw(1.5), R.lw(3)]); R.line(T[0], T[1], kp[0], kp[1], 0.8, 'faint'); gg.restore();
@@ -28062,10 +28093,25 @@
         R.circle(0, dy + Rs + 9, 3.2, 'iron', 1.1); R.circle(0, dy + Rs + 9, 1.3, 'paper', 1); R.text('TRUNNION', 0, 18, { size: 8, italic: false }); }
       shaftSection(R, T[0], T[1], 8); R.circle(T[0], T[1], 10.5, null, 1.1);
       // the rock-shaft on the cylinder, its arm to the pin in the slot, and a short arm to the valve
-      const Q = pp.Q, P = pp.P, ga = Math.atan2(P[1] - Q[1], P[0] - Q[0]); R.line(Q[0], Q[1], P[0], P[1], 3); R.line(Q[0], Q[1], P[0], P[1], 1.5, 'steel'); R.circle(P[0], P[1], 1.4, 'steel', 1);
+      const Q = pp.Q, P = pp.P, ga = Math.atan2(P[1] - Q[1], P[0] - Q[0]); R.line(Q[0], Q[1], P[0], P[1], 3); R.line(Q[0], Q[1], P[0], P[1], 1.5, 'steel'); R.circle(P[0], P[1], 1.4, 'brass', 1);
       const va = [Q[0] + Lv * Math.cos(ga - PI / 2), Q[1] + Lv * Math.sin(ga - PI / 2)]; R.line(Q[0], Q[1], va[0], va[1], 3); R.line(Q[0], Q[1], va[0], va[1], 1.5, 'steel'); R.circle(Q[0], Q[1], 2.6, 'iron', 1); R.circle(Q[0], Q[1], 1, 'paper', 1);
-      const s = shift(t), v = crank(t + 0.02) - crank(t);
-      R.text(Math.abs(s) >= s0 - 1e-6 ? (v > 0 ? 'link over to the first eccentric: running ahead' : 'link over to the second eccentric: running astern') : 'the link is being thrown over', 0, -45, { size: 10 });
+    };
+    /* For legibility the engine is drawn whole at the left (it is tall and narrow) and two parts are repeated enlarged at the right:
+       the link with the block in its slot, and the curved slide with the rock-shaft arm's pin in its slot. */
+    const X1 = 62, Ri = 54, Cx = X1 + 12 + Ri, ins = [{ F: [0, 97], M: 1.8, C: [Cx, C[1] - 58], r: 19, name: 'link and block, enlarged' },
+      { F: [-12, 34], M: 1.75, C: [Cx, 26], r: 19, name: 'slide over the trunnion, enlarged' }];
+    m.drawOver(R => { const t = m.phase(), gg = R.g, c = crank(t), v = crank(t + 0.02) - c, s = shift(t), ahead = v > 0, geared = Math.abs(s) >= s0 - 1e-6;
+      drawAll(R, t);
+      if (Math.abs(v) > 1e-3) R.arrowArc(C[0], C[1], rc + 6, PI + (ahead ? -0.6 : 0.6), PI + (ahead ? 0.6 : -0.6), 'accent'); // the crank-shaft's way of turning
+      for (const I of ins) { const { F, M } = I, [cx, cy] = I.C, q = Math.atan2(cy - F[1], cx - F[0]), dd = Math.hypot(cx - F[0], cy - F[1]), b = Math.asin((Ri - I.r) / dd);
+        gg.save(); gg.setLineDash([R.lw(4), R.lw(3)]); gg.beginPath(); gg.arc(F[0], F[1], I.r, 0, TAU); gg.strokeStyle = R.col('ink'); gg.lineWidth = R.lw(1); gg.stroke();
+        for (const sg of [1, -1]) { const n = q + sg * (PI / 2 + b); R.line(F[0] + I.r * Math.cos(n), F[1] + I.r * Math.sin(n), cx + Ri * Math.cos(n), cy + Ri * Math.sin(n), 0.8, 'faint'); } gg.restore();
+        gg.save(); gg.beginPath(); gg.arc(cx, cy, Ri, 0, TAU); gg.fillStyle = R.col('paper'); gg.fill(); gg.clip();
+        const px = R.px; R.px = px / M; gg.translate(cx, cy); gg.scale(M, M); gg.translate(-F[0], -F[1]); drawAll(R, t); R.px = px; gg.restore();
+        R.circle(cx, cy, Ri, null, 1.6); R.text(I.name, cx, cy + Ri + 6, { size: 9.5 }); }
+      R.text(geared ? (ahead ? 'link over to the first eccentric:' : 'link over to the second eccentric:') : 'the link is being', Cx, 26 - Ri - 9, { size: 11 });
+      R.text(geared ? (ahead ? 'running ahead' : 'running astern') : 'thrown over', Cx, 26 - Ri - 20, { size: 11 });
+      R.text('eccentric rods', -9, 150, { size: 9.5, align: 'right' }); R.text('link', -48, 86, { size: 9.5 }); R.text('curved slide', -30, 66, { size: 9.5 });
     });
     // checks
     m.touch('the eccentric rods keep their length', mm => { const L = link(mm.phase()), p1 = toW(L.s, L.y, L.b, [-h, hp + slotY(h)]), p2 = toW(L.s, L.y, L.b, [h, hp + slotY(h)]); return Math.max(Math.abs(Math.hypot(p1[0] - L.E1[0], p1[1] - L.E1[1]) - Le), Math.abs(Math.hypot(p2[0] - L.E2[0], p2[1] - L.E2[1]) - Le)); }, 1e-4);
@@ -28074,7 +28120,7 @@
     m.touch('with the slide still, the cylinder’s rocking does not move the valve (slot struck from the trunnion)', () => { let w = 0; for (const p of [-0.1, -0.05, 0.05, 0.1]) w = Math.max(w, Math.abs(valve(p, 0) - g0)); return w; }, 1e-9);
     m.measure('Valve arm swing (this stroke)', () => { const t = m.phase(); let lo = Infinity, hi = -Infinity; for (let i = 0; i < 24; i++) { const tt = t - i * 0.08, L = link(tt), v = valve(cyl(L.c), slideDy(tt)); lo = Math.min(lo, v); hi = Math.max(hi, v); } return ((hi - lo) * 180 / PI).toFixed(1) + '°'; });
     m.analysis = { input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, outputs: [{ label: 'Rock-shaft (valve)', unit: '°', fn: mm => { const t = mm.phase(), L = link(t); return (valve(cyl(L.c), slideDy(t)) - g0) * 180 / PI; } }, { label: 'Crank', unit: '°', fn: mm => crank(mm.phase()) * 180 / PI }], keys: ['travel'], cycle: Tc };
-    m.setView(-70, -50, 62, C[1] + 18);
+    m.setView(-70, 26 - Ri - 26, Cx + Ri + 4, C[1] + 22);
   };
   S[171] = m => linkMotion(m.params)(m);
   S[171].params = [
@@ -28477,7 +28523,7 @@
   'use strict';
   const K = window.SceneKit, S = K.S;
   const { PI, TAU, mod, smooth } = K;
-  const shaftSection = (R, x, y, r) => { R.circle(x, y, r, 'paper', 1.1); R.hatchPoly(window.MechKit.circlePts(r, 24, x, y), 0.9); R.circle(x, y, r, null, 1.1); };
+  const shaftSection = (R, x, y, r, w = 1.1) => { R.circle(x, y, r, 'paper', w); R.hatchPoly(window.MechKit.circlePts(r, 24, x, y), Math.max(0.9, r / 5)); R.circle(x, y, r, null, w); };
 
   /* Brown's view: at the right the engine shaft (cut through) with the eccentric and its strap; the eccentric-rod runs to the left and ends in a
      gab (a notch) that drops over a pin on the valve-spindle; the upright reversing lever, pivoted at the floor, is linked to the spindle; a
@@ -28487,10 +28533,14 @@
      The cycle shown: running ahead with the gab down; the gab is lifted; the valve is worked by hand and the engine slows, stops and runs
      astern (the shaft's stud travels back across the gap and takes the eccentric round the other way); the valve is brought under the gab and
      the gab is let down; running astern; and back again. The shaft's speed is given; the eccentric's angle follows from the stud and the
-     projection (found once over the cycle); the valve follows the gab when it is down and the hand when it is up. */
+     projection (found once over the cycle); the valve follows the gab when it is down and the hand when it is up.
+     For legibility at small sizes the stud and the projection, which are hidden inside the eccentric in Brown's figure, are also drawn
+     enlarged in a circular detail view above the shaft, with the shaft's direction of turning; the lever stands upright at mid-travel as Brown
+     draws it. */
   const singleReverse = (o = {}) => m => {
     const e = o.e ?? 5, rE = o.rE ?? 13, Lr = o.Lr ?? 72, yS = o.yS ?? 3, lead = o.lead ?? 0.3, V = o.V ?? 1.6, lift0 = o.lift0 ?? 6;
-    const Lp = [-92, -19], Ll = o.Ll ?? 22, Lk = o.Lk ?? 14, Lh = 62; // lever pivot, lever point for the link, link length
+    const Ll = o.Ll ?? 22, Lk = o.Lk ?? 14, Lh = 58; // lever: point for the link, link length, lever length
+    const Lp = [-Lr - 11 - Lk, yS - Ll]; // the lever's floor pivot, under the link's end so the lever stands upright at mid-travel
     const rU = 3 * PI / 2 - lead, rL = PI / 2 + lead; // the shaft's angle less the eccentric's: running ahead rU, astern rL
     // timing of one half (13 units): run 0-6, lift 6-6.5, reverse the engine 7-11, bring the valve under the gab 11-12, let it down 12-13
     const H = 13, P = 2 * H;
@@ -28511,34 +28561,60 @@
       const hold = gab(t0 + 6, 0)[0], hand = hold + 6 * Math.sin(PI * smooth((u - 6.5) / 4.5)) * (u > 6.5 ? 1 : 0);
       if (u < 11) return hand; const s = smooth(u - 11); return hand * (1 - s) + gab(t, 0)[0] * s; };
     const lever = t => { const p = [vx(t) - 14, yS]; return K.cc(Lp, Ll, p, Lk, 1); }; // the lever's link point
+    // the view: the mechanism along the bottom, the enlarged detail of the shaft above the eccentric
+    const X0 = Lp[0] - 33, X1 = rE + 17, Y0 = Lp[1] - 7, Y1 = Y0 + (X1 - X0) / 1.2;
+    const Ri = 29, Cx = X1 - Ri - 1, Cy = Y1 - Ri - 2, M = 2.5; // the detail circle: radius, centre, enlargement
     m.baseSpeed = 1;
-    m.drawOver(R => { const t = m.phase(), f = phi(t), a = Psi(t), E = Ec(t), lf = liftOf(t), G = gab(t, lf), x = vx(t), g = R.g;
-      R.ground(Lp[0] - 14, Lp[1] - 4, -50, Lp[1] - 4);
-      // the valve-spindle with its coupling, the link pin and the gab pin
-      R.rect(-118, yS - 1.6, x + 118 + 3, 3.2, 'steel', 1); R.rect(-112, yS - 4, 2, 8, 'steel', 1); R.rect(-109, yS - 4, 2, 8, 'steel', 1);
-      R.guide(-104, yS - 3.4, -96, yS - 3.4, 1); R.guide(-104, yS + 3.4, -96, yS + 3.4, -1);
-      // the upright lever and its link
-      const k = lever(t), la = Math.atan2(k[1] - Lp[1], k[0] - Lp[0]); g.save(); g.translate(Lp[0], Lp[1]); g.rotate(la); R.link(Lh, 2.6, 'steel', [0, Ll], null, []); R.circle(Lh, 0, 1.6, 'steel', 1); g.restore();
-      R.poly([[Lp[0] - 4, Lp[1] - 4], [Lp[0] + 4, Lp[1] - 4], [Lp[0] + 2, Lp[1] + 1], [Lp[0] - 2, Lp[1] + 1]], 'paper', 1); R.pinAt(Lp[0], Lp[1]);
-      R.line(k[0], k[1], x - 14, yS, 2.4); R.line(k[0], k[1], x - 14, yS, 1, 'steel'); R.circle(x - 14, yS, 1.3, 'steel', 1); R.circle(k[0], k[1], R.lw(3), 'paper', 1);
-      // the lifting handle: pivoted on a stand ahead of the gab, its toe under the rod
+    m.drawOver(R => { const t = m.phase(), f = phi(t), a = Psi(t), E = Ec(t), lf = liftOf(t), G = gab(t, lf), x = vx(t), g = R.g, u = mod(t, H), ahead = mod(t, P) < H;
+      const sp = spd(t), byHand = u >= 6.5 && u < 12, rel = f - a, onEnd = Math.abs(rel - rU) < 2e-3 || Math.abs(rel - rL) < 2e-3;
+      R.ground(Lp[0] - 12, Lp[1] - 4, Lp[0] + 50, Lp[1] - 4);
+      // the valve-spindle, entering its stuffing-box at the left (it goes on to the valve), with the link pin and the gab pin
+      R.rect(X0 - 4, yS - 1.7, x + 3 - X0 + 4, 3.4, 'steel', 1.3);
+      R.rect(X0 + 1, yS - 6, 10, 12, 'paper', 1.3); R.hatchRect(X0 + 1, yS - 6, 10, 12, 1.6); R.rect(X0 + 1, yS - 6, 10, 12, null, 1.3); R.rect(X0 + 11, yS - 4, 2.5, 8, 'iron', 1.1);
+      // the upright reversing lever and its link
+      const k = lever(t), la = Math.atan2(k[1] - Lp[1], k[0] - Lp[0]); g.save(); g.translate(Lp[0], Lp[1]); g.rotate(la); R.link(Lh, 3.2, 'steel', [0, Ll], null, []); R.circle(Lh, 0, 2.4, byHand ? 'accent' : 'steel', 1.2); g.restore();
+      R.poly([[Lp[0] - 4.5, Lp[1] - 4], [Lp[0] + 4.5, Lp[1] - 4], [Lp[0] + 2, Lp[1] + 1], [Lp[0] - 2, Lp[1] + 1]], 'paper', 1.2); R.pinAt(Lp[0], Lp[1]);
+      R.line(k[0], k[1], x - 14, yS, 3.6); R.line(k[0], k[1], x - 14, yS, 1.6, 'steel'); R.circle(x - 14, yS, 1.5, 'steel', 1.1); R.circle(k[0], k[1], 1.3, 'paper', 1.1);
       // the lifting handle: pivoted on a stand under the rod, its toe bearing on the rod's under side (angle found from that contact)
-      const hp = [-58, yS - 5], ra0 = Math.atan2(G[1] - E[1], G[0] - E[0]), under = x2 => E[1] + (x2 - E[0]) * Math.tan(ra0) - 1.8 / Math.cos(ra0);
+      const hp = [-Lr + 14, yS - 5], ra0 = Math.atan2(G[1] - E[1], G[0] - E[0]), under = x2 => E[1] + (x2 - E[0]) * Math.tan(ra0) - 1.8 / Math.cos(ra0);
       let lo = -0.6, hi = 1.4; for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2, tx = hp[0] - 7 * Math.cos(mid), ty = hp[1] + 7 * Math.sin(mid); if (ty > under(tx)) hi = mid; else lo = mid; }
       const ha = lo, toe = [hp[0] - 7 * Math.cos(ha), hp[1] + 7 * Math.sin(ha)], hd = [hp[0] + 20 * Math.cos(1.2 - ha), hp[1] + 20 * Math.sin(1.2 - ha)];
-      R.line(toe[0], toe[1], hp[0], hp[1], 2.4); R.line(hp[0], hp[1], hd[0], hd[1], 2.4); R.line(toe[0], toe[1], hp[0], hp[1], 1, 'steel'); R.line(hp[0], hp[1], hd[0], hd[1], 1, 'steel'); R.circle(hd[0], hd[1], 1.6, 'steel', 1);
-      R.rect(hp[0] - 1.4, -19, 2.8, hp[1] + 19, 'paper', 1); R.pinAt(hp[0], hp[1]);
+      R.rect(hp[0] - 1.6, Lp[1] - 4, 3.2, hp[1] - Lp[1] + 4, 'paper', 1.1);
+      R.line(toe[0], toe[1], hp[0], hp[1], 3.6); R.line(hp[0], hp[1], hd[0], hd[1], 3.6); R.line(toe[0], toe[1], hp[0], hp[1], 1.6, 'steel'); R.line(hp[0], hp[1], hd[0], hd[1], 1.6, 'steel'); R.circle(hd[0], hd[1], 2, 'steel', 1.1);
+      R.pinAt(hp[0], hp[1]);
       // the eccentric-rod from the strap to the gab: the notch sits over the pin when down
       const ra = Math.atan2(G[1] - E[1], G[0] - E[0]); g.save(); g.translate(E[0], E[1]); g.rotate(ra);
-      R.rect(rE + 4, -1.8, Lr - rE - 4 - 3, 3.6, 'iron', 1.1); R.poly([[Lr - 4, -1.8], [Lr + 4, -1.8], [Lr + 4, 2.6], [Lr + 1.6, 2.6], [Lr + 1.6, -0.2], [Lr - 1.6, -0.2], [Lr - 1.6, 2.6], [Lr - 4, 2.6]], 'iron', 1.1); g.restore();
-      R.circle(x, yS, 1.4, 'brass', 1); // the gab pin on the spindle
-      // the eccentric and strap, the shaft with its stud
-      g.save(); g.translate(E[0], E[1]); R.circle(0, 0, rE + 4, 'iron', 1.2); R.rect(-2, rE + 2, 4, 4, 'iron', 1); R.rect(-2, -rE - 6, 4, 4, 'iron', 1); R.circle(0, 0, rE, 'paper', 1.1); g.restore();
-      // the projection on the eccentric's face (an arc of radius 7.5 covering the angles the stud cannot enter) and the stud on the shaft
-      { const r0 = 7.5, a0 = a + rU + 0.16, a1 = a + rL - 0.16 + TAU, pts = [], pts2 = []; for (let i = 0; i <= 24; i++) { const s = a0 + (a1 - a0) * i / 24; pts.push([r0 * Math.cos(s), r0 * Math.sin(s)]); pts2.push([(r0 - 2.2) * Math.cos(s), (r0 - 2.2) * Math.sin(s)]); } R.poly(pts.concat(pts2.reverse()), 'steel', 1); }
-      shaftSection(R, 0, 0, 4.4); g.save(); g.rotate(f); R.rect(4.4, -0.9, 3.4, 1.8, 'iron', 1); g.restore();
-      const u = mod(t, H), ahead = mod(t, P) < H;
-      R.text(u < 6 ? (ahead ? 'running ahead: the eccentric works the valve' : 'running astern: the eccentric works the valve') : u < 7 ? 'the gab is lifted off the valve-spindle' : u < 11 ? 'the valve is worked by hand: the engine is reversed' : u < 12 ? 'the valve is brought under the gab' : 'the gab is let down', -47, 62, { size: 10 }); });
+      R.rect(rE + 4, -1.8, Lr - rE - 4 - 3, 3.6, 'iron', 1.3); R.poly([[Lr - 4, -1.8], [Lr + 4, -1.8], [Lr + 4, 2.6], [Lr + 1.6, 2.6], [Lr + 1.6, -0.2], [Lr - 1.6, -0.2], [Lr - 1.6, 2.6], [Lr - 4, 2.6]], 'iron', 1.3); g.restore();
+      R.circle(x, yS, 1.6, 'brass', 1.1); // the gab pin on the spindle
+      // the eccentric and strap, the shaft with its stud (all small here: see the detail)
+      g.save(); g.translate(E[0], E[1]); R.circle(0, 0, rE + 4, 'iron', 1.3); R.rect(-2.2, rE + 2, 4.4, 4.4, 'iron', 1.1); R.rect(-2.2, -rE - 6.4, 4.4, 4.4, 'iron', 1.1); R.circle(0, 0, rE, 'steel', 1.2); g.restore();
+      const proj = (r0, r1, cx, cy, s) => { const a0 = a + rU + 0.16, a1 = a + rL - 0.16 + TAU, pts = [], pts2 = []; for (let i = 0; i <= 32; i++) { const q = a0 + (a1 - a0) * i / 32; pts.push([cx + s * r0 * Math.cos(q), cy + s * r0 * Math.sin(q)]); pts2.push([cx + s * r1 * Math.cos(q), cy + s * r1 * Math.sin(q)]); } return pts.concat(pts2.reverse()); };
+      R.poly(proj(7.5, 5.3, 0, 0, 1), 'brass', 1);
+      shaftSection(R, 0, 0, 4.4); g.save(); g.rotate(f); R.rect(4.4, -0.9, 3.4, 1.8, 'accent', 0.9); g.restore();
+      // the detail: a dashed ring round the shaft, led up to the enlarged view
+      { const r = 9.5, q = Math.atan2(Cy, Cx), d = Math.hypot(Cx, Cy), b = Math.asin((Ri - r) / d);
+        g.save(); g.setLineDash([R.lw(4), R.lw(3)]); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.strokeStyle = R.col('ink'); g.lineWidth = R.lw(1); g.stroke();
+        for (const s of [1, -1]) { const n = q + s * (PI / 2 + b); R.line(r * Math.cos(n), r * Math.sin(n), Cx + Ri * Math.cos(n), Cy + Ri * Math.sin(n), 0.8, 'faint'); } g.restore(); }
+      g.save(); g.beginPath(); g.arc(Cx, Cy, Ri, 0, TAU); g.fillStyle = R.col('paper'); g.fill(); g.clip();
+      { const ex = Cx + M * E[0], ey = Cy + M * E[1];
+        R.circle(ex, ey, M * rE, 'steel', 1.4); R.line(ex - 2.5, ey, ex + 2.5, ey, 1.2); R.line(ex, ey - 2.5, ex, ey + 2.5, 1.2); // the eccentric's centre
+        // the stud's path across the gap: the lost motion
+        const rm = M * 6.4; g.save(); g.setLineDash([R.lw(3), R.lw(3)]); g.beginPath(); g.arc(Cx, Cy, rm, a + rL, a + rU); g.strokeStyle = R.col(onEnd ? 'faint' : 'accent'); g.lineWidth = R.lw(onEnd ? 1.2 : 2); g.stroke(); g.restore();
+        R.poly(proj(7.5, 5.3, Cx, Cy, M), 'brass', 1.6);
+        shaftSection(R, Cx, Cy, M * 4.4, 1.5);
+        g.save(); g.translate(Cx, Cy); g.rotate(f); R.rect(M * 4.2, -M * 0.9, M * 3.6, M * 1.8, 'accent', 1.4); g.restore();
+        if (Math.abs(sp) > 0.05) { const s = sp > 0 ? 1 : -1, c = PI / 2 + 0.35; R.arrowArc(Cx, Cy, Ri - 4, c - s * 0.55, c + s * 0.55, 'accent'); } }
+      g.restore(); R.circle(Cx, Cy, Ri, null, 1.6);
+      // labels and the caption
+      const T = (s, x, y, al, sz = 10, col) => R.text(s, x, y, { size: sz, align: al || 'center', color: col });
+      T('shaft and eccentric,', Cx - Ri - 3, Cy + 1, 'right', 9.5); T('enlarged', Cx - Ri - 3, Cy - 7, 'right', 9.5);
+      T('stud on shaft', Cx - Ri - 3, Cy - 17, 'right', 9, 'accent'); T('projection on eccentric', Cx - Ri - 3, Cy - 25, 'right', 9, '#8a6d1d');
+      T('gab', G[0] + 1, G[1] + 9, 'center'); T('eccentric-rod', hp[0] + 24, yS + 9, 'center');
+      T('valve-spindle', hp[0] - 19, yS - 9, 'center');
+      const top = [Lp[0] + Lh * Math.cos(la), Lp[1] + Lh * Math.sin(la)]; T('reversing', top[0] + 5, top[1] + 3, 'left'); T('lever', top[0] + 5, top[1] - 6, 'left');
+      const cap = u < 6 ? (ahead ? 'running ahead' : 'running astern') : u < 6.5 ? 'the gab is lifted' : u < 11 ? 'valve worked by hand; engine reversed' : u < 12 ? 'valve brought under the gab' : 'the gab is let down';
+      T(cap, X0 + 2, Y1 - 6, 'left', 11);
+      if (u >= 7 && u < 11 && !onEnd) T('stud crosses the gap: eccentric stands', X0 + 2, Y1 - 17, 'left', 9.5, 'accent'); });
     // checks
     m.touch('the stud keeps within the gap of the eccentric’s projection', mm => { const t = mm.phase(), r = phi(t) - Psi(t); return Math.max(0, rL - r - 1e-6, r - rU - 1e-6); }, 1e-3);
     m.touch('with the gab down, the valve-spindle goes with the eccentric', mm => { const t = mm.phase(); return liftOf(t) > 0 ? 0 : vx(t) - gab(t, 0)[0]; }, 1e-6);
@@ -28546,7 +28622,7 @@
     m.touch('the lever’s link keeps its length', mm => { const t = mm.phase(), k = lever(t); return Math.hypot(k[0] - vx(t) + 14, k[1] - yS) - Lk; }, 1e-6);
     m.measure('Shaft', () => { const v = spd(m.phase()); return Math.abs(v) < 0.05 ? 'stopped' : v > 0 ? 'ahead' : 'astern'; });
     m.analysis = { input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, outputs: [{ label: 'Valve-spindle', unit: 'mm', fn: mm => vx(mm.phase()) }, { label: 'Eccentric less shaft', unit: '°', fn: mm => (Psi(mm.phase()) - phi(mm.phase())) * 180 / PI }], keys: ['travel'], cycle: P };
-    m.setView(-120, -30, 26, 70);
+    m.setView(X0, Y0, X1, Y1);
   };
   S[179] = m => singleReverse(Object.assign({}, m.params, { lead: m.params.lead * Math.PI / 180 }))(m);
   S[179].params = [
@@ -28746,7 +28822,24 @@
     m.script(hang, ph => { const q = P(ph); return { x: q.Hp[0], y: q.Hp[1], a: Math.atan2(q.Sd[1] - q.Hp[1], q.Sd[0] - q.Hp[0]) }; });
 
     const names = { 2: 'full forward gear', 1: 'forward, cutting off early', 0: 'mid gear: the valve all but stands', '-1': 'backward, cutting off early', '-2': 'full backward gear' };
-    m.drawOver(R => { const s = sched(m.phase()); R.text(s.held ? names[s.k] : 'lever moved to the next notch', -20, -26, { size: 11 }); });
+    /* For legibility the link and die, which are small at the scale of the whole gear, are repeated enlarged in a circle below, with the
+       shaft's direction of turning and the names of the parts. */
+    const F0 = pose(0, h0).st.slice(0, 2), Mi = 2, Ri = 25, Ci = [F0[0] + 22, -57];
+    const redraw = R => { const g = R.g; for (const fn of m.under) { g.save(); fn(R, m); g.restore(); }
+      for (const part of m.parts.slice().sort((a, b) => a.z - b.z)) { const bd = part.body, p = bd.getPosition(); g.save(); g.translate(p.x, p.y); g.rotate(bd.getAngle()); R.cur = part;
+        const faint = part === rocker || part === hang; if (faint) g.globalAlpha = 0.35; for (const d of part.draws) { g.save(); d(R, m, part); g.restore(); } g.globalAlpha = 1;
+        if (part.pinsLocal) for (const [x, y] of part.pinsLocal) { g.save(); g.translate(x, y); R.pinDot(0); g.restore(); } g.restore(); } };
+    m.drawOver(R => { const ph = m.phase(), s = sched(ph), g = R.g, F = P(ph).st.slice(0, 2); // the enlarged view follows the link
+      R.arrowArc(O[0], O[1], rs + e + 3, -0.6, 0.6, 'accent');
+      { const r = 9.5, q = Math.atan2(Ci[1] - F[1], Ci[0] - F[0]), dd = Math.hypot(Ci[0] - F[0], Ci[1] - F[1]), b = Math.asin((Ri - r) / dd);
+        g.save(); g.setLineDash([R.lw(4), R.lw(3)]); g.beginPath(); g.arc(F[0], F[1], r, 0, TAU); g.strokeStyle = R.col('ink'); g.lineWidth = R.lw(1); g.stroke();
+        for (const sg of [1, -1]) { const n = q + sg * (PI / 2 + b); R.line(F[0] + r * Math.cos(n), F[1] + r * Math.sin(n), Ci[0] + Ri * Math.cos(n), Ci[1] + Ri * Math.sin(n), 0.8, 'faint'); } g.restore(); }
+      g.save(); g.beginPath(); g.arc(Ci[0], Ci[1], Ri, 0, TAU); g.fillStyle = R.col('paper'); g.fill(); g.clip();
+      const px = R.px; R.px = px / Mi; g.translate(Ci[0], Ci[1]); g.scale(Mi, Mi); g.translate(-F[0], -F[1]); redraw(R); R.px = px; g.restore();
+      R.circle(Ci[0], Ci[1], Ri, null, 1.6); R.text('link and die, enlarged', Ci[0] - Ri - 3, Ci[1] - 12, { size: 9.5, align: 'right' }); R.text('(rocker and hanger light)', Ci[0] - Ri - 3, Ci[1] - 17.5, { size: 9, align: 'right' });
+      R.text('reversing lever', -42, 28, { size: 9.5 }); R.text('rocker', 3.5, 3.5, { size: 9.5, align: 'left' });
+      R.text('eccentric rods', 26, -25, { size: 9.5 }); R.text('hanger', -15, -9, { size: 9.5 });
+      R.text(s.held ? names[s.k] : 'lever moved to the next notch', -64, -38, { size: 11, align: 'left' }); });
     m.measure('Valve travel', () => { const s = sched(m.phase()); if (!s.held) return '—'; const t = travel[s.k]; return (t[1] - t[0]).toFixed(2) + ' (full gear ' + (travel[2][1] - travel[2][0]).toFixed(2) + ')'; });
 
     // ---- checks
@@ -28765,7 +28858,7 @@
       m.rel(names[k].split(',')[0] + ': the valve moves ' + (kr < 0 ? 'against' : 'with') + ' the forward eccentric, ' + Math.abs(kr).toFixed(2) + ' times (link theory, within 15%)', xfs, vxs, kr, 0.15, mm => { const s = sched(mm.phase()); return s.held && s.k === k && steep(mm); }); }
     const vmid = (travel[0][0] + travel[0][1]) / 2, full = travel[2][1] - travel[2][0];
     m.touch('mid gear: the valve barely moves (only by the rods\' angularity: under a third of the full-gear travel)', mm => { const s = sched(mm.phase()); return s.held && s.k === 0 ? Math.max(0, Math.abs(vx(mm) - vmid) - full / 3 / 2) : 0; }, 1e-6);
-    m.setView(-66, -30, Math.max(62, O[0] + rs + e + 8), 26);
+    m.setView(-66, -83, Math.max(64, O[0] + rs + e + 8), 31);
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Crank angle (full forward gear)', unit: '°', fn: mm => mm.phase() * deg },
@@ -30139,9 +30232,10 @@
       return { best, inside }; };
     // drawing
     const wheel = m.kin(0, 0, 0, 1); wheel.label = 'wheel';
-    m.draw(wheel, R2 => { const g = R2.g; g.save(); g.globalAlpha = 0.5; for (let j = 0; j < N / 2; j++) { const a = (2 * j + 1) * TAU / N; R2.poly(toothRect(a, back[0] - 0.6, back[1]), 'iron', 1); } g.restore();
+    const drawWheel = R2 => { const g = R2.g; g.save(); g.globalAlpha = 0.5; for (let j = 0; j < N / 2; j++) { const a = (2 * j + 1) * TAU / N; R2.poly(toothRect(a, back[0] - 0.6, back[1]), 'iron', 1); } g.restore();
       R2.circle(0, 0, R, 'paper', 1.3); R2.circle(0, 0, 5.4, 'paper', 1.1); R2.circle(0, 0, 2.6, 'iron', 1); R2.hatchPoly(K.arcPts(0, 0, 2.6, 0, TAU, 20), 0.8);
-      for (let j = 0; j < N / 2; j++) { const a = 2 * j * TAU / N; R2.poly(toothRect(a, front[0], front[1]), 'paper', 1.1); } });
+      for (let j = 0; j < N / 2; j++) { const a = 2 * j * TAU / N; R2.poly(toothRect(a, front[0], front[1]), 'paper', 1.1); } };
+    m.draw(wheel, drawWheel);
     m.script(wheel, ph => ({ x: 0, y: 0, a: thW(ph) }));
     m.addPin(wheel, m.ground, 0, 0);
     const cb = m.kin(P[0], P[1], 0, 2); cb.label = 'far cam';
@@ -30151,13 +30245,29 @@
     m.draw(cf, R2 => { R2.poly(camF, 'steel', 1.2); R2.circle(0, 0, 2.2, 'paper', 1); R2.circle(0, 0, 0.8, 'ink', 0.5); });
     m.script(cf, ph => ({ x: P[0], y: P[1], a: psi(ph) }));
     m.addPin(cf, m.ground, P[0], P[1]);
-    m.drawOver(R2 => { const ph = m.phase(), gf = gapOf(ph, 0).best, gb = gapOf(ph, 1).best; R2.text(gf < gb ? 'the near cam drives a long tooth' : 'the far cam drives a short tooth', -R - 5, R + 4.5, { size: 11, align: 'left' }); });
+    // the enlarged view of the pinion and the teeth it works, at the right: the cam now driving is outlined in red
+    const F = [0, -21.5], Ri = 17, M = 2, Cx = R + 6 + Ri + 2, Cy = -d + 4 + Ri;
+    m.drawOver(R2 => { const ph = m.phase(), gf = gapOf(ph, 0).best, gb = gapOf(ph, 1).best, near = gf < gb, g = R2.g;
+      R2.arrowArc(0, 0, 9, -0.9, 0.2, 'accent'); // the wheel: anticlockwise
+      R2.arrowArc(P[0], P[1], 7.5, -PI / 2 + 0.9, -PI / 2 - 0.9, 'accent'); // the pinion: clockwise
+      { const r = 7.5, q = Math.atan2(Cy - F[1], Cx - F[0]), dd = Math.hypot(Cx - F[0], Cy - F[1]), b = Math.asin((Ri - r) / dd);
+        g.save(); g.setLineDash([R2.lw(4), R2.lw(3)]); g.beginPath(); g.arc(F[0], F[1], r, 0, TAU); g.strokeStyle = R2.col('ink'); g.lineWidth = R2.lw(1); g.stroke();
+        for (const sg of [1, -1]) { const n = q + sg * (PI / 2 + b); R2.line(F[0] + r * Math.cos(n), F[1] + r * Math.sin(n), Cx + Ri * Math.cos(n), Cy + Ri * Math.sin(n), 0.8, 'faint'); } g.restore(); }
+      g.save(); g.beginPath(); g.arc(Cx, Cy, Ri, 0, TAU); g.fillStyle = R2.col('paper'); g.fill(); g.clip();
+      const px = R2.px; R2.px = px / M; g.translate(Cx, Cy); g.scale(M, M); g.translate(-F[0], -F[1]);
+      g.save(); g.rotate(thW(ph)); drawWheel(R2); g.restore();
+      g.save(); g.translate(P[0], P[1]); g.rotate(psi(ph) + PI); g.globalAlpha = 0.45; R2.poly(camB, 'steel', 1); g.globalAlpha = 1; if (!near) R2.polyline(camB, 'accent', 2.2, true); g.restore();
+      g.save(); g.translate(P[0], P[1]); g.rotate(psi(ph)); R2.poly(camF, 'steel', 1.2); if (near) R2.polyline(camF, 'accent', 2.2, true); R2.circle(0, 0, 2.2, 'paper', 1); R2.circle(0, 0, 0.8, 'ink', 0.5); g.restore();
+      R2.px = px; g.restore(); R2.circle(Cx, Cy, Ri, null, 1.6);
+      R2.text('pinion and teeth, enlarged', Cx, Cy - Ri - 4, { size: 9.5 });
+      R2.text(near ? 'the near cam drives' : 'the far cam drives', Cx, R + 2.5, { size: 11 }); R2.text(near ? 'a long tooth' : 'a short tooth', Cx, R - 2.5, { size: 11 });
+      R2.text('far teeth and cam drawn light', Cx, Cy - Ri - 9, { size: 9 }); });
 
     // checks
     m.rel('the wheel turns 2/' + N + ' of a turn (two teeth) per turn of the pinion, the other way', cf, wheel, -k, 1e-6);
     m.touch('at every moment a cam bears on a tooth of its own series', mm => { const ph = mm.phase(); return Math.max(0, Math.min(gapOf(ph, 0).best, gapOf(ph, 1).best)); }, 0.12);
     m.touch('neither cam ever enters a tooth', mm => { const ph = mm.phase(); return Math.max(gapOf(ph, 0).inside, gapOf(ph, 1).inside); }, 0.05);
-    m.setView(-R - 6, -d - 12, R + 6, R + 6);
+    m.setView(-R - 6, -d - 12, R + 6 + 2 * Ri + 4, R + 6);
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm => mm.phase() * deg },
@@ -30890,9 +31000,14 @@
     m.addPin(drv, m.ground, 0, 0);
     const pn = m.kin(P[0], P[1], pin(0), 2); pn.label = 'pinion';
     const po = window.MechKit.gearOutline(zp, rp, mo, false);
-    m.draw(pn, R => { R.poly(po, 'brass', 1.15); R.circle(0, 0, rp * 0.45, 'iron', 1); R.hatchPoly(K.arcPts(0, 0, rp * 0.35, 0, TAU, 24), 1.2); R.line(rp * 0.45, 0, rp - 1.25 * mo, 0, 1.6); });
+    m.draw(pn, R => { R.poly(po, 'steel', 1.15); R.circle(0, 0, rp * 0.45, 'iron', 1); R.hatchPoly(K.arcPts(0, 0, rp * 0.35, 0, TAU, 24), 1.2); R.line(rp * 0.45, 0, rp - 1.25 * mo, 0, 1.6); });
     m.script(pn, ph => ({ x: P[0], y: P[1], a: pin(ph) }));
     m.addPin(pn, m.ground, P[0], P[1]);
+    // motion cues: the driver's steady arrow, the pinion's arrow (it flips at each change, longer for the quick return) and a caption
+    m.drawOver(R => { const ph = m.phase(), ext = engagedExt(ph), c = PI, h = ext ? 0.35 : 0.8, rA = rp + mo + 2.5;
+      R.arrowArc(0, 0, re + mo + 3, PI / 2 - 0.5, PI / 2 + 0.5, 'accent'); R.text('driver', (re + mo + 3) * Math.cos(PI / 2 - 0.5) + 2, (re + mo + 3) * Math.sin(PI / 2 - 0.5) + 1, { size: 9.5, align: 'left', color: 'accent' });
+      R.arrowArc(P[0], P[1], rA, ext ? c + h : c - h, ext ? c - h : c + h, 'accent');
+      const y = re + mo + 10; R.text(ext ? 'small wheel in gear:' : 'ring in gear:', 0, y + 6, { size: 11 }); R.text(ext ? 'pinion slow, the other way' : 'pinion quick, the same way', 0, y, { size: 11 }); });
     // checks
     const inner = (lo, hi) => mm => { const f = mod(mm.phase(), TAU); return f > lo + 0.05 && f < hi - 0.05; };
     m.rel('small wheel in gear: pinion turns ' + (ze / zp) + '× the wheel, the other way (slow)', drv, pn, -ze / zp, 0.01, inner(0, Ae));
@@ -31205,6 +31320,15 @@
     m.script(up, ph => ({ x: U[0], y: U[1], a: ph }));
     m.script(lo, ph => ({ x: Lc[0], y: Lc[1], a: low(ph) }));
     m.addPin(up, m.ground, U[0], U[1]); m.addPin(lo, m.ground, Lc[0], Lc[1]);
+    // motion cues: the driving upper shaft's arrow, the lower shaft's (its length as its speed), which pair is in gear, and the planes' colours
+    const xT = R + mo + 9;
+    m.drawOver(R2 => { const ph = m.phase(), fr = front(ph), rA = R + mo + 1.8, h = 0.45, k = fr ? zR / zr : zr / zR;
+      R2.arrowArc(U[0], U[1], rA, PI / 2 - h, PI / 2 + h, 'accent');
+      R2.arrowArc(Lc[0], Lc[1], rA, -PI / 2 + h * k, -PI / 2 - h * k, 'accent');
+      R2.text(fr ? 'front pair in gear:' : 'back pair in gear:', xT, 5, { size: 11, align: 'left' }); R2.text(fr ? 'lower shaft fast' : 'lower shaft slow', xT, -1, { size: 11, align: 'left' });
+      R2.rect(xT, U[1] + 2, 4, 3, 'brass', 1); R2.text('front plane', xT + 6, U[1] + 3.5, { size: 9.5, align: 'left' });
+      R2.rect(xT, U[1] - 4, 4, 3, 'iron', 1); R2.text('back plane', xT + 6, U[1] - 2.5, { size: 9.5, align: 'left' });
+      R2.text('driver', U[0] + rA * Math.cos(PI / 2 - h) + 2, U[1] + rA * Math.sin(PI / 2 - h), { size: 9.5, align: 'left', color: 'accent' }); });
     // checks
     const inner = (a, b) => mm => { const f = mod(mm.phase(), TAU); return f > a + 0.03 && f < b - 0.03; };
     m.rel('front pair in gear: lower turns ' + (zR / zr).toFixed(3) + '× the upper, the other way', up, lo, -zR / zr, 0.005, inner(0, a1));
@@ -31220,7 +31344,7 @@
       extra: [{ label: 'Teeth in each sector pair', unit: '', reduce: 'value', fn: () => n, digits: 0 },
         { label: 'Upper turn spent on the fast pair', unit: '°', reduce: 'value', fn: () => a1 * 180 / PI, digits: 0 }]
     };
-    const s = R + mo + 3; m.setView(-s - 6, Lc[1] - s, s + 6, U[1] + s);
+    const s = R + mo + 3; m.setView(-s - 3, Lc[1] - s, xT + 26, U[1] + s);
   };
   S[223] = planeSectors();
   S[223].params = [

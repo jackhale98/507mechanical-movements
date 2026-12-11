@@ -55,12 +55,25 @@
       // the valve lever: forked on the collar, pivoted on the frame
       const q = [0 + 3.5, yc + 25.5], a = Math.atan2(q[1] - Lp[1], q[0] - Lp[0]);
       g.save(); g.translate(Lp[0], Lp[1]); g.rotate(a); R.link(50, 3.4, 'wood', [0], [36, 47], []); g.restore(); R.pinAt(Lp[0], Lp[1]); R.circle(q[0], q[1], R.lw(3), 'paper', 1);
-      R.text('speed ' + (w(t) / w0).toFixed(2) + ' x: the cross-head lags ' + Math.round(lag(t) * 180 / PI) + ' degrees and stands ' + hOf(lag(t)).toFixed(1) + ' up', 4, yb - 27, { size: 9.5 });
+      // the spindle's turning: an arrow round it below the dish (the near side moves to the left)
+      { const ya = yb - 16, rx = 9, ry = 2.4, pts = []; for (let i = 0; i <= 24; i++) { const f = 0.25 + (PI - 0.5) * i / 24; pts.push([rx * Math.cos(f), ya - ry * Math.sin(f)]); }
+        R.polyline(pts, 'accent', 1.4); const e = pts[pts.length - 1], al = R.lw(7); R.poly([[e[0] - 0.4, e[1] + 0.1], [e[0] + al, e[1] + al * 0.45], [e[0] + al * 0.85, e[1] - al * 0.5]], 'accent', 0.5); }
+      R.text('inclined planes', -26, yb - 17, { size: 9.5 }); R.line(-22, yb - 14, -rho + 1.5, yb + 3, 0.8, 'faint'); 
+      R.text('valve lever', Lp[0] + 2, Lp[1] - 8, { size: 9.5 });
+      // one plane unrolled, with a roller where the lag puts it: the faster, the further it stands up the slope
+      { const X0 = 40, sx = 28 / PI, sy = 1.1, YB = y0 - 32, d = lag(t), pr = []; for (let i = 0; i <= 60; i++) { const u = dTop * i / 60; pr.push([X0 + u * sx, YB + hOf(u) * sy]); }
+        R.poly([[X0, YB]].concat(pr, [[X0 + PI * sx, YB]]), 'brass', 1.1);
+        const k = sy / sx * rho * c * d, L = Math.hypot(k, 1), px = X0 + d * sx - 2 * k / L, py = YB + hOf(d) * sy + 2 / L;
+        R.line(px, py, px, py + 7, 1.6); R.rect(px - 4, py + 7, 8, 2.4, 'iron', 1); R.circle(px, py, 2, 'steel', 1.1);
+        R.line(X0, YB - 2.5, X0 + d * sx, YB - 2.5, 1, 'accent'); R.line(X0, YB - 1.2, X0, YB - 3.8, 1, 'accent'); R.line(X0 + d * sx, YB - 1.2, X0 + d * sx, YB - 3.8, 1, 'accent');
+        R.text('lag ' + Math.round(d * 180 / PI) + '°', X0 + Math.max(d * sx, 9) / 2, YB - 6, { size: 9.5, color: 'accent' });
+        R.text('one plane unrolled', X0 + 14, YB + 31, { size: 9.5 });
+        R.text('speed ' + (w(t) / w0).toFixed(2) + '×', X0 + 14, YB + 26, { size: 9.5 }); }
     });
     m.touch('the rollers stand on the inclined planes', mm => { const t = mm.phase(), d = mod(spindle.body.getAngle() - head.body.getAngle(), TAU); return head.body.getPosition().y - (y0 + hOf(Math.min(d, dMax))); }, 0.01);
     m.touch('the planes\' push balances the air\'s drag on the fans: c d proportional to w^2', mm => { const t = mm.phase(); return c * lag(t) - c * dMax * (w(t) / wMax) ** 2; }, 1e-9);
     m.rel('the cross-head is carried round with the spindle', spindle, head, 1, 0.12);
-    m.setView(-40, y0 - 4 - 34, 52, 36);
+    m.setView(-40, y0 - 4 - 34, 72, 36);
   };
   S[147] = fanGovernor();
 })();

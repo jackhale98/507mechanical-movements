@@ -43,18 +43,21 @@
     m.drawUnder(R => { R.rect(G[0] - 3.4, G[1] - 1.5, 6.8, 3, 'iron', 1); });
     m.drawOver(R => { const t = m.phase(), a = th(t), k = active(t), s = slide(t), g = R.g;
       g.save(); g.rotate(a); R.poly(cams[k], 'brass', 1.2); R.circle(0, 0, 4.5, 'paper', 1); R.hatchPoly(window.MechKit.circlePts(4.5, 24), 0.9); R.circle(0, 0, 4.5, null, 1.1); g.restore();
+      R.arrowArc(0, 0, Rb + lifts[n - 1] + 3, 1.25 * PI, 1.05 * PI - 0.5, 'accent'); // the shaft turns clockwise
       // side view of the shaft below: the cams edge-on, sliding along; the dashed line is the roller's plane
-      const y0 = -34, w = 6, gp = 2;
-      R.rect(-46, y0 - 0.9, 30, 1.8, 'steel', 0.9);
-      for (let j = 0; j < n; j++) { const x = -40 + (j - s) * (w + gp) + 12, hh = Rb + lifts[j]; R.rect(x - w / 2, y0 - hh * 0.35, w, 2 * hh * 0.35, j === k ? 'brass' : 'iron', 1); }
-      g.save(); g.setLineDash([R.lw(3), R.lw(2)]); R.line(-28, y0 - 7, -28, y0 + 7, 0.9); g.restore();
-      R.text('cam ' + (k + 1) + ' of ' + n + (Math.abs(s - Math.round(s)) > 0.01 || mod(t + PI, 2 * TAU) < 0.8 ? ' (shaft sliding)' : ''), -28, y0 - 11, { size: 10 });
+      const y0 = -40, w = 6, gp = 2.5, xr = -18, xs = j => xr + (j - s) * (w + gp), sliding = Math.abs(s - Math.round(s)) > 0.01 || mod(t + PI, 2 * TAU) < 0.8;
+      R.rect(xs(0) - w / 2 - 3, y0 - 1.1, (n - 1) * (w + gp) + w + 6, 2.2, 'steel', 1);
+      for (let j = 0; j < n; j++) { const x = xs(j), hh = Rb + lifts[j]; R.rect(x - w / 2, y0 - hh * 0.5, w, hh, j === k ? 'brass' : 'iron', j === k ? 1.4 : 1); }
+      g.save(); g.setLineDash([R.lw(3), R.lw(2)]); R.line(xr, y0 - 11, xr, y0 + 11, 1); g.restore();
+      if (sliding) { const dir = Math.sign(idx(blk(t)) - idx(blk(t) - 1)) || 1, ya = y0 + 12.5; R.line(xr - 9, ya, xr + 9, ya, 1.4, 'accent'); const e = xr - dir * 9; R.poly([[e, ya], [e + dir * 3, ya + 1.4], [e + dir * 3, ya - 1.4]], 'accent', 0.5); }
+      R.text('side view: cam ' + (k + 1) + ' of ' + n + (sliding ? ', shaft sliding' : ' in use'), -49, -21.5, { size: 10, align: 'left' });
+      R.text('lever', P[0] + 14, P[1] + 7, { size: 10 }); R.text('valve-rod', G[0] - 3, G[1] + 4.5, { size: 10, align: 'right' });
     });
     m.touch('the roller rests on the cam in use', mm => gap(lever.body.getAngle(), world(cams[active(mm.phase())], shaft.body.getAngle())), 0.02);
     m.touch('the shaft slides only while the roller is on the common base circle', mm => { const t = mm.phase(), s = slide(t); if (Math.abs(s - Math.round(s)) < 1e-6 && mod(t + PI, 2 * TAU) >= 0.8) return 0; const b = lever.body.getAngle(), q = [P[0] + Lr * Math.cos(b), P[1] + Lr * Math.sin(b)]; return Math.hypot(q[0], q[1]) - Rb - rr > 0.05 ? 1 : 0; }, 0.01);
     m.rel('the cams turn with the shaft', mm => mm.phase(), shaft, -1, 0.001);
     m.measure('Valve-rod travel per cam', () => { const out = []; for (let k = 0; k < n; k++) { let lo = 1e9, hi = -1e9; for (let i = 0; i < 90; i++) { const W = world(cams[k], i / 90 * TAU), b = settle(W), y = Le * Math.sin(b); lo = Math.min(lo, y); hi = Math.max(hi, y); } out.push((hi - lo).toFixed(1)); } cache.t = null; return out.join(', '); });
-    m.setView(-48, -50, 30, 26);
+    m.setView(-50, -52, 30, 25);
   };
   S[150] = expansionCams();
 })();

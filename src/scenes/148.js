@@ -44,6 +44,13 @@
     m.rel('pinion and wheel turn opposite ways, as zw : zp', wh, pn, -zw / zp, 0.01);
     m.touch('the crank\'s roller rides on the groove\'s centre line', mm2 => { const b = cr.body.getAngle(), q = [Pv[0] + Lk * Math.cos(b), Pv[1] + Lk * Math.sin(b)], th = wh.body.getAngle(), f = Math.atan2(q[1], q[0]) - th; return Math.hypot(q[0], q[1]) - rf(f); }, 0.01);
     let lo = 1e9, hi = -1e9; for (let i = 0; i < 360; i++) { const b = beta(i / 360 * TAU); lo = Math.min(lo, b); hi = Math.max(hi, b); }
+    // motion cues: the pinion drives (arrow), the wheel turns the other way, the crank's swing between its extremes (dashed) with a double arrow
+    m.drawOver(R => { const g = R.g, rA = rp + mm + 2.5, rW = rw + mm + 2;
+      R.arrowArc(Cp[0], Cp[1], rA, PI / 2 - 0.6, PI / 2 + 0.5, 'accent');
+      R.arrowArc(0, 0, rW, PI / 2 + 0.25, PI / 2 - 0.35, 'accent');
+      g.save(); g.setLineDash([R.lw(4), R.lw(3)]); for (const b of [lo, hi]) R.line(Pv[0], Pv[1], Pv[0] + (Lk + 3) * Math.cos(b), Pv[1] + (Lk + 3) * Math.sin(b), 0.9, 'accent'); g.restore();
+      const rS = Lk + 6, bm = (lo + hi) / 2; R.arrowArc(Pv[0], Pv[1], rS, bm, lo - 0.01, 'accent'); R.arrowArc(Pv[0], Pv[1], rS, bm, hi + 0.01, 'accent');
+      R.text('pinion (driver)', Cp[0], -rp - mm - 5, { size: 10 }); R.text('crank', Pv[0] - 13, Pv[1] + 8.5, { size: 10 }); });
     m.measure('Crank swing', () => ((hi - lo) * 180 / PI).toFixed(1) + ' degrees, twice per turn of the wheel');
     m.setView(-rw - 2 * rp - 12, -rw - 8, Pv[0] + 12, rw + 8);
   };

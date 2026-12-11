@@ -40,7 +40,7 @@
     const valve = (psi, dy) => { const { Q, P } = pinAt(psi, dy), g = Math.atan2(P[1] - Q[1], P[0] - Q[0]) + psi; return g; }; // the rock-shaft's angle on the cylinder
     const g0 = valve(0, 0);
     m.baseSpeed = 1;
-    m.drawOver(R => { const t = m.phase(), L = link(t), dy = slideDy(t), psi = cyl(L.c), pp = pinAt(psi, dy), gg = R.g;
+    const drawAll = (R, t) => { const L = link(t), dy = slideDy(t), psi = cyl(L.c), pp = pinAt(psi, dy), gg = R.g;
       // cylinder axis, dashed, and the crank
       const kp = [C[0] + rc * Math.cos(L.c + PI / 2), C[1] + rc * Math.sin(L.c + PI / 2)];
       gg.save(); gg.setLineDash([R.lw(6), R.lw(3), R.lw(1.5), R.lw(3)]); R.line(T[0], T[1], kp[0], kp[1], 0.8, 'faint'); gg.restore();
@@ -66,10 +66,25 @@
         R.circle(0, dy + Rs + 9, 3.2, 'iron', 1.1); R.circle(0, dy + Rs + 9, 1.3, 'paper', 1); R.text('TRUNNION', 0, 18, { size: 8, italic: false }); }
       shaftSection(R, T[0], T[1], 8); R.circle(T[0], T[1], 10.5, null, 1.1);
       // the rock-shaft on the cylinder, its arm to the pin in the slot, and a short arm to the valve
-      const Q = pp.Q, P = pp.P, ga = Math.atan2(P[1] - Q[1], P[0] - Q[0]); R.line(Q[0], Q[1], P[0], P[1], 3); R.line(Q[0], Q[1], P[0], P[1], 1.5, 'steel'); R.circle(P[0], P[1], 1.4, 'steel', 1);
+      const Q = pp.Q, P = pp.P, ga = Math.atan2(P[1] - Q[1], P[0] - Q[0]); R.line(Q[0], Q[1], P[0], P[1], 3); R.line(Q[0], Q[1], P[0], P[1], 1.5, 'steel'); R.circle(P[0], P[1], 1.4, 'brass', 1);
       const va = [Q[0] + Lv * Math.cos(ga - PI / 2), Q[1] + Lv * Math.sin(ga - PI / 2)]; R.line(Q[0], Q[1], va[0], va[1], 3); R.line(Q[0], Q[1], va[0], va[1], 1.5, 'steel'); R.circle(Q[0], Q[1], 2.6, 'iron', 1); R.circle(Q[0], Q[1], 1, 'paper', 1);
-      const s = shift(t), v = crank(t + 0.02) - crank(t);
-      R.text(Math.abs(s) >= s0 - 1e-6 ? (v > 0 ? 'link over to the first eccentric: running ahead' : 'link over to the second eccentric: running astern') : 'the link is being thrown over', 0, -45, { size: 10 });
+    };
+    /* For legibility the engine is drawn whole at the left (it is tall and narrow) and two parts are repeated enlarged at the right:
+       the link with the block in its slot, and the curved slide with the rock-shaft arm's pin in its slot. */
+    const X1 = 62, Ri = 54, Cx = X1 + 12 + Ri, ins = [{ F: [0, 97], M: 1.8, C: [Cx, C[1] - 58], r: 19, name: 'link and block, enlarged' },
+      { F: [-12, 34], M: 1.75, C: [Cx, 26], r: 19, name: 'slide over the trunnion, enlarged' }];
+    m.drawOver(R => { const t = m.phase(), gg = R.g, c = crank(t), v = crank(t + 0.02) - c, s = shift(t), ahead = v > 0, geared = Math.abs(s) >= s0 - 1e-6;
+      drawAll(R, t);
+      if (Math.abs(v) > 1e-3) R.arrowArc(C[0], C[1], rc + 6, PI + (ahead ? -0.6 : 0.6), PI + (ahead ? 0.6 : -0.6), 'accent'); // the crank-shaft's way of turning
+      for (const I of ins) { const { F, M } = I, [cx, cy] = I.C, q = Math.atan2(cy - F[1], cx - F[0]), dd = Math.hypot(cx - F[0], cy - F[1]), b = Math.asin((Ri - I.r) / dd);
+        gg.save(); gg.setLineDash([R.lw(4), R.lw(3)]); gg.beginPath(); gg.arc(F[0], F[1], I.r, 0, TAU); gg.strokeStyle = R.col('ink'); gg.lineWidth = R.lw(1); gg.stroke();
+        for (const sg of [1, -1]) { const n = q + sg * (PI / 2 + b); R.line(F[0] + I.r * Math.cos(n), F[1] + I.r * Math.sin(n), cx + Ri * Math.cos(n), cy + Ri * Math.sin(n), 0.8, 'faint'); } gg.restore();
+        gg.save(); gg.beginPath(); gg.arc(cx, cy, Ri, 0, TAU); gg.fillStyle = R.col('paper'); gg.fill(); gg.clip();
+        const px = R.px; R.px = px / M; gg.translate(cx, cy); gg.scale(M, M); gg.translate(-F[0], -F[1]); drawAll(R, t); R.px = px; gg.restore();
+        R.circle(cx, cy, Ri, null, 1.6); R.text(I.name, cx, cy + Ri + 6, { size: 9.5 }); }
+      R.text(geared ? (ahead ? 'link over to the first eccentric:' : 'link over to the second eccentric:') : 'the link is being', Cx, 26 - Ri - 9, { size: 11 });
+      R.text(geared ? (ahead ? 'running ahead' : 'running astern') : 'thrown over', Cx, 26 - Ri - 20, { size: 11 });
+      R.text('eccentric rods', -9, 150, { size: 9.5, align: 'right' }); R.text('link', -48, 86, { size: 9.5 }); R.text('curved slide', -30, 66, { size: 9.5 });
     });
     // checks
     m.touch('the eccentric rods keep their length', mm => { const L = link(mm.phase()), p1 = toW(L.s, L.y, L.b, [-h, hp + slotY(h)]), p2 = toW(L.s, L.y, L.b, [h, hp + slotY(h)]); return Math.max(Math.abs(Math.hypot(p1[0] - L.E1[0], p1[1] - L.E1[1]) - Le), Math.abs(Math.hypot(p2[0] - L.E2[0], p2[1] - L.E2[1]) - Le)); }, 1e-4);
@@ -78,7 +93,7 @@
     m.touch('with the slide still, the cylinder’s rocking does not move the valve (slot struck from the trunnion)', () => { let w = 0; for (const p of [-0.1, -0.05, 0.05, 0.1]) w = Math.max(w, Math.abs(valve(p, 0) - g0)); return w; }, 1e-9);
     m.measure('Valve arm swing (this stroke)', () => { const t = m.phase(); let lo = Infinity, hi = -Infinity; for (let i = 0; i < 24; i++) { const tt = t - i * 0.08, L = link(tt), v = valve(cyl(L.c), slideDy(tt)); lo = Math.min(lo, v); hi = Math.max(hi, v); } return ((hi - lo) * 180 / PI).toFixed(1) + '°'; });
     m.analysis = { input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, outputs: [{ label: 'Rock-shaft (valve)', unit: '°', fn: mm => { const t = mm.phase(), L = link(t); return (valve(cyl(L.c), slideDy(t)) - g0) * 180 / PI; } }, { label: 'Crank', unit: '°', fn: mm => crank(mm.phase()) * 180 / PI }], keys: ['travel'], cycle: Tc };
-    m.setView(-70, -50, 62, C[1] + 18);
+    m.setView(-70, 26 - Ri - 26, Cx + Ri + 4, C[1] + 22);
   };
   S[171] = m => linkMotion(m.params)(m);
   S[171].params = [

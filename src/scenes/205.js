@@ -54,9 +54,10 @@
       return { best, inside }; };
     // drawing
     const wheel = m.kin(0, 0, 0, 1); wheel.label = 'wheel';
-    m.draw(wheel, R2 => { const g = R2.g; g.save(); g.globalAlpha = 0.5; for (let j = 0; j < N / 2; j++) { const a = (2 * j + 1) * TAU / N; R2.poly(toothRect(a, back[0] - 0.6, back[1]), 'iron', 1); } g.restore();
+    const drawWheel = R2 => { const g = R2.g; g.save(); g.globalAlpha = 0.5; for (let j = 0; j < N / 2; j++) { const a = (2 * j + 1) * TAU / N; R2.poly(toothRect(a, back[0] - 0.6, back[1]), 'iron', 1); } g.restore();
       R2.circle(0, 0, R, 'paper', 1.3); R2.circle(0, 0, 5.4, 'paper', 1.1); R2.circle(0, 0, 2.6, 'iron', 1); R2.hatchPoly(K.arcPts(0, 0, 2.6, 0, TAU, 20), 0.8);
-      for (let j = 0; j < N / 2; j++) { const a = 2 * j * TAU / N; R2.poly(toothRect(a, front[0], front[1]), 'paper', 1.1); } });
+      for (let j = 0; j < N / 2; j++) { const a = 2 * j * TAU / N; R2.poly(toothRect(a, front[0], front[1]), 'paper', 1.1); } };
+    m.draw(wheel, drawWheel);
     m.script(wheel, ph => ({ x: 0, y: 0, a: thW(ph) }));
     m.addPin(wheel, m.ground, 0, 0);
     const cb = m.kin(P[0], P[1], 0, 2); cb.label = 'far cam';
@@ -66,13 +67,29 @@
     m.draw(cf, R2 => { R2.poly(camF, 'steel', 1.2); R2.circle(0, 0, 2.2, 'paper', 1); R2.circle(0, 0, 0.8, 'ink', 0.5); });
     m.script(cf, ph => ({ x: P[0], y: P[1], a: psi(ph) }));
     m.addPin(cf, m.ground, P[0], P[1]);
-    m.drawOver(R2 => { const ph = m.phase(), gf = gapOf(ph, 0).best, gb = gapOf(ph, 1).best; R2.text(gf < gb ? 'the near cam drives a long tooth' : 'the far cam drives a short tooth', -R - 5, R + 4.5, { size: 11, align: 'left' }); });
+    // the enlarged view of the pinion and the teeth it works, at the right: the cam now driving is outlined in red
+    const F = [0, -21.5], Ri = 17, M = 2, Cx = R + 6 + Ri + 2, Cy = -d + 4 + Ri;
+    m.drawOver(R2 => { const ph = m.phase(), gf = gapOf(ph, 0).best, gb = gapOf(ph, 1).best, near = gf < gb, g = R2.g;
+      R2.arrowArc(0, 0, 9, -0.9, 0.2, 'accent'); // the wheel: anticlockwise
+      R2.arrowArc(P[0], P[1], 7.5, -PI / 2 + 0.9, -PI / 2 - 0.9, 'accent'); // the pinion: clockwise
+      { const r = 7.5, q = Math.atan2(Cy - F[1], Cx - F[0]), dd = Math.hypot(Cx - F[0], Cy - F[1]), b = Math.asin((Ri - r) / dd);
+        g.save(); g.setLineDash([R2.lw(4), R2.lw(3)]); g.beginPath(); g.arc(F[0], F[1], r, 0, TAU); g.strokeStyle = R2.col('ink'); g.lineWidth = R2.lw(1); g.stroke();
+        for (const sg of [1, -1]) { const n = q + sg * (PI / 2 + b); R2.line(F[0] + r * Math.cos(n), F[1] + r * Math.sin(n), Cx + Ri * Math.cos(n), Cy + Ri * Math.sin(n), 0.8, 'faint'); } g.restore(); }
+      g.save(); g.beginPath(); g.arc(Cx, Cy, Ri, 0, TAU); g.fillStyle = R2.col('paper'); g.fill(); g.clip();
+      const px = R2.px; R2.px = px / M; g.translate(Cx, Cy); g.scale(M, M); g.translate(-F[0], -F[1]);
+      g.save(); g.rotate(thW(ph)); drawWheel(R2); g.restore();
+      g.save(); g.translate(P[0], P[1]); g.rotate(psi(ph) + PI); g.globalAlpha = 0.45; R2.poly(camB, 'steel', 1); g.globalAlpha = 1; if (!near) R2.polyline(camB, 'accent', 2.2, true); g.restore();
+      g.save(); g.translate(P[0], P[1]); g.rotate(psi(ph)); R2.poly(camF, 'steel', 1.2); if (near) R2.polyline(camF, 'accent', 2.2, true); R2.circle(0, 0, 2.2, 'paper', 1); R2.circle(0, 0, 0.8, 'ink', 0.5); g.restore();
+      R2.px = px; g.restore(); R2.circle(Cx, Cy, Ri, null, 1.6);
+      R2.text('pinion and teeth, enlarged', Cx, Cy - Ri - 4, { size: 9.5 });
+      R2.text(near ? 'the near cam drives' : 'the far cam drives', Cx, R + 2.5, { size: 11 }); R2.text(near ? 'a long tooth' : 'a short tooth', Cx, R - 2.5, { size: 11 });
+      R2.text('far teeth and cam drawn light', Cx, Cy - Ri - 9, { size: 9 }); });
 
     // checks
     m.rel('the wheel turns 2/' + N + ' of a turn (two teeth) per turn of the pinion, the other way', cf, wheel, -k, 1e-6);
     m.touch('at every moment a cam bears on a tooth of its own series', mm => { const ph = mm.phase(); return Math.max(0, Math.min(gapOf(ph, 0).best, gapOf(ph, 1).best)); }, 0.12);
     m.touch('neither cam ever enters a tooth', mm => { const ph = mm.phase(); return Math.max(gapOf(ph, 0).inside, gapOf(ph, 1).inside); }, 0.05);
-    m.setView(-R - 6, -d - 12, R + 6, R + 6);
+    m.setView(-R - 6, -d - 12, R + 6 + 2 * Ri + 4, R + 6);
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm => mm.phase() * deg },
