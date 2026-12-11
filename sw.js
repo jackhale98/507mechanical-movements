@@ -1,5 +1,5 @@
 /* Offline cache: everything the app needs is precached on install, then served cache-first. */
-const VERSION = 'mm507-v44';
+const VERSION = 'mm507-v45';
 const PLATES = 'mm507-plates-v2';
 const FILES = [
   './', 'index.html', 'app.css', 'manifest.webmanifest',
