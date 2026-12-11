@@ -10,7 +10,7 @@
     const t1 = Math.sqrt((r1 + mo) ** 2 - b1 * b1), t2 = Math.sqrt((r2 + mo) ** 2 - b2 * b2);
     return { cr: (Math.min(t1, lim) + Math.min(t2, lim) - lim) / (PI * mo * Math.cos(PA)), under1: t2 > lim, under2: t1 > lim };
   }
-  S[24] = m => { // a pair of spur gears on fixed shafts, Brown's figure drawn with 32 and 18 teeth
+  S[24] = m => { // a pair of spur gears on fixed shafts, as Brown draws them: about 26 teeth on the left, 32 on the right
     // The large gear is driven; the pinion is placed exactly from its angle (kinematic) with the tooth phase of mesh() in mech.js.
     const { z1, z2, mo } = m.params, ra = mo * z1 / 2, rb = mo * z2 / 2, ax = -2.5 - rb; // the pair centred as Brown's
     const a = m.gear({ x: ax, y: 0, z: z1, m: mo, fill: 'brass' }); a.label = 'large gear';
@@ -43,8 +43,8 @@
     };
   };
   S[24].params = [
-    { key: 'z1', label: 'Teeth on the driving gear', min: 6, max: 80, step: 1, value: 32, unit: '' },
-    { key: 'z2', label: 'Teeth on the driven gear', min: 6, max: 80, step: 1, value: 18, unit: '' },
+    { key: 'z1', label: 'Teeth on the driving gear', min: 6, max: 80, step: 1, value: 26, unit: '' },
+    { key: 'z2', label: 'Teeth on the driven gear', min: 6, max: 80, step: 1, value: 32, unit: '' },
     { key: 'mo', label: 'Module (pitch diameter ÷ teeth)', min: 0.75, max: 3, step: 0.25, value: 1.5, unit: 'mm' }
   ];
   S[24].feasible = p => {
