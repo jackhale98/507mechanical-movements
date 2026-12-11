@@ -30,7 +30,8 @@
 
   /* ---------- the scene ---------- */
   class Mech {
-    constructor() {
+    constructor(params) {
+      this.params = params || {}; // a parametric scene's dimensions (see paramsOf); scenes without params ignore it
       this.world = new pl.World({ gravity: V(0, 0) });
       this.ground = this.world.createBody();
       this.parts = [];       // {body, draws:[fn], z}
@@ -291,6 +292,22 @@
       for (const s of this.scripts) { const p = s.fn(phi, this), b = s.part.body, c = b.getPosition(); b.setTransform(V(p.x ?? c.x, p.y ?? c.y), p.a ?? b.getAngle()); }
     }
     settle(n = 60) { const pl0 = this.playing; this.playing = false; for (let i = 0; i < n; i++) { this.applyScripts(1 / 120); this.world.step(1 / 120, 30, 20); } this.snapScripts(); this.playing = pl0; }
+    // true when every moving part but the driver is scripted (kinematic), so a pose is an exact function of the phase
+    exact() { return this.parts.every(p => p === this.driver || p.body.getType() !== 'dynamic'); }
+    // put the mechanism at phase ph: exact (driver turned about its pivot, scripts snapped) when exact(), otherwise the driver is run there
+    seek(ph) {
+      if (!this.driver) { this.t = ph; this.snapScripts(); return true; }
+      const j = this.driveJoint, b = this.driver.body;
+      if (this.exact() && this.driver.pivotJ === j) {
+        const d = ph - this.phase(), an = j.getAnchorA(), p = b.getPosition(), c = Math.cos(d), s = Math.sin(d), rx = p.x - an.x, ry = p.y - an.y, a = b.getAngle() + d;
+        b.setTransform(V(an.x + rx * c - ry * s, an.y + rx * s + ry * c), a);
+        if (b.m_sweep) b.m_sweep.a = b.m_sweep.a0 = a; // setTransform wraps the angle to (-PI, PI]; the phase must keep counting turns
+        b.setLinearVelocity(V(0, 0)); b.setAngularVelocity(0); this.snapScripts(); return true;
+      }
+      const H = 1 / 120; let n = 0; j.enableMotor(true);
+      while (Math.abs(ph - this.phase()) > 0.005 && n < 3000) { const e = ph - this.phase(); j.setMotorSpeed(Math.sign(e) * Math.min(6, Math.abs(e) / H)); this.applyScripts(H); this.world.step(H, 24, 12); n++; }
+      j.setMotorSpeed(0); this.snapScripts(); return n < 3000;
+    }
     // hit test: topmost dynamic part under point
     pick(x, y) {
       const p = V(x, y); let best = null;
@@ -465,18 +482,26 @@
   /* ---------- player: canvas + loop + touch ---------- */
   class Player {
     constructor(canvas, build, opts = {}) {
-      this.cv = canvas; this.R = new Renderer(canvas); this.build = build; this.opts = opts;
+      this.cv = canvas; this.R = new Renderer(canvas); this.build = build; this.opts = opts; this.params = opts.params || null;
       this.reset();
       this.visible = true; this.raf = 0; this.last = 0;
       this.bind();
     }
-    reset() {
-      const m = new Mech(); this.m = m;
+    reset(params) {
+      if (params) this.params = params;
+      const m = new Mech(paramsOf(this.build, this.params)); this.m = m;
       this.build(m, window.MechKit);
       if (this.opts.reduced) m.playing = false;
       m.settle(this.opts.settle ?? 90);
       if (this.state) { m.speed = this.state.speed; m.dir = this.state.dir; m.playing = this.state.playing; }
       this.R.readColors();
+    }
+    // rebuild with new dimensions, keeping the phase, the play state and the direction of a swing
+    rebuild(params) {
+      const o = this.m, ph = o.phase(), sw = o.swingDir; this._state = { speed: o.speed, dir: o.dir, playing: o.playing };
+      this.reset(params); const m = this.m;
+      m.seek(m.swing ? Math.max(m.swing[0], Math.min(m.swing[1], ph)) : ph); if (sw) m.swingDir = sw;
+      if (!this.raf || this.opts.reduced) this.renderOnce();
     }
     get state() { return this._state; }
     remember() { this._state = { speed: this.m.speed, dir: this.m.dir, playing: this.m.playing }; }
@@ -508,5 +533,11 @@
     }
   }
 
-  window.MechKit = { Mech, Renderer, Player, gearOutline, circlePts, rot, TAU, PI, mod, V };
+  // a parametric scene declares build.params = [{ key, label, min, max, step, value, unit }]; its values, overridden by any given
+  function paramsOf(build, given) {
+    const o = {}; for (const d of (build && build.params) || []) { const v = given && given[d.key]; o[d.key] = typeof v === 'number' && isFinite(v) ? v : d.value; }
+    return o;
+  }
+
+  window.MechKit = { Mech, Renderer, Player, paramsOf, gearOutline, circlePts, rot, TAU, PI, mod, V };
 })();

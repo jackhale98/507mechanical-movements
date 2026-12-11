@@ -1,4 +1,4 @@
-/* No. 212. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 212: Geneva stop: a star wheel whose uncut slot limits the driver to n - 1 turns. Parametric (Tune panel): slots, pin radius. */
 (function () {
   'use strict';
   const { S, PI, TAU, wrap } = window.SceneKit;
@@ -32,9 +32,10 @@
     m.setView(-s, -Rw - 6, s, Rw + 6);
     return { drv, wh, a, d, Rw, O, W, al, stopSlot };
   }
+  const deg = 180 / PI;
   S[212] = m => { // Geneva stop with five slots, one left uncut: the driver can make four turns and is then stopped by the uncut convex
     // part (a, b) of the wheel; the motion reverses there
-    const n = 5, G = geneva(m, n, { stop: true }), { drv, wh, a, Rw, O, W } = G; drv.label = 'driver A'; wh.label = 'wheel B';
+    const n = m.params.n, G = geneva(m, n, { stop: true, a: m.params.a }), { drv, wh, a, Rw, O, W } = G; drv.label = 'driver A'; wh.label = 'wheel B';
     m.measure('Turns allowed before the stop', () => String(n - 1));
     // checks: while the driver's pin is inside the wheel it lies on the axis of a cut slot (slots at local angles j TAU/n + PI); while it is
     // outside, the wheel is locked; the wheel never turns more than (n - 1) steps; at each end of the swing the pin stands at the uncut rim
@@ -47,5 +48,26 @@
     m.touch('the wheel turns no more than ' + (n - 1) + ' steps', () => { const wa = wh.body.getAngle(); if (last !== null) acc += wrap(wa - last); last = wa; return Math.max(0, Math.abs(acc) - (n - 1) * TAU / n - 0.01); }, 0.001);
     m.touch('at the ends of the swing the pin is at the mouth of the uncut slot', mm => { const ph = mm.phase(); if (Math.min(ph - m.swing[0], m.swing[1] - ph) > 0.03) return 0;
       const p = pinAt(), c = wh.body.getAngle() + G.stopSlot / n * TAU + PI; return Math.hypot(p[0] - W[0] - Rw * Math.cos(c), p[1] - W[1] - Rw * Math.sin(c)); }, 1.0);
+    // for the Tune panel: one turn of the driver indexes the wheel one slot
+    m.analysis = {
+      input: { label: 'Driver', unit: '°', fn: () => drv.body.getAngle() * deg },
+      outputs: [{ label: 'Wheel', unit: '°', fn: () => wh.body.getAngle() * deg }],
+      keys: ['dwell', 'ratio', 'accel'],
+      extra: [
+        { label: 'Index per turn of the driver', unit: '°', reduce: 'value', fn: () => 360 / n, digits: 1 },
+        { label: 'Turns before the stop', unit: '', reduce: 'value', fn: () => n - 1, digits: 0 },
+        { label: 'Centre distance', unit: 'mm', reduce: 'value', fn: () => G.d },
+        { label: 'Wheel radius', unit: 'mm', reduce: 'value', fn: () => Rw }
+      ]
+    };
+  };
+  S[212].params = [
+    { key: 'n', label: 'Slots in the wheel', min: 3, max: 12, step: 1, value: 5, unit: '' },
+    { key: 'a', label: 'Driver pin radius', min: 8, max: 30, step: 0.5, value: 16, unit: 'mm' }
+  ];
+  S[212].feasible = p => {
+    const d = p.a / Math.sin(PI / p.n), bottom = d - p.a - 2.2; // the pin's nearest approach to the wheel centre, less the slot's half width
+    if (bottom < 4.4) return `With ${p.n} slots the pin runs in to within ${(d - p.a).toFixed(1)} mm of the wheel’s centre, so the slots would cut through its hub. Use more slots or a longer pin radius.`;
+    return null;
   };
 })();

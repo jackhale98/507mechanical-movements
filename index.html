@@ -6,6 +6,7 @@
 <title>507 Mechanical Movements</title>
 <meta name="claude:search" content="A pocket reference to Henry T. Brown's 1868 book Five Hundred and Seven Mechanical Movements. Browse, search and filter all 507 numbered mechanisms by kind and motion, star favourites, open a random one, and watch dozens of them run as engraving-style animations you can turn by hand. Pale drafting-film pages with slate ink and brass, in light and dark.">
 <meta name="description" content="Henry T. Brown's 507 Mechanical Movements (1868) as an offline pocket reference, with working animations.">
+<script>try { const t = localStorage.getItem('mm507.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <meta name="theme-color" content="#e6ebe6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#151c1f" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -23,7 +24,11 @@
         <span class="brand-num" aria-hidden="true">507</span>
         <span class="brand-text"><b>Mechanical Movements</b><span>Henry T. Brown, 1868</span></span>
       </div>
-      <span class="mastbtns"><button class="iconbtn round" id="refresh" type="button" aria-label="Check for a new version and reload" title="Check for updates">
+      <span class="mastbtns"><button class="iconbtn round" id="theme" type="button" aria-label="Switch to dark theme" title="Light or dark">
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg>
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle class="disc" cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
+      </button>
+      <button class="iconbtn round" id="refresh" type="button" aria-label="Check for a new version and reload" title="Check for updates">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>
       </button>
       <button class="iconbtn" id="random" type="button" aria-label="Open a random movement" title="Random movement">
@@ -84,6 +89,7 @@
 <script src="js/scenes-091.js"></script>
 <script src="js/scenes-121.js"></script>
 <script src="js/data.js"></script>
+<script src="js/tune.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

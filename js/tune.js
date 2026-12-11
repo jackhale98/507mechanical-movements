@@ -1,0 +1,333 @@
+/* Tune and analyse: change a parametric movement's dimensions, check that they work, and plot its motion over one cycle.
+   A scene opts in with S[n].params = [{ key, label, min, max, step, value, unit }] (read back as m.params), optionally
+   S[n].feasible = p => null | 'why it can't work', and m.analysis = { input, outputs, keys, extra, ma, notes, cycle } set in its build
+   (see the guide at the end of this file). Everything here runs on a fresh offscreen Mech; the visible player is only rebuilt
+   with dimensions that passed. Plots are plain inline SVG in the drafting style of the drawing. */
+(function () {
+  'use strict';
+  const MK = window.MechKit, TAU = Math.PI * 2, R2D = 180 / Math.PI, N = 360;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const mod = (a, n) => ((a % n) + n) % n;
+  const isAng = u => u === '°';
+  const minus = s => s.replace(/^-/, '−');
+
+  /* ---------- numbers ---------- */
+  function num(v, digits) {
+    if (!isFinite(v)) return '∞';
+    const a = Math.abs(v), d = digits ?? (a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3);
+    let s = v.toFixed(d); if (/^-0\.?0*$/.test(s)) s = s.slice(1);
+    return minus(s);
+  }
+  const withUnit = (s, u) => u ? (u === '°' ? s + '°' : s + ' ' + u) : s;
+  const stepDigits = st => { const s = String(st); return s.includes('.') ? s.split('.')[1].length : 0; };
+
+  /* ---------- parameters and the address ---------- */
+  const defaults = build => MK.paramsOf(build, null);
+  function snap(d, v) { v = Math.min(d.max, Math.max(d.min, v)); const k = Math.round((v - d.min) / d.step); return +(d.min + k * d.step).toFixed(stepDigits(d.step)); }
+  // read "r=10&l=40": unknown keys are ignored, values outside a parameter's range are brought inside it (and said so)
+  function parse(build, q) {
+    const p = defaults(build), notes = [];
+    if (!q) return { params: p, notes };
+    for (const kv of q.split('&')) {
+      const [k, raw] = kv.split('='), d = (build.params || []).find(x => x.key === decodeURIComponent(k || ''));
+      if (!d) continue; const v = parseFloat(decodeURIComponent(raw || ''));
+      if (!isFinite(v)) { notes.push(`${d.label}: “${esc(raw)}” isn’t a number, so Brown’s ${withUnit(num(d.value, stepDigits(d.step)), d.unit)} is used.`); continue; }
+      const s = snap(d, v);
+      if (v < d.min || v > d.max) notes.push(`${d.label} ${withUnit(num(v), d.unit)} is outside ${num(d.min)} to ${withUnit(num(d.max), d.unit)}; set to ${withUnit(num(s, stepDigits(d.step)), d.unit)}.`);
+      p[d.key] = s;
+    }
+    return { params: p, notes };
+  }
+  // the non-default values as an address query, '' for Brown's own
+  function query(build, p) {
+    return (build.params || []).filter(d => Math.abs(p[d.key] - d.value) > 1e-9).map(d => `${encodeURIComponent(d.key)}=${p[d.key]}`).join('&');
+  }
+
+  /* ---------- one cycle, offscreen ---------- */
+  const val = (m, x) => typeof x === 'function' ? x(m) : x.body.getAngle();
+  // build a fresh mechanism with these dimensions, run it through one cycle, evaluate the scene's declared checks (as test/check.html
+  // does) and sample the analysis. Returns { ok, error } or { ok, an, x, ys, ex, ... } with everything the panel shows.
+  function trial(build, params) {
+    if (build.feasible) { let f; try { f = build.feasible(params); } catch (e) { f = 'These dimensions don’t make a mechanism.'; } if (f) return { ok: false, error: f }; }
+    let m;
+    try { m = new MK.Mech(params); build(m, MK); if (!m.exact()) m.settle(90); }
+    catch (e) { console.warn(e); return { ok: false, error: 'These dimensions don’t make a mechanism: the parts can’t be put together.' }; }
+    const A = m.analysis || null, cyc = (A && A.cycle) || TAU, ph0 = m.phase(), ex = m.expects || [];
+    const acc = ex.map(() => ({ worst: 0, n: 0, bad: 0, da: 0, db: 0 })), prev = new Map();
+    const unwrap = (k, v, ang) => { if (!prev.has(k)) { prev.set(k, v); return 0; } let d = v - prev.get(k); if (ang) d = Math.atan2(Math.sin(d), Math.cos(d)); prev.set(k, v); return d; };
+    const nOut = A ? A.outputs.length : 0, xs = [], ys = Array.from({ length: nOut }, () => []), exv = ((A && A.extra) || []).map(() => []);
+    let broken = false;
+    try {
+      for (let i = -1; i <= N + 1; i++) {
+        if (!m.seek(ph0 + i * cyc / N)) { broken = true; break; }
+        if (A) {
+          const x = A.input.fn(m); xs.push(x); if (!isFinite(x)) broken = true;
+          A.outputs.forEach((o, k) => { const y = o.fn(m); ys[k].push(y); if (!isFinite(y)) broken = true; });
+          (A.extra || []).forEach((e, k) => exv[k].push(e.fn(m)));
+        }
+        if (i < 0 || i > N) continue;
+        ex.forEach((e, k) => { const S = acc[k];
+          if (e.kind === 'rel' && e.when && !e.when(m)) { prev.delete(k + 'a'); prev.delete(k + 'b'); return; }
+          if (e.kind === 'rel') { const da = unwrap(k + 'a', val(m, e.a), typeof e.a !== 'function'), db = unwrap(k + 'b', val(m, e.b), typeof e.b !== 'function');
+            S.da += da; S.db += db; if (Math.abs(da) > 1e-4) { const err = Math.abs(db - e.k * da) / Math.max(1e-3, Math.abs(e.k * da)); S.n++; if (err > e.tol * 4) S.bad++; } }
+          else if (e.kind === 'touch') { const g = Math.abs(e.fn(m)); S.worst = Math.max(S.worst, isFinite(g) ? g : 1e9); }
+          else if (e.kind === 'still') { const b = e.part.body, q = b.getPosition(); if (!S.p) S.p = [q.x, q.y, b.getAngle()]; S.worst = Math.max(S.worst, Math.hypot(q.x - S.p[0], q.y - S.p[1]) + Math.abs(b.getAngle() - S.p[2]) * 5); }
+        });
+      }
+    } catch (e) { console.warn(e); broken = true; }
+    if (broken) return { ok: false, error: 'With these dimensions the parts can’t stay together through a whole turn.' };
+    for (let k = 0; k < ex.length; k++) { const e = ex[k], S = acc[k];
+      if (e.kind === 'rel') { if (!S.n) continue; const r = S.da ? S.db / S.da : NaN; if (!(Math.abs(r - e.k) <= Math.abs(e.k) * e.tol + 1e-3) || S.bad > S.n * 0.05) return { ok: false, error: `With these dimensions it doesn’t work as it should: “${e.label}” fails.` }; }
+      else if (S.worst > (e.tol ?? 0.15)) return { ok: false, error: `With these dimensions it doesn’t work as it should: “${e.label}” fails (off by ${num(S.worst)}).` };
+    }
+    if (!A) return { ok: true, m, ph0 };
+    return Object.assign({ ok: true, m, an: A, ph0 }, analyse(A, xs, ys, exv));
+  }
+
+  // positions, velocity ratios and accelerations from the samples (index 0 and N + 2 are the extra points either side of the cycle)
+  function analyse(A, xs, ys, exv) {
+    const ui = A.input.unit, xr = unwrapSeq(xs, isAng(ui)), span = xr[N + 1] - xr[1], toR = isAng(ui) ? 1 / R2D : 1;
+    const X = xr.slice(1, N + 2).map(x => x - xr[1]);
+    const outs = A.outputs.map((o, k) => {
+      const ang = isAng(o.unit), yr = unwrapSeq(ys[k], ang), f = ang ? 1 / R2D : 1;
+      const rot = ang && Math.abs(yr[N + 1] - yr[1]) > 179; // a turning output is plotted from where it starts
+      const Y = yr.slice(1, N + 2).map(y => rot ? y - yr[1] : y), V = [], Ac = [];
+      for (let i = 1; i <= N + 1; i++) {
+        const h1 = (xr[i] - xr[i - 1]) * toR, h2 = (xr[i + 1] - xr[i]) * toR, d1 = (yr[i] - yr[i - 1]) * f / h1, d2 = (yr[i + 1] - yr[i]) * f / h2;
+        V.push((yr[i + 1] - yr[i - 1]) * f / (h1 + h2)); Ac.push(2 * (d2 - d1) / (h1 + h2));
+      }
+      return { o, Y, V, A: Ac, vu: ang ? '×' : `${o.unit}/rad`, au: ang ? '/rad' : `${o.unit}/rad²` };
+    });
+    return { X, x0: xr[1], span, outs, exv: exv.map(a => a.slice(1, N + 2)) };
+  }
+  function unwrapSeq(a, ang) { if (!ang) return a.slice(); const o = [a[0]]; for (let i = 1; i < a.length; i++) { let d = a[i] - a[i - 1]; d -= 360 * Math.round(d / 360); o.push(o[i - 1] + d); } return o; }
+
+  // key numbers for output k
+  function keyNumbers(t, k) {
+    const A = t.an, O = t.outs[k], V = O.V, n = V.length - 1, out = [], warns = [];
+    const vmax = Math.max(...V), vmin = Math.min(...V), vabs = Math.max(Math.abs(vmax), Math.abs(vmin)), eps = 1e-9 + vabs * 2e-3;
+    const still = restsOf(V, eps), nz = v => Math.abs(v) <= 1e-6 * Math.max(1, vabs) ? '0' : num(v);
+    const shocks = shockAt(V);
+    const unit = O.o.unit;
+    for (const key of A.keys || []) {
+      if (key === 'travel') { const r = Math.max(...O.Y) - Math.min(...O.Y); out.push([isAng(unit) ? 'Swing' : 'Stroke', withUnit(num(r), unit)]); }
+      else if (key === 'ratio') { const rng = vmax - vmin, u = isAng(unit) ? '' : O.vu; out.push([isAng(unit) ? 'Velocity ratio' : 'Velocity per radian of input', rng <= 1e-6 * Math.max(1, vabs) ? withUnit(num(vmax, 3), u) + ', constant' : withUnit(`${nz(vmin)} to ${nz(vmax)}`, u)]); }
+      else if (key === 'quickReturn') {
+        // input travelled while the output goes each way, with the zero crossings found between samples
+        let up = 0, dn = 0; for (let i = 0; i < n; i++) { if (still[i] && still[i + 1]) continue; const a = V[i], b = V[i + 1], w = t.X[i + 1] - t.X[i];
+          if (a >= 0 && b >= 0) up += w; else if (a <= 0 && b <= 0) dn += w; else { const f = a / (a - b); if (a > 0) { up += f * w; dn += (1 - f) * w; } else { dn += f * w; up += (1 - f) * w; } } }
+        if (up > 1e-6 && dn > 1e-6) { const r = Math.max(up, dn) / Math.min(up, dn); out.push(['Quick return, time slow ÷ fast', r < 1.005 ? 'none, 1 : 1' : `${num(r, 2)} : 1`]); }
+      }
+      else if (key === 'dwell') { let s = 0; for (let i = 0; i < n; i++) s += (t.X[i + 1] - t.X[i]) * (still[i] + still[i + 1]) / 2; out.push(['At rest', s ? `${num(100 * s / t.span, 0)}% of the cycle, ${num(s, 0)}°` : 'never']); }
+      else if (key === 'accel') {
+        // the corner is the sample whose (central) velocity sits halfway between its neighbours'; the cycle wraps, so 360° is 0°
+        const Vp = j => V[mod(j, n)], off = j => Math.abs(Vp(j) - (Vp(j - 1) + Vp(j + 1)) / 2);
+        if (shocks.length) { const at = [...new Set(shocks.map(i => { const j = off(i) <= off(i + 1) ? i : i + 1; return Math.round(mod(t.X[mod(j, n)], t.span)); }))];
+          out.push(['Acceleration, peak', `unbounded: the speed jumps at ${at.map(x => x + '°').join(' and ')}`]); }
+        else out.push(['Acceleration, peak', withUnit(num(Math.max(...O.A.map(Math.abs))), O.au)]);
+      }
+      else if (key === 'ma') { const sc = (A.ma && A.ma.scale) || 1; out.push([(A.ma && A.ma.label) || 'Mechanical advantage, least', num(sc / vabs, 2) + (vmin * vmax <= 0 ? ', ∞ at dead centres' : '')]); }
+    }
+    (A.extra || []).forEach((e, j) => {
+      const a = t.exv[j], v = e.reduce === 'min' ? Math.min(...a) : e.reduce === 'max' ? Math.max(...a) : e.reduce === 'range' ? Math.max(...a) - Math.min(...a) : a[0];
+      out.push([e.label, withUnit(num(v, e.digits), e.unit)]);
+      const w = e.warn && e.warn(v); if (w) warns.push(w);
+    });
+    return { rows: out, warns, still, shocks };
+  }
+  // samples where the velocity jumps (a corner in the motion: infinite acceleration for an instant)
+  function shockAt(V) {
+    const rng = Math.max(...V) - Math.min(...V), o = []; if (rng < 1e-9) return o;
+    for (let i = 0; i + 1 < V.length; i++) if (Math.abs(V[i + 1] - V[i]) > 0.25 * rng && !o.includes(i - 1)) o.push(i);
+    return o;
+  }
+  // samples where the output stands still, counting only rests of three samples or more (not the instant of a reversal)
+  function restsOf(V, eps) {
+    const s = V.map(v => Math.abs(v) <= eps);
+    for (let i = 0; i < s.length;) { if (!s[i]) { i++; continue; } let j = i; while (j < s.length && s[j]) j++; if (j - i < 3) for (let k = i; k < j; k++) s[k] = false; i = j; }
+    return s;
+  }
+
+  /* ---------- plots ---------- */
+  const NS = 'http://www.w3.org/2000/svg';
+  let uid = 0;
+  function niceStep(r, n) { const s = r / n, p = 10 ** Math.floor(Math.log10(s)), q = s / p; return (q < 1.5 ? 1 : q < 3.5 ? 2 : q < 7.5 ? 5 : 10) * p; }
+  // draw one curve over the cycle into svg; returns a function that places the cursor at sample position u (0..N)
+  function plot(svg, X, Y, o) {
+    const W = Math.max(200, Math.round(svg.parentNode.clientWidth || 320)), H = o.h || 118, L = 46, Rm = 10, T = 10, B = 22;
+    const pw = W - L - Rm, ph = H - T - B, span = X[X.length - 1] || 1;
+    const skip = new Set(); if (o.markShock) for (const i of o.shocks || []) { skip.add(i - 1); skip.add(i); skip.add(i + 1); skip.add(i + 2); }
+    const yr = Y.filter((y, i) => !skip.has(i));
+    let y0 = Math.min(...yr), y1 = Math.max(...yr);
+    if (y1 - y0 < 1e-6 * Math.max(1, Math.abs(y1))) { const c = (y0 + y1) / 2, w = Math.max(Math.abs(c) * 0.25, 1); y0 = c - w; y1 = c + w; }
+    else { const pad = (y1 - y0) * 0.08; y0 -= pad; y1 += pad; }
+    const sx = x => L + x / span * pw, sy = y => T + (y1 - Math.max(y0 - (y1 - y0), Math.min(y1 + (y1 - y0), y))) / (y1 - y0) * ph;
+    const id = 'tp' + (++uid);
+    let s = `<defs><clipPath id="${id}c"><rect x="${L}" y="${T}" width="${pw}" height="${ph}"/></clipPath>
+      <pattern id="${id}h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hatch" x1="0" y1="0" x2="0" y2="5"/></pattern></defs>`;
+    // rests, hatched like a section
+    if (o.still) { let a = -1; for (let i = 0; i <= o.still.length; i++) { const on = i < o.still.length && o.still[i]; if (on && a < 0) a = i; if (!on && a >= 0) { s += `<rect class="rest" x="${sx(X[a])}" y="${T}" width="${Math.max(1, sx(X[i - 1]) - sx(X[a]))}" height="${ph}" fill="url(#${id}h)"/>`; a = -1; } } }
+    // grid: quarter turns across, and a centre line at zero
+    const xt = Math.abs(span - 360) < 1 ? 90 : niceStep(span, 4);
+    for (let x = 0; x <= span + 1e-6; x += xt) { s += `<line class="grid" x1="${sx(x)}" x2="${sx(x)}" y1="${T}" y2="${T + ph}"/><text class="xt" x="${sx(x)}" y="${H - 6}" text-anchor="${x === 0 ? 'start' : x + xt > span + 1e-6 ? 'end' : 'middle'}">${num(x, 0)}${o.xu === '°' ? '°' : ''}</text>`; }
+    if (y0 < 0 && y1 > 0) s += `<line class="zero" x1="${L}" x2="${L + pw}" y1="${sy(0)}" y2="${sy(0)}"/>`;
+    s += `<rect class="frame" x="${L}" y="${T}" width="${pw}" height="${ph}"/>`;
+    const top = Math.max(...yr), bot = Math.min(...yr), M = Math.max(Math.abs(top), Math.abs(bot)), dig = M >= 100 ? 0 : M >= 10 ? 1 : M >= 1 ? 2 : 3;
+    const yl = (y, cls = '') => `<text class="yt ${cls}" x="${L - 5}" y="${sy(y) + 4}" text-anchor="end">${Math.abs(y) <= (y1 - y0) * 1e-4 ? '0' : num(y, dig)}</text>`;
+    s += yl(top) + (Math.abs(top - bot) > 1e-9 * Math.max(1, Math.abs(top)) ? yl(bot) : '');
+    if (y0 < 0 && y1 > 0 && Math.abs(sy(0) - sy(top)) > 14 && Math.abs(sy(0) - sy(bot)) > 14) s += yl(0, 'z');
+    // the curve, broken where the motion has a corner
+    let d = ''; for (let i = 0; i < X.length; i++) { const brk = o.shocks && o.shocks.includes(i - 1) && o.breakAt; d += (i && !brk ? 'L' : 'M') + sx(X[i]).toFixed(1) + ' ' + sy(Y[i]).toFixed(1); }
+    s += `<path class="curve" clip-path="url(#${id}c)" d="${d}"/>`;
+    for (const i of o.shocks || []) if (o.markShock) { const up = Y[i] + Y[i + 1] >= 0; s += `<text class="inf" x="${sx((X[i] + X[i + 1]) / 2) + 3}" y="${up ? T + 11 : T + ph - 4}">∞</text>`; }
+    s += `<g class="cur"><line x1="0" x2="0" y1="${T}" y2="${T + ph}"/><circle r="3.6" cx="0" cy="0"/></g>`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+    svg.innerHTML = s;
+    const cur = svg.querySelector('.cur'), ln = cur.querySelector('line'), dot = cur.querySelector('circle');
+    return { L, pw, tiny: (y1 - y0) * 1e-4, at(u) { const i = Math.max(0, Math.min(X.length - 2, Math.floor(u))), f = u - i, x = X[i] + (X[i + 1] - X[i]) * f;
+      const y = Y[i] + (Y[i + 1] - Y[i]) * f, px = sx(x); ln.setAttribute('x1', px); ln.setAttribute('x2', px); dot.setAttribute('cx', px); dot.setAttribute('cy', sy(y)); return y; } };
+  }
+
+  /* ---------- the panel ---------- */
+  // opts: { host, n, build, player: () => Player, params, notes (from the address), onParams(params, query), onPause(), share() }
+  // o.apply3d(params) -> error | null: a view with dimensions but no 2D player (a parametric 3D view): sliders only, no curves.
+  // o.extra(params) -> error | null: a further test (and update) once the 2D trial passes, e.g. the 3D view when it is showing.
+  function mount(o) {
+    const build = o.build, P = build.params || [], only3 = !o.player, first = only3 ? null : o.player();
+    if (!P.length && (only3 || !first.m.analysis)) return null;
+    let params = Object.assign({}, o.params), last = null, outIx = 0, plots = [], pending = 0, opened = false;
+    const D = (k) => P.find(d => d.key === k);
+    const el = document.createElement('details'); el.className = 'tune'; el.id = 'tune';
+    el.innerHTML = `<summary><span class="tune-t">Tune and analyse</span><span class="tune-s">${only3 ? 'Change the dimensions of the 3D model' : P.length ? 'Change the dimensions; see the motion' : 'The motion over one cycle'}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <div class="tune-body">
+        ${P.length ? `<p class="tune-intro">Starts at Brown’s proportions. Lengths are drawing units: read them as millimetres at any scale.</p>
+        <div class="tune-params">${P.map(d => `<div class="tp" data-k="${esc(d.key)}">
+          <label for="tp-${esc(d.key)}">${esc(d.label)}</label><output id="to-${esc(d.key)}" for="tp-${esc(d.key)}"></output>
+          <div class="tp-row"><button type="button" class="tp-step" data-d="-1" aria-label="${esc(d.label)}: less">−</button>
+          <input type="range" id="tp-${esc(d.key)}" min="${d.min}" max="${d.max}" step="${d.step}" value="${params[d.key]}">
+          <button type="button" class="tp-step" data-d="1" aria-label="${esc(d.label)}: more">+</button></div></div>`).join('')}</div>` : ''}
+        <div class="tune-msg" id="tuneMsg" role="status" aria-live="polite"></div>
+        ${P.length ? `<div class="tune-acts"><button type="button" class="textbtn strong" id="tuneReset">Back to Brown’s</button><button type="button" class="textbtn" id="tuneLink">Copy link</button></div>` : ''}
+        <div class="tune-out" id="tuneOut"></div>
+        <dl class="tune-keys" id="tuneKeys"></dl>
+        <div class="tune-plots" id="tunePlots"></div>
+        <p class="tune-foot"${only3 ? ' hidden' : ''}>Curves over one cycle of the input; the red line follows the drawing, and you can drag along a curve to move it. Velocity ratio is output movement per radian of input; acceleration is per radian² of input: multiply by ω² for an input turning at ω rad/s. Hatching marks where the output stands still.</p>
+      </div>`;
+    o.host.after(el);
+    const $ = s => el.querySelector(s), msg = $('#tuneMsg');
+    const showVal = k => { const d = D(k), out = $('#to-' + CSS.escape(k)), inp = $('#tp-' + CSS.escape(k)), s = num(params[k], stepDigits(d.step));
+      out.innerHTML = `${s}${d.unit ? `<small>${esc(d.unit)}</small>` : ''}${Math.abs(params[k] - d.value) < 1e-9 ? '<i>Brown</i>' : ''}`; inp.value = params[k]; inp.setAttribute('aria-valuetext', withUnit(s, d.unit)); };
+    P.forEach(d => showVal(d.key));
+    const say = (error, warns = [], notes = [], keeps) => {
+      msg.innerHTML = (error ? `<p class="err"><b>Can’t work.</b> ${esc(error)}${keeps ? ` <span>The ${only3 ? 'model' : 'drawing'} keeps the last setting that works.</span>` : ''}</p>` : '') +
+        warns.map(w => `<p class="warn"><b>Caution.</b> ${esc(w)}</p>`).join('') + notes.map(w => `<p class="note">${esc(w)}</p>`).join('');
+      el.classList.toggle('bad', !!error);
+    };
+    // the panel's analysis: from a trial of the current (valid) dimensions
+    function render(t) {
+      last = t; const A = t.an; if (!A) { $('#tuneKeys').innerHTML = ''; $('#tunePlots').innerHTML = '<p class="tune-none">This movement has no analysis yet.</p>'; return; }
+      if (outIx >= t.outs.length) outIx = 0;
+      $('#tuneOut').innerHTML = t.outs.length > 1 ? `<div class="tune-seg" role="group" aria-label="Output to analyse">${t.outs.map((x, k) => `<button type="button" data-o="${k}" aria-pressed="${k === outIx}">${esc(x.o.label)}</button>`).join('')}</div>` : '';
+      const O = t.outs[outIx], K = keyNumbers(t, outIx);
+      $('#tuneKeys').innerHTML = K.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+      const xu = A.input.unit, il = A.input.label.toLowerCase();
+      const ang = isAng(O.o.unit), figs = [['Position', `${O.o.label}${O.o.unit ? ', ' + (ang ? 'degrees' : O.o.unit) : ''}`, O.o.unit, O.Y, {}],
+        [ang ? 'Velocity ratio' : 'Velocity', ang ? 'output ÷ input' : O.vu, O.vu, O.V, { breakAt: true }], ['Acceleration', ang ? 'per radian of input' : O.au, O.au, O.A, { markShock: true }]];
+      const box = $('#tunePlots'); box.innerHTML = figs.map(([t1, t2], k) => `<figure class="tplot"><figcaption><b>${t1}</b> <span>${esc(t2)}</span><output data-v="${k}"></output></figcaption><svg role="img" aria-label="${esc(t1)} of the ${esc(O.o.label.toLowerCase())} against ${esc(il)} over one cycle"></svg><span class="xl">${esc(A.input.label)}${xu ? `, ${xu === '°' ? 'degrees' : esc(xu)}` : ''}</span></figure>`).join('');
+      plots = figs.map(([, , u, Y, f], k) => { const svg = box.querySelectorAll('svg')[k], p = plot(svg, t.X, Y, Object.assign({ xu, still: K.still, shocks: K.shocks }, f)); p.out = box.querySelector(`output[data-v="${k}"]`); p.u = u; p.svg = svg; return p; });
+      plots.forEach(p => bindScrub(p));
+      say(sticky.error, (A.notes || []).concat(K.warns), sticky.notes);
+      frame(o.player().m, true);
+    }
+    let sticky = { error: o.error || null, notes: (o.notes || []).slice() }; // about the address: shown until the next change
+    // the cursor: where the drawing is in the cycle
+    let lastU = -1;
+    function frame(m, force) {
+      if (!last || !last.an || !plots.length || !el.open) return;
+      const A = m.analysis; if (!A) return;
+      const x = mod(A.input.fn(m) - last.x0, last.span);
+      const X = last.X; let i = Math.min(N - 1, Math.floor(x / last.span * N)); while (i > 0 && X[i] > x) i--; while (i < N - 1 && X[i + 1] < x) i++;
+      const u = i + Math.max(0, Math.min(1, (x - X[i]) / ((X[i + 1] - X[i]) || 1)));
+      if (!force && Math.abs(u - lastU) < 0.02) return; lastU = u;
+      plots.forEach(p => { const y = p.at(u); p.out.textContent = (Math.abs(y) <= p.tiny ? '0' : num(y)) + (p.u && p.u !== '×' ? (p.u === '°' ? '°' : '\u202f' + p.u) : ''); });
+    }
+    // drag along a plot to put the drawing at that point of the cycle
+    function bindScrub(p) {
+      const go = e => { const r = p.svg.getBoundingClientRect(), vbW = p.svg.viewBox.baseVal.width || r.width, px = (e.clientX - r.left) * vbW / r.width;
+        const f = Math.max(0, Math.min(1, (px - p.L) / p.pw)), m = o.player().m, A = m.analysis, cyc = A.cycle || TAU, ph = m.phase();
+        // the input value we want, then the sample whose input is nearest, then that phase in the current cycle
+        const want = f * last.span; let best = 0; for (let i = 0; i <= N; i++) if (Math.abs(last.X[i] - want) < Math.abs(last.X[best] - want)) best = i;
+        const base = ph - mod(ph - last.ph0, cyc); let t = base + best / N * cyc; if (m.swing) t = Math.max(m.swing[0], Math.min(m.swing[1], t));
+        if (m.playing) { o.onPause && o.onPause(); m.playing = false; }
+        m.seek(t); o.player().renderOnce(); frame(m, true); };
+      p.svg.addEventListener('pointerdown', e => { p.svg.setPointerCapture(e.pointerId); go(e); p.svg.onpointermove = go; });
+      const end = () => { p.svg.onpointermove = null; }; p.svg.addEventListener('pointerup', end); p.svg.addEventListener('pointercancel', end);
+    }
+    function analyseNow() { if (only3) return; const t = trial(build, params); if (t.ok) render(t); else say(t.error); }
+    // a slider moved: try the new dimensions offscreen; only if they work does the drawing change
+    function apply() {
+      pending = 0; sticky = { error: null, notes: [] };
+      const done = () => o.onParams && o.onParams(Object.assign({}, params), query(build, params));
+      if (only3) { const e = (build.feasible && build.feasible(params)) || o.apply3d(params); say(e, [], [], !!e); if (!e) done(); return; }
+      const t = trial(build, params);
+      if (!t.ok) { say(t.error, [], [], true); return; }
+      const e = o.extra && o.extra(params); if (e) { say(e, [], [], true); return; }
+      o.player().rebuild(params); done();
+      render(t);
+    }
+    const schedule = () => { if (!pending) pending = requestAnimationFrame(apply); };
+    el.querySelectorAll('.tp').forEach(row => {
+      const k = row.dataset.k, d = D(k), inp = row.querySelector('input');
+      inp.addEventListener('input', () => { params[k] = snap(d, +inp.value); showVal(k); schedule(); });
+      row.querySelectorAll('.tp-step').forEach(b => b.addEventListener('click', () => { params[k] = snap(d, params[k] + (+b.dataset.d) * d.step); showVal(k); schedule(); }));
+    });
+    if (P.length) {
+      $('#tuneReset').onclick = () => { params = defaults(build); P.forEach(d => showVal(d.key)); schedule(); };
+      $('#tuneLink').onclick = () => o.share && o.share();
+    }
+    el.addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b || !last) return; outIx = +b.dataset.o; render(last); });
+    el.addEventListener('toggle', () => { if (el.open && !opened) { opened = true; analyseNow(); } else if (el.open && last) render(last); });
+    let rw = 0; const ro = new ResizeObserver(() => { const w = el.clientWidth; if (w && Math.abs(w - rw) > 2) { rw = w; if (el.open && last) render(last); } }); ro.observe(el);
+    if (o.open) el.open = true;
+    if (sticky.notes.length || sticky.error) say(sticky.error, [], sticky.notes);
+    return { frame, el, params: () => Object.assign({}, params), destroy() { el.remove(); ro.disconnect(); if (pending) cancelAnimationFrame(pending); } };
+  }
+
+  // the dimensions to start a movement with, from its address: { params, notes, error } (an unworkable linked setting falls back to Brown's)
+  function initial(build, q) {
+    const r = parse(build, q);
+    if (!q || !build.params) return r;
+    const t = trial(build, r.params);
+    if (!t.ok) return { params: defaults(build), notes: r.notes, error: 'The linked setting can’t work, so this shows Brown’s proportions. ' + t.error };
+    return r;
+  }
+
+  window.Tune = { mount, initial, parse, query, trial, defaults };
+})();
+
+/* Opting a scene in (guide for scene authors)
+   1. Declare the dimensions after the build function, Brown's proportions as the defaults:
+        S[92].params = [{ key: 'r', label: 'Crank radius', min: 4, max: 30, step: 0.5, value: 12, unit: 'mm' }, ...];
+      and read them in the build: const { r, l } = m.params;  (the Player fills in defaults, so m.params is always complete).
+      Everything that depends on them must follow: positions, outlines, slot lengths, guides, the view (grow Brown's view, don't shrink it),
+      the declared checks (their formulas and tolerances) and the measure() texts.
+   2. Optionally say when dimensions can't work, in plain words, before anything is built:
+        S[92].feasible = p => p.r >= p.l ? 'The crank is longer than the rod: it can’t go round.' : null;
+      Beyond that, every m.rel / m.touch / m.still is evaluated over one cycle; a failure blocks the setting.
+   3. Declare the analysis in the build (fns read the current state; angles in degrees, unit '°'):
+        m.analysis = {
+          input:   { label: 'Crank angle', unit: '°', fn: m => crank.body.getAngle() * 180 / Math.PI },
+          outputs: [{ label: 'Crosshead', unit: 'mm', fn: m => slider.body.getPosition().x }],   // first is shown; more get a toggle
+          keys:    ['travel', 'quickReturn', 'ratio', 'dwell', 'accel', 'ma'],                     // generic numbers to show, any order
+          ma:      { label: 'Thrust ÷ crank-pin force, least', scale: r },                         // optional, for 'ma' (scale / |velocity ratio|)
+          extra:   [{ label: 'Transmission angle, least', unit: '°', reduce: 'min'|'max'|'range'|'value', fn: m => ..., warn: v => v < 30 ? '…' : null }],
+          notes:   ['plain notes shown under the sliders'],
+          cycle:   2 * Math.PI                                                                     // phase per cycle, default one turn
+        };
+   4. Make it exact: drive one part (m.drive) and script every other moving part from the phase (m.kin + m.script). Then sampling a cycle
+      is exact and costs microseconds (m.exact() is true). Physics-linked scenes still work: the driver is run round in small steps.
+   5. Rebuilds must stay fast (< 50 ms): memoise heavy outlines on the parameters (see 096.js). Run check.py with the defaults.
+   6. A 3D view (js/view3d.js) gets the same values: S3[n] = (k, scene, params) => update. It is rebuilt when they change (camera kept),
+      after its declared geometric checks pass offscreen (see quickCheck there; the mesh checks are for test/s3check.py, and
+      test/s3tune.py runs them with given dimensions). A movement whose 2D drawing has no dimensions can still give its 3D view
+      its own: S3[n].params / S3[n].feasible, as No. 26 does; its panel shows while the 3D view does. */

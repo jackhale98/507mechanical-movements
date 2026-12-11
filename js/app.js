@@ -2,6 +2,8 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const MV = window.MOVEMENTS, FAM = window.FAMILIES, TAGS = window.TAGS, SC = window.SCENES || {};
+  const S3N = new Set(window.SCENES3D || []);
+  const MOVES = n => !!SC[n] || S3N.has(n); // animated in 2D, or shown moving in its 3D view
   const famName = Object.fromEntries(FAM.map(f => [f.k, f.name]));
   const tagName = Object.fromEntries(TAGS.map(t => [t.k, t.name]));
   const byN = n => MV[n - 1];
@@ -42,7 +44,7 @@
   function filtered() {
     const q = norm(st.q.trim());
     let rows = MV.filter(m => {
-      if (st.view === 'moving' && !SC[m.n]) return false;
+      if (st.view === 'moving' && !MOVES(m.n)) return false;
       if (st.view === 'starred' && !stars.has(m.n)) return false;
       if (st.fam && m.f !== st.fam) return false;
       for (const t of st.tags) if (!m.g.includes(t)) return false;
@@ -71,7 +73,7 @@
   function rowHTML(m) {
     const on = stars.has(m.n);
     const th = m.q ? `<span class="th" data-fig="${m.n}"></span>` : '<span class="th"></span>';
-    return `<li class="row${SC[m.n] ? ' moving' : ''}" data-n="${m.n}"><a href="#no-${m.n}"><span class="no">${m.n}</span>${th}<span class="tx"><span class="tt">${esc(m.t)}${SC[m.n] ? `<span class="mv" title="Animated">${I.gear}</span>` : ''}</span><span class="ss">${esc(m.s)}</span></span></a><button class="star" type="button" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${m.n}" data-star="${m.n}">${I.star}</button></li>`;
+    return `<li class="row${MOVES(m.n) ? ' moving' : ''}" data-n="${m.n}"><a href="#no-${m.n}"><span class="no">${m.n}</span>${th}<span class="tx"><span class="tt">${esc(m.t)}${MOVES(m.n) ? `<span class="mv" title="${SC[m.n] ? 'Animated' : 'Animated in 3D'}">${I.gear}</span>` : ''}</span><span class="ss">${esc(m.s)}</span></span></a><button class="star" type="button" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${m.n}" data-star="${m.n}">${I.star}</button></li>`;
   }
   let lastRows = MV;
   function renderList() {
@@ -85,7 +87,7 @@
       const r = $('#resetAll'); if (r) r.onclick = () => { st.q = ''; $('#q').value = ''; st.view = 'all'; st.fam = null; st.tags = []; syncControls(); renderList(); };
     } else {
       list.innerHTML = rows.map(rowHTML).join(''); watchThumbs();
-      const nm = rows.filter(m => SC[m.n]).length;
+      const nm = rows.filter(m => MOVES(m.n)).length;
       $('#count').textContent = rows.length === 507 ? `507 movements, ${nm} animated` : `${rows.length} of 507${nm && st.view !== 'moving' ? `, ${nm} animated` : ''}`;
     }
     markCurrent();
@@ -101,7 +103,7 @@
     saveFilters();
   }
   function counts(kind) {
-    const base = MV.filter(m => (st.view !== 'moving' || SC[m.n]) && (st.view !== 'starred' || stars.has(m.n)));
+    const base = MV.filter(m => (st.view !== 'moving' || MOVES(m.n)) && (st.view !== 'starred' || stars.has(m.n)));
     const c = {};
     if (kind === 'tag') for (const m of base) { if (st.fam && m.f !== st.fam) continue; if (!st.tags.every(t => m.g.includes(t))) continue; for (const g of m.g) c[g] = (c[g] || 0) + 1; }
     else for (const m of base) { if (!st.tags.every(t => m.g.includes(t))) continue; c[m.f] = (c[m.f] || 0) + 1; }
@@ -192,16 +194,16 @@
   /* ---------- detail ---------- */
   let current = 0, player = null;
   const detail = $('#detail');
-  function stopPlayer() { if (player) { player.destroy(); player = null; } if (view3) { view3.destroy(); view3 = null; } }
+  function stopPlayer() { tunedQuery = ''; params3 = null; if (tune3) { tune3.destroy(); tune3 = null; } if (tune) { tune.destroy(); tune = null; } if (player) { player.destroy(); player = null; } if (view3) { view3.destroy(); view3 = null; } }
   function speedsHTML(cur) { return [0.25, 0.5, 1, 2].map(s => `<button type="button" data-speed="${s}" aria-pressed="${s === cur}" aria-label="Speed ${s} times">${s === 0.25 ? '¼' : s === 0.5 ? '½' : s}×</button>`).join(''); }
   let prefs = Object.assign({ speed: 1 }, store.get('prefs', {}));
   function near(m) {
     const same = MV.filter(x => x.n !== m.n && x.f === m.f);
-    const moving = same.filter(x => SC[x.n]), rest = same.filter(x => !SC[x.n]);
+    const moving = same.filter(x => MOVES(x.n)), rest = same.filter(x => !MOVES(x.n));
     const close = rest.sort((a, b) => Math.abs(a.n - m.n) - Math.abs(b.n - m.n)).slice(0, 4);
     return moving.slice(0, 5).concat(close).slice(0, 8).sort((a, b) => a.n - b.n);
   }
-  function showDetail(n) {
+  function showDetail(n, q) {
     const m = byN(n); if (!m) return;
     current = n; stopPlayer();
     if (featurePlayer) featurePlayer.stop();
@@ -233,7 +235,7 @@
         <dl class="reads" id="reads"></dl>
         ${anim ? `<section class="fig"><h2>Brown’s figure</h2>${plateHTML(m, false)}</section>` : ''}
         <section class="brown"><h2>In Brown’s words, 1868</h2>${m.b ? `<blockquote>${esc(m.b)}</blockquote><p class="note">Machine-read from a scan of the book, so expect the odd misread word.</p>` : '<p class="note">The scan’s text for this number couldn’t be read cleanly. The summary above is based on it, and the plate shows his figure.</p>'}</section>
-        <section class="near"><h2>Related</h2><ol>${near(m).map(x => `<li><a href="#no-${x.n}"><b>${x.n}</b><span>${esc(x.t)}</span>${SC[x.n] ? '<i>animated</i>' : ''}</a></li>`).join('')}</ol></section>
+        <section class="near"><h2>Related</h2><ol>${near(m).map(x => `<li><a href="#no-${x.n}"><b>${x.n}</b><span>${esc(x.t)}</span>${MOVES(x.n) ? '<i>animated</i>' : ''}</a></li>`).join('')}</ol></section>
       </article>`;
     detail.querySelectorAll('.plate').forEach(bindPlate);
     $('#prevB').onclick = () => slideTo(n - 1, -1); $('#nextB').onclick = () => slideTo(n + 1, 1); $('#randB').onclick = () => { navHint = 'fade'; randomPick(); };
@@ -244,9 +246,13 @@
       if (f) { st.fam = f.dataset.gofam; st.tags = []; } else if (t) { st.tags = [t.dataset.gotag]; st.fam = null; } else return;
       st.view = 'all'; st.q = ''; $('#q').value = ''; syncControls(); renderList();
     });
-    if (anim) mountPlayer(n);
+    if (anim) mountPlayer(n, q);
     if (anim || has3) bindControls();
     if (has3) detail.querySelector('.vtabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setView3(b.dataset.v === '3d', n, anim); });
+    detailQuery = q || '';
+    // a link with dimensions for a movement whose 2D drawing has none is for its 3D view: open that
+    if (has3 && q && !(SC[n] && SC[n].params)) setView3(true, n, anim);
+    else if (has3 && !anim && !reduced) setView3(true, n, anim); // shown moving only in 3D: open there
     swipe(detail, n);
     if (!wide.matches) window.scrollTo(0, 0); else detail.scrollTop = 0;
     document.title = `No. ${n}, ${m.t} · 507 Mechanical Movements`;
@@ -275,14 +281,30 @@
   function watchThumbs() { document.querySelectorAll('#list .th[data-fig]').forEach(el => { if (thumbIO) thumbIO.observe(el); else thumbStyle(el, byN(+el.dataset.fig)); }); }
   function thumbStyle(el, m) { const [, , w, h] = m.q, k = 56 / Math.max(w, h); el.setAttribute('style', figStyle(m) + `;width:${Math.round(w * k)}px;height:${Math.round(h * k)}px`); }
   let ctl = { playing: true, speed: 1, dir: 1 }, view3 = null;
-  function mountPlayer(n) {
-    const cv = $('#cv');
-    try { player = new MechKit.Player(cv, SC[n], { reduced }); }
+  function mountPlayer(n, q) {
+    const cv = $('#cv'), T = window.Tune;
+    // a parametric movement starts with the dimensions in its address (#no-92?r=10&l=40), if they work
+    const init = T && SC[n].params ? T.initial(SC[n], q) : null;
+    try { player = new MechKit.Player(cv, SC[n], { reduced, params: init && init.params }); }
     catch (e) { console.error(e); $('#stage').innerHTML = '<div class="still">This animation failed to load.</div>'; return; }
     Object.assign(player.m, { speed: ctl.speed, dir: ctl.dir, playing: ctl.playing });
     buildReads();
+    if (T) mountTune(n, init);
     player.start();
-    if (reduced) player.renderOnce();
+    if (reduced) { player.renderOnce(); if (tune) tune.frame(player.m, true); }
+  }
+  // the Tune and analyse panel, under the controls: dimensions go into the address so a setting can be linked
+  let tune = null, tunedQuery = '', detailQuery = '';
+  function mountTune(n, init) {
+    tunedQuery = init && !init.error ? window.Tune.query(SC[n], init.params) : '';
+    if (init && init.error) history.replaceState(null, '', '#no-' + n);
+    const host = $('#hint') || $('#ctl'); if (!host) return;
+    tune = window.Tune.mount({ host, n, build: SC[n], player: () => player, params: init ? init.params : {}, notes: init ? init.notes : [], error: init && init.error,
+      open: !!(init && (tunedQuery || init.error || init.notes.length)),
+      onParams: (p, qs) => { tunedQuery = qs; history.replaceState(null, '', '#no-' + n + (qs ? '?' + qs : '')); buildReads(); },
+      onPause: () => { ctl.playing = false; syncCtl(); }, share: () => shareLink(n, byN(n).t),
+      extra: p => view3 && view3.rebuild ? view3.rebuild(p) : null }); // the 3D view, when it shows, must work with them too
+    if (tune) player.onframe = m => tune.frame(m);
   }
   // play, reverse, restart and speed act on whichever view is showing
   function bindControls() {
@@ -291,7 +313,7 @@
     syncCtl = apply; apply();
     playB.onclick = togglePlay;
     revB.onclick = () => { ctl.dir *= -1; apply(); };
-    $('#resetB').onclick = () => { if (view3) { view3.reset && view3.reset(); } else if (player) { player._state = { speed: ctl.speed, dir: ctl.dir, playing: ctl.playing }; player.reset(); buildReads(); } };
+    $('#resetB').onclick = () => { if (view3) { view3.reset && view3.reset(); } else if (player) { player._state = { speed: ctl.speed, dir: ctl.dir, playing: ctl.playing }; player.reset(); buildReads(); if (tune) { tune.frame(player.m, true); if (reduced) player.renderOnce(); } } };
     detail.querySelector('.speeds').addEventListener('click', e => { const b = e.target.closest('[data-speed]'); if (!b) return; ctl.speed = prefs.speed = +b.dataset.speed; store.set('prefs', prefs); apply(); detail.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   }
   let syncCtl = () => {};
@@ -304,10 +326,28 @@
       if (player) player.stop();
       if (!view3) {
         s3.innerHTML = '<div class="still">Loading the 3D view…</div>';
-        try { const mod = await import('./view3d.js'); if (current !== n || s3.hidden) return; s3.innerHTML = ''; view3 = mod.mount(s3, n, () => ctl); }
+        try { const mod = await import('./view3d.js'); if (current !== n || s3.hidden) return; s3.innerHTML = ''; mount3(mod, s3, n); }
         catch (e) { console.error(e); s3.innerHTML = '<div class="still">The 3D view needs WebGL, which this browser didn’t provide.</div>'; }
       }
-    } else { if (view3) { view3.destroy(); view3 = null; s3.innerHTML = ''; } if (player) player.start(); }
+    } else { if (tune3) { tune3.destroy(); tune3 = null; } if (view3) { view3.destroy(); view3 = null; s3.innerHTML = ''; } if (player) player.start(); }
+  }
+  // the 3D view takes the 2D panel's dimensions; a movement whose 3D view alone is parametric gets its own panel while the 3D view shows
+  let tune3 = null, params3 = null;
+  function mount3(mod, s3, n) {
+    const T = window.Tune, decl = mod.paramDecl(n), own = decl && !(SC[n] && SC[n].params);
+    let p = tune ? tune.params() : null, init = null;
+    if (own && T) {
+      if (params3 && params3.n === n) p = params3.p;
+      else { init = T.parse({ params: decl }, detailQuery); p = init.params;
+        if (detailQuery) { const t = mod.trial(n, s3, p); if (!t.ok) { init.error = 'The linked setting can’t work, so this shows Brown’s proportions. ' + t.error; p = T.defaults({ params: decl }); history.replaceState(null, '', '#no-' + n); } } }
+    }
+    view3 = mod.mount(s3, n, () => ctl, { params: p });
+    if (!own || !T) return;
+    params3 = { n, p }; tunedQuery = T.query({ params: decl }, p);
+    tune3 = T.mount({ host: $('#hint'), n, build: { params: decl }, params: p, notes: init ? init.notes : [], error: init && init.error,
+      open: !!(tunedQuery || (init && (init.error || init.notes.length))), apply3d: q => view3 ? view3.rebuild(q) : 'The 3D view isn’t showing.',
+      onParams: (q, qs) => { params3 = { n, p: q }; tunedQuery = qs; history.replaceState(null, '', '#no-' + n + (qs ? '?' + qs : '')); },
+      share: () => shareLink(n, byN(n).t) });
   }
   function buildReads() {
     const dl = $('#reads'); if (!dl || !player) return;
@@ -320,7 +360,7 @@
   function swipe(el) {
     if (swipeBound) return; swipeBound = true;
     let x0 = 0, y0 = 0, t0 = 0, dx = 0, on = false, dead = false;
-    const ok = e => !e.target.closest('#stage, #stage3d, .plate, .controls, .vtabs, input, button, a');
+    const ok = e => !e.target.closest('#stage, #stage3d, .plate, .controls, .vtabs, .tplot, input, button, a');
     el.addEventListener('touchstart', e => { if (!current || e.touches.length > 1 || !ok(e)) { dead = true; return; } dead = false; on = false; const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); dx = 0; }, { passive: true });
     // once a gesture is read as sideways it owns the touch: the page stops scrolling up and down until the finger lifts
     el.addEventListener('touchmove', e => { if (dead) return; const t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
@@ -340,13 +380,13 @@
   /* ---------- routing ---------- */
   let listScroll = 0;
   function route() {
-    const mm = location.hash.match(/^#(?:no-|\/)(\d{1,3})$/), to = mm && +mm[1] >= 1 && +mm[1] <= 507 ? +mm[1] : 0;
+    const mm = location.hash.match(/^#(?:no-|\/)(\d{1,3})(?:\?(.*))?$/), to = mm && +mm[1] >= 1 && +mm[1] <= 507 ? +mm[1] : 0;
     const kind = navHint || (to && current ? (to > current ? 'next' : 'prev') : to ? 'open' : current ? 'back' : 'fade'); navHint = null;
     const update = () => {
       if (to) {
         if (!wide.matches && !current) listScroll = window.scrollY;
         if (!wide.matches) $('#index').hidden = true;
-        showDetail(to);
+        showDetail(to, mm[2] || '');
       } else {
         stopPlayer(); current = 0; document.title = '507 Mechanical Movements';
         $('#index').hidden = false;
@@ -378,14 +418,15 @@
   new MutationObserver(recolor).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   /* ---------- start ---------- */
-  $('#nMoving').textContent = Object.keys(SC).length;
+  $('#nMoving').textContent = MV.filter(m => MOVES(m.n)).length;
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v22';
+  const VERSION = 'mm507-v23';
   // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
   async function shareLink(n, title) {
-    const url = location.href.split('#')[0] + '#no-' + n, text = `No. ${n}: ${title}`;
+    const qs = n === current && tunedQuery ? '?' + tunedQuery : '';
+    const url = location.href.split('#')[0] + '#no-' + n + qs, text = `No. ${n}: ${title}${qs ? ' (re-proportioned)' : ''}`;
     if (navigator.share) { try { await navigator.share({ title: text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(url); toast('Link to No. ' + n + ' copied.'); }
     catch (e) { window.prompt('Copy this link', url); }
@@ -405,6 +446,13 @@
     } catch (e) { $('#offlineNote').textContent = 'Offline mode needs the app on its own web address; this preview can’t install it.'; }
   }
   // the refresh button: look for a new version now, install it and reload; with nothing new, just reload
+  // light or dark: follows the device until the reader picks one; the choice is kept on this device
+  const themeBtn = $('#theme'), darkMQ = matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => (document.documentElement.dataset.theme || (darkMQ.matches ? 'dark' : 'light')) === 'dark';
+  const syncTheme = () => { const d = isDark(); themeBtn.classList.toggle('dark', d); themeBtn.setAttribute('aria-label', d ? 'Switch to light theme' : 'Switch to dark theme');
+    document.querySelectorAll('meta[name=theme-color]').forEach(mt => mt.setAttribute('content', d ? '#151c1f' : '#e6ebe6')); };
+  themeBtn.onclick = () => { const t = isDark() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('mm507.theme', t); } catch (e) {} syncTheme(); };
+  darkMQ.addEventListener('change', syncTheme); syncTheme();
   $('#refresh').onclick = async () => {
     const b = $('#refresh'); b.classList.add('spin');
     if (!reg) { reloadNow(); return; }
