@@ -382,7 +382,7 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v19';
+  const VERSION = 'mm507-v20';
   // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
   async function shareLink(n, title) {
     const url = location.href.split('#')[0] + '#no-' + n, text = `No. ${n}: ${title}`;
