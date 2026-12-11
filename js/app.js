@@ -422,7 +422,7 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v24';
+  const VERSION = 'mm507-v25';
   // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
   async function shareLink(n, title) {
     const qs = n === current && tunedQuery ? '?' + tunedQuery : '';
