@@ -5,7 +5,7 @@
   S[26] = m => { // crown wheel and pinion. Brown draws it from the side; here we look at the crown wheel's toothed face so its
     // turning shows, with the spur pinion standing in front of the face at the top, its axle vertical, seen edge-on
     const drv = m.body(-80, 80, 0); m.pivot(drv, -80, 80, m.ground, { hidden: true, noMount: true }); m.hitCircle(drv, 1); m.drive(drv, 1);
-    const z = 40, Rc = 22, zp = 10, mm = 2 * Rc / z, rp = mm * zp / 2, w = 6;
+    const { z, zp } = m.params, Rc = 22, mm = 2 * Rc / z, rp = mm * zp / 2, w = 6; // same settings as the 3D view
     const crown = m.kin(0, 0, 0, 1); crown.label = 'crown wheel';
     m.draw(crown, R => { R.circle(0, 0, Rc + 4, 'iron', 1.2); R.circle(0, 0, Rc - 4, 'iron', 0.8); const g = R.g;
       for (let i = 0; i < z; i++) { g.save(); g.rotate(i / z * TAU); R.rect(Rc - 3.4, -TAU * Rc / z * 0.22, 6.8, TAU * Rc / z * 0.44, 'brass', 0.7); g.restore(); }
@@ -24,5 +24,14 @@
     m.rel('pinion pitch line matches the crown teeth at the mesh', mm2 => -crownAng(mm2.phase()) * Rc, mm2 => pinFront(mm2.phase()), -1);
     m.setView(-34, -34, 34, 44);
     m.measure('Crown turns per pinion turn', () => (zp / z).toFixed(2));
+    const deg = 180 / Math.PI;
+    m.analysis = { input: { label: 'Pinion', unit: '°', fn: () => m.phase() * deg }, outputs: [{ label: 'Crown wheel', unit: '°', fn: () => -crownAng(m.phase()) * deg }],
+      keys: ['ratio'], extra: [{ label: 'Speed ratio, crown ÷ pinion', unit: '', reduce: 'value', fn: () => zp / z, digits: 3 }, { label: 'Module', unit: 'mm', reduce: 'value', fn: () => mm }] };
   };
+  S[26].params = [
+    { key: 'z', label: 'Teeth on the crown wheel', min: 16, max: 72, step: 1, value: 40, unit: '' },
+    { key: 'zp', label: 'Teeth on the pinion', min: 6, max: 24, step: 1, value: 10, unit: '' }
+  ];
+  // same limit as the 3D view: a big pinion's inner face fouls the crown's teeth
+  S[26].feasible = p => p.zp * 3 > p.z + 1e-9 ? `A pinion of ${p.zp} is too big for a crown of ${p.z}: at its inner face it would foul the crown’s teeth. Keep the pinion to a third of the crown’s teeth or fewer.` : null;
 })();

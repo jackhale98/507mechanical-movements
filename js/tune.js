@@ -200,7 +200,7 @@
     const el = document.createElement('details'); el.className = 'tune'; el.id = 'tune';
     el.innerHTML = `<summary><span class="tune-t">Tune and analyse</span><span class="tune-s">${only3 ? 'Change the dimensions of the 3D model' : P.length ? 'Change the dimensions; see the motion' : 'The motion over one cycle'}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
       <div class="tune-body">
-        ${P.length ? `<p class="tune-intro">Starts at Brown’s proportions. Lengths are drawing units: read them as millimetres at any scale.</p>
+        ${P.length ? `<p class="tune-intro">Starts at Brown’s proportions.${P.some(q => q.unit === 'mm') ? ' Lengths are drawing units: read them as millimetres at any scale.' : ''}</p>
         <div class="tune-params">${P.map(d => `<div class="tp" data-k="${esc(d.key)}">
           <label for="tp-${esc(d.key)}">${esc(d.label)}</label><output id="to-${esc(d.key)}" for="tp-${esc(d.key)}"></output>
           <div class="tp-row"><button type="button" class="tp-step" data-d="-1" aria-label="${esc(d.label)}: less">−</button>
