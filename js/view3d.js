@@ -601,89 +601,12 @@ S3[237].params = [
    two sides are half a tooth apart. The wheel's motion is not prescribed: it is found from the contacts, as in the 2D escapements
    (No. 288): over a swing, at each verge angle the wheel stands as far forward as no tooth is inside a pallet; the run is repeated
    until one swing repeats the last and then made exactly periodic (one tooth per swing). */
-S3[234] = (k, scene, prm) => {
-  const T = k.THREE, Z = prm.z, R = 8, wall = 1.0, hw = 2.5, H = 1.8, h0 = 0.7, rs = 0.35, lp = prm.lp, tp = 0.3, wp = 1.3;
-  const a = prm.angle / 2 * Math.PI / 180, A = prm.amp * Math.PI / 180, p = TAU / Z, ri = R - wall / 2, ro = R + wall / 2, ytip = hw + H, yv = ytip + h0;
-  const prof = th => { const s = ((th % p) + p) % p; return hw + H * s / p; };   // each tooth rises to its tip; its upright face leads
-  const pal = [{ x0: R - wp / 2, x1: R + wp / 2, a, sg: 1 }, { x0: -R - wp / 2, x1: -R + wp / 2, a: -a, sg: -1 }];
-  const poly = [[rs, 0], [lp, 0], [lp, -tp], [rs, -tp]];                          // a pallet in (u along it, v toward the teeth it meets)
-  const inPoly = (u, v) => u > rs && u < lp && v < 0 && v > -tp;
-  const frame = (kk, th) => { const pk = pal[kk], f = pk.a + th; return [[-Math.cos(f), -Math.sin(f)], [-Math.sin(f) * pk.sg, Math.cos(f) * pk.sg]]; };
-  const toUV = ([d, n], Y, Zc) => [Y * d[0] + Zc * d[1], Y * n[0] + Zc * n[1]];
-  const o2 = (P, Q, S) => (Q[0] - P[0]) * (S[1] - P[1]) - (Q[1] - P[1]) * (S[0] - P[0]);
-  const segHit = (P, Q) => { if (inPoly(...P) || inPoly(...Q)) return true;
-    for (let i = 0, j = 3; i < 4; j = i++) { const C = poly[j], D = poly[i]; if (o2(P, Q, C) * o2(P, Q, D) < 0 && o2(C, D, P) * o2(C, D, Q) < 0) return true; } return false; };
-  // is any tooth inside a pallet, with the wheel at W and the verge at th? Tooth tips and the upright edges of the faces against each
-  // pallet's outline (exact: they are straight in the pallet's side view), and the pallets' edges against the teeth's tops
-  function hit(W, th) {
-    for (let kk = 0; kk < 2; kk++) { const pk = pal[kk], F = frame(kk, th), c0 = kk ? Math.PI : 0, j0 = Math.ceil((c0 - 0.7 - W) / p), j1 = Math.floor((c0 + 0.7 - W) / p);
-      for (let j = j0; j <= j1; j++) { const t = j * p + W - 1e-7, ct = Math.cos(t), st = Math.sin(t);
-        const r0 = Math.max(ri, Math.min(pk.x0 / ct, pk.x1 / ct)), r1 = Math.min(ro, Math.max(pk.x0 / ct, pk.x1 / ct)); if (r0 >= r1) continue;
-        if (segHit(toUV(F, ytip - yv, -r0 * st), toUV(F, ytip - yv, -r1 * st))) return true;
-        for (const r of [ri, ro]) { const x = r * ct; if (x < pk.x0 || x > pk.x1) continue; if (segHit(toUV(F, hw - yv, -r * st), toUV(F, ytip - yv, -r * st))) return true; } }
-      const [d, n] = F;
-      for (const [u, v] of [[lp, 0], [lp, -tp], [lp, -tp / 2], [(rs + lp) / 2, 0], [(rs + lp) / 2, -tp]]) { const Y = u * d[0] + v * n[0] + yv, Zc = u * d[1] + v * n[1];
-        for (let i = 0; i <= 6; i++) { const x = pk.x0 + (pk.x1 - pk.x0) * i / 6, r = Math.hypot(x, Zc); if (r < ri || r > ro) continue; if (Y < prof(Math.atan2(-Zc, x) - W)) return true; }
-        for (const rr of [ri, ro]) { const xx = Math.sqrt(Math.max(0, rr * rr - Zc * Zc)) * (kk ? -1 : 1); if (xx < pk.x0 || xx > pk.x1) continue; if (Y < prof(Math.atan2(-Zc, xx) - W) - 1e-9) return true; } } }
-    return false;
-  }
-  // ---- the run (as No. 288): one full swing of the verge per unit of phase
-  const N = 360, eps = p / 150, thv = t => A * Math.sin(TAU * t);
-  const bis = (lo, hi, t) => { for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (hit(m, t)) hi = m; else lo = m; } return lo - 1e-10; };
-  let trouble = 0;
-  const settle = (W, t) => {
-    if (hit(W, t)) { let n = 1; while (n < 300 && hit(W - n * eps, t) && hit(W + n * eps, t)) n++; if (!hit(W - n * eps, t)) W = bis(W - n * eps, W - (n - 1) * eps, t); else { W += n * eps; trouble++; } }
-    if (!hit(W + 1e-7, t)) { let lo = W, n = 0; while (!hit(lo + eps, t) && n++ < 600) lo += eps; if (n > 600) trouble++; W = bis(lo, lo + eps, t); }
-    return W; };
-  let W = 0.3 * p; const periods = [];
-  const runP = n => { const tab = new Float64Array(n + 1); for (let i = 0; i <= n; i++) { W = settle(W, thv(i / n)); tab[i] = W; } periods.push(tab); return tab; };
-  runP(N / 4); runP(N / 4);
-  for (let rep = 0; rep < 3; rep++) { const tab = runP(N), pr = periods[periods.length - 2], q = (pr.length - 1) / (N / 4), ad = tab[N] - tab[0]; let e = 0;
-    for (let j = 0; j <= N / 4; j++) e = Math.max(e, Math.abs(tab[j * 4] - pr[j * q] - ad)); if (pr.length === N + 1 && e < 1e-7) break; }
-  const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0];
-  let repErr = 0; { const q = (prev.length - 1) / N; for (let j = 0; j <= N; j += (q < 1 ? 4 : 1)) repErr = Math.max(repErr, Math.abs(tab[j] - prev[Math.round(j * q)] - adv)); }
-  // what holds the wheel at each sample: a pallet (true) or nothing (the drop, the wheel running free between two samples)
-  const held = new Uint8Array(N + 1); for (let i = 0; i <= N; i++) held[i] = hit(tab[i] + 1e-6, thv(i / N)) ? 1 : 0;
-  const tabP = Float64Array.from(tab); { const ex = adv - p; let i0 = 1; while (i0 < N && Math.abs(tab[i0] - tab[i0 - 1]) < 1e-6) i0++; for (let i = i0; i <= N; i++) tabP[i] -= ex; }
-  let rec = 0, hi = -1e9, drop = 0; for (let i = 0; i <= N; i++) { hi = Math.max(hi, tab[i]); rec = Math.max(rec, hi - tab[i]); if (i) drop = Math.max(drop, tab[i] - tab[i - 1]); }
-  // ---- the parts
-  const Wg = new T.Group(); scene.add(Wg);
-  const base = k.cyl(ro, 0.7, 'brass', 64); base.position.y = -0.35; Wg.add(base);
-  const secs = []; for (let i = 0; i <= 14; i++) { const th = p * i / 14; secs.push([[ri, 0], [ro, 0], [ro, hw + H * i / 14], [ri, hw + H * i / 14]].map(([r, y]) => [r * Math.cos(th), y, -r * Math.sin(th)])); }
-  const tg = k.loft(secs, [0, 1]), teeth = []; for (let j = 0; j < Z; j++) { const t = k.M(tg, 'brass'); t.rotation.y = j * p; Wg.add(t); teeth.push(t); }
-  const hub = k.cyl(1.4, 1.2, 'brass', 24); hub.position.y = 0.4; Wg.add(hub);
-  const sh = k.shaft(14, 0.7); sh.position.y = -7; Wg.add(sh);
-  const V = new T.Group(); V.position.y = yv; scene.add(V);
-  const staff = k.shaft(2 * R + 10, rs); staff.rotation.z = Math.PI / 2; staff.position.x = 1; V.add(staff);
-  const pallets = pal.map((pk, kk) => { const [d, n] = frame(kk, 0); const pts = poly.map(([u, v]) => { const Y = u * d[0] + v * n[0], Zc = u * d[1] + v * n[1]; return [-Zc, Y]; });
-    if (o2(pts[0], pts[1], pts[2]) < 0) pts.reverse();
-    const m = k.M(k.prism(pts, [], pk.x1 - pk.x0), 'steel'); m.rotation.y = Math.PI / 2; m.position.x = (pk.x0 + pk.x1) / 2; V.add(m); return m; });
-  // ---- pose: the table, then the wheel put exactly against the pallet that holds it
-  const wheelAt = ang => { const t = ang / TAU, kk = Math.floor(t), f = (t - kk) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i;
-    return { W: kk * p + tabP[i] * (1 - v) + tabP[i + 1] * v, held: held[i] && held[i + 1] && Math.abs(tab[i + 1] - tab[i]) < 0.02 * p }; };
-  const cAt = [0, 0, 0], cDir = [0, 0, 1]; let state = { held: false, tip: false };
-  const up = ang => { const th = thv(ang / TAU), q = wheelAt(ang); let Wn = q.W;
-    if (q.held) { // exact contact near the interpolated angle
-      if (hit(Wn, th)) { let lo = Wn - 0.01 * p; if (!hit(lo, th)) Wn = bis(lo, Wn, th); } else if (hit(Wn + 0.01 * p, th)) Wn = bis(Wn, Wn + 0.01 * p, th); }
-    Wg.rotation.y = Wn; V.rotation.x = th;
-    // the contact, for the velocity check: the tooth tip lying on a pallet's face
-    state = { held: q.held, tip: false, moving: Math.abs(Math.cos(ang)) > 0.05 }; // (at the ends of the swing both stand: no velocity to compare)
-    if (q.held) for (let kk = 0; kk < 2 && !state.tip; kk++) { const pk = pal[kk], F = frame(kk, th), c0 = kk ? Math.PI : 0, j0 = Math.ceil((c0 - 0.7 - Wn) / p), j1 = Math.floor((c0 + 0.7 - Wn) / p);
-      for (let j = j0; j <= j1; j++) { const t = j * p + Wn - 1e-7, ct = Math.cos(t), st = Math.sin(t), rr = [Math.max(ri, Math.min(pk.x0 / ct, pk.x1 / ct)), Math.min(ro, Math.max(pk.x0 / ct, pk.x1 / ct))];
-        for (const r of rr) { const [u, v] = toUV(F, ytip - yv, -r * st); if (u > rs && u < lp && Math.abs(v) < 2e-4) { cAt[0] = r * ct; cAt[1] = ytip; cAt[2] = -r * st; cDir[0] = 0; cDir[1] = F[1][0]; cDir[2] = F[1][1]; state.tip = true; break; } }
-        if (state.tip) break; } }
-  };
-  up.checks = [
-    { kind: 'fn', label: 'contact run: the wheel goes on exactly one tooth per swing of the verge, the same every swing', fn: () => Math.abs(adv / p - 1) + repErr / p + trouble },
-    { kind: 'fn', label: 'the pallets hold the wheel: a hair further on and a tooth would be in a pallet (except in the drop)', fn: () => hit(Wg.rotation.y + 2e-4, V.rotation.x) ? 0 : 1, when: () => state.held },
-    { kind: 'vel', label: 'tooth tip and pallet face move together across the face (they slide along it)', a: Wg, b: V, at: cAt, dir: cDir, when: () => state.tip && state.moving },
-    { kind: 'apart', label: 'no tooth inside a pallet', a: pallets, b: teeth },
-    { kind: 'apart', label: 'the staff clears the teeth', a: [staff], b: teeth },
-    { kind: 'axis', label: "verge square across the wheel's axis", a: { obj: V, d: [1, 0, 0] }, b: { obj: Wg, d: [0, 1, 0] }, dist: 0, angle: Math.PI / 2 },
-  ];
+S3[234] = (k, scene, prm) => { // the run, parts and checks are vergeCore's (below, shared with 298 and 299), with 234's own proportions
+  const c = vergeCore(k, scene, prm, {}), up = c.up;
+  up.checks = c.checks.map(ch => ch.label === 'the verge clears the teeth' ? { ...ch, label: 'the staff clears the teeth' } : ch);
   up.steps = 720;
-  if (Math.abs(adv / p - 1) > 1e-4 || trouble) up.invalid = 'With these proportions the pallets don’t let the wheel through one tooth per swing: it jams or runs away. Swing the verge further, or change the angle between the pallets.';
-  up.reads = [['Wheel per swing of the verge', () => 'one tooth (1/' + Z + ' turn), half at each pallet'], ['Recoil, drop', () => (rec / p).toFixed(2) + ' tooth, ' + (drop / p).toFixed(2) + ' tooth']];
+  if (c.invalid) up.invalid = 'With these proportions the pallets don’t let the wheel through one tooth per swing: it jams or runs away. Swing the verge further, or change the angle between the pallets.';
+  up.reads = [['Wheel per swing of the verge', () => 'one tooth (1/' + c.Z + ' turn), half at each pallet'], ['Recoil, drop', () => c.rec.toFixed(2) + ' tooth, ' + c.drop.toFixed(2) + ' tooth']];
   up.cam = [0.45, 1.05];
   return up;
 };
@@ -952,17 +875,19 @@ function vergeCore(k, scene, prm, cfg) {
   const o2 = (P, Q, S) => (Q[0] - P[0]) * (S[1] - P[1]) - (Q[1] - P[1]) * (S[0] - P[0]);
   const segHit = (P, Q) => { if (inPoly(...P) || inPoly(...Q)) return true;
     for (let i = 0, j = 3; i < 4; j = i++) { const C = poly[j], D = poly[i]; if (o2(P, Q, C) * o2(P, Q, D) < 0 && o2(C, D, P) * o2(C, D, Q) < 0) return true; } return false; };
-  function hit(W, th) {
+  // hit(W, th, rec): with rec (an array) every contact that is in is listed ('top' kk j: a tooth's top edge in a pallet; 'face' kk j:
+  // a tooth's upright edge; 'pallet' kk: a pallet's edge in the teeth) instead of stopping at the first
+  function hit(W, th, rec) {
     for (let kk = 0; kk < 2; kk++) { const pk = pal[kk], F = frame(kk, th), c0 = kk ? Math.PI : 0, j0 = Math.ceil((c0 - 0.7 - W) / p), j1 = Math.floor((c0 + 0.7 - W) / p);
       for (let j = j0; j <= j1; j++) { const t = j * p + W - 1e-7, ct = Math.cos(t), st = Math.sin(t);
         const r0 = Math.max(ri, Math.min(pk.x0 / ct, pk.x1 / ct)), r1 = Math.min(ro, Math.max(pk.x0 / ct, pk.x1 / ct)); if (r0 >= r1) continue;
-        if (segHit(toUV(F, ytip - yv, -r0 * st), toUV(F, ytip - yv, -r1 * st))) return true;
-        for (const r of [ri, ro]) { const x = r * ct; if (x < pk.x0 || x > pk.x1) continue; if (segHit(toUV(F, hw - yv, -r * st), toUV(F, ytip - yv, -r * st))) return true; } }
+        if (segHit(toUV(F, ytip - yv, -r0 * st), toUV(F, ytip - yv, -r1 * st))) { if (!rec) return true; rec.push('top ' + kk + ' ' + j); }
+        for (const r of [ri, ro]) { const x = r * ct; if (x < pk.x0 || x > pk.x1) continue; if (segHit(toUV(F, hw - yv, -r * st), toUV(F, ytip - yv, -r * st))) { if (!rec) return true; rec.push('face ' + kk + ' ' + j); } } }
       const [d, n] = F;
       for (const [u, v] of [[lp, 0], [lp, -tp], [lp, -tp / 2], [(rs + lp) / 2, 0], [(rs + lp) / 2, -tp]]) { const Y = u * d[0] + v * n[0] + yv, Zc = u * d[1] + v * n[1];
-        for (let i = 0; i <= 6; i++) { const x = pk.x0 + (pk.x1 - pk.x0) * i / 6, r = Math.hypot(x, Zc); if (r < ri || r > ro) continue; if (Y < prof(Math.atan2(-Zc, x) - W)) return true; }
-        for (const rr of [ri, ro]) { const xx = Math.sqrt(Math.max(0, rr * rr - Zc * Zc)) * (kk ? -1 : 1); if (xx < pk.x0 || xx > pk.x1) continue; if (Y < prof(Math.atan2(-Zc, xx) - W) - 1e-9) return true; } } }
-    return false;
+        for (let i = 0; i <= 6; i++) { const x = pk.x0 + (pk.x1 - pk.x0) * i / 6, r = Math.hypot(x, Zc); if (r < ri || r > ro) continue; if (Y < prof(Math.atan2(-Zc, x) - W)) { if (!rec) return true; rec.push('pallet ' + kk); } }
+        for (const rr of [ri, ro]) { const xx = Math.sqrt(Math.max(0, rr * rr - Zc * Zc)) * (kk ? -1 : 1); if (xx < pk.x0 || xx > pk.x1) continue; if (Y < prof(Math.atan2(-Zc, xx) - W) - 1e-9) { if (!rec) return true; rec.push('pallet ' + kk); } } } }
+    return rec ? rec.length > 0 : false;
   }
   const N = 360, eps = p / 150, thv = t => A * Math.sin(TAU * t);
   const bis = (lo, hi, t) => { for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (hit(m, t)) hi = m; else lo = m; } return lo - 1e-10; };
@@ -1006,8 +931,11 @@ function vergeCore(k, scene, prm, cfg) {
     if (q.held) for (let kk = 0; kk < 2; kk++) { const pk = pal[kk], F = frame(kk, th), c0 = kk ? Math.PI : 0, j0 = Math.ceil((c0 - 0.7 - Wn) / p), j1 = Math.floor((c0 + 0.7 - Wn) / p);
       for (let j = j0; j <= j1; j++) { const t = j * p + Wn - 1e-7, ct = Math.cos(t), st = Math.sin(t), rr = [Math.max(ri, Math.min(pk.x0 / ct, pk.x1 / ct)), Math.min(ro, Math.max(pk.x0 / ct, pk.x1 / ct))];
         if (rr[0] >= rr[1]) continue;
-        for (const r of rr) { const [u, v] = toUV(F, ytip - yv, -r * st); if (u > rs && u < lp && Math.abs(v) < 5e-5) near++; if (u > rs && u < lp && Math.abs(v) < best) { best = Math.abs(v); cAt[0] = r * ct; cAt[1] = ytip; cAt[2] = -r * st; cDir[0] = 0; cDir[1] = F[1][0]; cDir[2] = F[1][1]; state.tip = true; } } } }
+        for (const r of rr) { const [u, v] = toUV(F, ytip - yv, -r * st); if (u > rs && u < lp && Math.abs(v) < 5e-5) near++; if (u > rs && u < lp && Math.abs(v) < best) { best = Math.abs(v); cAt[0] = r * ct; cAt[1] = ytip; cAt[2] = -r * st; cDir[0] = 0; cDir[1] = F[1][0]; cDir[2] = F[1][1]; state.tip = 'top ' + kk + ' ' + j; } } } } // (that tooth's top edge or its upright edges, which meet it at the tip)
     if (near > 1) state.tip = false; // two ends bearing at once: the instant the bearing passes from one end to the other (no single velocity)
+    // and the tip must be what holds the wheel: a hair further on, that tooth's top edge and nothing else would be in a pallet (when a
+    // pallet's edge also bears on another tooth, the wheel follows whichever binds and the tip may be just parting from its face)
+    if (state.tip) { const rec = [], me = state.tip.slice(4); hit(Wn + 2e-4, th, rec); if (!rec.length || rec.some(c => !c.endsWith(' ' + me) || c.startsWith('pallet'))) state.tip = false; }
   };
   const checks = [
     { kind: 'fn', label: 'contact run: the wheel goes on exactly one tooth per swing of the verge, the same every swing', fn: () => Math.abs(adv / p - 1) + repErr / p + trouble },
