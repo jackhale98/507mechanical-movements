@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--m-ink:#22303a;--m-paper:#eef1ec;--m-faint:#9aa7a8;--m-steel:#c3cdd0;--m-brass:#d8b964;--m-iron:#8e9a9e;--m-wood:#c9a77c;--m-water:#6f9fb8;--m-accent:#b2402c;--m-hatch:#7d8b90;--m-band:#3d3a33;--m-font:Georgia}
+body{margin:0;background:#eef1ec;font:12px sans-serif;display:flex;flex-wrap:wrap;gap:6px;padding:6px}
+figure{margin:0;width:300px}canvas{width:300px;height:300px;display:block;background:#eef1ec;outline:1px solid #ccc}
+</style></head><body>
+<script src="../../js/planck.min.js"></script><script src="../../js/mech.js"></script><script src="../../js/scene-files.js"></script><script>for (const f of SCENE_FILES) document.write('<script src="../../' + f + '"><\/script>');</script>
+<script>
+window.errs=[];
+window.runSheet=function(ids,t){document.body.querySelectorAll('figure').forEach(f=>f.remove());
+ for(const id of ids){const f=document.createElement('figure');const c=document.createElement('canvas');f.appendChild(c);const cap=document.createElement('figcaption');cap.textContent=id+' @'+t+'s';f.appendChild(cap);document.body.appendChild(f);
+  try{const p=new MechKit.Player(c,SCENES[id]);for(let i=0;i<t*60;i++)p.m.stepTo(1/60);p.renderOnce();cap.textContent+=' φ='+p.m.phase().toFixed(2)}catch(e){errs.push(id+': '+e.message);cap.textContent+=' ERR '+e.message}}
+};
+</script></body></html>

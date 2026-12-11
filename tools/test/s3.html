@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8">
+<style>:root{--m-ink:#22303a;--m-steel:#c4ced1;--m-brass:#d9bb66;--m-iron:#909ca0;--m-wood:#cdac80} body{margin:0;display:flex;flex-wrap:wrap;gap:4px;background:#eef1ec} .s{position:relative;width:400px;height:300px;outline:1px solid #ccc}</style>
+<script type="module">
+import { mount } from '../../js/view3d.js';
+window.run = async ids => { for (const n of ids) { const d = document.createElement('div'); d.className = 's'; document.body.appendChild(d); mount(d, n, () => ({ playing: true, speed: 1, dir: 1 }), window.view || {}); } };
+window.ready = true;
+</script>

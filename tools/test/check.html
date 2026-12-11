@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><canvas id="c" style="width:300px;height:200px"></canvas>
+<script src="../../js/planck.min.js"></script><script src="../../js/mech.js"></script><script src="../../js/scene-files.js"></script><script>for (const f of SCENE_FILES) document.write('<script src="../../' + f + '"><\/script>');</script>
+<script>
+// Runs a scene and checks: no jams, no jumps, joints holding, and every declared expectation (rel / touch / still).
+const val = (m, x) => typeof x === 'function' ? x(m) : x.body.getAngle();
+window.check = function (id, secs = 24) {
+  const p = new MechKit.Player(document.getElementById('c'), SCENES[id]); const m = p.m; const fails = [], notes = [];
+  const ex = m.expects || [];
+  const prev = new Map(), acc = ex.map(() => ({ worst: 0, n: 0, bad: 0, da: 0, db: 0 }));
+  const unwrap = (o, k, v, isAng) => { if (!o.has(k)) { o.set(k, { last: v, sum: 0 }); return 0; } const s = o.get(k); let d = v - s.last; if (isAng) d = Math.atan2(Math.sin(d), Math.cos(d)); s.last = v; return d; };
+  const poses = new Map(); let maxJump = 0, jumpAt = '', jointErr = 0;
+  const ph0 = m.phase(); let phMin = ph0, phMax = ph0, lateMin = 1e9, lateMax = -1e9;
+  for (let i = 0; i < secs * 60; i++) {
+    m.stepTo(1 / 60);
+    if (i % 30 === 0) for (const [lbl, f] of m.measures) { try { f(m); } catch (e) { fails.push('readout "' + lbl + '" throws: ' + e.message); m.measures = m.measures.filter(q => q[0] !== lbl); } }
+    const ph = m.phase(); phMin = Math.min(phMin, ph); phMax = Math.max(phMax, ph); if (i > secs * 30) { lateMin = Math.min(lateMin, ph); lateMax = Math.max(lateMax, ph); }
+    // jumps: any part moving far in one frame relative to its own typical motion
+    for (const part of m.parts) { if (part.mini) continue; const b = part.body, q = b.getPosition(), a = b.getAngle(), o = poses.get(part);
+      if (o) { let da = a - o[2]; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da))); const dl = Math.hypot(q.x - o[0], q.y - o[1]); const j = Math.max(da * 6, dl); if (j > maxJump && i > 30) { maxJump = j; jumpAt = (part.label || part.kind) + ' at ' + (i / 60).toFixed(2) + 's'; } }
+      poses.set(part, [q.x, q.y, a]); }
+    for (let jt = m.world.getJointList(); jt; jt = jt.getNext()) { const t = jt.getType(); if (t === 'revolute-joint') { const a = jt.getAnchorA(), b = jt.getAnchorB(); jointErr = Math.max(jointErr, Math.hypot(a.x - b.x, a.y - b.y)); } }
+    ex.forEach((e, k) => { const A = acc[k];
+      if (e.kind === 'rel' && e.when && !e.when(m)) { prev.delete(k + 'a'); prev.delete(k + 'b'); return; }
+      if (e.kind === 'rel') { const isA = typeof e.a !== 'function', isB = typeof e.b !== 'function';
+        const da = unwrap(prev, k + 'a', val(m, e.a), isA), db = unwrap(prev, k + 'b', val(m, e.b), isB); if (i < 30) return;
+        A.da += da; A.db += db; if (Math.abs(da) > 1e-4) { const err = Math.abs(db - e.k * da) / Math.max(1e-3, Math.abs(e.k * da)); A.n++; if (err > e.tol * 4) A.bad++; } }
+      else if (e.kind === 'touch') { if (i < 30) return; const g = Math.abs(e.fn(m)); A.worst = Math.max(A.worst, g); }
+      else if (e.kind === 'still') { const b = e.part.body, q = b.getPosition(); if (!A.p) A.p = [q.x, q.y, b.getAngle()]; A.worst = Math.max(A.worst, Math.hypot(q.x - A.p[0], q.y - A.p[1]) + Math.abs(b.getAngle() - A.p[2]) * 5); }
+    });
+  }
+  const need = m.swing ? Math.min(0.25, (m.swing[1] - m.swing[0]) * 0.5) : 0.5;
+  if (lateMax - lateMin < need) fails.push('jammed: phase moved ' + (lateMax - lateMin).toFixed(2) + ' in the second half');
+  if (maxJump > 4) fails.push('jump ' + maxJump.toFixed(1) + ' (' + jumpAt + ')');
+  if (jointErr > 0.3) fails.push('joint separates ' + jointErr.toFixed(2));
+  ex.forEach((e, k) => { const A = acc[k];
+    if (e.kind === 'rel' && A.n === 0 && e.when) { notes.push(e.label + ': not reached in this run'); return; }
+    if (e.kind === 'rel') { const r = A.da ? A.db / A.da : NaN; if (!(Math.abs(r - e.k) <= Math.abs(e.k) * e.tol + 1e-3) || A.bad > A.n * 0.05) fails.push(e.label + ': ratio ' + (isFinite(r) ? r.toFixed(3) : 'none') + ' expected ' + e.k.toFixed(3) + (A.bad ? ' (' + A.bad + '/' + A.n + ' frames off)' : '')); }
+    else if (A.worst > (e.tol ?? 0.15)) fails.push(e.label + ': ' + A.worst.toFixed(2));
+  });
+  return { id, expects: ex.length, fails, notes };
+};
+</script>

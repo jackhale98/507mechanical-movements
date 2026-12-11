@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8">
+<style>:root{--m-ink:#22303a;--m-steel:#c4ced1;--m-brass:#d9bb66;--m-iron:#909ca0;--m-wood:#cdac80} body{margin:0;background:#eef1ec;font:11px sans-serif} canvas{display:block}</style>
+<canvas id="out"></canvas>
+<script type="module">
+import * as THREE from '../../js/three.module.min.js';
+import { build } from '../../js/view3d.js';
+// views(ids, angs, cams): one row per (id, cam), one column per ang. cam = [th, ph, zoom, cx?, cy?, cz?]
+window.views = (ids, angs, cams, W = 300, H = 240) => {
+  const out = document.getElementById('out'), rows = ids.length * cams.length; out.width = W * angs.length; out.height = H * rows;
+  const g = out.getContext('2d'); g.fillStyle = '#eef1ec'; g.fillRect(0, 0, out.width, out.height);
+  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setClearColor(0xeef1ec);
+  let row = 0;
+  for (const n of ids) {
+    const B = build(n, document.body), scene = B.scene;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.6)); const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(20, 40, 30); scene.add(sun);
+    B.update(0, 0); scene.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(scene), ctr0 = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3()).length();
+    for (const [th, ph, zoom = 1, cx, cy, cz] of cams) {
+      const cam = new THREE.PerspectiveCamera(35, W / H, 0.1, 500), ctr = cx === undefined ? ctr0 : new THREE.Vector3(cx, cy, cz), rad = size * 1.25 / zoom;
+      cam.position.set(ctr.x + rad * Math.sin(ph) * Math.sin(th), ctr.y + rad * Math.cos(ph), ctr.z + rad * Math.sin(ph) * Math.cos(th)); cam.lookAt(ctr);
+      angs.forEach((a, i) => { B.update(a, a / 1.2); scene.updateMatrixWorld(true); r.render(scene, cam); g.drawImage(r.domElement, i * W, row * H);
+        g.fillStyle = '#000'; g.fillText(`No.${n} ang ${(+a).toFixed(2)} cam ${th},${ph},${zoom}`, i * W + 4, row * H + 12); });
+      row++;
+    }
+  }
+  return [out.width, out.height];
+};
+window.ready = true;
+</script>
