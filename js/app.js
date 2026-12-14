@@ -1,6 +1,8 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
+  const VERSION = 'mm507-v54';
+  const REPO = 'https://github.com/jackhale98/507mechanical-movements';
   const MV = window.MOVEMENTS, FAM = window.FAMILIES, TAGS = window.TAGS, SC = window.SCENES || {};
   const S3N = new Set(window.SCENES3D || []);
   const MOVES = n => !!SC[n] || S3N.has(n); // animated in 2D, or shown moving in its 3D view
@@ -24,6 +26,7 @@
 
   /* ---------- icons ---------- */
   const I = {
+    flag: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>',
     star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l1.5 2.4 2.8-.6.6 2.8 2.4 1.5-1.3 2.6 1.3 2.6-2.4 1.5-.6 2.8-2.8-.6L12 21.2l-1.5-2.4-2.8.6-.6-2.8-2.4-1.5L6 12.5 4.7 9.9l2.4-1.5.6-2.8 2.8.6z"/><circle cx="12" cy="12" r="3"/></svg>',
     share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 8 12 3.5 16.5 8"/><path d="M6 11.5H5v9h14v-9h-1"/></svg>',
@@ -241,11 +244,13 @@
         ${(() => { const nt = (window.NOTES && window.NOTES[n]) || (SC[n] && SC[n].note); return nt ? `<aside class="eng-note"><h2>Note</h2><p>${esc(nt)}</p></aside>` : ''; })()}
         <section class="brown"><h2>In Brown’s words, 1868</h2>${m.b ? `<blockquote>${esc(m.b)}</blockquote><p class="note">Machine-read from a scan of the book, so expect the odd misread word.</p>` : '<p class="note">The scan’s text for this number couldn’t be read cleanly. The summary above is based on it, and the plate shows his figure.</p>'}</section>
         <section class="near"><h2>Related</h2><ol>${near(m).map(x => `<li><a href="#no-${x.n}"><b>${x.n}</b><span>${esc(x.t)}</span>${MOVES(x.n) ? '<i>animated</i>' : ''}</a></li>`).join('')}</ol></section>
+        <section class="report"><h2>Something wrong, or missing?</h2><p>A part that moves the wrong way, a misread word, a movement you’d like explained or tuned: tell us on GitHub so it can be tracked. You’ll need a free GitHub account.</p><a class="reportbtn" href="${issueURL(n)}" target="_blank" rel="noopener" data-report="${n}">${I.flag}Report an issue or request a change</a></section>
       </article>`;
     detail.querySelectorAll('.plate').forEach(bindPlate);
     $('#prevB').onclick = () => slideTo(n - 1, -1); $('#nextB').onclick = () => slideTo(n + 1, 1); $('#randB').onclick = () => { navHint = 'fade'; randomPick(); };
     detail.querySelector('.head .star').onclick = () => toggleStar(n);
     detail.querySelector('.head .share').onclick = () => shareLink(n, m.t);
+    detail.querySelector('.reportbtn').addEventListener('click', e => { e.currentTarget.href = issueURL(n); });
     detail.querySelector('.meta').addEventListener('click', e => {
       const f = e.target.closest('[data-gofam]'), t = e.target.closest('[data-gotag]');
       if (f) { st.fam = f.dataset.gofam; st.tags = []; } else if (t) { st.tags = [t.dataset.gotag]; st.fam = null; } else return;
@@ -429,7 +434,16 @@
   saveStars(); syncControls(); renderList(); feature(); route();
 
   /* ---------- offline and updates ---------- */
-  const VERSION = 'mm507-v53';
+  // a new GitHub issue, filled in with the page, its settings and the view showing
+  function issueURL(n) {
+    const site = location.origin + location.pathname;
+    if (!n) return `${REPO}/issues/new?` + new URLSearchParams({ body: `**What's wrong, or what would you like?**\n\n\n**Where?** (a movement number, the list, search, the Tune panel…)\n\n\n---\nSite version ${VERSION.replace('mm507-', '')} · ${navigator.userAgent}` });
+    const m = MV.find(x => x.n === n), s3 = document.getElementById('stage3d'), in3 = !!(s3 && !s3.hidden);
+    const here = /^#no-\d+/.test(location.hash) ? location.hash : `#no-${n}`;
+    return `${REPO}/issues/new?` + new URLSearchParams({
+      title: `No. ${n} (${m ? m.t : ''}): `,
+      body: `**Movement:** No. ${n}, ${m ? m.t : ''}\n**Page:** ${site}${here}\n**View:** ${in3 ? '3D' : MOVES(n) ? '2D drawing' : 'engraving'}\n\n**What's wrong, or what would you like?**\n\n\n**What did you expect instead?** (Brown's text or figure, a reference, a sketch…)\n\n\n---\nSite version ${VERSION.replace('mm507-', '')} · ${navigator.userAgent}` });
+  }
   // a direct link to one movement: the system share sheet where there is one, otherwise copied to the clipboard
   async function shareLink(n, title) {
     const qs = n === current && tunedQuery ? '?' + tunedQuery : '';
@@ -471,5 +485,5 @@
       setTimeout(reloadNow, 15000); // whatever happens, don't leave the person waiting
     } catch (e) { reloadNow(); }
   };
-  $('#offlineNote').insertAdjacentHTML('afterend', `<p class="ver">Version ${VERSION.replace('mm507-', '')}</p>`);
+  $('#offlineNote').insertAdjacentHTML('afterend', `<p class="ver">Version ${VERSION.replace('mm507-', '')}</p><p><a class="reportbtn" href="${issueURL(0)}" target="_blank" rel="noopener">${I.flag}Report an issue or request a feature</a></p>`);
 })();

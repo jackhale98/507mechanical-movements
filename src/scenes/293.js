@@ -139,7 +139,7 @@
     m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => B.beta(mm.phase()) / D },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => E.aAt(mm.phase()) / D }], keys: ['travel', 'dwell'], cycle: 1,
       notes: ['One impulse in each full swing, given by a crown tooth to B with the balance turning anticlockwise; on the return the balance is touched only by the locking tooth on its roller (the friction of the duplex).'] };
-    m.setView(-11.5, -2.5, 11.5, 15.5);
+    m.setView(-12.5, -11.5, 12.5, 16.2);
   };
   S[293].params = [
     { key: 'Ab', label: 'Swing of the balance (each way)', min: 120, max: 240, step: 5, value: 180, unit: '°' },

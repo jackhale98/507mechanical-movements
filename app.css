@@ -197,6 +197,14 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .brown h2{margin:0 0 6px;font:500 19px var(--cond)}
 .brown blockquote{margin:0;font:italic 400 17.5px/1.6 var(--serif);max-width:62ch;text-wrap:pretty}
 .brown p.note{margin:10px 0 0;font:400 13.5px/1.45 var(--sans);color:var(--ink2)}
+.report{margin:28px 0 8px;padding:16px 0 0;border-top:1px solid var(--rule2)}
+.report h2{margin:0 0 4px;font:500 19px var(--cond)}
+.report p{margin:0 0 12px;color:var(--ink2);max-width:60ch}
+.reportbtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 13px;border:1px solid var(--rule);border-radius:22px;background:var(--sheet);color:var(--ink);font:500 15.5px var(--sans);text-decoration:none}
+.reportbtn:hover{border-color:var(--brass)}
+.reportbtn:active{background:var(--press)}
+.reportbtn svg{color:var(--brass);flex:none}
+.foot .reportbtn{margin-top:4px}
 .near{margin:28px 0 0}
 .near h2{margin:0 0 4px;font:500 19px var(--cond)}
 .near ol{list-style:none;margin:0;padding:0}

@@ -286,6 +286,7 @@
   // o.extra(params) -> error | null: a further test (and update) once the 2D trial passes, e.g. the 3D view when it is showing.
   function mount(o) {
     const build = o.build, P = build.params || [], only3 = !o.player, first = only3 ? null : o.player();
+    let who3 = false; // the 3D model, not the 2D trial, refused the setting
     if (!P.length && (only3 || !first.m.analysis)) return null;
     let params = Object.assign({}, o.params), last = null, outIx = 0, plots = [], pending = 0, opened = false;
     const D = (k) => P.find(d => d.key === k);
@@ -311,7 +312,7 @@
       out.innerHTML = `${s}${d.unit ? `<small>${esc(d.unit)}</small>` : ''}${Math.abs(params[k] - d.value) < 1e-9 ? '<i>Brown</i>' : ''}`; inp.value = params[k]; inp.setAttribute('aria-valuetext', withUnit(s, d.unit)); };
     P.forEach(d => showVal(d.key));
     const say = (error, warns = [], notes = [], keeps) => {
-      msg.innerHTML = (error ? `<p class="err"><b>Can’t work.</b> ${esc(error)}${keeps ? ` <span>The ${only3 ? 'model' : 'drawing'} keeps the last setting that works.</span>` : ''}</p>` : '') +
+      msg.innerHTML = (error ? `<p class="err"><b>Can’t work.</b> ${esc(error)}${keeps ? ` <span>${only3 ? 'The model keeps' : who3 ? 'The drawing and the 3D model keep' : 'The drawing keeps'} the last setting that works.</span>` : ''}</p>` : '') +
         warns.map(w => `<p class="warn"><b>Caution.</b> ${esc(w)}</p>`).join('') + notes.map(w => `<p class="note">${esc(w)}</p>`).join('');
       el.classList.toggle('bad', !!error);
     };
@@ -372,12 +373,12 @@
     function analyseNow() { if (only3) return; const t = trial(build, params); if (t.ok) render(t); else say(t.error); }
     // a slider moved: try the new dimensions offscreen; only if they work does the drawing change
     function apply() {
-      pending = 0; sticky = { error: null, notes: [] };
+      pending = 0; sticky = { error: null, notes: [] }; who3 = false;
       const done = () => o.onParams && o.onParams(Object.assign({}, params), query(build, params));
       if (only3) { const e = (build.feasible && build.feasible(params)) || o.apply3d(params); say(e, [], [], !!e); if (!e) done(); return; }
       const t = trial(build, params);
       if (!t.ok) { say(t.error, [], [], true); return; }
-      const e = o.extra && o.extra(params); if (e) { say(e, [], [], true); return; }
+      const e = o.extra && o.extra(params); if (e) { who3 = true; say(e, [], [], true); return; }
       o.player().rebuild(params); done();
       render(t);
     }
