@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const VERSION = 'mm507-v60';
+  const VERSION = 'mm507-v61';
   const REPO = 'https://github.com/jackhale98/507mechanical-movements';
   const MV = window.MOVEMENTS, FAM = window.FAMILIES, TAGS = window.TAGS, SC = window.SCENES || {};
   const S3N = new Set(window.SCENES3D || []);
@@ -455,7 +455,7 @@
     vt.finished.finally(() => { delete root.dataset.nav; root.style.removeProperty('--swipe-dx'); });
   }
   let routed = false;
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', () => { if (!sheet.hidden && /^#no-/.test(location.hash)) { sheet.hidden = true; $('#filterBtn').setAttribute('aria-expanded', 'false'); } route(); });
   wide.addEventListener('change', route);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { player && player.stop(); featurePlayer && featurePlayer.stop(); } else if (player) player.start(); });
   const recolor = () => { player && player.R.readColors(); featurePlayer && featurePlayer.R.readColors(); if (reduced) { player && player.renderOnce(); featurePlayer && featurePlayer.renderOnce(); } };
