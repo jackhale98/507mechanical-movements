@@ -1,6 +1,8 @@
 /* Tune and analyse: change a parametric movement's dimensions, check that they work, and plot its motion over one cycle.
    A scene opts in with S[n].params = [{ key, label, min, max, step, value, unit }] (read back as m.params), optionally
-   S[n].feasible = p => null | 'why it can't work', and m.analysis = { input, outputs, keys, extra, ma, notes (information), warns (cautions), cycle } set in its build
+   S[n].feasible = p => null | 'why it can't work', and m.analysis = { input, outputs, keys, extra, ma, notes (information), warns (cautions), cycle, force, eff }
+  //   force analysis (virtual work): A.input.effort = { value, label } sets the default effort in (N·m for a turning input, N for a sliding one);
+  //   A.eff or output.eff = efficiency 0..1 (default 1, ideal); A.force = false or output.force = false where force isn't transmitted to it set in its build
    (see the guide at the end of this file). Everything here runs on a fresh offscreen Mech; the visible player is only rebuilt
    with dimensions that passed. Plots are plain inline SVG in the drafting style of the drawing. */
 (function () {
@@ -95,6 +97,10 @@
     { const d0 = xr[N + 1] - xr[1], tiny = 1e-9 * Math.max(1, Math.abs(d0)); let mono = Math.abs(d0) > tiny;
       for (let i = 1; mono && i < xr.length; i++) if ((xr[i] - xr[i - 1]) * Math.sign(d0) <= tiny) mono = false;
       if (!mono) { byCycle = true; ui = '°'; xr = xr.map((_, i) => (i - 1) * 360 / N); } }
+    // the input's own rate against the cycle (for the force analysis when the input goes to and fro)
+    let Vin = null;
+    if (byCycle) { const xi = unwrapSeq(xs, isAng(A.input.unit)), fi = isAng(A.input.unit) ? 1 / R2D : 1, h = TAU / N; Vin = [];
+      for (let i = 1; i <= N + 1; i++) Vin.push((xi[i + 1] - xi[i - 1]) * fi / (2 * h)); }
     const span = xr[N + 1] - xr[1], toR = isAng(ui) ? 1 / R2D : 1;
     const X = xr.slice(1, N + 2).map(x => x - xr[1]);
     const outs = A.outputs.map((o, k) => {
@@ -108,7 +114,7 @@
       }
       return { o, Y, V, A: Ac, rot: rot ? yr[N + 1] - yr[1] : 0, vu: ang ? '×' : `${o.unit}/rad`, au: ang ? '/rad' : `${o.unit}/rad²` };
     });
-    return { X, x0: xr[1], span, outs, byCycle, exv: exv.map(a => a.slice(1, N + 2)) };
+    return { X, x0: xr[1], span, outs, byCycle, Vin, exv: exv.map(a => a.slice(1, N + 2)) };
   }
   // a traced point: its path (samples 0..N, the last the same point as the first), its speed along the path per radian of input, and for
   // a straight-line motion the best straight line over the useful stroke (least squares, then turned and moved to make the greatest
@@ -179,6 +185,61 @@
     });
     return { rows: out, warns, still, shocks };
   }
+  // force and torque from virtual work: with no friction, input power = output power, so the output's effort is the input's divided by the
+  // velocity ratio (times an efficiency where the scene gives one). Lengths are drawing units read as millimetres.
+  const LIN = { mm: 1e-3, in: 0.0254 };
+  const effortKind = u => isAng(u) ? 'ang' : LIN[u] ? 'lin' : null;
+  function forceOf(t, k, Ein) {
+    const A = t.an, O = t.outs[k]; if (!A || O.path || A.force === false || O.o.force === false) return null;
+    const ki = effortKind(A.input.unit), ko = effortKind(O.o.unit); if (!ki || !ko) return null;
+    const eff = O.o.eff ?? A.eff ?? 1, uin = ki === 'ang' ? 'N·m' : 'N', uout = ko === 'ang' ? 'N·m' : 'N';
+    // velocity ratio in SI (metres or radians of output per metre or radian of input); against the cycle, the ratio of the two rates
+    const conv = (ko === 'lin' ? LIN[O.o.unit] : 1) / (ki === 'lin' ? LIN[A.input.unit] : 1);
+    let Vs = O.V.map(v => v * conv), driven = Vs.map(() => true);
+    if (t.byCycle) { const vi = t.Vin, m = Math.max(...vi.map(Math.abs)); if (!(m > 0)) return null;
+      driven = vi.map(v => Math.abs(v) > m * 0.02); Vs = Vs.map((v, i) => driven[i] ? v / vi[i] : 0); }
+    const V = Vs.map(Math.abs), vmax = Math.max(...V.filter((v, i) => driven[i])); if (!(vmax > 0)) return null;
+    const K = keyNumbers(t, k), still = K.still, moving = V.map((v, i) => driven[i] && !still[i]);
+    const dead = V.map((v, i) => moving[i] && v < vmax * 2e-3);
+    // dead points: where the output stops (or reverses) for an instant while the input goes on
+    const deadAt = []; for (let i = 0; i < V.length - 1; i++) { if (!moving[i]) continue;
+      const crosses = Vs[i] * Vs[i + 1] < 0 && moving[i + 1];
+      if (dead[i] || crosses) { const x = Math.round(mod(t.X[i] + (crosses ? (t.X[i + 1] - t.X[i]) * V[i] / (V[i] + V[i + 1]) : 0), t.span));
+        if (!deadAt.some(d => Math.abs(d - x) < 6 || Math.abs(Math.abs(d - x) - t.span) < 6)) deadAt.push(x); } }
+    // the figures quoted are for steady running: a few samples either side of a rest or of the input standing are the engagement and
+    // release (the curve still shows them)
+    const edge = moving.map((mv, i) => { for (let d = -3; d <= 3; d++) { const j = i + d; if (j >= 0 && j < moving.length && !moving[j]) return true; } return false; });
+    const E = V.map(v => eff * Ein / v), live = E.filter((e, i) => moving[i] && !edge[i] && !dead[i] && isFinite(e)).sort((a, b) => a - b);
+    if (!live.length) return null;
+    const lo = live[0], med = live[live.length >> 1], hi = live[live.length - 1];
+    const cap = Math.min(hi, med * 12), Y = E.map(e => Math.min(e, cap)), over = E.map((e, i) => moving[i] && e > cap * 1.001);
+    let iw = -1; for (let i = 0; i < E.length; i++) if (moving[i] && !edge[i] && (iw < 0 || E[i] < E[iw])) iw = i; // the weakest point
+    if (iw < 0) return null;
+    const Vm = V.filter((v, i) => moving[i] && !edge[i] && !dead[i]), mlo = 1 / Math.max(...Vm), mhi = deadAt.length ? Infinity : 1 / Math.min(...Vm);
+    const held = 100 * still.filter(Boolean).length / still.length, idle = 100 * driven.filter(d => !d).length / driven.length;
+    return { E, Y, mask: moving, over, deadAt, lo, hi: deadAt.length ? Infinity : hi, cap, eff, uin, uout, ki, ko, same: ki === ko, mlo, mhi,
+      weakAt: Math.round(mod(t.X[iw], t.span)) % Math.round(t.span), held, idle, Ein, byCycle: t.byCycle };
+  }
+  // three significant figures, the way an engineer would quote a load
+  const sig = v => { if (!isFinite(v)) return '∞'; const a = Math.abs(v); if (a === 0) return '0'; const d = Math.max(0, 2 - Math.floor(Math.log10(a))); return (+v.toFixed(Math.min(d, 6))).toLocaleString('en', { maximumFractionDigits: Math.min(d, 6) }); };
+  const fmtE = (v, u) => !isFinite(v) ? 'unbounded' : v >= 1e4 ? sig(v / 1000) + ' k' + u : sig(v) + ' ' + u;
+  function forceRows(F, O, A) {
+    const rows = [], notes = [], o = O.o.label.toLowerCase(), what = F.ko === 'ang' ? 'torque' : 'force', at = F.byCycle ? '° of the cycle' : `°${isAng(A.input.unit) ? ' of the input' : ''}`;
+    const rng = (a, b, f, deadWord) => !isFinite(b) ? `${f(a)} at least; ${deadWord} at the dead points` : Math.abs(b - a) <= 1e-3 * Math.abs(a) ? `${f(a)}, constant` : `${f(a)} to ${f(b)}`;
+    if (F.same) rows.push([`Mechanical advantage (${what} out ÷ in)`, rng(F.mlo, F.mhi, v => `${sig(v)} ×`, 'unbounded')]);
+    else if (F.ki === 'ang') rows.push(['Equivalent arm (force = torque ÷ arm)', F.deadAt.length ? `${sig(1e3 / F.mlo)} mm at most; 0 at the dead points` : rng(1e3 / F.mhi, 1e3 / F.mlo, v => sig(v) + ' mm')]);
+    else rows.push(['Equivalent radius (torque = force × radius)', rng(1e3 * F.mlo, 1e3 * F.mhi, v => sig(v) + ' mm', 'unbounded')]);
+    rows.push([`Output ${what}, ${O.o.label.toLowerCase()}`, rng(F.lo, F.hi, v => fmtE(v, F.uout), 'unbounded')]);
+    if (F.eff < 1) rows.push(['Efficiency allowed for', `${sig(100 * F.eff)}%`]);
+    if (F.hi / F.lo > 1.01) rows.push(['Weakest at', `${F.weakAt}${at}`]);
+    if (F.deadAt.length) notes.push(`Dead points at ${F.deadAt.map(x => x + '°').join(', ')}: the ${o} stops for an instant while the input moves on, so the ideal ${what} there is unbounded. A load or an obstruction met there is carried by the frame and the joints, not passed back to the input; and if the ${o} were the driver, it could not start the input from there.`);
+    if (F.held >= 1) notes.push(`Held still for ${sig(F.held)}% of the cycle: then the input does no work on the ${o}, and a load on it is carried by whatever holds it (a stop, a lock or a dwell).`);
+    if (F.idle >= 5) notes.push(`For ${sig(F.idle)}% of the cycle the input itself stands or turns back, and the ${o} is not driven by it then; those stretches are left out.`);
+    if (isFinite(F.hi) && F.hi / F.lo > 4) notes.push(`The ${what} available varies ${sig(F.hi / F.lo)}-fold over the cycle; a steady load is most likely to stall the drive near ${F.weakAt}${at}.`);
+    if (!F.same) notes.push(`Lengths are drawing units read as millimetres, so this ${what} depends on the drawing’s scale: at twice the size every arm doubles, and the ${what} ${F.ki === 'ang' ? 'halves' : 'doubles'}.`);
+    return { rows, notes };
+  }
+
   // samples where the velocity jumps (a corner in the motion: infinite acceleration for an instant)
   function shockAt(V) {
     const rng = Math.max(...V) - Math.min(...V), o = []; if (rng < 1e-9) return o;
@@ -201,7 +262,7 @@
     const W = Math.max(200, Math.round(svg.parentNode.clientWidth || 320)), H = o.h || 118, L = 46, Rm = 10, T = 10, B = 22;
     const pw = W - L - Rm, ph = H - T - B, span = X[X.length - 1] || 1;
     const skip = new Set(); if (o.markShock) for (const i of o.shocks || []) { skip.add(i - 1); skip.add(i); skip.add(i + 1); skip.add(i + 2); }
-    let yr = Y.filter((y, i) => !skip.has(i) && (!o.mask || o.mask[i]) && isFinite(y)); if (!yr.length) yr = Y.filter(y => isFinite(y)); if (!yr.length) yr = [0];
+    let yr = Y.filter((y, i) => !skip.has(i) && (!o.mask || o.mask[i]) && isFinite(y) && !(y > o.ymax)); if (!yr.length) yr = Y.filter(y => isFinite(y)); if (!yr.length) yr = [0];
     let y0 = Math.min(...yr), y1 = Math.max(...yr);
     if (y1 - y0 < (o.flatTol || 1e-6) * Math.max(1, Math.abs(y1))) { const c = (y0 + y1) / 2, w = Math.max(Math.abs(c) * 0.25, 1); y0 = c - w; y1 = c + w; }
     else { const pad = (y1 - y0) * 0.08; y0 -= pad; y1 += pad; }
@@ -223,6 +284,7 @@
     // the curve, broken where the motion has a corner
     let d = ''; for (let i = 0; i < X.length; i++) { if (o.mask && !o.mask[i]) continue; const brk = (o.shocks && o.shocks.includes(i - 1) && o.breakAt) || (o.mask && !o.mask[i - 1]); d += (i && !brk ? 'L' : 'M') + sx(X[i]).toFixed(1) + ' ' + sy(Y[i]).toFixed(1); }
     s += `<path class="curve" clip-path="url(#${id}c)" d="${d}"/>`;
+    if (o.over) { let prev = false; for (let i = 0; i < X.length; i++) { if (o.over[i] && !prev) s += `<text class="inf" x="${sx(X[i]) + 3}" y="${T + 11}">${o.deadSet && o.deadSet[i] ? '∞' : '↑'}</text>`; prev = o.over[i]; } }
     for (const i of o.shocks || []) if (o.markShock) { const up = Y[i] + Y[i + 1] >= 0; s += `<text class="inf" x="${sx((X[i] + X[i + 1]) / 2) + 3}" y="${up ? T + 11 : T + ph - 4}">∞</text>`; }
     s += `<g class="cur"><line x1="0" x2="0" y1="${T}" y2="${T + ph}"/><circle r="3.6" cx="0" cy="0"/></g>`;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
@@ -287,6 +349,7 @@
   function mount(o) {
     const build = o.build, P = build.params || [], only3 = !o.player, first = only3 ? null : o.player();
     let who3 = false; // the 3D model, not the 2D trial, refused the setting
+    let effIn = null, effFor = null; // the effort put in at the input, for the force analysis
     if (!P.length && (only3 || !first.m.analysis)) return null;
     let params = Object.assign({}, o.params), last = null, outIx = 0, plots = [], pending = 0, opened = false;
     const D = (k) => P.find(d => d.key === k);
@@ -303,6 +366,7 @@
         ${P.length ? `<div class="tune-acts"><button type="button" class="textbtn strong" id="tuneReset">Back to Brown’s</button><button type="button" class="textbtn" id="tuneLink">Copy link</button></div>` : ''}
         <div class="tune-out" id="tuneOut"></div>
         <dl class="tune-keys" id="tuneKeys"></dl>
+        <div class="tune-force" id="tuneForce" hidden></div>
         <div class="tune-plots" id="tunePlots"></div>
         <p class="tune-foot"${only3 ? ' hidden' : ''}>${FOOT}</p>
       </div>`;
@@ -333,6 +397,20 @@
         : [['Position', `${O.o.label}${O.o.unit ? ', ' + (ang ? 'degrees' : O.o.unit) : ''}`, O.o.unit, `Position of the ${lo} against ${esc(il)} over one cycle`, O.Y, {}, xl],
           [ang && !t.byCycle ? 'Velocity ratio' : 'Velocity', ang ? (t.byCycle ? '° per ° of the cycle' : 'output ÷ input') : O.vu, O.vu, `${ang ? 'Velocity ratio' : 'Velocity'} of the ${lo} against ${esc(il)} over one cycle`, O.V, { breakAt: true }, xl],
           ['Acceleration', ang ? (t.byCycle ? 'per radian of the cycle' : 'per radian of input') : O.au, O.au, `Acceleration of the ${lo} against ${esc(il)} over one cycle`, O.A, { markShock: true }, xl]];
+      // force and torque: the effort at the input (typed in, or the scene's own), and what it gives at the output
+      const FB = $('#tuneForce'); const eDef = A.input.effort || (effortKind(A.input.unit) === 'ang' ? { value: 10 } : { value: 100 });
+      if (effIn == null || effFor !== A) { effIn = eDef.value; effFor = A; }
+      const F = forceOf(t, outIx, effIn);
+      if (F) {
+        const R = forceRows(F, O, A), lab = (A.input.effort && A.input.effort.label) || `Input ${F.ki === 'ang' ? 'torque' : 'force'}, ${A.input.label.toLowerCase()}`;
+        FB.hidden = false;
+        FB.innerHTML = `<h3>Force and torque <span>ideal: no friction${F.eff < 1 ? ` beyond the ${num(100 * F.eff, 0)}% efficiency allowed for` : ''}</span></h3>
+          <label class="tf-in">${esc(lab)} <input type="number" id="tfIn" inputmode="decimal" min="0" step="any" value="${effIn}"> ${F.uin}</label>
+          <dl class="tune-keys">${R.rows.map(([k2, v]) => `<dt>${esc(k2)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${R.notes.map(w => `<p class="note">${esc(w)}</p>`).join('')}`;
+        const inp = $('#tfIn'); inp.addEventListener('change', () => { const v = +inp.value; if (v > 0 && isFinite(v)) { effIn = v; render(last); } else inp.value = effIn; });
+        const deadSet = F.E.map((e, i) => F.mask[i] && F.over[i] && !isFinite(F.hi));
+        figs.push([F.ko === 'ang' ? 'Output torque' : 'Output force', `${O.o.label}, ${F.uout}, for ${fmtE(F.Ein, F.uin)} in`, F.uout, `${F.ko === 'ang' ? 'Torque' : 'Force'} on the ${lo} against ${esc(il)} over one cycle, for a steady effort at the input`, F.E, { mask: F.mask, over: F.over, deadSet, ymax: F.cap }, xl]);
+      } else { FB.hidden = true; FB.innerHTML = ''; }
       box.innerHTML = figs.map(([t1, t2, , aria, Y, , x], k) => `<figure class="tplot${Y === 'path' ? ' tpath' : ''}"><figcaption><b>${t1}</b> <span>${esc(t2)}</span><output data-v="${k}"></output></figcaption><svg role="img" aria-label="${aria}"></svg><span class="xl">${x}</span></figure>`).join('');
       plots = figs.map(([, , u, , Y, f], k) => { const svg = box.querySelectorAll('svg')[k];
         const p = Y === 'path' ? pathPlot(svg, O) : plot(svg, t.X, Y, Object.assign({ xu, still: K.still, shocks: f.mask ? [] : K.shocks }, f));
@@ -409,7 +487,7 @@
     return r;
   }
 
-  window.Tune = { mount, initial, parse, query, trial, defaults };
+  window.Tune = { mount, initial, parse, query, trial, defaults, forceOf, forceRows };
 })();
 
 /* Opting a scene in (guide for scene authors)

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const VERSION = 'mm507-v54';
+  const VERSION = 'mm507-v55';
   const REPO = 'https://github.com/jackhale98/507mechanical-movements';
   const MV = window.MOVEMENTS, FAM = window.FAMILIES, TAGS = window.TAGS, SC = window.SCENES || {};
   const S3N = new Set(window.SCENES3D || []);

@@ -311,6 +311,12 @@ html,body{overflow-x:clip}
 .tune-keys dt{color:var(--ink2);font-size:15px;padding-right:12px}
 .tune-keys dd{font:500 17px var(--cond);text-align:right;font-variant-numeric:tabular-nums;max-width:13em;text-wrap:balance}
 .tune-plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px 20px;margin-top:18px}
+.tune-force{margin:14px 0 4px;padding:12px 0 0;border-top:1px solid var(--rule2)}
+.tune-force h3{margin:0 0 8px;font:500 18px var(--cond)}
+.tune-force h3 span{margin-left:6px;font:400 13px var(--sans);color:var(--ink2)}
+.tf-in{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font:400 14.5px var(--sans);color:var(--ink2)}
+.tf-in input{width:6.5em;height:36px;padding:0 8px;border:1px solid var(--rule);border-radius:6px;background:var(--sheet);color:var(--ink);font:500 16px var(--cond);font-variant-numeric:tabular-nums}
+.tune-force .note{margin:6px 0 0;font:400 13.5px/1.45 var(--sans);color:var(--ink2)}
 .tplot{margin:0;min-width:0}
 .tplot figcaption{display:flex;align-items:baseline;gap:6px;margin-bottom:2px}
 .tplot figcaption b{font:500 17px var(--cond)}
