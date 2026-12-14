@@ -76,12 +76,15 @@
       return Math.max(meshErr(Ga, za, rot.a(t), Gb, zb, rot.b(t)), meshErr(Ga, za, rot.a(t), Gg, zb, rot.g(t)), meshErr(Gc, zc, rot.c(t), Gd(ps), zd, rot.d(t)), meshErr(Gf, zf, rot.f(t), Ge(ps), ze, rot.e(t))); }, 1e-6);
     m.measure('Arm ÷ c', () => kArm.toFixed(4));
     m.setView(-xa - 30, -yT - 20, xa + 18, yT + 10);
+    // friction: with c and f turned opposite ways the relative power through the train c-d-e-f is about half the arm's torque × c's speed,
+    // so with 98% a mesh (two meshes) the loss is (1 - 0.96) of that against an output of arm torque × arm speed
+    const effArm = 1 / (1 + 0.04 / (2 * Math.abs(kArm)));
     m.analysis = {
       input: { label: 'Driving shaft A', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Arm k l (shaft m n)', unit: '°', fn: mm => arm(mm.phase()) * 180 / PI }, { label: 'c (with b)', unit: '°', fn: mm => W(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Arm k l (shaft m n)', unit: '°', eff: effArm, fn: mm => arm(mm.phase()) * 180 / PI }, { label: 'c (with b)', unit: '°', force: false /* turned with the driving shaft through b: a part of the drive, not the load */, fn: mm => W(mm.phase()) * 180 / PI }],
       keys: ['ratio'],
       extra: [{ label: 'Value of the train c–d–e–f (relative to the arm)', unit: '', reduce: 'value', fn: () => v }],
-      notes: ['With c and f turned opposite ways at equal speeds, the arm goes (v − 1)/(v + 1) as fast as c: the nearer v is to 1, the slower; v exactly 1 and it stands.', 'Brown’s variation: g fixed to the shaft m n instead of to f; then A drives the arm directly through g, and the loose wheel f takes the aggregate of the arm’s and c’s motions.']
+      notes: ['Friction allowed for at the arm: 98% a mesh in the train c–d–e–f; as the arm creeps, most of the power circulates through those teeth, leaving about ' + (100 * effArm).toFixed(0) + '% (the bevels a, b, g not counted).', 'With c and f turned opposite ways at equal speeds, the arm goes (v − 1)/(v + 1) as fast as c: the nearer v is to 1, the slower; v exactly 1 and it stands.', 'Brown’s variation: g fixed to the shaft m n instead of to f; then A drives the arm directly through g, and the loose wheel f takes the aggregate of the arm’s and c’s motions.']
     };
   };
   S[506].params = [

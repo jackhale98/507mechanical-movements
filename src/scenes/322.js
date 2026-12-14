@@ -23,7 +23,7 @@
     m.touch('A keeps its direction (no turning)', () => A.body.getAngle(), 1e-9);
     m.touch('A’s hypotenuse lies on B’s (its corner stays on the diagonal)', () => { const [x, y] = pA(); return x * dy - y * dx; }, 1e-9);
     m.touch('A’s top edge moves up h/w as far as it moves along (positions)', () => pA()[1] - pA()[0] * h / w, 1e-9);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a parallel ruler, moved by hand, carries no load */,
       input: { label: 'Slide along the diagonal', unit: 'mm', fn: mm => off(mm.phase()) },
       outputs: [{ label: 'Shift of A’s top edge (square to it)', unit: 'mm', fn: () => pA()[1] }, { label: 'Shift along the edge', unit: 'mm', fn: () => pA()[0] }],
       keys: ['travel', 'ratio']

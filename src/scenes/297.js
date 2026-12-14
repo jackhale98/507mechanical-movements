@@ -109,7 +109,7 @@
     escChecks(m, E, wheel, 1, 'pallets');
     m.measure('Recoil of the wheel', () => (E.rec / p).toFixed(2) + ' pin-space');
     m.setView(-15, -15, 17, 23);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Arm swing', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => E.aAt(mm.phase()) * 180 / PI }, { label: 'Arm angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
       keys: ['travel'], cycle: 1,

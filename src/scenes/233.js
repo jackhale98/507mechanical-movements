@@ -65,10 +65,11 @@
     // ---- what must hold
     m.touch('neither stop ever enters a pin', mm => { const t = mm.phase(), w = wAt(t); return Math.max(0, G.rolOver(rolAng(t), w), G.clkOver(clkAng(t), w)); }, 0.02);
     m.touch('the roller rests on the pins (touching)', mm => { const t = mm.phase(); return G.rolOver(rolAng(t) - 0.01, wAt(t)) > 0 ? 0 : 1; }, 1e-9);
-    m.touch('the click rests on the pins (touching)', mm => { const t = mm.phase(); return G.clkOver(clkAng(t) + 0.01, wAt(t)) > 0 ? 0 : 1; }, 1e-9);
+    m.touch('the click rests on the pins (touching)', mm => { const t = mm.phase(), w = wAt(t), a = clkAng(t); // within one step of its table: at the instant it drops off a pin it is between two rests
+      return [0, -1, 1].some(k => G.clkOver(a + 0.01, w + k * pitch / NT) > 0) ? 0 : 1; }, 1e-9);
     m.touch('the wheel only goes anticlockwise, a pin (' + (360 / zp).toFixed(1) + '°) at a time', mm => { const t = mm.phase(), n = Math.floor(t / C); return wAt(n * C + T[0]) - wAt(n * C) - pitch; }, 1e-9);
     m.measure('Wheel per step', () => (360 / zp).toFixed(1) + '° (one pin)');
-    m.analysis = { input: { label: 'Wheel', unit: '°', fn: mm => wAt(mm.phase()) / D }, outputs: [{ label: 'Roller arm', unit: '°', fn: mm => rolAng(mm.phase()) / D }, { label: 'Click', unit: '°', fn: mm => clkAng(mm.phase()) / D }], keys: ['travel'], cycle: C,
+    m.analysis = { force: false /* no force block: a stop. The click or detent is lifted by the teeth against its spring and carries no load, so the input does no useful work on it */, input: { label: 'Wheel', unit: '°', fn: mm => wAt(mm.phase()) / D }, outputs: [{ label: 'Roller arm', unit: '°', fn: mm => rolAng(mm.phase()) / D }, { label: 'Click', unit: '°', fn: mm => clkAng(mm.phase()) / D }], keys: ['travel'], cycle: C,
       notes: ['The click is a one-way stop: a pin pushed back against its slanting face presses it down harder. The roller holds both ways, but only up to the force that lifts it over a pin.'] };
     m.setView(-27, -22, 33, 20);
   };

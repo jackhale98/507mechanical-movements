@@ -47,10 +47,15 @@
     m.setView(-57, -16, 52, ys + 12);
     m.analysis = {
       input: { label: 'Worm-shaft', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Traversing frame', unit: 'mm', fn: () => car.body.getPosition().x }, { label: 'Worm-wheel', unit: '°', fn: () => wheel.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Traversing frame', unit: 'mm', fn: () => car.body.getPosition().x }, { label: 'Worm-wheel', unit: '°', fn: () => wheel.body.getAngle() * 180 / PI, force: false /* no force block: the wheel carries the worm’s drive to the rod; the load is on the traversing frame */ }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Turns of the worm per double traverse', unit: '', reduce: 'value', fn: () => zg, digits: 0 }]
     };
+    { // the worm: single thread, axial pitch 2π rg ÷ zg on pitch radius rwm, μ ≈ 0.1: efficiency tan λ ÷ tan(λ + φ)
+      const lam = Math.atan(pax / (TAU * rwm)), phi = Math.atan(0.1), ef = Math.tan(lam) / Math.tan(lam + phi);
+      m.analysis.eff = ef;
+      m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef)}%, the worm’s from its lead angle (${(lam * 180 / PI).toFixed(1)}°) with a friction coefficient of about 0.1 on the thread, tan λ ÷ tan(λ + φ); the frame’s slide and the rod’s pins are not counted.`];
+      if (lam <= phi) m.analysis.warns = ['Self-locking: the worm’s lead angle is below the angle of friction, so a push on the frame cannot turn the worm back.']; }
   };
   S[143] = wormTraverse();
   S[143].params = [

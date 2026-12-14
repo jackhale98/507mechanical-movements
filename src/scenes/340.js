@@ -47,7 +47,7 @@
     m.analysis = {
       input: { label: 'Beam', unit: '°', fn: () => at().th * 180 / PI },
       outputs: [{ label: 'Piston-rod end C', kind: 'path', unit: 'mm', x: () => at().C[0], y: () => at().C[1], origin: [BC, 0], originLabel: 'x, y in mm from C at mid-stroke', line: true },
-        { label: 'Top of the pillar B (to and fro)', unit: 'mm', fn: () => at().B[0] }],
+        { force: false /* no force block: the pillar only lets the beam's centre move: not a load */, label: 'Top of the pillar B (to and fro)', unit: 'mm', fn: () => at().B[0] }],
       keys: ['travel'],
       notes: ['The pillar lets the beam’s centre go to and fro by ' + (pose(PI / 2).B[0] - pose(0).B[0]).toFixed(2) + ' mm each way: enough to take the arc out of C’s path.']
     };

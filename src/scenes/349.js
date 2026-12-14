@@ -37,6 +37,7 @@
     m.rel('the rulers open 2 l × d(cos) of the arms’ angle', () => Math.cos(P().g.a), () => -bot.body.getPosition().y, 2 * l, 1e-6, () => Math.sin(m.phase()) > 0.1);
     m.setView(-Lr / 2 - 4, -2 * l * Math.cos(lo * PI / 180) - hR, Math.max(Lr / 2, l * Math.sin(hi * PI / 180) + Lm / 2) + 4, hR + 2);
     m.analysis = {
+      force: false, // no force block: a drawing instrument: the rulers are set by hand and carry no load
       input: { label: 'Arms (from upright)', unit: '°', fn: () => P().g.a * 180 / PI },
       outputs: [{ label: 'Opening between the rulers’ edges', unit: 'mm', fn: () => -bot.body.getPosition().y - 2 * e }, { label: 'Intermediate bar, sideways', unit: 'mm', fn: () => mid.body.getPosition().x }],
       keys: ['travel'], cycle: 2 * PI

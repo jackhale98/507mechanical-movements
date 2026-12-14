@@ -53,11 +53,14 @@
     m.touch('away from the dead centre the slide is back on its stops', mm => { const u = K.wrap(th(mm.phase()) - thDC); return u > 1.2 || u < -0.6 ? sig(th(mm.phase())) : 0; }, 1e-9);
     m.measure('Pull’s moment arm at the dead centre', () => arm(thDC).toFixed(2) + ' mm (0 without the slide)');
     m.setView(-36, T[1] - 18, 32, Rw + 12);
+    const foot = t => { const j = J(t); return T[1] + (a + 4) * Math.sin(Math.atan2(j[1] - T[1], j[0] - T[0])); };   // the middle of the foot plate
     m.analysis = {
       input: { label: 'Wheel', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Moment arm of the rod’s pull', unit: 'mm', fn: mm => arm(mm.phase()) }, { label: 'Slide A, forward', unit: 'mm', fn: mm => sig(th(mm.phase())) }],
+      outputs: [{ label: 'Moment arm of the rod’s pull', force: false /* a length, not a load */, unit: 'mm', fn: mm => arm(mm.phase()) },
+        { label: 'Foot on the treadle (height)', unit: 'mm', fn: mm => foot(mm.phase()), reverse: true, effort: { value: 300, label: 'Foot on the treadle' }, driven: mm => foot(mm.phase() + 1e-4) < foot(mm.phase() - 1e-4) },
+        { label: 'Slide A, forward', force: false /* moved by the pull and put back by the spring B: it stores and returns work, it is not the drive */, unit: 'mm', fn: mm => sig(th(mm.phase())) }],
       keys: ['travel'],
-      notes: ['Without the slide the moment arm of the rod’s pull falls to nothing at the dead centre; with the wrist carried ' + sm.toFixed(1) + ' mm forward it is about that much there, so a press on the treadle can start the wheel from rest.']
+      notes: ['Without the slide the moment arm of the rod’s pull falls to nothing at the dead centre; with the wrist carried ' + sm.toFixed(1) + ' mm forward it is about that much there, so a press on the treadle can start the wheel from rest.', 'The foot presses on the down stroke only, so the force block for the foot counts the down strokes alone: it takes the foot’s force on the plate and gives the torque on the wheel (ideal, the spring’s small store and return of work on the slide left out). The foot itself still stops at the top and bottom of its stroke, so those are dead points of the foot; what the slide does is keep the wheel from ever resting with the rod’s line through the shaft, so a press can always start it.']
     };
   };
   S[401].feasible = p => { const d = Math.hypot(28, 44); return p.r + d > p.L + 22 || p.r + p.L > d + 22 ? 'The treadle cannot follow the crank round.' : null; };

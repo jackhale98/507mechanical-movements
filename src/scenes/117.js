@@ -94,7 +94,7 @@
     m.setView(-W - 16, -hT - 38 - e, W + 16, hT + 18 + e + 3);
     m.analysis = {
       input: { label: 'Cam', unit: '°', fn: () => cam.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Yoke (valve rod)', unit: 'mm', fn: yy }, { label: 'Upper roller', unit: '°', fn: () => rolls[0].body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Yoke (valve rod)', unit: 'mm', fn: yy }, { label: 'Upper roller', unit: '°', fn: () => rolls[0].body.getAngle() * 180 / PI, force: false /* no force block: the roller only rolls on the cam; it carries no load */ }],
       keys: ['travel', 'dwell', 'ratio', 'accel']
     };
   };

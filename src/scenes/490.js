@@ -55,10 +55,10 @@
     m.measure('Wheel turns, hard over to hard over', () => (2 * A / TAU).toFixed(2));
     m.setView(xw - 8, -h - 14, Sx + Lr + 6, h + 12);
     m.analysis = {
-      input: { label: 'Wheel', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI },
+      input: { label: 'Wheel', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI, effort: { value: 200 * Rw / 1000, label: 'Hand on the wheel’s rim, 200 N at ' + Rw + ' mm' } }, eff: 0.95,
       outputs: [{ label: 'Tiller (rudder)', unit: '°', fn: mm => beta(mm.phase()) * 180 / PI }],
-      keys: ['ratio', 'ma'], ma: { label: 'Purchase at the tiller (torque ÷ torque at the wheel, no friction)', scale: 1 },
-      notes: ['With the sweep the tiller turns in exact proportion to the wheel, rb/rs: a larger sweep or a smaller barrel gives more purchase and more turns of the wheel from hard over to hard over.', 'Ropes made fast to the end of a plain straight tiller, as Brown draws it, slacken on one side and would have to stretch on the other as the helm goes over; in practice such ropes were set up a little slack or with springs.']
+      keys: ['ratio'],
+      notes: ['Friction: about 95% for the guide-pulley each rope runs round; the rudder-head’s own friction is not counted.', 'With the sweep the tiller turns in exact proportion to the wheel, rb/rs: a larger sweep or a smaller barrel gives more purchase and more turns of the wheel from hard over to hard over.', 'Ropes made fast to the end of a plain straight tiller, as Brown draws it, slacken on one side and would have to stretch on the other as the helm goes over; in practice such ropes were set up a little slack or with springs.']
     };
   };
   S[490].params = [

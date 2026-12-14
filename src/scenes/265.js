@@ -42,7 +42,7 @@
     m.touch('the roller turns with the drum without slipping (speed = drum speed × r / rr)', mm => { const t = mm.phase(), d = 0.002; return (roll(t + d) - roll(t - d)) / (2 * d) - wd * rad(pose(sOf(t)).E[0]) / rr; }, 0.01);
     m.touch('the roller stays on the drum, where it is larger than the roller', mm => { const x = pose(sOf(mm.phase())).E[0]; return Math.max(0, 0.5 - x, x - Ld + 0.5, rr - rad(x)); }, 1e-9);
     m.measure('Roller speed', () => (rad(pose(sOf(m.phase())).E[0]) / rr).toFixed(2) + ' × the drum');
-    m.analysis = { cycle: T, input: { label: 'Drum', unit: '°', fn: mm => drumA(mm.phase()) * 180 / PI }, outputs: [{ label: 'Roller', unit: '°', fn: mm => roll(mm.phase()) * 180 / PI }, { label: 'Roller’s place along the drum', unit: 'mm', fn: mm => pose(sOf(mm.phase())).E[0] }], keys: ['ratio'] };
+    m.analysis = { notes: ['The roller is turned by friction alone: the torque it can pass is at most μ × the pressure holding it on the drum × its radius (about a tenth of the pressure × radius, dry); beyond that it slips, whatever the figures here say.'], cycle: T, input: { label: 'Drum', unit: '°', fn: mm => drumA(mm.phase()) * 180 / PI }, outputs: [{ label: 'Roller', unit: '°', fn: mm => roll(mm.phase()) * 180 / PI }, { force: false /* no force block: traversing the roller sets the speed: not a drive */, label: 'Roller’s place along the drum', unit: 'mm', fn: mm => pose(sOf(mm.phase())).E[0] }], keys: ['ratio'] };
     m.setView(...(o.view || [-10, -R0 - 6, 58, R0 + 12]));
   };
   S[265] = fn();

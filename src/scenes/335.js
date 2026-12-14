@@ -51,10 +51,10 @@
     m.touch('P (on BC), the beam centre O and D in one line: the parallelogram enlarges P’s path', mm2 => { const q = pose(mm2.phase()); return ((q.P[0] - O[0]) * (q.D[1] - O[1]) - (q.P[1] - O[1]) * (q.D[0] - O[0])) / dist(q.D, O); }, 0.01);
     m.measure('Sideways wander of D', () => dev.toFixed(2) + ' in a stroke of ' + (2 * OA * Math.sin(amp)).toFixed(0));
     m.setView(Math.min(-62, F[0] - 8, D0[0] - 14), Math.min(-50, D0[1] - OA * Math.sin(amp) - 12), 46, Math.max(40, O[1] + OA * Math.sin(amp) + 8));
-    m.analysis = {
+    m.analysis = { notes: ['In the engine the piston drives the beam: the force block for the piston rod takes the thrust on it and gives the torque on the beam, the steam taken as pushing on both strokes (double-acting, as in Watt’s rotative engines).'],
       input: { label: 'Beam', unit: '°', fn: mm2 => pose(mm2.phase()).b * 180 / PI },
       outputs: [{ label: 'Piston-rod end D', kind: 'path', unit: 'mm', x: mm2 => pose(mm2.phase()).D[0], y: mm2 => pose(mm2.phase()).D[1], origin: D0, originLabel: 'x, y in mm from D at mid-stroke', line: { label: 'Off a straight line' } },
-        { label: 'Piston rod', unit: 'mm', fn: mm2 => pose(mm2.phase()).D[1] - D0[1] }],
+        { label: 'Piston rod', unit: 'mm', fn: mm2 => pose(mm2.phase()).D[1] - D0[1], reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Radius rod FC (from Watt’s condition)', unit: 'mm', reduce: 'value', fn: () => FC }]
     };

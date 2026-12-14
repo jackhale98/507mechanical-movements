@@ -63,7 +63,8 @@
     m.measure('Rope hauled per stroke', () => (haul * rb).toFixed(1) + ' mm');
     m.setView(-Lb - 6, -8, Lb + 8, yh + 10);
     m.analysis = {
-      input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, cycle: Tc * 4,
+      // the input is the capstan's turn (was time, which is no effort); four men on the bars
+      input: { label: 'Capstan (hauling)', unit: '°', fn: mm => -th(mm.phase()) * 180 / PI, effort: { value: 4 * 200 * Lb / 1000, label: 'Four men on the bars, 200 N each at ' + Lb + ' mm' } }, cycle: Tc * 4,
       outputs: [{ label: 'Rope hauled in', unit: 'mm', fn: mm => ropeIn(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Purchase: pull on the rope ÷ push at the bars’ ends (no friction)', unit: '', reduce: 'value', fn: () => Lb / rb }, { label: 'Most it can run back before a pawl catches', unit: '°', reduce: 'value', fn: () => { let a = np, b = nt; while (b) [a, b] = [b, a % b]; return P * a / np * 180 / PI; } }],

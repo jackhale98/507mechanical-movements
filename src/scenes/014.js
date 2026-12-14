@@ -28,7 +28,12 @@
     const w = Math.max(26, n * sp / 2 + 10);
     ropes(m, { ceiling: [-Math.max(16, n * sp / 2 + 4), Math.max(16, n * sp / 2 + 4), CEIL], amp: 24, load: 'b' + Math.ceil(n / 2), view: [-w, -46, w, 44], el, ropes: [rope] });
     ropeCheck(m, 24, 2 * n, 'Brown: twice the number of pulleys in the lower block');
-    ropeAnalysis(m, 24); };
+    ropeAnalysis(m, 24);
+    // force: a hand on the hauling end; each of the 2n sheaves passes on about 95% (pins and rope stiffness), so the load is
+    // pull × (e + e² + … + e^2n), counting from the sheave the hand's rope leaves
+    { const e = 0.95, k = 2 * n, eff = e * (1 - e ** k) / ((1 - e) * k);
+      m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' }; m.analysis.eff = eff;
+      m.analysis.notes.push(`Efficiency allowed for: about 95% at each of the ${k} sheaves, so the load is the pull × (0.95 + 0.95² + … + 0.95^${k}) = ${(eff * k).toFixed(2)} times the pull, ${Math.round(eff * 100)}% of the ideal ${k}.`); } };
   S[14].params = [
     { key: 'n', label: 'Sheaves in each block', min: 1, max: 6, step: 1, value: 4, unit: '' },
     { key: 'r', label: 'Sheave radius', min: 1.5, max: 4, step: 0.1, value: 2.3, unit: 'mm' }

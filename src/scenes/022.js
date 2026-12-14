@@ -25,7 +25,11 @@
     const yLow = 16 - 12 * (n - 1) - r - 22;
     ropes(m, { ceilings: [[Math.min(-16, 4 - 6 * (n - 1) - r - 4), 2, CEIL], [6, 18, CEIL]], ceiling: true, load: 'P' + n, view: [Math.min(-26, 4 - 6 * (n - 1) - 14), Math.min(-40, yLow), 26, 44], amp: 18, el, ropes: rp });
     ropeCheck(m, 18, 2 ** n, 'Brown: 2 multiplied by itself once for each of the ' + n + ' movable pulleys');
-    ropeAnalysis(m, 18); };
+    ropeAnalysis(m, 18);
+    // force: about 95% at the fixed pulley and at each movable one: the load is pull × e(1 + e)^n (2^n without friction)
+    { const e = 0.95, eff = e * (1 + e) ** n / 2 ** n;
+      m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' }; m.analysis.eff = eff;
+      m.analysis.notes.push(`Efficiency allowed for: about 95% at each of the ${n + 1} pulleys, so the load is the pull × ${(e * (1 + e) ** n).toFixed(2)} rather than ${2 ** n}: ${Math.round(eff * 100)}%.`); } };
   S[22].params = [
     { key: 'n', label: 'Movable pulleys', min: 1, max: 4, step: 1, value: 3, unit: '' },
     { key: 'r', label: 'Pulley radius', min: 2.5, max: 5.5, step: 0.5, value: 4.5, unit: 'mm' }

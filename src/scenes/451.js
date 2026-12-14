@@ -81,12 +81,14 @@
     m.setView(-50, -64, 70, 50);
     const air = t => cTop - 2 - yw(t);
     m.measure('Air pressure swing', () => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 72; i++) { const v = air(i / 72 * TAU); lo = Math.min(lo, v); hi = Math.max(hi, v); } return '±' + (50 * (hi - lo) / ((hi + lo) / 2)).toFixed(1) + '%'; });
+    const knob = t => { const F = Fof(t), P = pinP(t), g = Math.atan2(P[1] - F[1], P[0] - F[0]); return [F[0] + b * Math.cos(g) + 7.5 * Math.sin(g), F[1] + b * Math.sin(g) - 7.5 * Math.cos(g)]; };
     m.analysis = {
-      input: { label: 'Stroke cycle', unit: '°', fn: mm => tt(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Chamber level', unit: 'mm', fn: mm => yw(mm.phase()) }, { label: 'Piston', unit: 'mm', fn: mm => yP(mm.phase()) }],
+      // the input is the knob's fall (the lever's fulcrum is on a swinging link, so its angle is not a turning effort)
+      input: { label: 'Knob, down', unit: 'mm', fn: mm => knob(0)[1] - knob(mm.phase())[1], effort: { value: 200, label: 'Hand on the knob' } }, cycle: TAU,
+      outputs: [{ label: 'Chamber level', unit: 'mm', force: false /* a water level: it carries no load */, fn: mm => yw(mm.phase()) }, { label: 'Piston', unit: 'mm', fn: mm => yP(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Air pressure swing (from the air’s volume), each way', unit: '%', reduce: 'value', fn: mm => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 72; i++) { const v = air(i / 72 * TAU); lo = Math.min(lo, v); hi = Math.max(hi, v); } return 50 * (hi - lo) / ((hi + lo) / 2); } }],
-      notes: ['The pump delivers only on the down-stroke; the chamber stores the surplus and gives it out on the up-stroke. The larger the chamber against the barrel, the smaller the swing of its level and of the air’s pressure, and the steadier the flow.']
+      notes: ['The force on the piston ÷ its area is the pressure it works against: on a 75 mm (3 in) barrel each kN is 2.3 bar, a head of about 23 m of water.', 'The pump delivers only on the down-stroke; the chamber stores the surplus and gives it out on the up-stroke. The larger the chamber against the barrel, the smaller the swing of its level and of the air’s pressure, and the steadier the flow.']
     };
   };
   S[451].params = [

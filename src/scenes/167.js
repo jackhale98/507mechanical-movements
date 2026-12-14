@@ -42,7 +42,9 @@
     m.rel('while one half passes the stud the rod rises A/(π − w/2) per radian of the drum', mm => mm.phase(), () => rod.body.getPosition().y, k, 0.01, mm => { const a = mod(PI / 2 - mm.phase(), TAU); return a > w && a < PI - w; });
     m.rel('while the other half passes it the rod falls as fast, and the drum keeps turning the same way', mm => mm.phase(), () => rod.body.getPosition().y, -k, 0.01, mm => { const a = mod(PI / 2 - mm.phase(), TAU); return a > PI + w && a < TAU - w; });
     m.measure('Drum turns', () => 'one turn for each up-and-down stroke of ' + A + ' units');
-    m.analysis = { input: { label: 'Drum', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Rod', unit: 'mm', fn: mm => rodY(mm.phase()) }], keys: ['travel', 'ratio', 'accel'] };
+    m.analysis = {
+ input: { label: 'Drum', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Rod', unit: 'mm', fn: mm => rodY(mm.phase()), reverse: true, effort: { value: 1000, label: 'Thrust on the rod' } }], keys: ['travel', 'ratio', 'accel'],
+      notes: ['In Brown’s use the rod drives the drum (a substitute for the crank), both ways: the force block takes the thrust on the rod and gives the torque on the drum. On the straight parts of the groove the arm is the groove’s rise per radian, steady; it falls to nothing in the turns at the ends of the stroke.'] };
     m.setView(-R - 36, -Hd / 2 - 18, xr + 24, Hd / 2 + 18);
   };
   S[167] = m => spiralDrum(m.params)(m);

@@ -50,12 +50,15 @@
     m.touch('A and D gear with C above and below its centre (C’s radius = 10 pinion radii)', () => Math.abs(yA - yC - rC) + Math.abs(yC - yD - rC), 1e-9);
     m.measure('Arm turns per turn of C', () => R.toFixed(0));
     m.setView(-d - rF - 4, yD - 19, d + rF + 4, yArm + 7);
+    // friction: E and H turn opposite ways at 1/RE of the arm, so the relative power through E-F-G-H is about half E's torque × the arm's
+    // speed; with 98% a mesh (two meshes) the loss is (1 - 0.96) of that against an output of E's torque × E's speed
+    const RE = (kv + 1) / (kv - 1), effE = 1 / (1 + 0.04 * RE / 2);
     m.analysis = {
       input: { label: 'Arm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'C (seconds of arc)', unit: '″', fn: mm => thC(mm.phase()) * 180 / PI * 3600 }, { label: 'E', unit: '°', fn: mm => thE(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'C (seconds of arc)', unit: '″', fn: mm => thC(mm.phase()) * 180 / PI * 3600 }, { label: 'E', unit: '°', eff: effE, fn: mm => thE(mm.phase()) * 180 / PI }],
       keys: ['ratio'],
       extra: [{ label: 'Arm turns per turn of C', unit: '', reduce: 'value', fn: () => R }, { label: 'Value of the train E–F–G–H', unit: '', reduce: 'value', fn: () => kv }],
-      notes: ['The reduction is (k + 1)/(k − 1) × 10, k the value of the train: the nearer k is to 1, the slower C goes. 61·41 = 2501 and 49·51 = 2499 differ by 2, so k − 1 = 2/2499.', 'Brown has the arm turned and C crawling; turned the other way, C driven, the arm would race, which no gearing of this kind could stand.']
+      notes: ['Friction allowed for at E: 98% a mesh in E–F–G–H; as the arm goes ' + RE.toFixed(0) + ' times as fast, nearly all the power circulates through those teeth and only about ' + (100 * effE).toFixed(1) + '% gets through. Driven the other way, from C or E, the train locks: it cannot turn the arm.', 'The reduction is (k + 1)/(k − 1) × 10, k the value of the train: the nearer k is to 1, the slower C goes. 61·41 = 2501 and 49·51 = 2499 differ by 2, so k − 1 = 2/2499.', 'Brown has the arm turned and C crawling; turned the other way, C driven, the arm would race, which no gearing of this kind could stand.']
     };
   };
   S[507].params = [

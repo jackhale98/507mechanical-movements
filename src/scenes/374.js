@@ -43,10 +43,12 @@
     m.touch('the roller is drawn at that angle', mm => K.wrap(ro.body.getAngle() - rA(mm.phase())), 1e-9);
     const trans = f => { const ee = E(f), t = Tp(f), u = [ee[0] - t[0], ee[1] - t[1]], v = [P[0] - t[0], P[1] - t[1]]; const c = (u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v); const ang = Math.acos(Math.max(-1, Math.min(1, c))) * 180 / PI; return Math.min(ang, 180 - ang); };
     m.measure('Treadle', () => 'one stroke down and up per turn of the shaft');
+    const fy = f => P[1] + af * Math.sin(tau(f));   // the foot end's height
     m.analysis = { input: { label: 'Shaft', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Treadle', unit: '°', fn: () => tr.body.getAngle() * 180 / PI }, { label: 'Foot end, height', unit: 'mm', fn: () => P[1] + af * Math.sin(tr.body.getAngle()) }],
+      outputs: [{ label: 'Foot end (height)', unit: 'mm', fn: () => P[1] + af * Math.sin(tr.body.getAngle()), reverse: true, effort: { value: 300, label: 'Foot on the treadle’s end' }, driven: mm => fy(mm.phase() + 1e-4) < fy(mm.phase() - 1e-4) },
+        { label: 'Treadle', force: false /* the same motion as the foot end: its force block is there */, unit: '°', fn: () => tr.body.getAngle() * 180 / PI }],
       keys: ['travel', 'quickReturn', 'accel'], extra: [{ label: 'Angle between band and treadle, least', unit: '°', reduce: 'min', fn: mm => trans(mm.phase()), warn: v => v < 25 ? 'The band pulls nearly along the treadle at times: the foot does little there.' : null }],
-      notes: ['The band only pulls: it stays taut while the foot presses down and while the flywheel draws the treadle up.'] };
+      notes: ['The band only pulls: it stays taut while the foot presses down and while the flywheel draws the treadle up.', 'The foot drives the shaft on the down stroke only (the flywheel lifts the treadle again), so the force block counts the down strokes alone: the torque on the shaft is the foot’s force × the foot end’s fall per radian of the shaft.'] };
     m.setView(-40, -40, 40, 40);
   };
   S[374].params = [

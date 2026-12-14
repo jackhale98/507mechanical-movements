@@ -71,7 +71,7 @@
     m.touch('the detent rests on the gear (touching)', mm => { const t = mm.phase(); return G.detOver(detAng(t) + 0.01, wAt(t)) > 0 ? 0 : 1; }, 1e-9);
     m.touch('the gear only goes clockwise, a tooth (' + (360 / z) + '°) at a time', mm => { const t = mm.phase(), n = Math.floor(t / C); return wAt(n * C) - wAt(n * C + T[0]) - pitch; }, 1e-9);
     m.measure('Gear per step', () => 360 / z + '° (one tooth)');
-    m.analysis = { input: { label: 'Gear (clockwise)', unit: '°', fn: mm => -wAt(mm.phase()) / D }, outputs: [{ label: 'Click', unit: '°', fn: mm => clawAng(mm.phase()) / D }, { label: 'Detent', unit: '°', fn: mm => detAng(mm.phase()) / D }], keys: ['travel'], cycle: C,
+    m.analysis = { force: false /* no force block: a stop. The click or detent is lifted by the teeth against its spring and carries no load, so the input does no useful work on it */, input: { label: 'Gear (clockwise)', unit: '°', fn: mm => -wAt(mm.phase()) / D }, outputs: [{ label: 'Click', unit: '°', fn: mm => clawAng(mm.phase()) / D }, { label: 'Detent', unit: '°', fn: mm => detAng(mm.phase()) / D }], keys: ['travel'], cycle: C,
       notes: ['The click is a one-way stop: a tooth pushed back against its steep face drives it endwise against its own pivot. The detent holds both ways, but only up to the force that lifts it out of its space.'] };
     m.setView(-26, -23, 33, 24);
   };

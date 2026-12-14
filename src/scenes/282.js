@@ -74,9 +74,9 @@
     m.setView(-40, -34, 46, 54);
     m.analysis = {
       input: { label: 'Disk angle', unit: '°', fn: () => m.angleOf(disk) * 180 / PI },
-      outputs: [{ label: 'Rack', unit: 'mm', fn: () => rack.body.getPosition().x }, { label: 'Weight', unit: 'mm', fn: () => wt.body.getPosition().y }, { label: 'Bar angle', unit: '°', fn: () => (bar.body.getAngle() - PI / 2) * 180 / PI }],
+      outputs: [{ label: 'Rack', unit: 'mm', fn: () => rack.body.getPosition().x }, { label: 'Weight', unit: 'mm', fn: () => wt.body.getPosition().y }, { force: false /* no force block: an intermediate part: the rack and the weight are the outputs */, label: 'Bar angle', unit: '°', fn: () => (bar.body.getAngle() - PI / 2) * 180 / PI }],
       keys: ['travel', 'quickReturn', 'accel'],
-      notes: ['The bar swings through 2·asin(r/e) either way of upright: equal times out and back, since the bar’s centre is on the line through the disk’s centre.']
+      notes: ['The rack and the weight are worked at once: each figure is for that one taking the whole of the disk’s torque; with both loaded it is shared between them.', 'The bar swings through 2·asin(r/e) either way of upright: equal times out and back, since the bar’s centre is on the line through the disk’s centre.']
     };
   };
   S[282].note = 'Brown’s figure is small at the top: the bar’s upper end is taken to swing in the curved guide and to work the weight by a cord passing over the pulley at the top right.';

@@ -398,10 +398,11 @@
     function lam0max() { return Math.max(...tab.map(r => r[0])); }
     m.analysis = {
       input: { label: 'Wiper-wheel B (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Hammer head A, lift', unit: 'mm', fn: mm => lam(mm.phase()) * 74 }, { label: 'Helve', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Hammer head A, lift', unit: 'mm', fn: mm => lam(mm.phase()) * 74, driven: mm => lam(mm.phase() + 1e-3) > lam(mm.phase() - 1e-3) + 1e-9 /* a wiper lifting it */ },
+        { label: 'Helve', force: false /* the same lift seen at the helve: its force block is on the head */, unit: '°', fn: mm => lam(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell', 'accel'],
       extra: [{ label: 'Blows per turn of B', unit: '', reduce: 'value', fn: () => nW, digits: 0 }],
-      notes: ['The hammer is let fall free when the wiper slips off the knob, and drops under its own weight (taken here as 9 rad/s² at the helve).']
+      notes: ['The hammer is let fall free when the wiper slips off the knob, and drops under its own weight (taken here as 9 rad/s² at the helve). The force figures are for the lift alone.']
     };
   }
   function springCatch(m, o = {}) {

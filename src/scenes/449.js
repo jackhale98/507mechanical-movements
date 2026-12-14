@@ -60,7 +60,7 @@
       input: { label: 'Crank (driving the rod)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Bucket', unit: 'mm', fn: mm => yp(mm.phase()) }, { label: 'Flow out through the flap-valve', unit: '', fn: mm => qOut(mm.phase()) }],
       keys: ['travel'],
-      notes: ['Unlike the common lift pump (No. 448), whose water runs off over the top, this one is closed: the stuffing-box and the flap-valve let it push the water on up a rising main to any height, the flap-valve holding the column when the bucket goes down.', 'The suction still can’t raise water more than about 30 ft (the air’s pressure) up to the barrel.']
+      notes: ['The force on the piston ÷ its area is the pressure it works against: on a 75 mm (3 in) barrel each kN is 2.3 bar, a head of about 23 m of water.', 'Unlike the common lift pump (No. 448), whose water runs off over the top, this one is closed: the stuffing-box and the flap-valve let it push the water on up a rising main to any height, the flap-valve holding the column when the bucket goes down.', 'The suction still can’t raise water more than about 30 ft (the air’s pressure) up to the barrel.']
     };
   };
   S[449].params = [

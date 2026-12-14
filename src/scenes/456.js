@@ -59,6 +59,7 @@
     m.measure('Swept per turn (section)', () => disp.toFixed(0) + ' mm²');
     m.setView(-c0 - 8, -r - 30, c0 + 18, c0 + 10);
     m.analysis = {
+      force: false, // no force block: the sliding pistons are pushed in and out by the fixed cam; the pumping load is on the drum, carrying them round against the water, not on their sliding
       input: { label: 'Drum angle (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Piston’s reach beyond the drum', unit: 'mm', fn: mm => ends(mm.phase())[0].end - r }],
       keys: ['travel'],

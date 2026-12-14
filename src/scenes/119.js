@@ -93,7 +93,7 @@
     m.setView(-xm, -yS - 14, xm, yS + 14);
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Rack bar', unit: 'mm', fn: bx }, { label: 'Pinion shaft (in the slotted bar)', unit: 'mm', fn: () => pin.body.getPosition().y }],
+      outputs: [{ label: 'Rack bar', unit: 'mm', fn: bx }, { label: 'Pinion shaft (in the slotted bar)', unit: 'mm', fn: () => pin.body.getPosition().y, force: false /* no force block: the pinion’s shaft is let rise and fall in its slot; it carries no load */ }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       cycle: Phi,
       extra: [{ label: 'Pinion turns per double stroke', unit: '', reduce: 'value', fn: () => Phi / TAU, digits: 2 }]

@@ -28,7 +28,7 @@
     m.setView(...grow([-36, -36, 36, 56], [-rRing - 6, -rRing - 6, rRing + 6, P[1] + 12]));
     m.analysis = {
       input: { label: 'Driving pulley', unit: '°', fn: mm2 => mm2.phase() * deg },
-      outputs: [{ label: 'Pinion carried round (arm)', unit: '°', fn: mm2 => wA * mm2.phase() * deg }, { label: 'Annulus', unit: '°', fn: mm2 => wR * mm2.phase() * deg }, { label: 'Inner gear', unit: '°', fn: mm2 => wS * mm2.phase() * deg }],
+      outputs: [{ label: 'Pinion carried round (arm)', unit: '°', fn: mm2 => wA * mm2.phase() * deg }, { label: 'Annulus', unit: '°', fn: mm2 => wR * mm2.phase() * deg, force: false /* no force block: the annulus is driven by its band and passes the drive on to the pinion; the load is on the arm */ }, { label: 'Inner gear', unit: '°', fn: mm2 => wS * mm2.phase() * deg, force: false /* no force block: the inner gear is driven by its crossed band and passes the drive on to the pinion; the load is on the arm */ }],
       keys: ['ratio'],
       extra: [{ label: 'Teeth on the annulus', unit: '', reduce: 'value', fn: () => zR, digits: 0 }, { label: 'Pinion’s own turns per turn of the pulley', unit: '', reduce: 'value', fn: () => wQ, digits: 3 }]
     };

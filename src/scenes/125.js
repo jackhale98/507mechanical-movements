@@ -88,7 +88,7 @@
     m.setView(-g.R1 - 6, -Math.max(g.R1, g.R2, g.R3) - 6, Math.max(O3[0] + g.R3 + 6, 100), g.yN0 + 38);
     m.analysis = {
       input: { label: 'Left gear', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Upright rod', unit: 'mm', fn: () => out.body.getPosition().y - g.yN0 }, { label: 'Lower beam’s middle', unit: 'mm', fn: () => wp(lb, hl, 0)[1] - g.yM0 }],
+      outputs: [{ label: 'Upright rod', unit: 'mm', fn: () => out.body.getPosition().y - g.yN0 }, { label: 'Lower beam’s middle', unit: 'mm', fn: () => wp(lb, hl, 0)[1] - g.yM0, force: false /* no force block: a joint inside the linkage; the load is on the upright rod */ }],
       keys: ['travel', 'accel'], cycle: g.turns * TAU,
       extra: [{ label: 'Turns of the left gear before the motion repeats', unit: '', reduce: 'value', fn: () => g.turns, digits: 0 }],
       notes: ['The curves run over the whole pattern: ' + g.turns + ' turns of the left gear, after which all three wrists are back where they began.']

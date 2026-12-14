@@ -57,7 +57,7 @@
     // over one turn, how far W rises and how far it falls
     let up = 0, dn = 0; { let prev = state(0).yW; for (let i = 1; i <= 720; i++) { const y = state(i / 720 * TAU).yW; if (y > prev) up += y - prev; else dn += prev - y; prev = y; } }
     m.measure('Per turn of B', () => 'W rises ' + up.toFixed(1) + ', sinks ' + dn.toFixed(1));
-    m.analysis = { cycle: T, input: { label: 'Disk B', unit: '°', fn: mm => beta(mm.phase()) * deg }, outputs: [{ label: 'W, height', unit: 'mm', fn: mm => state(beta(mm.phase())).yW }, { label: 'Pulley E, height', unit: 'mm', fn: mm => state(beta(mm.phase())).E[1] }], keys: ['travel'],
+    m.analysis = { cycle: T, input: { label: 'Disk B', unit: '°', fn: mm => beta(mm.phase()) * deg }, outputs: [{ label: 'W, height', unit: 'mm', fn: mm => state(beta(mm.phase())).yW }, { force: false /* no force block: an intermediate part: W is the output */, label: 'Pulley E, height', unit: 'mm', fn: mm => state(beta(mm.phase())).E[1] }], keys: ['travel'],
       extra: [{ label: 'Up-stroke of W per turn of B', unit: 'mm', reduce: 'value', fn: () => up }, { label: 'Down-stroke of W per turn of B', unit: 'mm', reduce: 'value', fn: () => dn }] };
     m.setView(...(o.view || [-27, -13, 24, 52]));
   };

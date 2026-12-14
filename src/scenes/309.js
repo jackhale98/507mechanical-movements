@@ -127,7 +127,7 @@
     m.touch('each arm rests on its banking, on the pendulum’s rod or on a tooth (never below the lowest of them)', mm => { const t = mm.phase(); let e = 0; for (let j = 0; j < 2; j++) e = Math.max(e, G.base(arms[j], t) - G.alAt(j, t)); return Math.max(0, e - 2e-4); }, 1e-3);
     m.measure('Wheel per full swing', () => G.nT + ' tooth (half at each pallet)');
     m.measure('Lift given by the wheel (the impulse)', () => lift.toFixed(1) + '° of the arm');
-    m.analysis = { input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => G.aAt(mm.phase()) / D }, { label: 'Arm A raised', unit: '°', fn: mm => G.alAt(0, mm.phase()) / D }, { label: 'Arm B raised', unit: '°', fn: mm => G.alAt(1, mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The pendulum is touched by the escapement only through the fork pins: it lifts each arm from where the wheel left it and lets it down to its banking, so the impulse is the arm’s weight times the wheel’s lift, whatever the force on the wheel.'] };

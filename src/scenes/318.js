@@ -69,7 +69,7 @@
     let rateErr = 0; for (let i = 1; i < 600; i++) { const t = G.Tl * i / 600, h = 1e-4, d = (Phi(t + h) - Phi(t - h)) / (2 * h); rateErr = Math.max(rateErr, Math.abs(d / G.w(t) - 1)); }
     m.touch('the balance’s rate goes as 1/√(acting length): faster with the index towards FAST', () => rateErr, 1e-3);
     m.measure('Rate against the middle setting', mm => { const r = Math.sqrt(L0 / Lact(lamAt(mm.phase()))); return ((r - 1) * 100 >= 0 ? '+' : '') + ((r - 1) * 100).toFixed(1) + '% (' + ((r - 1) * 86400).toFixed(0) + ' s a day)'; });
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a regulator setting. The curb pins carry no load */,
       input: { label: 'Index lever', unit: '°', fn: mm => lamAt(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Rate against the middle setting', unit: '%', fn: mm => (Math.sqrt(L0 / Lact(lamAt(mm.phase()))) - 1) * 100 }, { label: 'Acting length of the spring', unit: 'mm', fn: mm => Lact(lamAt(mm.phase())) }],
       keys: ['travel', 'ratio'], cycle: G.Tl,

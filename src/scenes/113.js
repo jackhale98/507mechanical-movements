@@ -18,8 +18,7 @@
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: () => p.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Rack', unit: 'mm', fn: () => rk.body.getPosition().x }],
-      keys: ['ratio', 'ma'],
-      ma: { label: 'Rack force ÷ force at the pinion’s pitch circle', scale: rp },
+      keys: ['ratio'], // (rack force ÷ torque on the pinion is in the force block: the equivalent arm is the pitch radius)
       cycle: 3,
       extra: [{ label: 'Rack travel per turn of the pinion (π × module × teeth)', unit: 'mm', reduce: 'value', fn: () => PI * mo * z },
         { label: 'Pinion pitch radius', unit: 'mm', reduce: 'value', fn: () => rp }],

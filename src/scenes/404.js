@@ -35,6 +35,7 @@
     m.measure('Radius of the arc', () => arcOf(rise(m.phase())).R.toFixed(1) + ' mm');
     m.setView(-Lb / 2 - 8, yb - 20, Lb / 2 + 8, yb + h1 + 12);
     m.analysis = {
+      force: false, // no force block: a drawing instrument: the bar is bent to the arc by hand and carries no load
       input: { label: 'Rise at the middle', unit: 'mm', fn: mm => rise(mm.phase()) }, cycle: TAU,
       outputs: [{ label: 'Radius of the arc', unit: 'mm', fn: mm => arcOf(rise(mm.phase())).R }, { label: 'Chord (ends apart)', unit: 'mm', fn: mm => 2 * arcOf(rise(mm.phase())).c }],
       keys: ['travel'],

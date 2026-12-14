@@ -104,8 +104,8 @@
     m.touch('the pawls’ points rest on the ratchet', mm => { const w = wAt(mm.phase()); let e = 0; for (const pw of pawls) { const f = pawlAng(pw, w), T = add(pw.Q, [pw.L * Math.cos(f), pw.L * Math.sin(f)]); const r = len(T), th = ang(T) - w, fa = mod(th + st / 2, st) - st / 2; e = Math.max(e, Math.min(Math.abs(r - rR(th)), r > Rr - hr && r < Rr ? r * Math.abs(fa) : 1e9)); } return e; }, 0.02);
     m.measure('Wheel per stroke', () => (D.adv * 180 / PI).toFixed(1) + '°');
     m.analysis = {
-      input: { label: 'Hand-lever', unit: '°', fn: mm => D.psiAt(mod(mm.phase(), 1)) * 180 / PI },
-      outputs: [{ label: 'Wheel (anticlockwise)', unit: '°', fn: mm => wAt(mm.phase()) * 180 / PI }, { label: 'Block', unit: '°', fn: mm => bAt(mm.phase()) * 180 / PI }],
+      input: { label: 'Hand-lever', unit: '°', fn: mm => D.psiAt(mod(mm.phase(), 1)) * 180 / PI, effort: { force: 200, radius: D.Lh, label: 'Hand on the lever' } },
+      outputs: [{ label: 'Wheel (anticlockwise)', unit: '°', fn: mm => wAt(mm.phase()) * 180 / PI }, { force: false /* no force block: the block only carries the grip round with the wheel */, label: 'Block', unit: '°', fn: mm => bAt(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,
       extra: [{ label: 'Bite angle of the lever', unit: '°', reduce: 'value', fn: () => D.biteAng * 180 / PI }],
       notes: ['The grip is a wedge: it holds without slipping while the tangent of the bite angle (between the lever’s arm and the rim’s normal at its end) is less than the coefficient of friction, here ' + Math.tan(D.biteAng).toFixed(2) + '. The lost motion at the start of each stroke is the lever turning in the block to take up the clearance.']

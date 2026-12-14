@@ -113,7 +113,7 @@
     escChecks(m, E, wheel, -1, 'cylinder');
     m.measure('Wheel per vibration', () => 'half a tooth: a tooth in, then out');
     m.setView(-7.5, R - 6.5, 7.5, R + 5.5);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) * 180 / PI }, { label: 'Balance angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,

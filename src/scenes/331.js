@@ -54,9 +54,9 @@
     m.setView(-Rf - 6, yCyl - 18, Rf + 6, Math.max(Rf, yTop + 10) + 6);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
-      outputs: [{ label: 'Cross-head A (height)', unit: 'mm', fn: () => xh.body.getPosition().y }],
+      outputs: [{ label: 'Cross-head A (height)', unit: 'mm', fn: () => xh.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'accel', 'ma'], ma: { label: 'Thrust on the piston ÷ force at the wrist, least', scale: r },
-      notes: ['With a slotted cross-head there is no connecting rod, so no angularity: the stroke is 2r and the motion exactly harmonic, and the engine is short.']
+      notes: ['In the engine the piston drives the crank: the force block takes the thrust on the cross-head (from the piston rod) and gives the torque on the crank, thrust × r × |cos θ| (θ from the horizontal), the steam taken as pushing on both strokes (double-acting).', 'With a slotted cross-head there is no connecting rod, so no angularity: the stroke is 2r and the motion exactly harmonic, and the engine is short.']
     };
   };
   S[331].params = [

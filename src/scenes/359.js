@@ -38,6 +38,7 @@
     m.rel('the bar goes down while the cords unwind (spindle running toward unwound)', () => Math.abs(ang(m.phase())), () => at().yb, rs * 1.05, 0.6, () => Math.abs(Math.sin(m.phase())) > 0.25 && Math.sin(2 * m.phase()) < 0);
     m.setView(-w - 10, yFoot - 9, w + 10, yA + 3);
     m.analysis = {
+      force: false, // no force block: the input is time through the cycle, not an effort: the hand on the bar drives the spindle on the down-push only, and the fly-wheel drives the rest
       input: { label: 'Cycle', unit: '°', fn: () => m.phase() * 180 / PI },
       outputs: [{ label: 'Spindle', unit: '°', fn: () => ang(m.phase()) * 180 / PI }, { label: 'Cross-bar (height)', unit: 'mm', fn: () => at().yb }],
       keys: ['travel'],

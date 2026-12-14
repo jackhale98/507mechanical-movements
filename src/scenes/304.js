@@ -126,7 +126,7 @@
     m.touch("dead faces: the wheel does not recoil (backward turn over a swing, in pins; the arcs are drawn as fine chords)", () => run.recoil / pitch, 1e-4);
     const turn = t => run.at(t);
     m.measure('Wheel per swing', () => (run.adv / pitch).toFixed(3) + ' pin');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Anchor angle', unit: '°', fn: mm => thAt(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => turn(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,

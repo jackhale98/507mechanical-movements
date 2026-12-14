@@ -65,8 +65,15 @@
     m.touch('each nut stays on its own thread', () => { const a = nR.body.getPosition().x, b = nL.body.getPosition().x; return Math.max(0, 5 + nutW / 2 - a, a + nutW / 2 - L, 5 + nutW / 2 + b, -b + nutW / 2 - L); }, 1e-6);
     m.measure('Nut travel per worm turn', () => (p / z).toFixed(3) + ' (each nut)');
     m.analysis = { input: { label: 'Worm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Right-hand nut', unit: 'mm', fn: mm => xR(mm.phase()) }, { label: 'Left-hand nut', unit: 'mm', fn: mm => xL(mm.phase()) }, { label: 'Screw', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Right-hand nut', unit: 'mm', fn: mm => xR(mm.phase()) }, { label: 'Left-hand nut', unit: 'mm', fn: mm => xL(mm.phase()) }, { label: 'Screw', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI, force: false /* no force block: the screw carries the wheel’s turn to the nuts; the load is on the nuts */ }],
       keys: ['ratio', 'travel'], cycle: T / 2, notes: ['One stroke of the worm one way: the nuts close (or open) by p/z each per turn of the worm.'] };
+    { // two screw pairs in series: the worm (single, axial pitch 2π Rw ÷ z, on pitch radius rw) and the nuts' V-threads (pitch p, outside
+      // radius rs, mean radius about rs − 0.3 p); μ ≈ 0.1, ×1 ÷ cos 30° on the V-thread
+      const phi = Math.atan(0.1), phiV = Math.atan(0.1 / Math.cos(PI / 6)), lw = Math.atan(Rw / (z * rw)), ls = Math.atan(p / (TAU * (rs - 0.3 * p)));
+      const ew = Math.tan(lw) / Math.tan(lw + phi), es = Math.tan(ls) / Math.tan(ls + phiV);
+      m.analysis.eff = ew * es;
+      m.analysis.notes.push(`Efficiency allowed for: ${Math.round(100 * ew * es)}%: the worm ${Math.round(100 * ew)}% (lead angle ${(lw * 180 / PI).toFixed(1)}°) times the nuts’ threads ${Math.round(100 * es)}% (${(ls * 180 / PI).toFixed(1)}°), each tan λ ÷ tan(λ + φ) with a friction coefficient of about 0.1.`,
+        'The force shown for each nut is with the other free; when both bear on the work, as in a clamp, the effort is shared and each gets half.'); }
     m.setView(-L - 9, -24, L + 9, yW + 9);
   };
   S[151] = m => rlScrew(m.params)(m);

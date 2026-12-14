@@ -135,7 +135,7 @@
     m.touch('impulse on both beats: a cam drives A to the right and B to the left (at least 10° of the wheel each)', () => (E.imp[0] > 10 * D ? 0 : 1) + (E.imp[1] > 10 * D ? 0 : 1), 0.5);
     m.touch('only the tips of the legs touch D and E; the cams stay inside the opening', () => E.legClash + Math.max(0, E.out), 1e-6);
     m.measure('Wheel driving A / B (impulse)', () => (E.imp[0] / D).toFixed(1) + '° / ' + (E.imp[1] / D).toFixed(1) + '° of each 60° beat');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Pendulum angle', unit: '°', fn: mm => thAt(mm.phase()) / D },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => W(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,

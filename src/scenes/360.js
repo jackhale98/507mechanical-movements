@@ -78,6 +78,7 @@
     m.measure('Fly-wheel', () => P.n + ' teeth per stroke');
     m.setView(-Ra - 10, yBase - 3, D[0] + Rf + 3, Ra * Math.sin(ext + B) + 6);
     m.analysis = {
+      force: false, // no force block: the input is time through the cycle, not an effort: the rocking beam is the driver, and the pawl passes its effort to the fly-wheel only for part of each stroke
       input: { label: 'Cycle', unit: '°', fn: () => t() * 180 / PI },
       outputs: [{ label: 'Fly-wheel', unit: '°', fn: () => shaftA(t()) * 180 / PI }, { label: 'Drum', unit: '°', fn: () => drumA(t()) * 180 / PI }, { label: 'Beam', unit: '°', fn: () => beta(t()) * 180 / PI }],
       keys: ['travel', 'dwell'],

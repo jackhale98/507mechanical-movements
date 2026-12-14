@@ -75,9 +75,9 @@
     m.setView(-rp - Rk - 5, -yc - 12, rp + Rk + 5, yc + 12);
     m.analysis = {
       input: { label: 'Left piston', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Right piston (clockwise)', unit: '°', fn: mm => -(aR(mm.phase()) - aR(0)) * 180 / PI }],
+      outputs: [{ label: 'Right piston (clockwise)', unit: '°', fn: mm => -(aR(mm.phase()) - aR(0)) * 180 / PI, reverse: true, effort: { value: 10, label: 'Steam’s turning moment on the right piston' } }],
       keys: ['ratio'],
-      notes: ['Like a gear pump run backwards: each piston carries the steam round between its lobes and the casing from the inlet to the outlet. The steam’s push on the teeth where they mesh is what the gearing carries across; the lobes give the large working area.', '“These rotary engines can all be converted into pumps” (Brown): driven the other way it is the rotary pump of later practice.']
+      notes: ['The steam turns both pistons; taking the power off the left one’s shaft, the right one’s share comes across through the teeth at 1 : 1. The force block takes the steam’s moment on the right piston and gives what it adds at the left shaft (how that moment varies as the lobes go round is not worked out here).', 'Like a gear pump run backwards: each piston carries the steam round between its lobes and the casing from the inlet to the outlet. The steam’s push on the teeth where they mesh is what the gearing carries across; the lobes give the large working area.', '“These rotary engines can all be converted into pumps” (Brown): driven the other way it is the rotary pump of later practice.']
     };
   };
   S[429].params = [

@@ -62,7 +62,7 @@
     m.setView(-fx - r - 32, -fy - 12, fx + r + 32, fy + 12);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
-      outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => xh.body.getPosition().x }, { label: 'Box up the slot', unit: 'mm', fn: () => box.body.getPosition().y }],
+      outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => xh.body.getPosition().x }, { force: false /* no force block: the box slides in the slot and carries no load along it */, label: 'Box up the slot', unit: 'mm', fn: () => box.body.getPosition().y }],
       keys: ['travel', 'quickReturn', 'accel', 'ma'], ma: { label: 'Thrust ÷ wrist force, least', scale: r },
       notes: ['A slotted cross-head gives a pure harmonic motion: no connecting rod, so no angularity. The box slides the whole height of the slot each turn; the gibs take up wear on both the wrist and the slot.']
     };

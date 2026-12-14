@@ -47,7 +47,7 @@
     m.setView(-Rp - 6, -Rp - 9, Rp + 6, Rp + 8);
     m.analysis = {
       input: { label: 'Pinion B', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }, cycle: 4 * PI,
-      outputs: [{ label: 'Plate A', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }, { label: 'Pinion’s radius on A', unit: 'mm', fn: mm => rho(mm.phase()) }],
+      outputs: [{ label: 'Plate A', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }, { label: 'Pinion’s radius on A', force: false /* a dimension, not a load */, unit: 'mm', fn: mm => rho(mm.phase()) }],
       keys: ['ratio', 'travel'],
       notes: ['A’s speed goes from ' + (rB / rho1).toFixed(3) + ' to ' + (rB / rho2).toFixed(3) + ' of the pinion’s (' + (rho1 / rho2).toFixed(1) + ' times) as the pinion works from the outer end of the spiral to the inner.']
     };

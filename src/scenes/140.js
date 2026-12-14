@@ -40,8 +40,8 @@
     m.touch('the link keeps its length between the joint and the lever', mm => { const J = joint(), P = Pl(lam(mm.phase())); return Math.hypot(P[0] - J[0], P[1] - J[1]) - Lk; }, 0.02);
     m.setView(-30, Math.min(-44, -44 + dz), 52, Math.max(36, Q[1] + hl + 4));
     m.analysis = {
-      input: { label: 'Hand lever', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Punch', unit: 'mm', fn: () => punch.body.getPosition().y }, { label: 'Toggle joint, off the straight line', unit: 'mm', fn: () => joint()[0] }],
+      input: { label: 'Hand lever', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI, effort: { force: 200, radius: hl, label: 'Hand at the lever’s end' } },
+      outputs: [{ label: 'Punch', unit: 'mm', fn: () => punch.body.getPosition().y }, { label: 'Toggle joint, off the straight line', unit: 'mm', fn: () => joint()[0], force: false /* no force block: where the knee stands; it carries no load of its own */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Punch travel per degree of the lever, at the bottom', unit: 'mm', reduce: 'min', fn: mm => { const t = mm.phase(), e = 1e-3, y = u => Bof(Jof(u))[1], dl2 = lam(t + e) - lam(t);
         return Math.abs(dl2) < 1e-9 ? Infinity : Math.abs((y(t + e) - y(t)) / (dl2 * 180 / PI)); }, digits: 3 }],

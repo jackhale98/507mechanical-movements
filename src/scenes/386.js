@@ -32,6 +32,7 @@
     m.rel('folding, the free piece rises L cos(alpha) per radian', mm => al(mm.phase()), mm => off(mm.phase())[1], L, 0.02, mm => { const a = al(mm.phase()); return a < 0.15 && a > 1e-3 && mod(mm.phase(), Tc) < 4; });
     m.measure('Width between the side-pieces', () => off(m.phase())[0].toFixed(1) + ' mm');
     m.analysis = { cycle: Tc, input: { label: 'Rounds from level', unit: '°', fn: mm => al(mm.phase()) * 180 / PI },
+      force: false, // no force block: the ladder is opened by hand and the opening carries no load
       outputs: [{ label: 'Free side-piece', kind: 'path', unit: 'mm', x: mm => off(mm.phase())[0], y: mm => off(mm.phase())[1], origin: [0, 0], originLabel: 'x, y in mm from the standing piece’s pivots' },
         { label: 'Width between the pieces', unit: 'mm', fn: mm => off(mm.phase())[0] }], keys: ['travel'] };
     m.setView(-16, yb - 8, 22, yb + Hp + d + 2);

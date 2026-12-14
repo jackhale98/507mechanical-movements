@@ -79,9 +79,9 @@
     m.setView(-Rs - 6, y0 - 12, Math.max(A[0] + a + 6, Lv / 2 + e + 30), yS + 16);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Vane (lean from upright)', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }, { label: 'Valve', unit: 'mm', fn: mm => xv(mm.phase()) }],
+      outputs: [{ label: 'Vane (lean from upright)', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI, reverse: true, effort: { value: 10, label: 'Steam’s turning moment on the vane' } }, { label: 'Valve', force: false /* worked by the eccentric: no load to speak of */, unit: 'mm', fn: mm => xv(mm.phase()) }],
       keys: ['travel', 'quickReturn', 'accel'],
-      notes: ['The vane’s face is a rectangle of area (radius × width); its thrust acts at half the radius, so the turning moment on the rock-shaft is p × width × radius² / 2.', 'Packing the vane’s three edges steam-tight is the weak point of every engine of this kind.']
+      notes: ['The vane drives the crank on both strokes, the steam acting on one side and the other in turn: the force block takes the steam’s turning moment on the vane (the same each way) and gives the torque on the crank.', 'The vane’s face is a rectangle of area (radius × width); its thrust acts at half the radius, so the turning moment on the rock-shaft is p × width × radius² / 2.', 'Packing the vane’s three edges steam-tight is the weak point of every engine of this kind.']
     };
   };
   S[422].params = [

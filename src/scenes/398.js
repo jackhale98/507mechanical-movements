@@ -48,7 +48,7 @@
     m.setView(-Rd - 4, -Rd - 4, W[0] + 18, Rd + 6);
     m.analysis = {
       input: { label: 'Cam C', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Crank', unit: '°', fn: mm => { const k = Kp(mm.phase()); return Math.atan2(k[1] - W[1], k[0] - W[0]) * 180 / PI; } }, { label: 'Slide', unit: 'mm', fn: mm => x(mm.phase()) }],
+      outputs: [{ label: 'Crank', unit: '°', fn: mm => { const k = Kp(mm.phase()); return Math.atan2(k[1] - W[1], k[0] - W[0]) * 180 / PI; } }, { label: 'Slide', force: false /* an intermediate part: the load is on the crank */, unit: 'mm', fn: mm => x(mm.phase()) }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'Groove’s steepest pressure angle', unit: '°', reduce: 'value', fn: () => pa * 180 / PI, warn: v => v > 50 ? 'The groove is very steep for a sliding follower: it will bind. Lengthen the moves (less rest) or reduce the lift.' : null }],
       notes: ['Three strokes out and back to each turn of C. The slide’s stroke (' + h.toFixed(1) + ' mm) is much less than the crank’s diameter, so the wheel rocks rather than turns.']

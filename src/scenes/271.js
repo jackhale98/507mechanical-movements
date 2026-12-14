@@ -109,8 +109,8 @@
     m.measure('Bar travel per swing', () => E.nT + ' teeth (' + E.adv.toFixed(1) + ' mm)');
     m.measure('Bar moving', () => (E.moving * 100).toFixed(0) + '% of the time');
     m.analysis = {
-      input: { label: 'Lever swing', unit: '°', fn: mm => mm.phase() * 360 },
-      outputs: [{ label: 'Bar travel (to the left)', unit: 'mm', fn: mm => -at(E, mm.phase()).b }, { label: 'Lever angle', unit: '°', fn: mm => (E.lam(mm.phase()) - rad(35)) * 180 / PI }],
+      input: { label: 'Lever', unit: '°', fn: mm => (E.lam(mm.phase()) - rad(35)) * 180 / PI, effort: { force: 200, radius: 20, label: 'Hand on the lever’s handle' } }, // the lever's own angle (not the phase)
+      outputs: [{ label: 'Bar travel (to the left)', unit: 'mm', fn: mm => -at(E, mm.phase()).b }, { force: false /* no force block: the lever is the input itself */, label: 'Lever angle', unit: '°', fn: mm => (E.lam(mm.phase()) - rad(35)) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,
       extra: [{ label: 'Time the bar stands still', unit: '%', reduce: 'value', fn: () => (1 - E.moving) * 100, warn: v => v > 40 ? 'The bar stands still for much of the swing: the pawls give more of an intermittent than a continuous feed.' : null }],
       notes: ['Each pawl pushes while its pin moves left; the other drops into a fresh notch on its way back. The lost motion at the start of each stroke is the distance from where a pawl drops in to the face it then meets.']

@@ -42,7 +42,10 @@
     m.touch('the treadle stays clear of the floor', () => Math.max(0, yG + 1.6 - at(treadle, Le)[1]), 1e-6);
     m.rel('one turn of the disk for each tread (down and up)', mm => mm.phase(), disk, -1, 0.01);
     m.measure('Treadle swing', () => ((t1 - t0) * 180 / PI).toFixed(0) + '° for one turn of the disk');
-    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Treadle', unit: '°', fn: mm => tre(mm.phase()) * 180 / PI }], keys: ['travel', 'quickReturn', 'accel'] };
+    m.analysis = {
+ input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Treadle', unit: '°', fn: mm => tre(mm.phase()) * 180 / PI, reverse: true, effort: { force: 300, radius: Le - 8, label: 'Foot near the treadle’s end' },
+        driven: mm => tre(mm.phase() + 1e-4) > tre(mm.phase() - 1e-4) /* trodden down */ }], keys: ['travel', 'quickReturn', 'accel'],
+      notes: ['The foot drives the disk on the down stroke only; the disk, as a fly-wheel, lifts the treadle again. So the force block counts the down strokes alone: it takes the foot’s force near the treadle’s end and gives the torque on the disk.'] };
     m.setView(T[0] - Le - 6, yG - 12, T[0] + 14, Rd + 5);
   };
   S[158] = m => treadleRod(m.params)(m);

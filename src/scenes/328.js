@@ -28,10 +28,10 @@
     const xm = Math.max(40, 2 * R0 + 5);
     m.setView(-xm, Math.min(-40, -20 - R0 - 6), xm, Math.max(52, yh + 45));
     const hp = () => head.body.getPosition();
-    m.analysis = {
+    m.analysis = { notes: ['In the engine the piston drives the two cranks: the force block takes the thrust on the cross-head (from the piston rod) and gives the torque it produces, all of it referred to the left wheel’s shaft (the wheels are equal, so the two shafts share it between them through the gearing), the steam taken as pushing on both strokes (double-acting).'],
       input: { label: 'Left wheel', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Cross-head', kind: 'path', unit: 'mm', x: () => hp().x, y: () => hp().y, origin: [0, -20], originLabel: 'x, y in mm from the middle of the line of centres', line: true },
-        { label: 'Cross-head height', unit: 'mm', fn: () => hp().y }],
+        { label: 'Cross-head height', unit: 'mm', fn: () => hp().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Rod angle from upright, greatest', unit: '°', reduce: 'max', fn: () => 90 - Math.abs(Math.atan2(Math.abs(Math.sin(rod1.body.getAngle())), Math.abs(Math.cos(rod1.body.getAngle())))) * 180 / PI }]
     };

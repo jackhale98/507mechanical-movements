@@ -149,6 +149,7 @@
     m.measure('Balances', () => 'swing ' + (Lam * zO / zp).toFixed(0) + '° and ' + (Lam * zI / zp).toFixed(0) + '° each way, opposite to one another');
     m.setView(PO[0] - Rb - 4, Wc[1] - R - 6, Wc[0] + R + 5, PI_[1] + Rb + 4);
     m.analysis = {
+      force: false, // no force block: an escapement: the mainspring drives the wheel, and the balances only time and release it
       input: { label: 'Lever', unit: '°', fn: mm => lever(mm.phase()) * 180 / PI }, cycle: 1,
       outputs: [{ label: 'Escape-wheel', unit: '°', fn: mm => E.aAt(mm.phase()) * 180 / PI }, { label: 'Balance on the outer teeth', unit: '°', fn: mm => (balO(mm.phase()) - balO(0)) * 180 / PI }, { label: 'Balance on the inner teeth', unit: '°', fn: mm => (balI(mm.phase()) - balI(0)) * 180 / PI }],
       keys: ['travel', 'dwell'],

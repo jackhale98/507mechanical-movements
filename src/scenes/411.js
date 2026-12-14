@@ -51,6 +51,7 @@
     m.measure('Slope under the carriage', () => (pose(m.phase()).al * 180 / PI).toFixed(1) + '°');
     m.setView(-54, -34, 54, yRec + 14);
     m.analysis = {
+      force: false, // no force block: a surveying instrument: the pencil and the base carry no load
       input: { label: 'Distance run (rear wheel)', unit: 'mm', fn: mm => xr(mm.phase()) + 44 }, cycle: TAU,
       outputs: [{ label: 'Pencil off the middle (the record)', unit: 'mm', fn: mm => -off(mm.phase()) }, { label: 'Slope of the base', unit: '°', fn: mm => pose(mm.phase()).al * 180 / PI }],
       keys: ['travel'],

@@ -44,7 +44,7 @@
       R.text('end view', E[0], -k * r - 2.4, { size: 9.5 }); const w = Math.cos(TAU * t); if (Math.abs(w) > 0.15) R.arrowArc(E[0], E[1], k * r + 1.2, w > 0 ? 0.3 : 1.2, w > 0 ? 1.2 : 0.3); });
     m.touch('the cylinder swings as the balance does in No. 295 (same swing each way)', mm => Math.abs(th(mm.phase())) > Ab * D + 1e-9 ? 1 : 0, 1e-9);
     m.measure('Cylinder swing', () => '±' + Ab + '°');
-    m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 }, outputs: [{ label: 'Cylinder', unit: '°', fn: mm => th(mm.phase()) / D }], keys: ['travel'], cycle: 1,
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 }, outputs: [{ label: 'Cylinder', unit: '°', fn: mm => th(mm.phase()) / D }], keys: ['travel'], cycle: 1,
       notes: ['The cylinder keeps ' + span + '° of its round where the teeth’s heads work and only 90° at the level of their stalks: the wheel’s tooth rests on the outside, enters through the cut, rests on the inside and leaves (No. 295).'] };
     m.setView(x0 - 5, -9, x1 + 18, 9);
   };

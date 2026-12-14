@@ -27,10 +27,10 @@
     const xm = Math.max(46, 2 * rb + 17.2);
     m.setView(-xm, Math.min(-38, -2 * rb - 9.2), xm, Math.max(66, 66 + off));
     const wr = () => p.body.getWorldPoint(w);
-    m.analysis = {
+    m.analysis = { notes: ['In the engine the piston drives the plate C and its shaft: the force block takes the thrust on the piston rod and gives the torque on the plate, the steam taken as pushing on both strokes (double-acting). With no rod angularity the torque is the thrust × the ring’s pitch radius × |cos| of the plate’s angle from upright.'],
       input: { label: 'Plate C', unit: '°', fn: () => arm.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Wrist (piston-rod end)', kind: 'path', unit: 'mm', x: () => wr().x, y: () => wr().y, origin: [0, 0], originLabel: 'x, y in mm from the shaft', line: true },
-        { label: 'Piston rod', unit: 'mm', fn: () => wr().y }],
+        { label: 'Piston rod', unit: 'mm', fn: () => wr().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Stroke (the ring’s pitch diameter)', unit: 'mm', reduce: 'range', fn: () => wr().y }]
     };

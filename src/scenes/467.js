@@ -68,11 +68,12 @@
     m.measure('Force gain', () => '(D/d)² = ' + (1 / k2).toFixed(1));
     m.setView(Fl[0] - 32, yb - 14, Wres / 2 + 10, yRt + 32 + k2 * N * s);
     m.analysis = {
-      input: { label: 'Cycle', unit: '', fn: mm => K.mod(mm.phase(), Cyc) / Cyc }, cycle: Cyc,
-      outputs: [{ label: 'Cylinder (claw) rise', unit: 'mm', fn: mm => st(mm.phase()).rise }, { label: 'Plunger', unit: 'mm', fn: mm => st(mm.phase()).y }],
+      // the input is the pump lever's angle (was the cycle's phase, which is no effort): a hand on its end, 27 mm from the pivot
+      input: { label: 'Pump lever', unit: '°', fn: mm => { const q = st(mm.phase()), yt = yPl0 + q.y + 16; return Math.atan2(yt - Fl[1], xp - Fl[0]) * 180 / PI; }, effort: { force: 200, radius: 27, label: 'Hand on the lever’s end' } }, cycle: Cyc,
+      outputs: [{ label: 'Cylinder (claw) rise', unit: 'mm', fn: mm => st(mm.phase()).rise }, { label: 'Plunger', force: false /* an intermediate part: the load is on the claw */, unit: 'mm', fn: mm => st(mm.phase()).y }],
       keys: ['travel'],
       extra: [{ label: 'Force gain (D/d)²', unit: '', reduce: 'value', fn: () => 1 / k2 }, { label: 'Rise per stroke', unit: 'mm', reduce: 'value', fn: () => k2 * s }],
-      notes: ['The force on the claw is the force on the plunger × (D/d)²; the rise per stroke is the stroke ÷ (D/d)². The release screw lets the load down as slowly as wished.']
+      notes: ['The force on the claw is the force on the plunger × (D/d)²; the rise per stroke is the stroke ÷ (D/d)². The release screw lets the load down as slowly as wished.', 'The force figures are for the pumping strokes; while the plunger draws, the valves hold the cylinder, and on lowering the load lets itself down.']
     };
   };
   S[467].params = [

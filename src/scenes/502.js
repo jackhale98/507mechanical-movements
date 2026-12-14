@@ -47,11 +47,15 @@
     m.touch('pitch circles touch: A–F and D–E at the same distance (zA + zF = zD + zE), E–B beyond', () => Math.abs(r(zA) + r(zF) - r(zD) - r(zE)), 1e-9);
     m.measure('Per turn of the arm', () => 'B ' + kB.toFixed(3) + ', D ' + kD.toFixed(3) + ' turns');
     const V = La + r(zB) + md + 4; m.setView(-V, -V - 6, V, V);
+    // efficiency of a train with one wheel fixed, driven by the arm: k = the train's value relative to the arm, e0 = its efficiency with the
+    // arm held (0.98 a mesh); the relative power that circulates through the meshes is large when k is near 1, so little gets through
+    const effEpi = (k, e0) => k < 1 ? (1 - k) / (1 - e0 * k) : (k - 1) / (k / e0 - 1);
+    const kV = zA * zE / (zF * zD), effD = effEpi(kV, 0.96);
     m.analysis = {
       input: { label: 'Arm C', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'B (on the arm’s end)', unit: '°', fn: mm => th.B(mm.phase()) * 180 / PI }, { label: 'D (concentric)', unit: '°', fn: mm => th.D(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'B (on the arm’s end)', unit: '°', force: false /* a planet: an intermediate wheel of the train */, fn: mm => th.B(mm.phase()) * 180 / PI }, { label: 'D (concentric)', unit: '°', eff: effD, fn: mm => th.D(mm.phase()) * 180 / PI }],
       keys: ['ratio'],
-      notes: ['Willis’s rule: relative to the arm, the train A–F–E–D has the value (zA·zE)/(zF·zD); with A held, D turns (1 − that value) times the arm, and backwards when the value is over 1.', 'Making the value close to 1 makes D creep: the basis of the slow-motion trains of Nos. 504 and 507.']
+      notes: ['Friction allowed for at D: 98% a mesh, two meshes with the arm held; driven by the arm that gives ' + (100 * effD).toFixed(0) + '%, falling fast as the value (here ' + kV.toFixed(3) + ') nears 1, when most of the power circulates through the teeth.', 'Willis’s rule: relative to the arm, the train A–F–E–D has the value (zA·zE)/(zF·zD); with A held, D turns (1 − that value) times the arm, and backwards when the value is over 1.', 'Making the value close to 1 makes D creep: the basis of the slow-motion trains of Nos. 504 and 507.']
     };
   };
   S[502].params = [

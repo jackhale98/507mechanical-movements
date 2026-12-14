@@ -151,7 +151,7 @@
     m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - G.aAt(mm.phase()))), 1e-6);
     m.touch('each pallet rests on its banking, on the pendulum’s rod or on a pin (never below the lowest of them)', mm => { const t = mm.phase(); let e = 0; for (let j = 0; j < 2; j++) e = Math.max(e, G.base(arms[j], t) - G.alAt(j, t)); return Math.max(0, e - 2e-4); }, 1e-3);
     m.measure('Wheels per full swing', () => (G.nT * 120) + '° (60° at each beat, locked alternately by the back wheel on E and the front wheel on D)');
-    m.analysis = { input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => G.aAt(mm.phase()) / D }, { label: 'Right pallet out', unit: '°', fn: mm => G.alAt(0, mm.phase()) / D }, { label: 'Left pallet out', unit: '°', fn: mm => G.alAt(1, mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The legs only lock and the pins only lift: the impulse is a pallet’s weight falling through the lift its pin gave it, whatever the force on the wheel.'] };

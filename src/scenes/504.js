@@ -46,11 +46,15 @@
     m.touch('teeth interleave: A–B and B–F', mm => { const t = mm.phase(); return Math.max(tooth(0, zA, thB(t), zB, phi(t)), tooth(thB(t), zB, thF(t), zF, phi(t))); }, 1e-6);
     m.measure('Per turn of the arm', () => 'E ' + kX(zE).toFixed(4) + ', F 0, G ' + kX(zG).toFixed(4) + ' turn');
     m.setView(-V, -V - 3, V, V);
+    // efficiency of a train with one wheel fixed, driven by the arm: k = the train's value relative to the arm, e0 = its efficiency with the
+    // arm held (0.98 a mesh); the relative power that circulates through the meshes is large when k is near 1, so little gets through
+    const effEpi = (k, e0) => k < 1 ? (1 - k) / (1 - e0 * k) : (k - 1) / (k / e0 - 1);
+    const effE = effEpi(zA / zE, 0.96), effG = effEpi(zA / zG, 0.96);
     m.analysis = {
       input: { label: 'Arm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'E (one more tooth than A)', unit: '°', fn: mm => (thE(mm.phase()) - E0) * 180 / PI }, { label: 'G (one fewer)', unit: '°', fn: mm => (thG(mm.phase()) - G0) * 180 / PI }],
+      outputs: [{ label: 'E (one more tooth than A)', unit: '°', eff: effE, fn: mm => (thE(mm.phase()) - E0) * 180 / PI }, { label: 'G (one fewer)', unit: '°', eff: effG, fn: mm => (thG(mm.phase()) - G0) * 180 / PI }],
       keys: ['ratio'],
-      notes: ['Each of E, F, G turns (1 − zA/z) of the arm’s turn in space, whatever B is: a wheel with the same number as A keeps its direction (it is carried round in parallel), one more tooth makes it creep forward, one fewer back.', 'E, F and G are made the same size so all three mesh the one idler; the odd ones have their teeth cut a little finer or coarser, which Ferguson found works well enough for a demonstration.']
+      notes: ['Friction allowed for: 98% a mesh, two meshes (A to the idler, the idler to the wheel) with the arm held; driven by the arm that gives E ' + (100 * effE).toFixed(0) + '% and G ' + (100 * effG).toFixed(0) + '%, as most of the power circulates through the teeth. The paradox is a demonstration: its wheels carry no load.', 'Each of E, F, G turns (1 − zA/z) of the arm’s turn in space, whatever B is: a wheel with the same number as A keeps its direction (it is carried round in parallel), one more tooth makes it creep forward, one fewer back.', 'E, F and G are made the same size so all three mesh the one idler; the odd ones have their teeth cut a little finer or coarser, which Ferguson found works well enough for a demonstration.']
     };
   };
   S[504].params = [

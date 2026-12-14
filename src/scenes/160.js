@@ -55,7 +55,9 @@
     m.touch('the pulley turns with the band (no slip)', mm => { const d = pul.body.getAngle() + (geo(mm.phase()).b.sE - sE0) / rq; return Math.atan2(Math.sin(d), Math.cos(d)); }, 1e-6);
     m.touch('the treadle stays clear of the floor', () => { const a = treadle.body.getAngle(); return Math.max(0, yG + 1.8 - (T[1] + Le * Math.sin(a))); }, 1e-6);
     m.measure('Pulley swing', () => (Math.abs(geo(PI).b.sE - sE0) / rq * 180 / PI).toFixed(0) + '° each way per tread');
-    m.analysis = { input: { label: 'Tread (one turn = down and up)', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Pulley', unit: '°', fn: mm => -(geo(mm.phase()).b.sE - sE0) / rq * 180 / PI }, { label: 'Spring’s end, drawn down', unit: 'mm', fn: mm => geo(mm.phase()).d }], keys: ['travel', 'accel'] };
+    m.analysis = {
+      force: false, // no force block: the input is the cycle (down and up), and on the way up the spring, not the foot, drives
+ input: { label: 'Tread (one turn = down and up)', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Pulley', unit: '°', fn: mm => -(geo(mm.phase()).b.sE - sE0) / rq * 180 / PI }, { label: 'Spring’s end, drawn down', unit: 'mm', fn: mm => geo(mm.phase()).d }], keys: ['travel', 'accel'] };
     m.setView(T[0] - 14, yG - 12, T[0] + Le + 8, yS0 + 12);
   };
   S[160] = m => treadleSpring(Object.assign({}, m.params, { sw: m.params.sw * Math.PI / 180 }))(m);

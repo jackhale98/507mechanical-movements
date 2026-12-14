@@ -126,7 +126,7 @@
     m.touch('recoil: a far tooth is driven back by pallet B and a near one by A (at least 1/20 tooth)', () => run.recoil > 0.05 * pitch ? 0 : 1, 0.5);
     m.measure('Wheel per swing', () => (run.adv / pitch).toFixed(3) + ' tooth');
     m.measure('Recoil', () => (run.recoil / pitch).toFixed(2) + ' tooth');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Balance angle', unit: '°', fn: mm => thAt(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Crown wheel', unit: '°', fn: () => wheel.body.getAngle() * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,

@@ -45,8 +45,8 @@
     m.measure('Drum speed', () => (Rc / rd).toFixed(2) + ' × the driving pulley');
     m.setView(...(o.view || [Math.min(-50, -xd - rd - 5), -22, Math.max(50, xd + rd + 5), Math.max(32, yd + hd / 2 + 18)]));
     const deg = 180 / PI;
-    m.analysis = { input: { label: 'Driving pulley (clockwise)', unit: '°', fn: () => -big.body.getAngle() * deg }, outputs: [{ label: 'Each drum', unit: '°', fn: mm => -drumAng(mm.phase()) * deg }, { label: 'Guide pulleys', unit: '°', fn: mm => s(mm.phase()) / rg * deg }], keys: ['ratio'],
-      notes: ['Both vertical shafts turn the same way at the same speed, Rc/rd times the driving pulley; the guide pulleys only lead the band.'] };
+    m.analysis = { input: { label: 'Driving pulley (clockwise)', unit: '°', fn: () => -big.body.getAngle() * deg }, outputs: [{ label: 'Each drum', unit: '°', fn: mm => -drumAng(mm.phase()) * deg }, { force: false /* no force block: idlers: they only lead the band */, label: 'Guide pulleys', unit: '°', fn: mm => s(mm.phase()) / rg * deg }], keys: ['ratio'],
+      notes: ['Both drums are driven at once: each figure is for that drum taking the whole of the driving pulley’s torque; with both loaded it is shared between them.', 'Both vertical shafts turn the same way at the same speed, Rc/rd times the driving pulley; the guide pulleys only lead the band.'] };
   };
   S[243] = fn();
   S[243].note = "Brown draws the band's straight return run level with the other runs; here it is drawn behind the pulleys, a little lower, as it winds round the drums.";

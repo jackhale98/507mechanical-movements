@@ -42,9 +42,13 @@
     m.touch('the drill’s point is at the bottom of the hole while it cuts', mm => { const t = mm.phase(), u = mod(t, Tc); if (u > Tf || feed(t) < gap0) return 0; return tip(t) - (tw / 2 - (feed(t) - gap0)); }, 1e-9);
     m.touch('the drill never goes through the plate', mm => Math.max(0, -tw / 2 - tip(mm.phase())), 1e-9);
     m.measure('Feed', () => p.toFixed(2) + ' mm per turn of the screw');
-    m.analysis = { cycle: Tc, input: { label: 'Feed-screw', unit: '°', fn: mm => scr(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Drill’s point, down into the plate', unit: 'mm', fn: mm => feed(mm.phase()) - gap0 }, { label: 'Drill', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
-      keys: ['ratio', 'travel'], notes: ['The thrust on the drill is the screw’s thrust: the cramp’s frame carries it round the edge of the work, so the frame must be stiff.'] };
+    // the screw's efficiency, tan λ / tan(λ + φ), from its drawn diameter (3.2 mm) and pitch, μ = 0.1
+    const tL = p / (PI * (3.2 - p / 2)), lam = Math.atan(tL), phiF = Math.atan(0.1), effS = tL / Math.tan(lam + phiF);
+    m.analysis = { cycle: Tc, eff: effS,
+      warns: lam < phiF ? ['The screw is self-locking (lead angle ' + (lam * 180 / PI).toFixed(1) + '° under the friction angle ' + (phiF * 180 / PI).toFixed(1) + '°): it holds the thrust by itself, and needs turning back to release it.'] : [],
+      input: { label: 'Feed-screw', unit: '°', fn: mm => scr(mm.phase()) * 180 / PI, effort: { value: 1.8, label: 'Hand on the cross handle, 200 N at 9 mm' } },
+      outputs: [{ label: 'Drill’s point, down into the plate', unit: 'mm', fn: mm => feed(mm.phase()) - gap0 }, { label: 'Drill', unit: '°', force: false /* turned by the crank handle, not by the feed-screw */, fn: mm => th(mm.phase()) * 180 / PI }],
+      keys: ['ratio', 'travel'], notes: ['The thrust on the drill is the screw’s thrust: the cramp’s frame carries it round the edge of the work, so the frame must be stiff.', 'The screw’s friction is allowed for: thread μ = 0.1, efficiency tan λ / tan(λ + φ) = ' + (100 * effS).toFixed(0) + '% from the drawn screw (' + (3.2 - p / 2).toFixed(1) + ' mm mean diameter); friction where its point bears on the pad is not counted.'] };
     m.setView(-22, -34, 36, 36);
   };
   S[379].params = [

@@ -29,11 +29,19 @@
       R.text('fixed bearing', (xU0 + xU1) / 2, 8, { size: 9 }); R.text('movable bearing', (xN0 + xN1) / 2 + d, 8, { size: 9 });
       R.text('pitch ' + p1.toFixed(1), (cA[0] + cA[1]) / 2 + s + 4, -4.6, { size: 8 }); R.text('pitch ' + p2.toFixed(1), (cB[0] + cB[1]) / 2 + s + 5, -4.6, { size: 8 });
     });
-    m.rel('the shaft goes along one coarse pitch per turn', mm => th(mm.phase()) / TAU, mm => sh(mm.phase()), p1, 1e-6);
-    m.rel('the movable bearing goes along the difference of the pitches per turn', mm => th(mm.phase()) / TAU, mm => nut(mm.phase()), p1 - p2, 1e-6);
+    const fwd = mm => mod(mm.phase(), T) < T / 2; // the handle goes three turns and back: checked on the way out (over a whole cycle the turns sum to nothing)
+    m.rel('the shaft goes along one coarse pitch per turn', mm => th(mm.phase()) / TAU, mm => sh(mm.phase()), p1, 1e-6, fwd);
+    m.rel('the movable bearing goes along the difference of the pitches per turn', mm => th(mm.phase()) / TAU, mm => nut(mm.phase()), p1 - p2, 1e-6, fwd);
     m.touch('both screws stay in their nuts', mm => { const t = mm.phase(), s = sh(t), d = nut(t); return Math.max(0, cA[0] + s - xU0, xU1 - (cA[1] + s), cB[0] + s - (xN0 + d), xN1 + d - (cB[1] + s)); }, 1e-9);
     m.measure('Movable bearing', () => 'goes ' + (p1 - p2).toFixed(2) + ' per turn (' + nut(m.phase()).toFixed(2) + ' so far)');
-    m.analysis = { cycle: T, input: { label: 'Handle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }, outputs: [{ label: 'Movable bearing', unit: 'mm', fn: mm => nut(mm.phase()) }, { label: 'Shaft', unit: 'mm', fn: mm => sh(mm.phase()) }], keys: ['ratio', 'travel'] };
+    // efficiency of the differential screw, both threads at radius rs as drawn, μ ≈ 0.1: for a thrust F on the movable bearing the torque is
+    // F·rs·(tan(λ1 ± φ) − tan(λ2 ∓ φ)) (the coarse thread driving, the fine one driven back), against F·(p1 − p2)/2π without friction
+    const fr = Math.atan(0.1), l1 = Math.atan(p1 / (TAU * rs)), l2 = Math.atan(p2 / (TAU * rs)), sg = Math.sign(p1 - p2) || 1;
+    const tq = rs * (sg > 0 ? Math.tan(l1 + fr) - Math.tan(l2 - fr) : Math.tan(l2 + fr) - Math.tan(l1 - fr)), eta = Math.min(1, Math.abs(p1 - p2) / TAU / tq);
+    const back = rs * (sg > 0 ? Math.tan(l1 - fr) - Math.tan(l2 + fr) : Math.tan(l2 - fr) - Math.tan(l1 + fr)); // ≤ 0: the thrust cannot turn it back
+    m.analysis = { cycle: T, input: { label: 'Handle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI, effort: { force: 200, radius: 5.5, label: 'Hand on the handle' } },
+      outputs: [{ label: 'Movable bearing', unit: 'mm', fn: mm => nut(mm.phase()) }, { force: false /* no force block: the shaft only screws through the fixed bearing; the movable bearing is the output */, label: 'Shaft', unit: 'mm', fn: mm => sh(mm.phase()) }], keys: ['ratio', 'travel'], eff: eta,
+      notes: ['Efficiency allowed for: both threads at the radius drawn (' + rs + '), μ ≈ 0.1 on each. The fine feed costs friction in two threads for the work of one small difference: ' + (100 * eta).toFixed(0) + '%.' + (back <= 0 ? ' It is self-locking: a thrust on the movable bearing cannot turn the shaft back.' : '')] };
     m.setView(...(o.view || [-12, -16, 72, 14]));
   };
   S[266] = fn();

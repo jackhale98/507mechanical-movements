@@ -722,7 +722,7 @@
     m.setView(...grow([-36, -34, 36, 42], [-24 - rg - 6, Dy - 17, 24 + rg + 6, T[1] + rT + 3]));
     m.analysis = {
       input: { label: 'Driving pulley', unit: '°', fn: mm => angT(P(mm)) * deg },
-      outputs: [{ label: 'Drum on the upright shaft', unit: '°', fn: mm => drumAng(P(mm)) * deg }, { label: 'Guide pulleys', unit: '°', fn: mm => angG(P(mm)) * deg }],
+      outputs: [{ label: 'Drum on the upright shaft', unit: '°', fn: mm => drumAng(P(mm)) * deg }, { label: 'Guide pulleys', unit: '°', fn: mm => angG(P(mm)) * deg, force: false /* no force block: idlers that only lead the belt; they carry no load */ }],
       keys: ['ratio'],
       extra: [{ label: 'Belt length', unit: 'mm', reduce: 'value', fn: () => loop.len }]
     };
@@ -771,7 +771,7 @@
       let a = Math.atan2(t2[1] - Dp[1], t2[0] - Dp[0]) - Math.atan2(t1[1] - Dp[1], t1[0] - Dp[0]); while (a < 0) a += TAU; return a; })();
     m.analysis = {
       input: { label: 'Upper pulley', unit: '°', fn: mm => angA(ph(mm)) * deg },
-      outputs: [{ label: 'Lower pulley', unit: '°', fn: mm => angD(ph(mm)) * deg }, { label: 'Tightening pulley B', unit: '°', fn: mm => angB(ph(mm)) * deg }],
+      outputs: [{ label: 'Lower pulley', unit: '°', fn: mm => angD(ph(mm)) * deg }, { label: 'Tightening pulley B', unit: '°', fn: mm => angB(ph(mm)) * deg, force: false /* no force block: an idler pressed on the slack side; it carries no load */ }],
       keys: ['ratio'],
       extra: [{ label: 'Arc of contact on the lower pulley', unit: '°', reduce: 'value', fn: () => wrapD * deg, digits: 0 },
         { label: 'Belt length', unit: 'mm', reduce: 'value', fn: () => loop.len }]
@@ -1031,7 +1031,7 @@
     const deg = 180 / PI; let vmin = Infinity, vmax = 0; for (let i = 0; i <= 40; i++) { const r = rT(i / 40) / rB(i / 40); vmin = Math.min(vmin, r); vmax = Math.max(vmax, r); }
     m.analysis = {
       input: { label: 'Upper cone', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Lower cone', unit: '°', fn: mm => thB(mm.phase()) * deg }, { label: 'Belt position along the cones', unit: 'mm', fn: mm => uOf(mm.phase()) * Lx }],
+      outputs: [{ label: 'Lower cone', unit: '°', fn: mm => thB(mm.phase()) * deg }, { label: 'Belt position along the cones', unit: 'mm', fn: mm => uOf(mm.phase()) * Lx, force: false /* no force block: the belt is shifted along the cones to choose a speed, not driven by the cone */ }],
       keys: ['ratio'], cycle: Tu,
       extra: [{ label: 'Speed of the lower shaft, slowest', unit: '× the upper', reduce: 'value', fn: () => vmin, digits: 2 }, { label: 'fastest', unit: '× the upper', reduce: 'value', fn: () => vmax, digits: 2 },
         { label: 'Lower cone’s swelling beyond a straight cone, most', unit: 'mm', reduce: 'value', fn: () => { let w = 0; for (let i = 0; i <= 40; i++) { const u = i / 40; w = Math.max(w, rB(u) - (rB(0) + (rB(1) - rB(0)) * u)); } return w; } }]
@@ -1117,7 +1117,7 @@
     const deg = 180 / PI; let vmin = Infinity, vmax = 0; for (let i = 0; i <= 40; i++) { const r = rT(i / 40) / rB(i / 40); vmin = Math.min(vmin, r); vmax = Math.max(vmax, r); }
     m.analysis = {
       input: { label: 'Upper cone', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Lower cone', unit: '°', fn: mm => thB(mm.phase()) * deg }, { label: 'Belt position along the cones', unit: 'mm', fn: mm => uOf(mm.phase()) * Lx }],
+      outputs: [{ label: 'Lower cone', unit: '°', fn: mm => thB(mm.phase()) * deg }, { label: 'Belt position along the cones', unit: 'mm', fn: mm => uOf(mm.phase()) * Lx, force: false /* no force block: the belt is shifted along the cones to choose a speed, not driven by the cone */ }],
       keys: ['ratio'], cycle: Tu,
       extra: [{ label: 'Speed of the lower shaft, slowest', unit: '× the upper', reduce: 'value', fn: () => vmin, digits: 2 }, { label: 'fastest', unit: '× the upper', reduce: 'value', fn: () => vmax, digits: 2 },
         { label: 'Lower cone’s swelling beyond a straight cone, most', unit: 'mm', reduce: 'value', fn: () => { let w = 0; for (let i = 0; i <= 40; i++) { const u = i / 40; w = Math.max(w, rB(u) - (rB(0) + (rB(1) - rB(0)) * u)); } return w; } }]
@@ -1235,7 +1235,12 @@
     const w = Math.max(26, n * sp / 2 + 10);
     ropes(m, { ceiling: [-Math.max(16, n * sp / 2 + 4), Math.max(16, n * sp / 2 + 4), CEIL], amp: 24, load: 'b' + Math.ceil(n / 2), view: [-w, -46, w, 44], el, ropes: [rope] });
     ropeCheck(m, 24, 2 * n, 'Brown: twice the number of pulleys in the lower block');
-    ropeAnalysis(m, 24); };
+    ropeAnalysis(m, 24);
+    // force: a hand on the hauling end; each of the 2n sheaves passes on about 95% (pins and rope stiffness), so the load is
+    // pull × (e + e² + … + e^2n), counting from the sheave the hand's rope leaves
+    { const e = 0.95, k = 2 * n, eff = e * (1 - e ** k) / ((1 - e) * k);
+      m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' }; m.analysis.eff = eff;
+      m.analysis.notes.push(`Efficiency allowed for: about 95% at each of the ${k} sheaves, so the load is the pull × (0.95 + 0.95² + … + 0.95^${k}) = ${(eff * k).toFixed(2)} times the pull, ${Math.round(eff * 100)}% of the ideal ${k}.`); } };
   S[14].params = [
     { key: 'n', label: 'Sheaves in each block', min: 1, max: 6, step: 1, value: 4, unit: '' },
     { key: 'r', label: 'Sheave radius', min: 1.5, max: 4, step: 0.1, value: 2.3, unit: 'mm' }
@@ -1273,6 +1278,8 @@
     ropes(m, { ceiling: [-Math.max(14, R + 2), Math.max(14, R + 2), CEIL], amp: 12, load: 'b1', view: [-w, Math.min(-40, bot - (2 * n - 1) * u - 22), Math.max(24, R + 6), 44], el, ropes: [rope] });
     ropeCheck(m, 12, 2 * n, 2 * n + ' strands hold the lower block');
     ropeAnalysis(m, 12);
+    m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' };
+    m.analysis.notes.push('Each block turns as one piece on a single pin, so it loses less than a common tackle of six sheaves; no friction is allowed for here.');
   };
   S[15].params = [
     { key: 'n', label: 'Grooves in each block', min: 1, max: 5, step: 1, value: 3, unit: '' },
@@ -1360,7 +1367,12 @@
   // each cord passes round a small pulley on the weight, so pulley i (from the top) gives 2 x 3^(i-1): the advantage is 3^k - 1
   S[19] = m => { const k = m.params.k, n = 3 ** k - 1; thirdSystem(k, true)(m);
     ropeCheck(m, 22, n, 'each small pulley on the weight takes twice its cord: ' + [...Array(k)].map((_, i) => 2 * 3 ** i).join(' + '));
-    ropeAnalysis(m, 22); };
+    ropeAnalysis(m, 22);
+    // force: each cord's two bends (its small pulley on the weight, its own pulley) pass on about 95% each; working down from the
+    // hand, the weight gets pull × (s^k − 1) with s = 1 + e + e² (s = 3 without friction)
+    { const e = 0.95, s = 1 + e + e * e, eff = (s ** k - 1) / n;
+      m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' }; m.analysis.eff = eff;
+      m.analysis.notes.push(`Efficiency allowed for: about 95% at each pulley, so the weight is the pull × ${(s ** k - 1).toFixed(1)} rather than ${n}: ${Math.round(eff * 100)}%.`); } };
   S[19].params = [{ key: 'k', label: 'Pulleys (cords)', min: 1, max: 3, step: 1, value: 3, unit: '' }];
 })();
 
@@ -1387,7 +1399,11 @@
   // each cord is fastened to the weight; pulley i (from the top) gives 2^(i-1): the advantage is 2^k - 1
   S[20] = m => { const k = m.params.k, n = 2 ** k - 1; thirdSystem(k, false)(m);
     ropeCheck(m, 22, n, 'each cord fastened to the weight: ' + [...Array(k)].map((_, i) => 2 ** i).join(' + '));
-    ropeAnalysis(m, 22); };
+    ropeAnalysis(m, 22);
+    // force: about 95% at each pulley; working down from the hand, the weight gets pull × ((1 + e)^k − 1) (2^k − 1 without friction)
+    { const e = 0.95, eff = ((1 + e) ** k - 1) / n;
+      m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' }; m.analysis.eff = eff;
+      m.analysis.notes.push(`Efficiency allowed for: about 95% at each pulley, so the weight is the pull × ${((1 + e) ** k - 1).toFixed(2)} rather than ${n}: ${Math.round(eff * 100)}%.`); } };
   S[20].params = [{ key: 'k', label: 'Pulleys (cords)', min: 1, max: 3, step: 1, value: 3, unit: '' }];
 })();
 
@@ -1414,7 +1430,11 @@
   // each cord is fastened to the weight; pulley i (from the top) gives 2^(i-1): the advantage is 2^k - 1
   S[21] = m => { const k = m.params.k, n = 2 ** k - 1; thirdSystem(k, false)(m);
     ropeCheck(m, 22, n, 'each cord fastened to the weight: ' + [...Array(k)].map((_, i) => 2 ** i).join(' + '));
-    ropeAnalysis(m, 22); };
+    ropeAnalysis(m, 22);
+    // force: about 95% at each pulley; working down from the hand, the weight gets pull × ((1 + e)^k − 1) (2^k − 1 without friction)
+    { const e = 0.95, eff = ((1 + e) ** k - 1) / n;
+      m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' }; m.analysis.eff = eff;
+      m.analysis.notes.push(`Efficiency allowed for: about 95% at each pulley, so the weight is the pull × ${((1 + e) ** k - 1).toFixed(2)} rather than ${n}: ${Math.round(eff * 100)}%.`); } };
   S[21].params = [{ key: 'k', label: 'Pulleys (cords)', min: 1, max: 3, step: 1, value: 2, unit: '' }];
 })();
 
@@ -1446,7 +1466,11 @@
     const yLow = 16 - 12 * (n - 1) - r - 22;
     ropes(m, { ceilings: [[Math.min(-16, 4 - 6 * (n - 1) - r - 4), 2, CEIL], [6, 18, CEIL]], ceiling: true, load: 'P' + n, view: [Math.min(-26, 4 - 6 * (n - 1) - 14), Math.min(-40, yLow), 26, 44], amp: 18, el, ropes: rp });
     ropeCheck(m, 18, 2 ** n, 'Brown: 2 multiplied by itself once for each of the ' + n + ' movable pulleys');
-    ropeAnalysis(m, 18); };
+    ropeAnalysis(m, 18);
+    // force: about 95% at the fixed pulley and at each movable one: the load is pull × e(1 + e)^n (2^n without friction)
+    { const e = 0.95, eff = e * (1 + e) ** n / 2 ** n;
+      m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' }; m.analysis.eff = eff;
+      m.analysis.notes.push(`Efficiency allowed for: about 95% at each of the ${n + 1} pulleys, so the load is the pull × ${(e * (1 + e) ** n).toFixed(2)} rather than ${2 ** n}: ${Math.round(eff * 100)}%.`); } };
   S[22].params = [
     { key: 'n', label: 'Movable pulleys', min: 1, max: 4, step: 1, value: 3, unit: '' },
     { key: 'r', label: 'Pulley radius', min: 2.5, max: 5.5, step: 0.5, value: 4.5, unit: 'mm' }
@@ -1490,6 +1514,8 @@
     m.touch('A clears the fixed pulleys B above it', mm => Math.max(0, yAof(mm.phase()) + 5 - (B1[1] - rB - 1)), 0.001);
     m.setView(...grow([-42, -32, 36, 40], [Lc[0] - rL - 3, Math.min(-20 - dD - rD - 1, gLo - 4), 36, 40]));
     m.analysis = {
+      force: false, // no force block: the weight C draws A up to take up the slack; moving D only lets it, so no power passes from D to A
+
       input: { label: 'Lower pulley D raised', unit: 'mm', fn: mm => Dy(mm.phase()) + 20 },
       outputs: [{ label: 'Tension pulley A raised', unit: 'mm', fn: mm => yAof(mm.phase()) - yA0 }],
       keys: ['travel', 'ratio'], cycle: TAU / 0.35,
@@ -1539,8 +1565,7 @@
     m.analysis = {
       input: { label: 'Driving gear', unit: '°', fn: () => a.body.getAngle() * deg },
       outputs: [{ label: 'Driven gear', unit: '°', fn: () => b.body.getAngle() * deg }],
-      keys: ['ratio', 'ma'],
-      ma: { label: 'Torque out ÷ torque in' },
+      keys: ['ratio'], // (the torque ratio is in the force block)
       extra: [
         { label: 'Centre distance', unit: 'mm', reduce: 'value', fn: () => (ra + rb) },
         { label: 'Contact ratio (20° teeth)', unit: '', reduce: 'value', fn: () => c.cr, digits: 2 }
@@ -1843,7 +1868,7 @@
     m.setView(...grow([-34, -46, 44, 20], [-RD - 6, -RD - 18, RD + 16, 2 + 2 * rw + 6]));
     m.analysis = {
       input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Small wheel', unit: '°', fn: mm => -wheelAng(mm.phase()) * deg }, { label: 'Small wheel’s distance from the centre', unit: 'mm', fn: mm => rOf(mm.phase()) }],
+      outputs: [{ label: 'Small wheel', unit: '°', fn: mm => -wheelAng(mm.phase()) * deg }, { label: 'Small wheel’s distance from the centre', unit: 'mm', fn: mm => rOf(mm.phase()), force: false /* no force block: the wheel is slid along its shaft to choose a speed, not driven by the disk */ }],
       keys: ['ratio'], cycle: TAU / c,
       extra: [{ label: 'Speed of the small wheel, least', unit: '× the disk', reduce: 'value', fn: () => rmin / rw, digits: 2 }, { label: 'most', unit: '× the disk', reduce: 'value', fn: () => rmax / rw, digits: 2 }]
     };
@@ -2004,13 +2029,18 @@
     m.rel('thread moves with the wheel rim at the contact', wheel, mm2 => shiftOf(mm2.phase()), -r);
     m.setView(...grow([-46, -38, 46, 36], [-Math.max(46, r + 6), W0[1] - r - mm * 2 - 4, Math.max(46, r + 6), wy + 2 * 3.25 * mm + 7.6]));
     m.measure('Worm turns per wheel turn', () => (z / n).toFixed(n > 1 ? 2 : 0));
+    const lam = Math.atan(lead / (TAU * 3.25 * mm)), phi = Math.atan(0.1); // lead angle at the worm's pitch radius; angle of friction
     m.analysis = {
       input: { label: 'Worm', unit: '°', fn: mm2 => mm2.phase() * deg },
       outputs: [{ label: 'Wheel', unit: '°', fn: () => (wheel.body.getAngle() - PI / 2) * deg }],
       keys: ['ratio'],
       extra: [{ label: 'Worm turns per turn of the wheel', unit: '', reduce: 'value', fn: () => z / n, digits: 2 },
-        { label: 'Lead angle of the thread', unit: '°', reduce: 'value', fn: () => Math.atan(lead / (TAU * 3.25 * mm)) * deg, digits: 1,
-          warn: v => v > 25 ? 'With so steep a thread the wheel can drive the worm backwards: it no longer holds its load.' : null }]
+        { label: 'Lead angle of the thread', unit: '°', reduce: 'value', fn: () => lam * deg, digits: 1,
+          warn: v => v > phi * deg ? 'The lead angle is above the angle of friction (μ ≈ 0.1), so a load on the wheel can drive the worm backwards, the more easily the steeper the thread: do not rely on the worm to hold it.' : null }],
+      // the worm's efficiency from its lead angle λ, with μ ≈ 0.1 on the thread: tan λ ÷ tan(λ + φ), φ = atan μ
+      eff: Math.tan(lam) / Math.tan(lam + phi),
+      notes: [`Efficiency allowed for: ${Math.round(100 * Math.tan(lam) / Math.tan(lam + phi))}%, the worm’s from its lead angle (${(lam * deg).toFixed(1)}°) with a friction coefficient of about 0.1 on the thread, tan λ ÷ tan(λ + φ); bearings not counted.`],
+      warns: lam <= phi ? ['Self-locking: the lead angle is below the angle of friction, so the wheel cannot drive the worm backwards, and under 50% of the effort reaches the wheel.'] : []
     };
   };
   S[31].params = [
@@ -2215,7 +2245,7 @@
     m.setView(...grow([-30, -24, 30, 30], [-ext - 2, -a - 2 * mm - 2, a + 2 * mm + 2, Math.max(a + 2 * mm, barL * Math.sin(dir) + 3) + 2]));
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm2 => mm2.phase() * R2D },
-      outputs: [{ label: 'Elliptical gear', unit: '°', fn: () => El.body.getAngle() * R2D }, { label: 'Pinion’s shaft along the slot', unit: 'mm', fn: mm2 => at(mm2.phase()).rr }],
+      outputs: [{ label: 'Elliptical gear', unit: '°', fn: () => El.body.getAngle() * R2D }, { label: 'Pinion’s shaft along the slot', unit: 'mm', fn: mm2 => at(mm2.phase()).rr, force: false /* no force block: the pinion’s shaft is let float in the slot by its spring; it carries no load */ }],
       keys: ['ratio', 'accel'], cycle: Phi,
       extra: [{ label: 'Ellipse speed, least', unit: '× the pinion', reduce: 'value', fn: () => rp / a, digits: 3 }, { label: 'most', unit: '× the pinion', reduce: 'value', fn: () => rp / bb, digits: 3 },
         { label: 'Travel of the pinion’s shaft in the slot', unit: 'mm', reduce: 'value', fn: () => a - bb }]
@@ -2483,8 +2513,10 @@
     m.measure('Sun turns per orbit of planet', () => (1 + k).toFixed(k === 1 ? 0 : 2));
     m.analysis = {
       input: { label: 'Sun (flywheel shaft)', unit: '°', fn: () => sun.body.getAngle() * deg },
-      outputs: [{ label: 'Beam', unit: '°', fn: () => beam.body.getAngle() * deg }, { label: 'Planet’s centre, height', unit: 'mm', fn: () => pl.body.getPosition().y }],
+      outputs: [{ label: 'Beam', unit: '°', fn: () => beam.body.getAngle() * deg, reverse: true, effort: { force: 1000, radius: Lb, label: 'Force on the beam at the rod’s joint, square to it' } },
+        { label: 'Planet’s centre, height', force: false /* the same drive seen at the planet: its force block is on the beam */, unit: 'mm', fn: () => pl.body.getPosition().y }],
       keys: ['travel', 'ratio', 'quickReturn'],
+      notes: ['In Watt’s engine the beam drives the sun and its fly-wheel, on both strokes (double-acting): the force block takes a force on the beam at the rod’s joint and gives the torque on the sun’s shaft. The sun turns ' + (1 + k).toFixed(2) + ' times for each double stroke, so for the same thrust its torque is that many times less than a plain crank of the same throw would give.'],
       extra: [{ label: 'Turns of the flywheel per double stroke', unit: '', reduce: 'value', fn: () => 1 + k, digits: 2 }]
     };
   };
@@ -2740,6 +2772,8 @@
     const grow = (u, v) => [Math.min(u[0], v[0]), Math.min(u[1], v[1]), Math.max(u[2], v[2]), Math.max(u[3], v[3])], deg = 180 / PI;
     m.setView(...grow([-36, -30, 36, 28], [xb - Rb - 6, yBot - 18, xF + Math.max(14, rEnd) + 4, yTop + 16]));
     m.analysis = {
+      force: false, // no force block: the spring in the box is the prime mover and drives the fusee; the fusee only winds it, and the chain’s radius carries no load
+
       input: { label: 'Fusee turned', unit: '°', fn: mm => thf(mm.phase()) * deg },
       outputs: [{ label: 'Chain leaves the fusee at radius', unit: 'mm', fn: mm => rfAt(thf(mm.phase())) }, { label: 'Spring box (barrel)', unit: '°', fn: mm => -tbAt(thf(mm.phase())) * deg }],
       keys: ['travel', 'ratio'], cycle: Tc,
@@ -3084,7 +3118,7 @@
     m.setView(...grow([-36, -36, 36, 56], [-rRing - 6, -rRing - 6, rRing + 6, P[1] + 12]));
     m.analysis = {
       input: { label: 'Driving pulley', unit: '°', fn: mm2 => mm2.phase() * deg },
-      outputs: [{ label: 'Pinion carried round (arm)', unit: '°', fn: mm2 => wA * mm2.phase() * deg }, { label: 'Annulus', unit: '°', fn: mm2 => wR * mm2.phase() * deg }, { label: 'Inner gear', unit: '°', fn: mm2 => wS * mm2.phase() * deg }],
+      outputs: [{ label: 'Pinion carried round (arm)', unit: '°', fn: mm2 => wA * mm2.phase() * deg }, { label: 'Annulus', unit: '°', fn: mm2 => wR * mm2.phase() * deg, force: false /* no force block: the annulus is driven by its band and passes the drive on to the pinion; the load is on the arm */ }, { label: 'Inner gear', unit: '°', fn: mm2 => wS * mm2.phase() * deg, force: false /* no force block: the inner gear is driven by its crossed band and passes the drive on to the pinion; the load is on the arm */ }],
       keys: ['ratio'],
       extra: [{ label: 'Teeth on the annulus', unit: '', reduce: 'value', fn: () => zR, digits: 0 }, { label: 'Pinion’s own turns per turn of the pulley', unit: '', reduce: 'value', fn: () => wQ, digits: 3 }]
     };
@@ -3327,11 +3361,12 @@
     const D = [3.6, 3.6, 3.6], A = (t, k) => K.piecewise(t, D, [st(0), st(1), st(2)].map(s => s.w[k] || 0));
     m.analysis = {
       input: { label: 'Upper shaft (band drum)', unit: '°', fn: mm => A(mm.phase(), 'up') * 180 / PI },
-      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => A(mm.phase(), 'shaft') * 180 / PI }, { label: 'Right-hand pulley (carrier)', unit: '°', fn: mm => A(mm.phase(), 'carrier') * 180 / PI }],
+      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => A(mm.phase(), 'shaft') * 180 / PI }, { label: 'Right-hand pulley (carrier)', unit: '°', fn: mm => A(mm.phase(), 'carrier') * 180 / PI, force: false /* no force block: the carrier is on the way in from the band, not a loaded output */ }],
       keys: ['ratio', 'dwell'],
       cycle: 10.8,
       extra: [{ label: 'Shaft ÷ drum, band on the middle pulley', unit: '', reduce: 'value', fn: () => rD / rp, digits: 3 }, { label: 'Shaft ÷ drum, band on the right pulley', unit: '', reduce: 'value', fn: () => 2 * rD / rp, digits: 3 }],
-      notes: ['The curves run through Brown’s three settings in turn: band on the loose pulley, on the middle pulley, on the right-hand pulley.']
+      notes: ['The curves run through Brown’s three settings in turn: band on the loose pulley, on the middle pulley, on the right-hand pulley.',
+        'At double speed the third bevel is held only by the weighted friction band: it must resist a torque equal to the shaft’s, and beyond that it slips and the shaft slows.']
     };
   }
   // the carrier pulley is driven from the large drum; the third bevel is fast on a fourth pulley driven from the small pulley above,
@@ -4197,7 +4232,7 @@
     const D = [6, 6], A = (t, k) => K.piecewise(t, D, [st(false), st(true)].map(s => s.w[k] || 0));
     m.analysis = {
       input: { label: 'Upper shaft', unit: '°', fn: mm => A(mm.phase(), 'up') * 180 / PI },
-      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => A(mm.phase(), 'shaft') * 180 / PI }, { label: 'Fourth pulley (third bevel)', unit: '°', fn: mm => A(mm.phase(), 'p4') * 180 / PI }],
+      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => A(mm.phase(), 'shaft') * 180 / PI }, { label: 'Fourth pulley (third bevel)', unit: '°', fn: mm => A(mm.phase(), 'p4') * 180 / PI, force: false /* no force block: the third bevel is driven by its own band from the upper shaft: power goes into the gearing there, it is not a load */ }],
       keys: ['ratio'],
       cycle: 12,
       extra: [{ label: 'Shaft ÷ upper shaft, right band open', unit: '', reduce: 'value', fn: () => (2 * rD - rS) / rp, digits: 3 }, { label: 'Shaft ÷ upper shaft, right band crossed', unit: '', reduce: 'value', fn: () => (2 * rD + rS) / rp, digits: 3 }],
@@ -6026,11 +6061,12 @@
     m.measure('Hollow shaft', () => mod(beta(m.phase()), TAU) < PI + opt.eps ? 'pushed round by the pin' : 'thrown ahead; waits for the pin');
     m.analysis = {
       input: { label: 'Worm', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Hollow shaft (' + (kind === 'spring' ? 'cam A' : kind === 'weight' ? 'weight D' : 'tumbler E') + ')', unit: '°', fn: mm2 => gam(mm2.phase()) * 180 / PI }, { label: 'Worm-wheel B', unit: '°', fn: mm2 => beta(mm2.phase()) * 180 / PI }],
+      outputs: [{ label: 'Hollow shaft (' + (kind === 'spring' ? 'cam A' : kind === 'weight' ? 'weight D' : 'tumbler E') + ')', unit: '°', fn: mm2 => gam(mm2.phase()) * 180 / PI, force: false /* no force block: the pin drives it at the wheel’s pace (the worm-wheel’s figures), but the jump is thrown by the spring or weight, not by the worm */ }, { label: 'Worm-wheel B', unit: '°', fn: mm2 => beta(mm2.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'],
       cycle: z * TAU,
+      eff: Math.tan(Math.atan(pitch / (TAU * Rw))) / Math.tan(Math.atan(pitch / (TAU * Rw)) + Math.atan(0.1)), // the worm, μ ≈ 0.1 (see notes)
       extra: [{ label: 'Turns of the worm per jump', unit: '', reduce: 'value', fn: () => z, digits: 0 }, { label: 'Jump of the hollow shaft', unit: '°', reduce: 'value', fn: () => (D - opt.eps) * 180 / PI, digits: 0 }],
-      notes: ['The fall is drawn quick but not instant: in the machine it lasts as long as the ' + (kind === 'spring' ? 'spring' : 'weight') + ' takes to throw the shaft over.']
+      notes: [`Efficiency allowed for: ${Math.round(100 * Math.tan(Math.atan(pitch / (TAU * Rw))) / Math.tan(Math.atan(pitch / (TAU * Rw)) + Math.atan(0.1)))}%, the worm’s from its lead angle (${(Math.atan(pitch / (TAU * Rw)) * 180 / PI).toFixed(1)}°) with a friction coefficient of about 0.1 on the thread, tan λ ÷ tan(λ + φ).`, 'The fall is drawn quick but not instant: in the machine it lasts as long as the ' + (kind === 'spring' ? 'spring' : 'weight') + ' takes to throw the shaft over.']
     };
   }
   function studLever(m, o = {}) {
@@ -6924,7 +6960,7 @@
     m.setView(-30, -24, 30, 22);
     m.analysis = {
       input: { label: 'Wheel C (tappet A)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Wheel D', unit: '°', fn: mm => sOf(mm.phase()) * 180 / PI }, { label: 'Stop lever', unit: '°', fn: mm => lever(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Wheel D', unit: '°', fn: mm => sOf(mm.phase()) * 180 / PI }, { label: 'Stop lever', unit: '°', fn: mm => lever(mm.phase()) * 180 / PI, force: false /* no force block: the lever is a lock thrust aside by the studs, not a loaded output */ }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'D moves per turn of C (one stud space)', unit: '°', reduce: 'value', fn: () => 360 / n, digits: 1 }, { label: 'Tappet length (worked out for one stud per turn)', unit: 'mm', reduce: 'value', fn: () => La }]
     };
@@ -7718,11 +7754,12 @@
     m.measure('Hollow shaft', () => mod(beta(m.phase()), TAU) < PI + opt.eps ? 'pushed round by the pin' : 'thrown ahead; waits for the pin');
     m.analysis = {
       input: { label: 'Worm', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Hollow shaft (' + (kind === 'spring' ? 'cam A' : kind === 'weight' ? 'weight D' : 'tumbler E') + ')', unit: '°', fn: mm2 => gam(mm2.phase()) * 180 / PI }, { label: 'Worm-wheel B', unit: '°', fn: mm2 => beta(mm2.phase()) * 180 / PI }],
+      outputs: [{ label: 'Hollow shaft (' + (kind === 'spring' ? 'cam A' : kind === 'weight' ? 'weight D' : 'tumbler E') + ')', unit: '°', fn: mm2 => gam(mm2.phase()) * 180 / PI, force: false /* no force block: the pin drives it at the wheel’s pace (the worm-wheel’s figures), but the jump is thrown by the spring or weight, not by the worm */ }, { label: 'Worm-wheel B', unit: '°', fn: mm2 => beta(mm2.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'],
       cycle: z * TAU,
+      eff: Math.tan(Math.atan(pitch / (TAU * Rw))) / Math.tan(Math.atan(pitch / (TAU * Rw)) + Math.atan(0.1)), // the worm, μ ≈ 0.1 (see notes)
       extra: [{ label: 'Turns of the worm per jump', unit: '', reduce: 'value', fn: () => z, digits: 0 }, { label: 'Jump of the hollow shaft', unit: '°', reduce: 'value', fn: () => (D - opt.eps) * 180 / PI, digits: 0 }],
-      notes: ['The fall is drawn quick but not instant: in the machine it lasts as long as the ' + (kind === 'spring' ? 'spring' : 'weight') + ' takes to throw the shaft over.']
+      notes: [`Efficiency allowed for: ${Math.round(100 * Math.tan(Math.atan(pitch / (TAU * Rw))) / Math.tan(Math.atan(pitch / (TAU * Rw)) + Math.atan(0.1)))}%, the worm’s from its lead angle (${(Math.atan(pitch / (TAU * Rw)) * 180 / PI).toFixed(1)}°) with a friction coefficient of about 0.1 on the thread, tan λ ÷ tan(λ + φ).`, 'The fall is drawn quick but not instant: in the machine it lasts as long as the ' + (kind === 'spring' ? 'spring' : 'weight') + ' takes to throw the shaft over.']
     };
   }
   function studLever(m, o = {}) {
@@ -8563,11 +8600,12 @@
     m.measure('Hollow shaft', () => mod(beta(m.phase()), TAU) < PI + opt.eps ? 'pushed round by the pin' : 'thrown ahead; waits for the pin');
     m.analysis = {
       input: { label: 'Worm', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Hollow shaft (' + (kind === 'spring' ? 'cam A' : kind === 'weight' ? 'weight D' : 'tumbler E') + ')', unit: '°', fn: mm2 => gam(mm2.phase()) * 180 / PI }, { label: 'Worm-wheel B', unit: '°', fn: mm2 => beta(mm2.phase()) * 180 / PI }],
+      outputs: [{ label: 'Hollow shaft (' + (kind === 'spring' ? 'cam A' : kind === 'weight' ? 'weight D' : 'tumbler E') + ')', unit: '°', fn: mm2 => gam(mm2.phase()) * 180 / PI, force: false /* no force block: the pin drives it at the wheel’s pace (the worm-wheel’s figures), but the jump is thrown by the spring or weight, not by the worm */ }, { label: 'Worm-wheel B', unit: '°', fn: mm2 => beta(mm2.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'],
       cycle: z * TAU,
+      eff: Math.tan(Math.atan(pitch / (TAU * Rw))) / Math.tan(Math.atan(pitch / (TAU * Rw)) + Math.atan(0.1)), // the worm, μ ≈ 0.1 (see notes)
       extra: [{ label: 'Turns of the worm per jump', unit: '', reduce: 'value', fn: () => z, digits: 0 }, { label: 'Jump of the hollow shaft', unit: '°', reduce: 'value', fn: () => (D - opt.eps) * 180 / PI, digits: 0 }],
-      notes: ['The fall is drawn quick but not instant: in the machine it lasts as long as the ' + (kind === 'spring' ? 'spring' : 'weight') + ' takes to throw the shaft over.']
+      notes: [`Efficiency allowed for: ${Math.round(100 * Math.tan(Math.atan(pitch / (TAU * Rw))) / Math.tan(Math.atan(pitch / (TAU * Rw)) + Math.atan(0.1)))}%, the worm’s from its lead angle (${(Math.atan(pitch / (TAU * Rw)) * 180 / PI).toFixed(1)}°) with a friction coefficient of about 0.1 on the thread, tan λ ÷ tan(λ + φ).`, 'The fall is drawn quick but not instant: in the machine it lasts as long as the ' + (kind === 'spring' ? 'spring' : 'weight') + ' takes to throw the shaft over.']
     };
   }
   function studLever(m, o = {}) {
@@ -13048,10 +13086,11 @@
     function lam0max() { return Math.max(...tab.map(r => r[0])); }
     m.analysis = {
       input: { label: 'Wiper-wheel B (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Hammer head A, lift', unit: 'mm', fn: mm => lam(mm.phase()) * 74 }, { label: 'Helve', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Hammer head A, lift', unit: 'mm', fn: mm => lam(mm.phase()) * 74, driven: mm => lam(mm.phase() + 1e-3) > lam(mm.phase() - 1e-3) + 1e-9 /* a wiper lifting it */ },
+        { label: 'Helve', force: false /* the same lift seen at the helve: its force block is on the head */, unit: '°', fn: mm => lam(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell', 'accel'],
       extra: [{ label: 'Blows per turn of B', unit: '', reduce: 'value', fn: () => nW, digits: 0 }],
-      notes: ['The hammer is let fall free when the wiper slips off the knob, and drops under its own weight (taken here as 9 rad/s² at the helve).']
+      notes: ['The hammer is let fall free when the wiper slips off the knob, and drops under its own weight (taken here as 9 rad/s² at the helve). The force figures are for the lift alone.']
     };
   }
   function springCatch(m, o = {}) {
@@ -15841,7 +15880,7 @@
     m.setView(-22, -18, 28, 20);
     m.analysis = {
       input: { label: 'Large wheel (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Ratchet-wheel A', unit: '°', fn: mm => alpha(mm.phase()) * 180 / PI }, { label: 'Tappet B', unit: '°', fn: mm => -lam(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Ratchet-wheel A', unit: '°', fn: mm => alpha(mm.phase()) * 180 / PI }, { label: 'Tappet B', unit: '°', fn: mm => -lam(mm.phase()) * 180 / PI, force: false /* no force block: the tappet passes the stud’s push on to the ratchet-wheel and falls back by its own weight; the load is on the wheel */ }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'A moves per turn of the large wheel (one tooth)', unit: '°', reduce: 'value', fn: () => 360 / z, digits: 1 }, { label: 'Tappet’s arm to A (worked out for one tooth)', unit: 'mm', reduce: 'value', fn: () => La }]
     };
@@ -20216,10 +20255,10 @@
     m.setView(-30, -46, 30, 40);
     m.analysis = {
       input: { label: 'Mutilated gear A (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Rack-rod B', unit: 'mm', fn: mm => y(mm.phase()) }],
+      outputs: [{ label: 'Rack-rod B', unit: 'mm', fn: mm => y(mm.phase()), driven: mm => e(mm.phase()) <= nT * p /* the teeth draw it out; the spring returns it */ }],
       keys: ['travel', 'dwell', 'ratio', 'accel'],
       extra: [{ label: 'Stroke (teeth left × pitch)', unit: 'mm', reduce: 'value', fn: () => nT * pitch }],
-      notes: ['The return by the spring is drawn as a smooth fall taking ' + Math.round(tR * 180 / PI) + '° of A’s turn; a real spring may snap it back faster and strike the stop.']
+      notes: ['The return by the spring is drawn as a smooth fall taking ' + Math.round(tR * 180 / PI) + '° of A’s turn; a real spring may snap it back faster and strike the stop. The force figures are for the draw alone (and the spring’s pull must be taken from the force shown).']
     };
   }
   function stopWheel(m, o = {}) {
@@ -21173,7 +21212,7 @@
     m.touch('the rods keep their length', mm => { const t = mm.phase(); return Math.hypot(armEnd(1, t)[0] - Q(1, t)[0], armEnd(1, t)[1] - Q(1, t)[1]) - Lr[1]; }, 1e-6);
     m.setView(-42, -32, 42, 24);
     m.analysis = {
-      input: { label: 'Treadle (the first)', unit: '°', fn: mm => tau(0, mm.phase()) * 180 / PI },
+      input: { label: 'Treadle (the first)', unit: '°', fn: mm => tau(0, mm.phase()) * 180 / PI, effort: { force: 200, radius: 62, label: 'Foot on the treadle’s end' } },
       outputs: [{ label: 'Ratchet-wheel A (clockwise)', unit: '°', fn: mm => -beta(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'A moves per double stroke (two teeth)', unit: '°', reduce: 'value', fn: () => 720 / z, digits: 1 }, { label: 'Swing of the treadles, each way (worked out for one tooth a stroke)', unit: '°', reduce: 'value', fn: () => T * 180 / PI, digits: 1 }]
@@ -22206,7 +22245,7 @@
     m.setView(xbL - 6, -top - 8, xbR + 6, slotY + 24);
     m.analysis = {
       input: { label: 'D', unit: '°', fn: mm => mm.phase() * 180 / PI }, cycle: 4 * TAU,
-      outputs: [{ label: 'Rack-frame', unit: 'mm', fn: mm => Xat(mm.phase()) }, { label: 'Rod A (height)', unit: 'mm', fn: mm => yAt(mm.phase(), dY) }],
+      outputs: [{ label: 'Rack-frame', unit: 'mm', fn: mm => Xat(mm.phase()) }, { label: 'Rod A (height)', unit: 'mm', fn: mm => yAt(mm.phase(), dY), force: false /* no force block: the rod is raised or lowered by the governor to choose a rack; the cam does not drive it */ }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'Frame’s move per push', unit: 'mm', reduce: 'value', fn: () => k * pit }, { label: 'Rack pitch', unit: 'mm', reduce: 'value', fn: () => pit }],
       notes: ['Two pushes a turn of D while a rack is in reach, none midway: the frame (and the throttle) moves in steps of ' + (k * pit).toFixed(1) + ' mm for as long as the governor holds A off the middle.']
@@ -22251,12 +22290,12 @@
     m.setView(Math.min(-40, C[0] - tipR - 2), Math.min(-52, C[1] - tipR - 2), 24, Math.max(34, 20 + H));
     m.analysis = {
       input: { label: 'Wiper shaft', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Stamp lift', unit: 'mm', fn: () => stamp.body.getPosition().y }],
+      outputs: [{ label: 'Stamp lift', unit: 'mm', fn: () => stamp.body.getPosition().y, driven: mm => mod(mm.phase() - th0, per) < dth /* a wiper lifting it; it drops by its own weight */ }],
       keys: ['travel', 'dwell', 'ratio'],
       cycle: per,
       extra: [{ label: 'Blows per turn of the shaft', unit: '', reduce: 'value', fn: () => n, digits: 0 },
         { label: 'Shaft turn spent lifting', unit: '°', reduce: 'value', fn: () => dth * 180 / PI }],
-      notes: ['The drop is timed for the shaft turning at 1.1 rad/s; a faster shaft leaves less time for the stamp to fall.']
+      notes: ['The drop is timed for the shaft turning at 1.1 rad/s; a faster shaft leaves less time for the stamp to fall. The force figures are for the lift alone: while a wiper lifts, the stamp rises at the base circle’s radius (' + rb + ' mm) per radian of the shaft.']
     };
   };
   S[85].params = [
@@ -23102,10 +23141,11 @@
     m.setView(Math.min(-30, -RW - 5), Math.min(-26, -RW - 7), 36, Math.max(21, RW + 3));
     m.analysis = {
       input: { label: 'Shaft and cam C (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Pump-rod (rope drawn in)', unit: 'mm', fn: mm => -w(mm.phase()) * RW }, { label: 'Wheel A', unit: '°', fn: mm => w(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Pump-rod (rope drawn in)', unit: 'mm', fn: mm => -w(mm.phase()) * RW, driven: mm => drv(mm.phase()) /* hooked to the cam; the bucket's weight returns it */ },
+        { label: 'Wheel A', force: false /* the same drive seen at the wheel: its force block is on the pump-rod */, unit: '°', fn: mm => w(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell', 'ratio'],
       extra: [{ label: 'Stroke of the pump', unit: 'mm', reduce: 'value', fn: () => -wR * RW }],
-      notes: ['The return is drawn as a fall under the weight of the pump-bucket taking ' + Math.round(tF * 180 / PI) + '° of the shaft’s turn; the real fall depends on the load.']
+      notes: ['The return is drawn as a fall under the weight of the pump-bucket taking ' + Math.round(tF * 180 / PI) + '° of the shaft’s turn; the real fall depends on the load. The force figures are for the draw alone.']
     };
   }
   /* ================= 86: rope wheel worked by a cam and a releasing catch ================= */
@@ -23229,6 +23269,8 @@
     m.measure('E swings', () => (D.eSpan * 180 / PI).toFixed(0) + '° each way');
     m.setView(-34, -38, 72, 24);
     m.analysis = {
+      force: false, // no force block: E only trips the bell crank, and the weighted lever F falls over by its own weight; neither carries the shaft’s load
+
       input: { label: 'Driving bevel', unit: '°', fn: mm => G.w0 * mm.phase() * 180 / PI }, cycle: D.Tp,
       outputs: [{ label: 'E', unit: '°', fn: mm => (D.at(mm.phase()).e - D.e0) * 180 / PI }, { label: 'Weighted lever F (from upright)', unit: '°', fn: mm => (D.at(mm.phase()).lam - PI / 2) * 180 / PI }],
       keys: ['travel', 'dwell'],
@@ -24430,6 +24472,8 @@
     m.measure('Throw of the crank', () => Math.hypot(...bolt()).toFixed(1));
     m.setView(-Rp - 8, -Rp - 4, Rp + 8, Rp + 4);
     m.analysis = {
+      force: false, // no force block: turning the spiral plate sets the crank’s throw: an adjustment, not a drive
+
       input: { label: 'Spiral plate', unit: '°', fn: () => back.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Throw of the crank (bolt from the centre)', unit: 'mm', fn: () => Math.hypot(...bolt()) }],
       keys: ['travel', 'ratio'],
@@ -24869,6 +24913,12 @@
       ma: { label: 'Feed thrust ÷ force at the disk’s rim (no friction)', scale: Rd },
       extra: [{ label: 'Feed per turn', unit: 'mm', reduce: 'value', fn: () => pf }]
     };
+    { // force: friction where the rib slides past the stud, μ ≈ 0.1: efficiency tan λ ÷ tan(λ + φ), λ the rib's slant (feed per turn ÷
+      // circumference) at the stud's radius; taken at mid-feed, it falls toward the centre and rises toward the rim
+      const phi = Math.atan(0.1), ef = r => Math.tan(Math.atan(k / r)) / Math.tan(Math.atan(k / r) + phi), rM = rf(0), rO = Math.min(Rd - 1, r0 + k * turns * TAU), rI = r0 + pf / 2;
+      m.analysis.eff = ef(rM);
+      m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef(rM))}%, at mid-feed (the rib slants ${(Math.atan(k / rM) * 180 / PI).toFixed(1)}° there), with a friction coefficient of about 0.1 between rib and stud: tan λ ÷ tan(λ + φ). It runs from about ${Math.round(100 * ef(rO))}% at the rim to ${Math.round(100 * ef(rI))}% near the centre; the slide’s own guides are not counted.`];
+      m.analysis.warns = ['Self-locking: the rib slants far less than the angle of friction, so a push on the feed slide cannot turn the disk back.']; }
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -24992,7 +25042,7 @@
     m.setView(-xm, Math.min(-36, h - Ll - 6), xm, h + 6);
     m.analysis = {
       input: { label: 'Lever angle', unit: '°', fn: mm => la(mm) * 180 / PI },
-      outputs: [{ label: 'Bar', unit: 'mm', fn: bx }, { label: 'Pin along the slot', unit: 'mm', fn: mm => Math.hypot(bx(mm) - Q[0], Q[1]) }],
+      outputs: [{ label: 'Bar', unit: 'mm', fn: bx }, { label: 'Pin along the slot', unit: 'mm', fn: mm => Math.hypot(bx(mm) - Q[0], Q[1]), force: false /* no force block: the pin slides along the slot as the lever swings; it carries no load */ }],
       keys: ['travel', 'ratio', 'accel'],
       extra: [{ label: 'Bar travel ÷ lever’s angle of swing at mid-stroke', unit: 'mm/rad', reduce: 'value', fn: () => h }]
     };
@@ -25039,12 +25089,15 @@
     m.rel('the nut moves with the thread (no slip along the screw)', mm => threadShift(ph(mm)), mm => nutX(ph(mm)), 1);
     m.touch('nut stays on the threaded part', mm => { const x = nutX(ph(mm)); return Math.max(0, -44 + 6 - x, x - (48 - 6)); }, 0.001);
     m.setView(-66, -Math.max(22, rh + 4), 56, Math.max(22, rh + 4));
+    // the thread: outside radius 5 as drawn, a V-thread about 0.6 of the pitch deep, so its mean radius is 5 − 0.3 × pitch; μ ≈ 0.1
+    const rm = 5 - 0.3 * pitch, thr = (() => { const lam = Math.atan(pitch / (2 * PI * rm)), phi = Math.atan(0.1 / Math.cos(PI / 6)); return { lam, phi, fwd: Math.tan(lam) / Math.tan(lam + phi) }; })();
     m.analysis = {
-      input: { label: 'Screw', unit: '°', fn: mm => ph(mm) * 180 / PI },
+      input: { label: 'Screw', unit: '°', fn: mm => ph(mm) * 180 / PI, effort: { force: 200, radius: rh, label: 'Hand on the handle' } },
       outputs: [{ label: 'Nut', unit: 'mm', fn: mm => nutX(ph(mm)) }],
-      keys: ['travel', 'ratio', 'ma'],
-      ma: { label: 'Thrust on the nut ÷ force on the handle (no friction)', scale: rh },
-      notes: ['Friction in the thread takes much of the ideal advantage: with a plain V-thread in iron the screw usually gives back a third of it or less, and that friction is also what keeps the nut from running back under load.']
+      keys: ['travel', 'ratio'], // (thrust ÷ force on the handle is in the force block)
+      eff: thr.fwd,
+      notes: [`Efficiency allowed for: ${Math.round(100 * thr.fwd)}%, the thread’s alone, from its lead angle (${(thr.lam * 180 / PI).toFixed(1)}° at the mean radius ${rm.toFixed(1)}) with a friction coefficient of about 0.1 on a 60° V-thread (μ ÷ cos 30°): tan λ ÷ tan(λ + φ′). A dry iron thread (μ nearer 0.2) and the rubbing of the nut’s or the screw’s shoulder take more: then a third of the ideal or less comes through.`],
+      warns: thr.lam <= thr.phi ? ['Self-locking: the lead angle is below the angle of friction, so a push on the nut cannot turn the screw back, and under half the effort reaches the nut.'] : []
     };
     m.measure('Nut travel per turn', () => 'one pitch');
   };
@@ -25147,6 +25200,10 @@
         { label: 'Helix angle of the thread', unit: '°', reduce: 'value', fn: () => helix, digits: 1,
           warn: v => v > 7 ? 'A thread this steep no longer holds by friction: a push on the slide can turn the screw back.' : null }]
     };
+    { const lam = helix * PI / 180, phi = Math.atan(0.1 / Math.cos(PI / 6)), ef = Math.tan(lam) / Math.tan(lam + phi); // V-thread, μ ≈ 0.1
+      m.analysis.eff = ef;
+      m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef)}%, the thread’s alone, from its helix angle at the mean radius with a friction coefficient of about 0.1 on a 60° V-thread (μ ÷ cos 30°): tan λ ÷ tan(λ + φ′).`];
+      if (lam <= phi) m.analysis.warns = ['Self-locking: the thread is flatter than the angle of friction, so a push on the slide cannot turn the screw back, and under half the effort reaches the slide.']; }
   };
   /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
   // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
@@ -25277,6 +25334,8 @@
     m.setView(xl - 8, yb - 8, xe + 14, Ys + rs + 11);
     const cyc = D.reduce((a, b) => a + b, 0);
     m.analysis = {
+      force: false, // no force block: the input is the cycle of Brown’s two uses in turn (the screw drives the wheel, then the wheel drives the slide), not one driving part
+
       input: { label: 'Cycle', unit: '°', fn: mm => mm.phase() / cyc * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => wa(tt(mm)) * 180 / PI }, { label: 'Slide', unit: 'mm', fn: sx }, { label: 'Screw', unit: '°', fn: mm => th(tt(mm)) * 180 / PI }],
       keys: ['travel', 'dwell'],
@@ -25408,13 +25467,18 @@
     m.measure('Ram travel per turn', () => pt + ' (one lead)');
     m.setView(-Math.max(36, Lh + 6), -48, Math.max(36, Lh + 6), 40);
     m.analysis = {
-      input: { label: 'Cross-bar', unit: '°', fn: mm => ta(mm) * 180 / PI },
+      input: { label: 'Cross-bar', unit: '°', fn: mm => ta(mm) * 180 / PI, effort: { force: 200, radius: Lh, label: 'Hand at the ball' } },
       outputs: [{ label: 'Ram', unit: 'mm', fn: ry }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Thrust on the ram ÷ force at the balls (no friction)', unit: '', reduce: 'value', fn: () => TAU * Lh / pt, digits: 0 },
         { label: 'Ram travel per turn (the lead)', unit: 'mm', reduce: 'value', fn: () => pt }],
       notes: ['The heavy balls on the bar store energy as it is swung round: it is their momentum, as much as the screw’s leverage, that strikes the blow.']
     };
+    { // the thread's efficiency: V-thread drawn about 0.3 × pitch deep (at most 1.4) on radius rs, μ ≈ 0.1: tan λ ÷ tan(λ + φ′)
+      const rm = rs - Math.min(1.4, 0.3 * pt) / 2, lam = Math.atan(pt / (TAU * rm)), phi = Math.atan(0.1 / Math.cos(PI / 6)), ef = Math.tan(lam) / Math.tan(lam + phi);
+      m.analysis.eff = ef;
+      m.analysis.notes.push(`Efficiency allowed for: ${Math.round(100 * ef)}%, the thread’s, from its lead angle (${(lam * 180 / PI).toFixed(1)}° at the mean radius) with a friction coefficient of about 0.1 on a V-thread (μ ÷ cos 30°): tan λ ÷ tan(λ + φ′). This is a steady push; the blow struck by the swinging balls is another matter.`);
+      if (lam <= phi) m.analysis.warns = ['Self-locking: the thread is flatter than the angle of friction, so the ram cannot drive the screw back.']; }
   };
   /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
   // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope
@@ -25768,6 +25832,10 @@
       extra: [{ label: 'Travel per turn (the lead)', unit: 'mm', reduce: 'value', fn: () => lead },
         { label: 'Slant of the grooves to the cylinder’s axis', unit: '°', reduce: 'value', fn: () => Math.atan(TAU * Rc / lead) * 180 / PI, digits: 0 }]
     };
+    { // a point in the groove: friction μ ≈ 0.1 where it slides along the groove's side: tan λ ÷ tan(λ + φ), λ the groove's slant across the cylinder
+      const lam = Math.atan(lead / (TAU * Rc)), phi = Math.atan(0.1), ef = Math.tan(lam) / Math.tan(lam + phi);
+      m.analysis.eff = ef;
+      m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef)}%, from the groove’s slant (${(lam * 180 / PI).toFixed(1)}° across the cylinder) with a friction coefficient of about 0.1 between the point and the groove: tan λ ÷ tan(λ + φ). The carriage’s own guides are not counted.`]; }
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -25910,6 +25978,8 @@
     m.setView(xL - 12, yG - 12, xB + 12, yT + 11);
     const cyc = D.reduce((a, b) => a + b, 0);
     m.analysis = {
+      force: false, // no force block: the input is the cycle of the cut and the return, not one driving part
+
       input: { label: 'Cycle', unit: '°', fn: mm2 => tt(mm2) / cyc * 360 },
       outputs: [{ label: 'Cutter (cross-head)', unit: 'mm', fn: cy }, { label: 'Blank', unit: '°', fn: mm2 => thB(tt(mm2)) * 180 / PI }, { label: 'Leading screw', unit: '°', fn: mm2 => th(tt(mm2)) * 180 / PI }],
       keys: ['travel', 'dwell'],
@@ -26075,6 +26145,11 @@
       cycle: cyc,
       extra: [{ label: 'Traverse each way', unit: 'mm', reduce: 'range', fn: sx }, { label: 'Spindle travel per turn of the roller', unit: 'mm', reduce: 'value', fn: () => p }]
     };
+    { // the thread's efficiency: a V-thread dep deep on radius r, μ ≈ 0.1: tan λ ÷ tan(λ + φ′)
+      const lam = Math.atan(p / (TAU * (r - dep / 2))), phi = Math.atan(0.1 / Math.cos(PI / 6)), ef = Math.tan(lam) / Math.tan(lam + phi);
+      m.analysis.eff = ef;
+      m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef)}%, the half-nut’s thread, from its lead angle (${(lam * 180 / PI).toFixed(1)}° at the mean radius) with a friction coefficient of about 0.1 on a V-thread (μ ÷ cos 30°): tan λ ÷ tan(λ + φ′).`];
+      if (lam <= phi) m.analysis.warns = ['Self-locking: the fine thread is flatter than the angle of friction, so a push on the spindle cannot turn the roller, and under half the effort reaches the spindle.']; }
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -26202,13 +26277,21 @@
     m.measure('Die travel per turn', () => (p1 - p2) + ' (= ' + p1 + ' - ' + p2 + ')');
     m.setView(-30, Math.min(-48, -A / TAU * p1 + bot - 4), 30, 50);
     m.analysis = {
-      input: { label: 'Screw', unit: '°', fn: mm => ta(mm) * 180 / PI },
-      outputs: [{ label: 'Die', unit: 'mm', fn: mm => Yd(mm.phase()) }, { label: 'Screw (endways)', unit: 'mm', fn: mm => Yp(mm.phase()) }],
+      input: { label: 'Screw', unit: '°', fn: mm => ta(mm) * 180 / PI, effort: { force: 200, radius: 18, label: 'Hand at the bar’s end' } },
+      outputs: [{ label: 'Die', unit: 'mm', fn: mm => Yd(mm.phase()) }, { label: 'Screw (endways)', unit: 'mm', fn: mm => Yp(mm.phase()), force: false /* no force block: the screw’s own travel through the fixed nut; the load is on the die */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Die travel per turn (p1 − p2)', unit: 'mm', reduce: 'value', fn: () => p1 - p2 },
         { label: 'Thrust on the die ÷ force at the bar’s ends (no friction)', unit: '', reduce: 'value', fn: () => p1 === p2 ? Infinity : TAU * 18 / Math.abs(p1 - p2), digits: 0 }],
       notes: [p1 === p2 ? 'With equal pitches the die does not move at all.' : p2 > p1 ? 'With the fine thread the coarser of the two, the die moves the other way from the screw.' : null].filter(Boolean)
     };
+    { // efficiency of the two threads together (V-threads, μ ≈ 0.1, μ′ = μ ÷ cos 30°): against a load F on the die the coarser thread
+      // is worked against it and the finer one with it, so the torque is F (rA tan(λA + φ′) − rB tan(λB − φ′)) against F |p1 − p2| ÷ 2π ideal
+      const phi = Math.atan(0.1 / Math.cos(PI / 6)), th = (pp, r, d) => ({ r: r - d / 2, lam: Math.atan(pp / (TAU * (r - d / 2))) });
+      const t1 = th(p1, r1, Math.min(1.5, 0.3 * p1)), t2 = th(p2, r2, Math.min(0.9, 0.3 * p2)), [A, B] = p1 >= p2 ? [t1, t2] : [t2, t1];
+      const need = A.r * Math.tan(A.lam + phi) - B.r * Math.tan(B.lam - phi), back = A.r * Math.tan(A.lam - phi) - B.r * Math.tan(B.lam + phi);
+      if (p1 !== p2 && need > 0) { const ef = Math.abs(p1 - p2) / TAU / need; m.analysis.eff = ef;
+        m.analysis.notes.push(`Efficiency allowed for: ${Math.round(100 * ef)}%. Both threads rub under the whole load while the die moves only by their difference, so friction (about 0.1 on V-threads) takes most of the effort: the torque needed is the load × (rA tan(λA + φ′) − rB tan(λB − φ′)) against the load × |p1 − p2| ÷ 2π without friction.`);
+        if (back <= 0) m.analysis.warns = ['Self-locking: a push on the die cannot turn the screw back.']; } }
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -26328,6 +26411,9 @@
       extra: [{ label: 'Drill turns per stroke of the button', unit: '', reduce: 'value', fn: () => 2 * A / lead, digits: 2 },
         { label: 'Turning moment on the drill per unit pull (lead ÷ 2π, no friction)', unit: 'mm', reduce: 'value', fn: () => lead / TAU }]
     };
+    { const rm = rs - 0.3, lam = Math.atan(lead / (TAU * rm)), phi = Math.atan(0.1 / Math.cos(PI / 6)), ef = lam > phi ? Math.tan(lam - phi) / Math.tan(lam) : 0;
+      m.analysis.eff = ef;
+      m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef)}%: the button’s push turns the stock through its steep thread (${(lam * 180 / PI).toFixed(0)}° at the mean radius), the screw driven from its nut, tan(λ − φ′) ÷ tan λ with a friction coefficient of about 0.1 on the thread (μ ÷ cos 30°).`]; }
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,
@@ -26377,8 +26463,7 @@
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: () => p.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Rack', unit: 'mm', fn: () => rk.body.getPosition().x }],
-      keys: ['ratio', 'ma'],
-      ma: { label: 'Rack force ÷ force at the pinion’s pitch circle', scale: rp },
+      keys: ['ratio'], // (rack force ÷ torque on the pinion is in the force block: the equivalent arm is the pitch radius)
       cycle: 3,
       extra: [{ label: 'Rack travel per turn of the pinion (π × module × teeth)', unit: 'mm', reduce: 'value', fn: () => PI * mo * z },
         { label: 'Pinion pitch radius', unit: 'mm', reduce: 'value', fn: () => rp }],
@@ -26553,7 +26638,7 @@
     m.setView(-a - b - wt - 12 - r * A, -b - wt - 4, a + b + wt + 12 + r * A, b + wt + 4);
     m.analysis = {
       input: { label: 'Upper wheel', unit: '°', fn: () => up.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Double rack', unit: 'mm', fn: fx }, { label: 'Lower wheel', unit: '°', fn: () => lo.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Double rack', unit: 'mm', fn: fx }, { label: 'Lower wheel', unit: '°', fn: () => lo.body.getAngle() * 180 / PI, force: false /* no force block: in Brown both wheels drive the rack; the lower one is not a load */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Rack travel per turn of the wheels', unit: 'mm', reduce: 'value', fn: () => TAU * r }]
     };
@@ -26678,7 +26763,7 @@
     m.setView(-a - b - wt - 12 - Ap, -2 * dy, a + b + wt + 2 + Ap, 2 * dy);
     m.analysis = {
       input: { label: 'Racks', unit: 'mm', fn: fx },
-      outputs: [{ label: 'Shaft', unit: '°', fn: () => shaft.body.getAngle() * 180 / PI }, { label: 'Upper pinion', unit: '°', fn: () => pins[0].body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Shaft', unit: '°', fn: () => shaft.body.getAngle() * 180 / PI }, { label: 'Upper pinion', unit: '°', fn: () => pins[0].body.getAngle() * 180 / PI, force: false /* no force block: the pinion passes the racks’ drive to the shaft through its pawl; the load is on the shaft */ }],
       keys: ['travel', 'ratio', 'dwell'],
       cycle: T,
       extra: [{ label: 'Stroke of the racks', unit: 'mm', reduce: 'range', fn: fx },
@@ -26796,7 +26881,7 @@
     m.setView(-W - 16, -hT - 38 - e, W + 16, hT + 18 + e + 3);
     m.analysis = {
       input: { label: 'Cam', unit: '°', fn: () => cam.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Yoke (valve rod)', unit: 'mm', fn: yy }, { label: 'Upper roller', unit: '°', fn: () => rolls[0].body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Yoke (valve rod)', unit: 'mm', fn: yy }, { label: 'Upper roller', unit: '°', fn: () => rolls[0].body.getAngle() * 180 / PI, force: false /* no force block: the roller only rolls on the cam; it carries no load */ }],
       keys: ['travel', 'dwell', 'ratio', 'accel']
     };
   };
@@ -26886,7 +26971,7 @@
     m.setView(Math.min(-66, C0[0] - rd - 2), Math.min(-34, -r - 20), Math.max(60, Lb + 8), Math.max(32, r + 18));
     m.analysis = {
       input: { label: 'Crank', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Upper rack', unit: 'mm', fn: () => top.body.getPosition().x }, { label: 'Pinion centre (pitman end)', unit: 'mm', fn: mm2 => Xof(mm2.phase()) - X0 }],
+      outputs: [{ label: 'Upper rack', unit: 'mm', fn: () => top.body.getPosition().x }, { label: 'Pinion centre (pitman end)', unit: 'mm', fn: mm2 => Xof(mm2.phase()) - X0, force: false /* no force block: the pinion’s centre is where the pitman drives; the load is on the upper rack */ }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel']
     };
     m.measure('Stroke', () => 'pinion centre ' + (2 * rc).toFixed(0) + ', upper rack ' + (4 * rc).toFixed(0) + ' (about; the pitman is not infinitely long)');
@@ -26996,7 +27081,7 @@
     m.setView(-xm, -yS - 14, xm, yS + 14);
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Rack bar', unit: 'mm', fn: bx }, { label: 'Pinion shaft (in the slotted bar)', unit: 'mm', fn: () => pin.body.getPosition().y }],
+      outputs: [{ label: 'Rack bar', unit: 'mm', fn: bx }, { label: 'Pinion shaft (in the slotted bar)', unit: 'mm', fn: () => pin.body.getPosition().y, force: false /* no force block: the pinion’s shaft is let rise and fall in its slot; it carries no load */ }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       cycle: Phi,
       extra: [{ label: 'Pinion turns per double stroke', unit: '', reduce: 'value', fn: () => Phi / TAU, digits: 2 }]
@@ -27116,7 +27201,7 @@
     const tipGap = () => { const c = jawCl[jawCl.length - 1], tA = rotP(rotP(c, k * thC), ang(jA)), tB = rotP(rotP([-c[0], c[1]], -k * thC), ang(jB)); return Math.hypot(tA[0] - tB[0], tA[1] - tB[1]) - 1.4; };
     m.analysis = {
       input: { label: 'Shaft', unit: '°', fn: () => ang(ps) * 180 / PI },
-      outputs: [{ label: 'Gap between the jaws’ tips', unit: 'mm', fn: tipGap }, { label: 'Left jaw', unit: '°', fn: () => ang(jA) * 180 / PI }],
+      outputs: [{ label: 'Gap between the jaws’ tips', unit: 'mm', fn: tipGap }, { label: 'Left jaw', unit: '°', fn: () => ang(jA) * 180 / PI, force: false /* no force block: each jaw has its own pinion, so the shaft’s torque is shared; the grip between the tips is the useful figure */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Each jaw turns, per turn of the shaft', unit: '', reduce: 'value', fn: () => k, digits: 3 },
         { label: 'Distance from the jaws’ pin to the shaft', unit: 'mm', reduce: 'value', fn: () => d }],
@@ -27300,7 +27385,7 @@
     const gcd = (a, b) => b ? gcd(b, a % b) : a, turns = z2 / gcd(z1, z2); // turns of the upper gear before the pattern repeats
     m.analysis = {
       input: { label: 'Upper gear', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Horizontal bar', unit: 'mm', fn: () => bar.body.getPosition().x - xb }, { label: 'Lower gear', unit: '°', fn: () => g2.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Horizontal bar', unit: 'mm', fn: () => bar.body.getPosition().x - xb }, { label: 'Lower gear', unit: '°', fn: () => g2.body.getAngle() * 180 / PI, force: false /* no force block: the lower gear is in the train, carrying the drive to its wrist; the load is on the bar */ }],
       keys: ['travel', 'ratio', 'accel'],
       cycle: turns * TAU,
       extra: [{ label: 'Turns of the upper gear before the motion repeats', unit: '', reduce: 'value', fn: () => turns, digits: 0 }],
@@ -27392,7 +27477,7 @@
     m.setView(-a - 2 * rs - 8, -stroke / 2 - half - 28, a + 2 * rs + 8, stroke / 2 + half + 20);
     m.analysis = {
       input: { label: 'Double rack', unit: 'mm', fn: mm2 => Y(mm2.phase()) },
-      outputs: [{ label: 'Centre gear', unit: '°', fn: () => gc.body.getAngle() * 180 / PI }, { label: 'Left sector', unit: '°', fn: () => sl.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Centre gear', unit: '°', fn: () => gc.body.getAngle() * 180 / PI }, { label: 'Left sector', unit: '°', fn: () => sl.body.getAngle() * 180 / PI, force: false /* no force block: the sector carries the rack’s drive to the centre gear; the load is on the centre gear */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Rack stroke (half the sector’s pitch circumference)', unit: 'mm', reduce: 'value', fn: () => stroke }],
       notes: ['At each end of the stroke one sector runs out of teeth as the other comes in; the stops on the rack and the curved piece on the centre gear carry it over that moment.']
@@ -27556,7 +27641,7 @@
     m.setView(-g.R1 - 6, -Math.max(g.R1, g.R2, g.R3) - 6, Math.max(O3[0] + g.R3 + 6, 100), g.yN0 + 38);
     m.analysis = {
       input: { label: 'Left gear', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Upright rod', unit: 'mm', fn: () => out.body.getPosition().y - g.yN0 }, { label: 'Lower beam’s middle', unit: 'mm', fn: () => wp(lb, hl, 0)[1] - g.yM0 }],
+      outputs: [{ label: 'Upright rod', unit: 'mm', fn: () => out.body.getPosition().y - g.yN0 }, { label: 'Lower beam’s middle', unit: 'mm', fn: () => wp(lb, hl, 0)[1] - g.yM0, force: false /* no force block: a joint inside the linkage; the load is on the upright rod */ }],
       keys: ['travel', 'accel'], cycle: g.turns * TAU,
       extra: [{ label: 'Turns of the left gear before the motion repeats', unit: '', reduce: 'value', fn: () => g.turns, digits: 0 }],
       notes: ['The curves run over the whole pattern: ' + g.turns + ' turns of the left gear, after which all three wrists are back where they began.']
@@ -27689,12 +27774,13 @@
     const xm = Math.max(72, hl + 6);
     m.setView(-xm, -76, xm, 74);
     m.analysis = {
-      input: { label: 'Handle', unit: '°', fn: () => handle.body.getAngle() * 180 / PI },
+      input: { label: 'Handle', unit: '°', fn: () => handle.body.getAngle() * 180 / PI, effort: { force: 200, radius: hl, label: 'Hand at one end of the handle' } },
       outputs: [{ label: 'Left rack (piston)', unit: 'mm', fn: mm2 => yL(mm2.phase()) }, { label: 'Right rack (piston)', unit: 'mm', fn: mm2 => yR(mm2.phase()) }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Force on a piston ÷ force at a handle end (no friction)', unit: '', reduce: 'value', fn: () => hl / r, digits: 2 },
         { label: 'Stroke of each piston', unit: 'mm', reduce: 'value', fn: () => 2 * r * amp }]
     };
+    m.analysis.notes = ['Both pistons are worked at once, one up while the other goes down: the force shown for one rack is with the other pump idle; with both pumping, each gets half of it.'];
   };
   S[127] = pumpRacks();
   S[127].params = [
@@ -27824,8 +27910,8 @@
       R.rect(px - 1.2, y - pr - 4, 2.4, 4, 'iron', 1); R.weight(px, y - pr - 4, 10, 7);
     });
     m.rel('the pulley rises half the difference of the radii per radian', mm => mm.phase(), mm => y0 + lift(mm.phase()), (rL - rS) / 2);
-    m.analysis = { input: { label: 'Crank angle', unit: '°', fn: () => m.phase() * 180 / Math.PI }, outputs: [{ label: 'Load height', unit: 'mm', fn: () => lift(m.phase()) }],
-      keys: ['travel', 'ratio', 'ma'], ma: { label: 'Load ÷ force at the crank handle', scale: crank } };
+    m.analysis = { input: { label: 'Crank angle', unit: '°', fn: () => m.phase() * 180 / Math.PI, effort: { force: 200, radius: crank, label: 'Hand on the crank handle' } }, outputs: [{ label: 'Load height', unit: 'mm', fn: () => lift(m.phase()) }],
+      keys: ['travel', 'ratio'] }; // (load ÷ force at the handle is in the force block)
     m.setView(-36, -44, 40, 36);
     m.measure('Rise per turn of the crank', () => (Math.PI * (rL - rS)).toFixed(1) + ' (π × (R − r))');
   };
@@ -27874,11 +27960,12 @@
     const gap = mm => { const b = upper.body.getAngle(); return Lj * Math.sin(b) + 2 * Math.cos(b) + 4.6; };
     m.analysis = {
       input: { label: 'Cam', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Opening at the jaw tip', unit: 'mm', fn: gap }, { label: 'Upper jaw', unit: '°', fn: () => upper.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Opening at the jaw tip', unit: 'mm', fn: gap, driven: mm => { const g = t => { const b = b0(t); return Lj * Math.sin(b) + 2 * Math.cos(b); }; return g(mm.phase() + 1e-4) < g(mm.phase() - 1e-4); } /* closing */ }, { label: 'Upper jaw', unit: '°', fn: () => upper.body.getAngle() * 180 / PI, force: false /* no force block: the same jaw as the opening at its tip, which is where the cut is made */ }],
       keys: ['travel', 'ratio', 'accel'],
       extra: [{ label: 'Force at the jaw tip ÷ force at the arm’s end (long arm ÷ jaw)', unit: '', reduce: 'value', fn: () => La / Lj, digits: 2 },
         { label: 'Jaw opening, least', unit: 'mm', reduce: 'min', fn: gap, warn: v => v > 0.5 ? 'The jaws never close: a larger throw on the cam.' : null }]
     };
+    m.analysis.notes = ['The cam closes the jaws; they open again under the long arm’s weight. Only the closing half of each turn is a working stroke: the force figures are for it alone.'];
   };
   S[130] = plateShears();
   S[130].params = [
@@ -27938,7 +28025,7 @@
     m.setView(-84, -rs - 15, 84, D[1] + Math.max(28, Rk + 3));
     m.analysis = {
       input: { label: 'Disk', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Rack', unit: 'mm', fn: mm2 => rack.body.getPosition().x }, { label: 'Slotted arm', unit: '°', fn: () => arm.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Rack', unit: 'mm', fn: mm2 => rack.body.getPosition().x }, { label: 'Slotted arm', unit: '°', fn: () => arm.body.getAngle() * 180 / PI, force: false /* no force block: the arm carries the crank’s drive to the rack; the load is on the rack */ }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel']
     };
   };
@@ -28085,8 +28172,8 @@
     m.measure('Platen travel', () => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 90; i++) { const y = Y(i / 90 * TAU); lo = Math.min(lo, y); hi = Math.max(hi, y); } return (hi - lo).toFixed(1); });
     m.setView(-44, -34, Math.max(54, Cp[0] + rp + 16), 76);
     m.analysis = {
-      input: { label: 'Hand-crank (pinion)', unit: '°', fn: () => pn.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Platen', unit: 'mm', fn: () => platen.body.getPosition().y }, { label: 'Sector', unit: '°', fn: () => sec.body.getAngle() * 180 / PI }],
+      input: { label: 'Hand-crank (pinion)', unit: '°', fn: () => pn.body.getAngle() * 180 / PI, effort: { force: 200, radius: 12, label: 'Hand on the crank' } },
+      outputs: [{ label: 'Platen', unit: 'mm', fn: () => platen.body.getPosition().y }, { label: 'Sector', unit: '°', fn: () => sec.body.getAngle() * 180 / PI, force: false /* no force block: the sector carries the drive to the rod; the load is on the platen */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Sector turns per turn of the pinion (zp ÷ zs)', unit: '', reduce: 'value', fn: () => zp / zs, digits: 3 }],
       notes: ['The platen’s travel per degree of the crank falls toward the top of the stroke, as the sector’s pin comes in line with the rod: that is where the press gives its greatest force.']
@@ -28125,10 +28212,9 @@
     const xm = Math.max(40, rh + 22, r + 30);
     m.setView(-xm, -40, xm, Math.max(36, 18 + rh + 4));
     m.analysis = {
-      input: { label: 'Drum', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      input: { label: 'Drum', unit: '°', fn: mm => mm.phase() * 180 / PI, effort: { force: 200, radius: rh, label: 'Hand on the handle' } },
       outputs: [{ label: 'Weight', unit: 'mm', fn: mm => yOf(mm.phase()) }],
-      keys: ['ratio', 'ma'],
-      ma: { label: 'Weight lifted ÷ force on the handle', scale: rh },
+      keys: ['ratio'], // (weight ÷ force on the handle is in the force block)
       cycle: 2 * sw,
       extra: [{ label: 'Rope wound per turn', unit: 'mm', reduce: 'value', fn: () => TAU * r }]
     };
@@ -28518,7 +28604,7 @@
     m.setView(-FW - 46, Yr - rw - 8, FW + 46, FH + 32);
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Frame', unit: 'mm', fn: mm2 => st(mm2).x }, { label: 'Rack, in the frame', unit: 'mm', fn: mm2 => st(mm2).y }],
+      outputs: [{ label: 'Frame', unit: 'mm', fn: mm2 => st(mm2).x }, { label: 'Rack, in the frame', unit: 'mm', fn: mm2 => st(mm2).y, force: false /* no force block: the rack is shifted up and down in the frame to change sides; it carries no load that way */ }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       cycle: per,
       extra: [{ label: 'Pinion turns per double stroke', unit: '', reduce: 'value', fn: () => per / TAU, digits: 2 }]
@@ -28577,8 +28663,8 @@
     m.touch('the link keeps its length between the joint and the lever', mm => { const J = joint(), P = Pl(lam(mm.phase())); return Math.hypot(P[0] - J[0], P[1] - J[1]) - Lk; }, 0.02);
     m.setView(-30, Math.min(-44, -44 + dz), 52, Math.max(36, Q[1] + hl + 4));
     m.analysis = {
-      input: { label: 'Hand lever', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Punch', unit: 'mm', fn: () => punch.body.getPosition().y }, { label: 'Toggle joint, off the straight line', unit: 'mm', fn: () => joint()[0] }],
+      input: { label: 'Hand lever', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI, effort: { force: 200, radius: hl, label: 'Hand at the lever’s end' } },
+      outputs: [{ label: 'Punch', unit: 'mm', fn: () => punch.body.getPosition().y }, { label: 'Toggle joint, off the straight line', unit: 'mm', fn: () => joint()[0], force: false /* no force block: where the knee stands; it carries no load of its own */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Punch travel per degree of the lever, at the bottom', unit: 'mm', reduce: 'min', fn: mm => { const t = mm.phase(), e = 1e-3, y = u => Bof(Jof(u))[1], dl2 = lam(t + e) - lam(t);
         return Math.abs(dl2) < 1e-9 ? Infinity : Math.abs((y(t + e) - y(t)) / (dl2 * 180 / PI)); }, digits: 3 }],
@@ -28613,7 +28699,7 @@
     m.setView(Math.min(-40, -r - 27), Math.min(-44, yb - r - 9), Math.max(34, fx + 18), Math.max(44, yt + r + 5));
     m.analysis = {
       input: { label: 'Lower pulley', unit: '°', fn: () => a.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Blade', unit: 'mm', fn: blade }, { label: 'Upper pulley', unit: '°', fn: () => b.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Blade', unit: 'mm', fn: blade }, { label: 'Upper pulley', unit: '°', fn: () => b.body.getAngle() * 180 / PI, force: false /* no force block: the upper pulley is carried round by the blade; it is not a load */ }],
       keys: ['ratio', 'travel'],
       extra: [{ label: 'Length of the band', unit: 'mm', reduce: 'value', fn: () => 2 * c + TAU * r },
         { label: 'Blade speed per turn of the pulleys', unit: 'mm', reduce: 'value', fn: () => TAU * r }],
@@ -28758,10 +28844,15 @@
     m.setView(-57, -16, 52, ys + 12);
     m.analysis = {
       input: { label: 'Worm-shaft', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Traversing frame', unit: 'mm', fn: () => car.body.getPosition().x }, { label: 'Worm-wheel', unit: '°', fn: () => wheel.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Traversing frame', unit: 'mm', fn: () => car.body.getPosition().x }, { label: 'Worm-wheel', unit: '°', fn: () => wheel.body.getAngle() * 180 / PI, force: false /* no force block: the wheel carries the worm’s drive to the rod; the load is on the traversing frame */ }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Turns of the worm per double traverse', unit: '', reduce: 'value', fn: () => zg, digits: 0 }]
     };
+    { // the worm: single thread, axial pitch 2π rg ÷ zg on pitch radius rwm, μ ≈ 0.1: efficiency tan λ ÷ tan(λ + φ)
+      const lam = Math.atan(pax / (TAU * rwm)), phi = Math.atan(0.1), ef = Math.tan(lam) / Math.tan(lam + phi);
+      m.analysis.eff = ef;
+      m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef)}%, the worm’s from its lead angle (${(lam * 180 / PI).toFixed(1)}°) with a friction coefficient of about 0.1 on the thread, tan λ ÷ tan(λ + φ); the frame’s slide and the rod’s pins are not counted.`];
+      if (lam <= phi) m.analysis.warns = ['Self-locking: the worm’s lead angle is below the angle of friction, so a push on the frame cannot turn the worm back.']; }
   };
   S[143] = wormTraverse();
   S[143].params = [
@@ -28881,11 +28972,12 @@
     m.setView(Math.min(-36, -Rf - 8), -32, Math.max(68, hi + 10), 60);
     m.analysis = {
       input: { label: 'Fly-wheel (crank)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Beam', unit: '°', fn: () => beam.body.getAngle() * 180 / PI }, { label: 'Sliding standard', unit: 'mm', fn: () => std.body.getPosition().x }],
+      outputs: [{ label: 'Beam', unit: '°', fn: () => beam.body.getAngle() * 180 / PI, reverse: true, effort: { force: 1000, radius: Lb, label: 'Force on the beam at the rod’s joint, square to it' } },
+        { label: 'Sliding standard', force: false /* guided by the lever: it carries no load of its own */, unit: 'mm', fn: () => std.body.getPosition().x }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Rod’s angle to the beam, least (how well the beam can turn the crank)', unit: '°', reduce: 'min', fn: mm => { const q = pose(mm.phase()), a = Math.atan2(q.E[1] - B[1], q.E[0] - B[0]), r = Math.atan2(q.M[1] - q.E[1], q.M[0] - q.E[0]); const d = Math.abs(Math.sin(r - a)); return Math.asin(Math.min(1, d)) * 180 / PI; },
         warn: v => v < 25 ? 'At some point the rod pulls nearly along the beam: there the beam can hardly turn the crank, and the fly-wheel must carry it through.' : null }],
-      notes: ['In Brown’s use the beam drives and the fly-wheel is driven; the curves are drawn against the fly-wheel, which turns steadily.']
+      notes: ['In Brown’s use the beam drives and the fly-wheel is driven; the curves are drawn against the fly-wheel, which turns steadily. The force block takes a force on the beam at the rod’s joint (both ways, as a double-acting engine gives it) and gives the torque on the fly-wheel’s shaft.']
     };
   };
   // the same geometry, for the check before building: does the rod reach between the beam and the lever all the way round?
@@ -29308,8 +29400,15 @@
     m.touch('each nut stays on its own thread', () => { const a = nR.body.getPosition().x, b = nL.body.getPosition().x; return Math.max(0, 5 + nutW / 2 - a, a + nutW / 2 - L, 5 + nutW / 2 + b, -b + nutW / 2 - L); }, 1e-6);
     m.measure('Nut travel per worm turn', () => (p / z).toFixed(3) + ' (each nut)');
     m.analysis = { input: { label: 'Worm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Right-hand nut', unit: 'mm', fn: mm => xR(mm.phase()) }, { label: 'Left-hand nut', unit: 'mm', fn: mm => xL(mm.phase()) }, { label: 'Screw', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Right-hand nut', unit: 'mm', fn: mm => xR(mm.phase()) }, { label: 'Left-hand nut', unit: 'mm', fn: mm => xL(mm.phase()) }, { label: 'Screw', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI, force: false /* no force block: the screw carries the wheel’s turn to the nuts; the load is on the nuts */ }],
       keys: ['ratio', 'travel'], cycle: T / 2, notes: ['One stroke of the worm one way: the nuts close (or open) by p/z each per turn of the worm.'] };
+    { // two screw pairs in series: the worm (single, axial pitch 2π Rw ÷ z, on pitch radius rw) and the nuts' V-threads (pitch p, outside
+      // radius rs, mean radius about rs − 0.3 p); μ ≈ 0.1, ×1 ÷ cos 30° on the V-thread
+      const phi = Math.atan(0.1), phiV = Math.atan(0.1 / Math.cos(PI / 6)), lw = Math.atan(Rw / (z * rw)), ls = Math.atan(p / (TAU * (rs - 0.3 * p)));
+      const ew = Math.tan(lw) / Math.tan(lw + phi), es = Math.tan(ls) / Math.tan(ls + phiV);
+      m.analysis.eff = ew * es;
+      m.analysis.notes.push(`Efficiency allowed for: ${Math.round(100 * ew * es)}%: the worm ${Math.round(100 * ew)}% (lead angle ${(lw * 180 / PI).toFixed(1)}°) times the nuts’ threads ${Math.round(100 * es)}% (${(ls * 180 / PI).toFixed(1)}°), each tan λ ÷ tan(λ + φ) with a friction coefficient of about 0.1.`,
+        'The force shown for each nut is with the other free; when both bear on the work, as in a clamp, the effort is shared and each gets half.'); }
     m.setView(-L - 9, -24, L + 9, yW + 9);
   };
   S[151] = m => rlScrew(m.params)(m);
@@ -29355,7 +29454,7 @@
     m.analysis = {
       input: { label: 'Traverse bar', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Pencil', kind: 'path', unit: 'mm', x: () => pen()[0], y: () => pen()[1], origin: [0, 0], originLabel: 'x, y in mm from the crossing of the grooves' },
-        { label: 'Stud in the horizontal groove', unit: 'mm', fn: () => on(0)[0] }],
+        { label: 'Stud in the horizontal groove', unit: 'mm', fn: () => on(0)[0], force: false /* no force block: the studs only guide the bar; the pencil traces the ellipse and nothing is loaded */ }],
       keys: ['travel', 'ratio', 'accel'],
       extra: [{ label: 'Ellipse, across (2P)', unit: 'mm', reduce: 'value', fn: () => 2 * P }, { label: 'Ellipse, along the upright groove (2(L + P))', unit: 'mm', reduce: 'value', fn: () => 2 * (L + P) }]
     };
@@ -29445,7 +29544,7 @@
     m.touch('in the return the bar only goes left', mm => { const ph = mm.phase(); return flag(tabLift, ph) ? Math.max(0, Xb(ph + 0.01) - Xb(ph)) : 0; }, 1e-6);
     let lo = Infinity, hi = -Infinity; for (let i = 0; i <= N; i++) { lo = Math.min(lo, tabX[i]); hi = Math.max(hi, tabX[i]); }
     m.measure('Bar stroke', () => (hi - lo).toFixed(1) + ' units, ' + n + ' strokes each way per turn');
-    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Bar', unit: 'mm', fn: mm => Xb(mm.phase()) }, { label: 'Elbow lever', unit: '°', fn: mm => B(mm.phase()) * 180 / PI }], keys: ['travel', 'dwell', 'accel'], cycle: per,
+    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Bar', unit: 'mm', fn: mm => Xb(mm.phase()) }, { label: 'Elbow lever', unit: '°', fn: mm => B(mm.phase()) * 180 / PI, force: false /* no force block: the lever passes the next stud’s push on to the bar; the load is on the bar */ }], keys: ['travel', 'dwell', 'accel'], cycle: per,
       notes: ['One stud period: the bar goes over and back once for each stud.'] };
     m.setView(bar[0] + lo - 2, -Rd - 10, bar[1] + hi + 2, yu + bh + 4);
   };
@@ -29531,7 +29630,10 @@
     m.touch('the cord keeps its length: the weight rises as much as the cord is drawn in', mm => wt.body.getPosition().y - (C[1] - (Lc - cord(mm.phase()).used)), 1e-6);
     let lo = Infinity, hi = -Infinity; for (let i = 0; i <= 200; i++) { const y = yW(i / 200 * per); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     m.measure('Weight lift', () => (hi - lo).toFixed(1) + ' units, ' + n + ' lifts per turn of the disk');
-    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Weight', unit: 'mm', fn: mm => yW(mm.phase()) }, { label: 'Bell crank', unit: '°', fn: mm => A(mm.phase()) * 180 / PI }], keys: ['travel', 'dwell', 'accel'], cycle: per };
+    m.analysis = {
+ input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Weight', unit: 'mm', fn: mm => yW(mm.phase()), driven: mm => pushing(mm.phase()) /* a stud pressing the crank; the weight brings it back */ },
+        { label: 'Bell crank', force: false /* the same drive seen at the crank: its force block is on the weight */, unit: '°', fn: mm => A(mm.phase()) * 180 / PI }], keys: ['travel', 'dwell', 'accel'], cycle: per,
+      notes: ['The studs press the crank and lift the weight; the weight brings it back by itself. The force figures are for the lifts alone.'] };
     m.setView(-38, yG - 11, C[0] + 22, C[1] + rq + 8);
   };
   S[154] = m => studBellCrank(m.params)(m);
@@ -29668,7 +29770,9 @@
     m.rel('the wheel stands while the pawl rides back', mm => lamAt(mm.phase()), wheel, 0, 0.02, mm => { const t = mm.phase(); return !pushing(t) && !pushing(t - 0.05) && !pushing(t + 0.05); });
     const per = n => (Wt(n * TAU) - Wt((n - 1) * TAU)) / p;
     m.measure('Feed per stroke', () => { const c = Math.floor(m.phase() / TAU), v = per(c); return Math.abs(v).toFixed(2) + ' tooth ' + (v < -0.01 ? '(clockwise)' : v > 0.01 ? '(anticlockwise)' : ''); });
-    m.analysis = { input: { label: 'Rod (one turn = one stroke down and up)', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Toothed wheel', unit: '°', fn: mm => Wt(mm.phase()) * 180 / PI }], keys: ['dwell', 'travel'], cycle: Tper,
+    m.analysis = {
+      force: false, // no force block: the input is the cycle (one turn of it is a stroke down and up of the rod, with the pawl thrown over between), not the rod’s own travel
+ input: { label: 'Rod (one turn = one stroke down and up)', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Toothed wheel', unit: '°', fn: mm => Wt(mm.phase()) * 180 / PI }], keys: ['dwell', 'travel'], cycle: Tper,
       notes: ['The whole cycle: strokes with the pawl on the right, the pawl thrown over, strokes on the left, thrown back.'] };
     m.setView(-Rt - 4, -Rt - 10, La + 8, Rp + 10);
   };
@@ -29726,7 +29830,7 @@
     m.touch('the rod hangs from the short arm’s end', () => { const e = rodTop(), a = lever.body.getAngle() + del; return Math.hypot(e[0] - P[0] - Lo * Math.cos(a), e[1] - P[1] - Lo * Math.sin(a)); }, 1e-3);
     let lo = Infinity, hi = -Infinity, wl = Infinity, wh = -Infinity; for (let i = 0; i < 720; i++) { const ph = i / 720 * 2 * PI, y = end(ph)[1], w = psi(ph); lo = Math.min(lo, y); hi = Math.max(hi, y); wl = Math.min(wl, w); wh = Math.max(wh, w); }
     m.measure('Lever swing / rod stroke', () => ((wh - wl) * 180 / PI).toFixed(0) + '° / ' + (hi - lo).toFixed(1) + ' units');
-    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Rod', unit: 'mm', fn: mm => end(mm.phase())[1] }, { label: 'Elbow lever', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }], keys: ['travel', 'quickReturn', 'accel'] };
+    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Rod', unit: 'mm', fn: mm => end(mm.phase())[1] }, { label: 'Elbow lever', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI, force: false /* no force block: the lever carries the crank’s drive to the rod; the load is on the rod */ }], keys: ['travel', 'quickReturn', 'accel'] };
     m.setView(-Rd - 14, ey0 - Lrod - 3, P[0] + Lo + 10, P[1] + Ls + 6);
   };
   S[156] = m => slottedElbow(m.params)(m);
@@ -29787,7 +29891,7 @@
       return Math.max(Math.abs((G[0] - q.x) * Math.sin(a) - (G[1] - q.y) * Math.cos(a)), Math.hypot(e[0] - P[0] - Lo * Math.cos(g), e[1] - P[1] - Lo * Math.sin(g))); }, 1e-3);
     m.touch('the rod’s top is at Lo·sin(ψ + δ) as the lever turns', () => P[1] + Lo * Math.sin(lever.body.getAngle() + del) - tipOf(rod, Lrod)[1], 1e-6);
     m.measure('Lever swing / rod stroke', () => ((w1 - w0) * 180 / PI).toFixed(0) + '° / ' + (ey1 - ey0).toFixed(1) + ' units');
-    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Rod', unit: 'mm', fn: mm => end(mm.phase())[1] }, { label: 'Elbow lever', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }], keys: ['travel', 'quickReturn', 'accel'],
+    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Rod', unit: 'mm', fn: mm => end(mm.phase())[1] }, { label: 'Elbow lever', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI, force: false /* no force block: the lever carries the crank’s drive to the rod; the load is on the rod */ }], keys: ['travel', 'quickReturn', 'accel'],
       extra: [{ label: 'Transmission angle, least', unit: '°', reduce: 'min', fn: mm => { const ph = mm.phase(), b = B(ph), c = C(ph), u = [c[0] - b[0], c[1] - b[1]], v = [c[0] - P[0], c[1] - P[1]]; const a = Math.acos(Math.abs(u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v)) * 180 / PI; return a; }, warn: v => v < 30 ? 'The connecting-rod meets the arm at a flat angle: it pushes along the arm more than it turns it.' : null }] };
     m.setView(-Rd - 4, ey0 - Lrod - 5, P[0] + Lo + 8, Math.max(Rd, P[1] + Lu) + 6);
   };
@@ -29846,7 +29950,10 @@
     m.touch('the treadle stays clear of the floor', () => Math.max(0, yG + 1.6 - at(treadle, Le)[1]), 1e-6);
     m.rel('one turn of the disk for each tread (down and up)', mm => mm.phase(), disk, -1, 0.01);
     m.measure('Treadle swing', () => ((t1 - t0) * 180 / PI).toFixed(0) + '° for one turn of the disk');
-    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Treadle', unit: '°', fn: mm => tre(mm.phase()) * 180 / PI }], keys: ['travel', 'quickReturn', 'accel'] };
+    m.analysis = {
+ input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Treadle', unit: '°', fn: mm => tre(mm.phase()) * 180 / PI, reverse: true, effort: { force: 300, radius: Le - 8, label: 'Foot near the treadle’s end' },
+        driven: mm => tre(mm.phase() + 1e-4) > tre(mm.phase() - 1e-4) /* trodden down */ }], keys: ['travel', 'quickReturn', 'accel'],
+      notes: ['The foot drives the disk on the down stroke only; the disk, as a fly-wheel, lifts the treadle again. So the force block counts the down strokes alone: it takes the foot’s force near the treadle’s end and gives the torque on the disk.'] };
     m.setView(T[0] - Le - 6, yG - 12, T[0] + 14, Rd + 5);
   };
   S[158] = m => treadleRod(m.params)(m);
@@ -29914,7 +30021,10 @@
     m.rel('one turn of the disk for each tread', mm => mm.phase(), disk, 1, 0.01);
     m.touch('the treadle stays clear of the floor', () => { const a = treadle.body.getAngle(); return Math.max(0, yG + 1.6 - (T[1] + Le * Math.sin(a))); }, 1e-6);
     m.measure('Treadle swing', () => ((l1 - l0) * 180 / PI).toFixed(0) + '° for one turn of the disk');
-    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Treadle', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI }], keys: ['travel', 'quickReturn', 'accel'] };
+    m.analysis = {
+ input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Treadle', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI, reverse: true, effort: { force: 300, radius: Le - 8, label: 'Foot near the treadle’s end' },
+        driven: mm => lam(mm.phase() + 1e-4) > lam(mm.phase() - 1e-4) /* trodden down: the cord pulls */ }], keys: ['travel', 'quickReturn', 'accel'],
+      notes: ['The cord only pulls: the foot drives the disk while the treadle is trodden down, and the disk, as a fly-wheel, draws the treadle up again. So the force block counts the down strokes alone: it takes the foot’s force near the treadle’s end and gives the torque on the disk.'] };
     m.setView(Math.min(-Rd - 6, T[0] - Le - 6), yG - 12, T[0] + 14, C[1] + rq + 9);
   };
   S[159] = m => treadleCord(m.params)(m);
@@ -29983,7 +30093,9 @@
     m.touch('the pulley turns with the band (no slip)', mm => { const d = pul.body.getAngle() + (geo(mm.phase()).b.sE - sE0) / rq; return Math.atan2(Math.sin(d), Math.cos(d)); }, 1e-6);
     m.touch('the treadle stays clear of the floor', () => { const a = treadle.body.getAngle(); return Math.max(0, yG + 1.8 - (T[1] + Le * Math.sin(a))); }, 1e-6);
     m.measure('Pulley swing', () => (Math.abs(geo(PI).b.sE - sE0) / rq * 180 / PI).toFixed(0) + '° each way per tread');
-    m.analysis = { input: { label: 'Tread (one turn = down and up)', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Pulley', unit: '°', fn: mm => -(geo(mm.phase()).b.sE - sE0) / rq * 180 / PI }, { label: 'Spring’s end, drawn down', unit: 'mm', fn: mm => geo(mm.phase()).d }], keys: ['travel', 'accel'] };
+    m.analysis = {
+      force: false, // no force block: the input is the cycle (down and up), and on the way up the spring, not the foot, drives
+ input: { label: 'Tread (one turn = down and up)', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Pulley', unit: '°', fn: mm => -(geo(mm.phase()).b.sE - sE0) / rq * 180 / PI }, { label: 'Spring’s end, drawn down', unit: 'mm', fn: mm => geo(mm.phase()).d }], keys: ['travel', 'accel'] };
     m.setView(T[0] - 14, yG - 12, T[0] + Le + 8, yS0 + 12);
   };
   S[160] = m => treadleSpring(Object.assign({}, m.params, { sw: m.params.sw * Math.PI / 180 }))(m);
@@ -30252,7 +30364,9 @@
     m.touch('the link keeps its length', mm => { const t = mm.phase(), q = armEnd(t); return Math.hypot(q[0] - xF, q[1] - forkY(t)) - Lk; }, 1e-6);
     m.touch('faster lifts the collar and lowers the belt', mm => { const t = mm.phase(); return Math.max(0, (theta(t + 0.05) - theta(t)) * (beltY(t + 0.05) - beltY(t))); }, 1e-9);
     m.measure('Speed', () => (om(m.phase()) / w0 * 100).toFixed(0) + '% of the right speed');
-    m.analysis = { input: { label: 'Spindle', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Belt', unit: 'mm', fn: mm => beltY(mm.phase()) }, { label: 'Speed', unit: '%', fn: mm => om(mm.phase()) / w0 * 100 }], keys: ['travel', 'dwell'], cycle: Tsp };
+    m.analysis = {
+      force: false, // no force block: the governor shifts the belt to choose a drive; the belt’s place is a selection, not driven by the spindle
+ input: { label: 'Spindle', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Belt', unit: 'mm', fn: mm => beltY(mm.phase()) }, { label: 'Speed', unit: '%', fn: mm => om(mm.phase()) / w0 * 100 }], keys: ['travel', 'dwell'], cycle: Tsp };
     m.setView(-30, -20, 70, yTop + 6);
   };
   S[163] = m => beltGovernor(m.params)(m);
@@ -30305,8 +30419,8 @@
     m.touch('raising the handle presses the foot down', mm => { const t = mm.phase(), d = beta(t + 0.01) - beta(t); return Math.max(0, d * (foot(t + 0.01)[1] - foot(t)[1])); }, 1e-9);
     const lev = t => { const dt = 1e-4, dh = H * Math.abs(beta(t + dt) - beta(t - dt)), df = Math.abs(foot(t + dt)[1] - foot(t - dt)[1]); return df > 1e-12 ? dh / df : Infinity; };
     m.measure('Leverage (handle end travel / foot travel)', () => { const v = lev(m.phase()); return isFinite(v) && v < 1e4 ? v.toFixed(0) + ' : 1' : '—'; });
-    m.analysis = { input: { label: 'Handle', unit: '°', fn: mm => (beta(mm.phase()) + hOff) * 180 / PI }, outputs: [{ label: 'Foot', unit: 'mm', fn: mm => foot(mm.phase())[1] }], keys: ['travel', 'ma'], cycle: PI,
-      ma: { label: 'Force on the work ÷ force on the handle, least', scale: H }, notes: ['From the most bent to nearly straight: the leverage grows without limit as the knee straightens.'] };
+    m.analysis = { input: { label: 'Handle', unit: '°', fn: mm => (beta(mm.phase()) + hOff) * 180 / PI, effort: { force: 200, radius: H, label: 'Hand on the handle' } }, outputs: [{ label: 'Foot', unit: 'mm', fn: mm => foot(mm.phase())[1] }], keys: ['travel'], cycle: PI, // (force on the work ÷ force on the handle is in the force block)
+      notes: ['From the most bent to nearly straight: the leverage grows without limit as the knee straightens.'] };
     m.setView(-24, yF - 6, T[0] + H + 4, T[1] + 10);
   };
   S[164] = m => kneeLever(Object.assign({}, m.params, { b0: m.params.b0 * Math.PI / 180 }))(m);
@@ -30370,7 +30484,9 @@
     m.touch('the rod keeps its arms (roller pin on its circle round the pivot)', mm => { const q = roller(mm.phase()); return Math.hypot(q[0] - F[0], q[1] - F[1]) - Lr0; }, 1e-4);
     m.touch('the bar rises as the roller falls, in the ratio of the arms (the rod is straight through its pivot)', mm => { const q = roller(mm.phase()), b = barTop(mm.phase()); return (b[1] - F[1]) * Math.hypot(q[0] - F[0], q[1] - F[1]) + (q[1] - F[1]) * Ll; }, 1e-6);
     m.measure('Bar strokes', () => n + ' up and down for each turn of the wheel');
-    m.analysis = { input: { label: 'Waved wheel', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Upright bar', unit: 'mm', fn: mm => barTop(mm.phase())[1] }], keys: ['travel', 'accel'] };
+    m.analysis = {
+ input: { label: 'Waved wheel', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Upright bar', unit: 'mm', fn: mm => barTop(mm.phase())[1], driven: mm => barTop(mm.phase() + 1e-4)[1] > barTop(mm.phase() - 1e-4)[1] /* lifted by a trough; it falls by its weight */ }], keys: ['travel', 'accel'],
+      notes: ['A trough of the wave presses the roller down and lifts the bar; a crest lets the bar fall by its own weight. The force figures are for the lifts alone.'] };
     m.setView(F[0] - Ll - 8, -50, R + 4, yTop + 34);
   };
   S[165] = m => wavedWheel(m.params)(m);
@@ -30484,7 +30600,9 @@
     m.rel('while one half passes the stud the rod rises A/(π − w/2) per radian of the drum', mm => mm.phase(), () => rod.body.getPosition().y, k, 0.01, mm => { const a = mod(PI / 2 - mm.phase(), TAU); return a > w && a < PI - w; });
     m.rel('while the other half passes it the rod falls as fast, and the drum keeps turning the same way', mm => mm.phase(), () => rod.body.getPosition().y, -k, 0.01, mm => { const a = mod(PI / 2 - mm.phase(), TAU); return a > PI + w && a < TAU - w; });
     m.measure('Drum turns', () => 'one turn for each up-and-down stroke of ' + A + ' units');
-    m.analysis = { input: { label: 'Drum', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Rod', unit: 'mm', fn: mm => rodY(mm.phase()) }], keys: ['travel', 'ratio', 'accel'] };
+    m.analysis = {
+ input: { label: 'Drum', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Rod', unit: 'mm', fn: mm => rodY(mm.phase()), reverse: true, effort: { value: 1000, label: 'Thrust on the rod' } }], keys: ['travel', 'ratio', 'accel'],
+      notes: ['In Brown’s use the rod drives the drum (a substitute for the crank), both ways: the force block takes the thrust on the rod and gives the torque on the drum. On the straight parts of the groove the arm is the groove’s rise per radian, steady; it falls to nothing in the turns at the ends of the stroke.'] };
     m.setView(-R - 36, -Hd / 2 - 18, xr + 24, Hd / 2 + 18);
   };
   S[167] = m => spiralDrum(m.params)(m);
@@ -30547,11 +30665,14 @@
     m.touch('the pitman is pinned to the intermediate crank and to the cross-head', () => { const c = at(crank2, r2), p = at(pit, d1), q = at(pit, d1 + d2), h = head.body.getPosition(); return Math.max(Math.hypot(c[0] - p[0], c[1] - p[1]), Math.hypot(q[0] - h.x, q[1] - h.y)); }, 1e-3);
     m.touch('the main crank always turns the same way, once per turn of the other', mm => { const ph = mm.phase(); let d = th1(ph + 0.01) - th1(ph); d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.max(0, -d); }, 1e-9);
     m.measure('Main crank’s effective radius', () => { const q = Pl(m.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]).toFixed(1) + ' (from ' + rMin.toFixed(1) + ' to ' + rMax.toFixed(1) + ')'; });
-    m.analysis = { input: { label: 'Intermediate crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [
+    m.analysis = {
+      // against the main crank, which the engine drives (the intermediate crank only guides the pitman)
+      input: { label: 'Main crank', unit: '°', fn: mm => th1(mm.phase()) * 180 / PI }, outputs: [
       { label: 'Pitman’s pin', kind: 'path', unit: 'mm', x: mm => Pl(mm.phase())[0], y: mm => Pl(mm.phase())[1], origin: C1, originLabel: 'x, y in mm from the main shaft' },
-      { label: 'Cross-head', unit: 'mm', fn: mm => Pr(mm.phase())[0] - (xr0 + xr1) / 2 },
-      { label: 'Main crank', unit: '°', fn: mm => th1(mm.phase()) * 180 / PI },
-      { label: 'Pin from the main shaft', unit: 'mm', fn: mm => { const q = Pl(mm.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]); } }], keys: ['travel', 'quickReturn', 'ratio', 'accel'] };
+      { label: 'Cross-head', unit: 'mm', fn: mm => Pr(mm.phase())[0] - (xr0 + xr1) / 2, reverse: true, effort: { value: 1000, label: 'Thrust on the cross-head' } },
+      { label: 'Intermediate crank', force: false /* it only guides the pitman: no work passes through it */, unit: '°', fn: mm => mm.phase() * 180 / PI },
+      { label: 'Pin from the main shaft', force: false /* a length, not a load */, unit: 'mm', fn: mm => { const q = Pl(mm.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]); } }], keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      notes: ['The engine’s cross-head drives the main crank through the pitman, on both strokes; the intermediate crank only guides the pitman. The force block for the cross-head takes the thrust on it and gives the torque on the main crank.'] };
     m.setView(C1[0] - rMax - 10, Math.min(y0, C1[1] - rMax) - 8, xr1 + 36, Math.max(y1, C1[1] + rMax) + 8);
   };
   S[168] = m => ellipticCrank(m.params)(m);
@@ -30617,11 +30738,14 @@
     m.touch('the pitman is pinned to the intermediate crank and to the cross-head', () => { const c = at(crank2, r2), p = at(pit, d1), q = at(pit, d1 + d2), h = head.body.getPosition(); return Math.max(Math.hypot(c[0] - p[0], c[1] - p[1]), Math.hypot(q[0] - h.x, q[1] - h.y)); }, 1e-3);
     m.touch('the main crank always turns the same way, once per turn of the other', mm => { const ph = mm.phase(); let d = th1(ph + 0.01) - th1(ph); d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.max(0, -d); }, 1e-9);
     m.measure('Pitman end’s distance from the main shaft', () => { const q = Pl(m.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]).toFixed(1) + ' (from ' + rMin.toFixed(1) + ' to ' + rMax.toFixed(1) + ')'; });
-    m.analysis = { input: { label: 'Intermediate crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [
+    m.analysis = {
+      // against the main crank, which the engine drives (the intermediate crank only guides the pitman)
+      input: { label: 'Main crank', unit: '°', fn: mm => th1(mm.phase()) * 180 / PI }, outputs: [
       { label: 'Pitman’s end', kind: 'path', unit: 'mm', x: mm => Pl(mm.phase())[0], y: mm => Pl(mm.phase())[1], origin: C1, originLabel: 'x, y in mm from the main shaft' },
-      { label: 'Cross-head', unit: 'mm', fn: mm => Pr(mm.phase())[0] - (xr0 + xr1) / 2 },
-      { label: 'Main crank', unit: '°', fn: mm => th1(mm.phase()) * 180 / PI },
-      { label: 'Pitman’s end from the main shaft', unit: 'mm', fn: mm => { const q = Pl(mm.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]); } }], keys: ['travel', 'quickReturn', 'ratio', 'accel'] };
+      { label: 'Cross-head', unit: 'mm', fn: mm => Pr(mm.phase())[0] - (xr0 + xr1) / 2, reverse: true, effort: { value: 1000, label: 'Thrust on the cross-head' } },
+      { label: 'Intermediate crank', force: false /* it only guides the pitman: no work passes through it */, unit: '°', fn: mm => mm.phase() * 180 / PI },
+      { label: 'Pitman’s end from the main shaft', force: false /* a length, not a load */, unit: 'mm', fn: mm => { const q = Pl(mm.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]); } }], keys: ['travel', 'quickReturn', 'ratio', 'accel'],
+      notes: ['The engine’s cross-head drives the main crank through the pitman, on both strokes; the intermediate crank only guides the pitman. The force block for the cross-head takes the thrust on it and gives the torque on the main crank.'] };
     m.setView(xr0 - 36, Math.min(y0, C1[1] - r1) - 8, C1[0] + Math.max(r1, x1 - C1[0]) + 10, Math.max(y1, C1[1] + r1) + 8);
   };
   S[169] = m => linkedEllipticCrank(m.params)(m);
@@ -30841,7 +30965,7 @@
     m.measure('Egg', () => (w1 - w0).toFixed(1) + ' wide, ' + (h1 - h0).toFixed(1) + ' high');
     m.analysis = { input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [
       { label: 'Marked point', kind: 'path', unit: 'mm', x: mm => pt(mm.phase())[0], y: mm => pt(mm.phase())[1], origin: [0, 0], originLabel: 'x, y in mm from the crank shaft' },
-      { label: 'Marked point, height', unit: 'mm', fn: mm => pt(mm.phase())[1] }, { label: 'Marked point, along', unit: 'mm', fn: mm => pt(mm.phase())[0] },
+      { force: false /* no force block: a traced point's coordinate: a path, not a load */, label: 'Marked point, height', unit: 'mm', fn: mm => pt(mm.phase())[1] }, { force: false /* no force block: a traced point's coordinate: a path, not a load */, label: 'Marked point, along', unit: 'mm', fn: mm => pt(mm.phase())[0] },
       { label: 'Cross-head', unit: 'mm', fn: mm => X(mm.phase()) }], keys: ['travel', 'quickReturn', 'ratio', 'accel'] };
     m.setView(-r - 10, -r - 12, L + r + 34, r + 14);
   };
@@ -30917,7 +31041,7 @@
     m.rel('the nut moves p/(2π) along the screw per radian the screw turns', mm => Psi(mm.phase()), mm => rN(mm.phase()), -p / TAU, 0.01, mm => !backward(mm.phase()) && !backward(mm.phase() - 0.05));
     m.touch('the guide-bar follows the wrist: x = r·cos θ (stroke twice the radius)', mm => bar.body.getPosition().x - rN(mm.phase()) * Math.cos(sA(mm.phase())), 1e-6);
     m.measure('Guide-bar stroke', () => (2 * Math.abs(rN(m.phase()))).toFixed(1) + ' (changes by ' + (2 * p / n).toFixed(1) + ' each turn)');
-    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Guide-bar', unit: 'mm', fn: mm => wrist(mm.phase())[0] }, { label: 'Wrist radius', unit: 'mm', fn: mm => rN(mm.phase()) }], keys: ['travel'], cycle: 2 * N * TAU,
+    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Guide-bar', unit: 'mm', fn: mm => wrist(mm.phase())[0] }, { force: false /* no force block: the nut's feed along the screw: a change of setting, not a load */, label: 'Wrist radius', unit: 'mm', fn: mm => rN(mm.phase()) }], keys: ['travel'], cycle: 2 * N * TAU,
       notes: ['The whole cycle: the nut goes in to the far end of the screw and comes back.'] };
     m.setView(-Rd - 4, -Rd - 12, Rd + 62, Rd + 6);
   };
@@ -31046,11 +31170,11 @@
     const up = (qTop - qBot) / TAU;
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
-      outputs: [{ label: 'Piston-rod pin', unit: 'mm', fn: () => pin.body.getPosition().y }],
+      outputs: [{ label: 'Piston-rod pin', unit: 'mm', fn: () => pin.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'accel'], cycle: 2 * TAU,
       extra: [{ label: 'Stroke', unit: 'mm', reduce: 'value', fn: () => 2 * h }, { label: 'Rod length (slot offset + crank radius)', unit: 'mm', reduce: 'value', fn: () => L },
         { label: 'Turns of the crank, up stroke', unit: '', reduce: 'value', fn: () => up, digits: 2 }, { label: 'Turns of the crank, down stroke', unit: '', reduce: 'value', fn: () => 2 - up, digits: 2 }],
-      notes: ['Two strokes in two turns. Because the slot is off the shaft the strokes are not equal in time: the up stroke takes ' + up.toFixed(2) + ' of a turn and the down stroke ' + (2 - up).toFixed(2) + '.'],
+      notes: ['In the engine the piston drives the crank: the force block takes the thrust on the piston rod and gives the torque on the crank, the steam taken as pushing on both strokes (double-acting). Near mid-stroke the rod lies almost square to the slot, so the force in the rod and the side load on the slot grow without limit as the change point is reached; the torque shown there is the limiting value, which the momentum of the parts must carry through.', 'Two strokes in two turns. Because the slot is off the shaft the strokes are not equal in time: the up stroke takes ' + up.toFixed(2) + ' of a turn and the down stroke ' + (2 - up).toFixed(2) + '.'],
       warns: ['At mid-stroke the rod lies across the shaft (a change point): there the piston could go either way, and only its momentum and the flywheel’s carry it on in the same direction.']
     };
   };
@@ -31244,7 +31368,7 @@
     const dBot = rho - e, dTop = rho + e;
     m.touch('the effective crank is shortest at the bottom', () => Math.max(0, dBot - dTop), 1e-9);
     m.measure('Effective crank', () => dist(m.phase()).toFixed(1) + ' (from ' + dBot + ' at the bottom to ' + dTop + ' at the top)');
-    m.analysis = { input: { label: 'Driving shaft', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Tool-slide', unit: 'mm', fn: mm => xT(mm.phase()) }, { label: 'Effective crank', unit: 'mm', fn: mm => dist(mm.phase()) }], keys: ['travel', 'quickReturn', 'accel'] };
+    m.analysis = { input: { label: 'Driving shaft', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Tool-slide', unit: 'mm', fn: mm => xT(mm.phase()) }, { force: false /* no force block: a dimension of the motion, not a load */, label: 'Effective crank', unit: 'mm', fn: mm => dist(mm.phase()) }], keys: ['travel', 'quickReturn', 'accel'] };
     m.setView(xa - 18, -Rd + e - 14, Rd + 6, Rd + e + 12);
   };
   S[178] = m => eccentricSlot(m.params)(m);
@@ -31763,7 +31887,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Crank angle (full forward gear)', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Valve', unit: 'mm', fn: mm => P(mm.phase()).V[0] - (travel[2][0] + travel[2][1]) / 2 }, { label: 'Die in the slot (from the middle)', unit: 'mm', fn: mm => P(mm.phase()).u }],
+      outputs: [{ label: 'Valve', unit: 'mm', fn: mm => P(mm.phase()).V[0] - (travel[2][0] + travel[2][1]) / 2 }, { force: false /* no force block: the die's slip in the link: not a load */, label: 'Die in the slot (from the middle)', unit: 'mm', fn: mm => P(mm.phase()).u }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Valve travel, half gear', unit: 'mm', reduce: 'value', fn: () => travel[1][1] - travel[1][0] },
         { label: 'Valve travel, mid gear', unit: 'mm', reduce: 'value', fn: () => travel[0][1] - travel[0][0] },
@@ -31870,7 +31994,7 @@
       const swing = (() => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 90; i++) { const v = psi(i / 90 * TAU); lo = Math.min(lo, v); hi = Math.max(hi, v); } return (hi - lo) * 180 / PI; })();
       m.analysis = {
         input: { label: 'Eccentric', unit: '°', fn: mm => mm.phase() * 180 / PI }, cycle: C,
-        outputs: [{ label: 'Valve-arm', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }, { label: 'Gab lifted', unit: 'mm', fn: mm => H(mm.phase()) }],
+        outputs: [{ label: 'Valve-arm', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }, { force: false /* no force block: the gab is lifted by hand, not by the eccentric */, label: 'Gab lifted', unit: 'mm', fn: mm => H(mm.phase()) }],
         keys: ['travel', 'dwell'],
         extra: [{ label: 'Valve-arm swing in gear', unit: '°', reduce: 'value', fn: () => swing, digits: 1 }],
         notes: ['Lifted and dropped at the end of the rod’s stroke, where it stands for a moment, so the gab comes down squarely on the pin.']
@@ -32081,12 +32205,18 @@
     m.rel('the pad goes down as the screw goes up, about ' + Math.abs(k).toFixed(2) + ' times as far (the holder\'s arms)', mm => collar(mm.phase()), mm => padPin(mm.phase())[1], k, 0.05, mm => stages(mm.phase(), T)[0] === 0);
     m.measure('Handle turns', () => (handle(m.phase()) / TAU).toFixed(2) + ' of ' + turns);
     m.setView(-31, -17.5, 34, 13);
+    // the screw's efficiency: thread of mean radius 1 (as drawn) and pitch p, and the collar rubbing under the holder's tail at radius 1.8, μ ≈ 0.1
+    const mu = 0.1, lam = Math.atan(p / TAU), eff = (p / TAU) / (Math.tan(lam + Math.atan(mu)) + mu * 1.8);
     m.analysis = {
-      input: { label: 'Handle', unit: 'turns', fn: mm => handle(mm.phase()) / TAU },
-      outputs: [{ label: 'Pad, height above the work', unit: 'mm', fn: mm => padPin(mm.phase())[1] - hp - yW }, { label: 'Screw collar', unit: 'mm', fn: mm => collar(mm.phase()) }],
+      // the handle in degrees (it was in turns) so that the force block can read its torque
+      input: { label: 'Handle', unit: '°', fn: mm => handle(mm.phase()) * 180 / PI, effort: { force: 200, radius: Lc, label: 'Hand on the handle' } },
+      outputs: [{ label: 'Pad, height above the work', unit: 'mm', fn: mm => padPin(mm.phase())[1] - hp - yW },
+        { force: false /* no force block: the collar only passes the screw's thrust to the holder; the pad is the output */, label: 'Screw collar', unit: 'mm', fn: mm => collar(mm.phase()) }],
+      eff,
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Opening of the pad', unit: 'mm', reduce: 'value', fn: () => padPin(0)[1] - hp - yW }],
-      cycle: T.reduce((a, b) => a + b, 0), notes: ['A cycle: three turns in, held clamped, three turns out, rest.']
+      cycle: T.reduce((a, b) => a + b, 0), notes: ['A cycle: three turns in, held clamped, three turns out, rest.',
+        'Efficiency allowed for: the thread (lead angle ' + (lam * 180 / PI).toFixed(1) + '°) and the collar under the tail, μ ≈ 0.1 on both: ' + (100 * eff).toFixed(0) + '%. The screw holds the work by its own friction.']
     };
   };
   S[190] = m => screwClamp(m.params)(m);
@@ -32269,7 +32399,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion turned', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Wheel', unit: '°', fn: mm => M.at(mm.phase()).W * deg }, { label: 'Pinion shaft, from the axis', unit: 'mm', fn: mm => Math.hypot(M.at(mm.phase()).g[0], M.at(mm.phase()).g[1]) }],
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => M.at(mm.phase()).W * deg }, { force: false /* no force block: the shaft is guided by the groove: not a load */, label: 'Pinion shaft, from the axis', unit: 'mm', fn: mm => Math.hypot(M.at(mm.phase()).g[0], M.at(mm.phase()).g[1]) }],
       keys: ['travel', 'ratio', 'dwell', 'accel'],
       cycle: Math.abs(M.dPsi), notes: ['One cycle: the pinion goes once round the groove, the wheel there and back.']
     };
@@ -32400,7 +32530,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion turned', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Wheel', unit: '°', fn: mm => M.at(mm.phase()).W * deg }, { label: 'Pinion shaft, from the axis', unit: 'mm', fn: mm => Math.hypot(M.at(mm.phase()).g[0], M.at(mm.phase()).g[1]) }],
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => M.at(mm.phase()).W * deg }, { force: false /* no force block: the shaft is guided by the groove: not a load */, label: 'Pinion shaft, from the axis', unit: 'mm', fn: mm => Math.hypot(M.at(mm.phase()).g[0], M.at(mm.phase()).g[1]) }],
       keys: ['travel', 'ratio', 'dwell', 'accel'],
       cycle: Math.abs(M.dPsi), notes: ['One cycle: the pinion goes once round the groove, the wheel there and back.']
     };
@@ -32524,7 +32654,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion turned', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Wheel', unit: '°', fn: mm => M.at(mm.phase()).W * deg }, { label: 'Pinion shaft, from the axis', unit: 'mm', fn: mm => Math.hypot(M.at(mm.phase()).g[0], M.at(mm.phase()).g[1]) }],
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => M.at(mm.phase()).W * deg }, { force: false /* no force block: the shaft is guided by the groove: not a load */, label: 'Pinion shaft, from the axis', unit: 'mm', fn: mm => Math.hypot(M.at(mm.phase()).g[0], M.at(mm.phase()).g[1]) }],
       keys: ['travel', 'ratio', 'dwell', 'accel'],
       cycle: Math.abs(M.dPsi), notes: ['One cycle: the pinion goes once round the groove, the wheel there and back.']
     };
@@ -32568,6 +32698,8 @@
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
+  // the worm's efficiency from its lead angle λ = atan(lead / 2πr) and the friction angle φ = atan μ: η = tan λ / tan(λ + φ); it locks if λ ≤ φ
+  const wormEff = (lead, r, mu = 0.1) => { const l = Math.atan(lead / (2 * Math.PI * r)), f = Math.atan(mu); return { lam: l * 180 / Math.PI, eff: Math.tan(l) / Math.tan(l + f), locks: l <= f }; };
   const { TAU, PI, mod } = K;
 
   /* Brown's view: two equal wheels one above the other, the endless screw lying across the narrow gap between them with its shaft running
@@ -32612,10 +32744,13 @@
       const gap = top.body.getAngle() + PI / z, d = mod(gap + PI / 2 + PI / z, TAU / z) - PI / z, xg = Rw * d; return mod(xr - xg + p / 2, p) - p / 2; }, 1e-3);
     m.setView(-46, yB - Rw - 8, 46, yT + Rw + 3);
     const deg = 180 / PI;
+    const WE = wormEff(p, rs);
     m.analysis = {
       input: { label: 'Screw', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Upper wheel', unit: '°', fn: mm => (thT(mm.phase()) - thT(0)) * deg }, { label: 'Lower wheel', unit: '°', fn: mm => (thB(mm.phase()) - thB(0)) * deg }],
-      keys: ['ratio'],
+      keys: ['ratio'], eff: WE.eff,
+      notes: ['Efficiency allowed for: a single-start worm of lead angle ' + WE.lam.toFixed(1) + '° (lead ÷ 2π × the pitch radius of the screw), with μ ≈ 0.1 on the thread: η = tan λ / tan(λ + φ) = ' + (100 * WE.eff).toFixed(0) + '%. Bearings and the wheel’s teeth are taken as frictionless.', 'Both wheels are driven at once: each figure is for that wheel taking the whole of the screw’s torque; with both rolls loaded the torque is shared between them.'],
+      warns: [...(WE.locks ? ['The worm is self-locking at μ ≈ 0.1 (its lead angle is below the friction angle, 5.7°): the wheel cannot turn the worm back, so a load on the wheel is held when the worm stops, and under half the work put in reaches the wheel.'] : [])],
       extra: [{ label: 'Surface speed of the rolls ÷ thread speed', unit: '', reduce: 'value', fn: () => 1 }]
     };
   };
@@ -32715,7 +32850,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion B', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Arm', unit: '°', fn: mm => { const v = A(mm.phase()); return Math.atan2(v.q[1] - O[1], v.q[0] - O[0]) * deg; } }, { label: 'Wheel A', unit: '°', fn: mm => A(mm.phase()).th * deg }],
+      outputs: [{ label: 'Arm', unit: '°', fn: mm => { const v = A(mm.phase()); return Math.atan2(v.q[1] - O[1], v.q[0] - O[0]) * deg; } }, { force: false /* no force block: A's own turning is a by-product: the arm is the output */, label: 'Wheel A', unit: '°', fn: mm => A(mm.phase()).th * deg }],
       keys: ['travel', 'ratio', 'accel'],
       cycle: Math.abs(dPsi), notes: ['One cycle: B walks once round A (A makes one turn).']
     };
@@ -32792,7 +32927,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Frame', unit: 'mm', fn: mm => fx(mm.phase()) }, { label: 'Pinion shaft, height', unit: 'mm', fn: mm => py(mm.phase()) },
+      outputs: [{ label: 'Frame', unit: 'mm', fn: mm => fx(mm.phase()) }, { force: false /* no force block: the shaft is guided round the ends: not a load */, label: 'Pinion shaft, height', unit: 'mm', fn: mm => py(mm.phase()) },
         { label: 'Pinion shaft, seen from the frame', kind: 'path', unit: 'mm', x: mm => g(mm.phase())[0], y: mm => g(mm.phase())[1], origin: [0, 0], originLabel: 'x, y in mm from the middle of the row of pins' }],
       keys: ['travel', 'ratio', 'accel'],
       cycle: per / rp
@@ -32883,7 +33018,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Frame', unit: 'mm', fn: mm => frameX(mm.phase()) }, { label: 'Rack, height in the frame', unit: 'mm', fn: mm => rack(mm.phase())[1] }],
+      outputs: [{ label: 'Frame', unit: 'mm', fn: mm => frameX(mm.phase()) }, { force: false /* no force block: the rack is only lifted over the pinion at the ends: not a load */, label: 'Rack, height in the frame', unit: 'mm', fn: mm => rack(mm.phase())[1] }],
       keys: ['travel', 'ratio', 'accel'],
       cycle: per / rp
     };
@@ -33039,7 +33174,7 @@
     m.measure('Speeds', () => 'sleeve ' + Math.abs(kU).toFixed(2) + ', shaft ' + Math.abs(kL).toFixed(2) + ' turn per turn of the driver, opposite ways');
     m.setView(-R - 20, -Hl - 26, Ll + 16, Hu + 24);
     const deg = 180 / PI;
-    m.analysis = {
+    m.analysis = { notes: ['Both shafts are driven at once: each figure is for that shaft taking the whole of the driver’s torque; with both loaded it is shared between them.'],
       input: { label: 'Driver', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Sleeve (upper wheel)', unit: '°', fn: mm => kU * mm.phase() * deg }, { label: 'Shaft (lower wheel)', unit: '°', fn: mm => -kL * mm.phase() * deg }],
       keys: ['ratio'],
@@ -33179,6 +33314,8 @@
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
+  // the worm's efficiency from its lead angle λ = atan(lead / 2πr) and the friction angle φ = atan μ: η = tan λ / tan(λ + φ); it locks if λ ≤ φ
+  const wormEff = (lead, r, mu = 0.1) => { const l = Math.atan(lead / (2 * Math.PI * r)), f = Math.atan(mu); return { lam: l * 180 / Math.PI, eff: Math.tan(l) / Math.tan(l + f), locks: l <= f }; };
   const { TAU, PI, mod } = K;
 
   /* Brown's view: the large wheel with sharp V-teeth above, the long worm on its shaft below, seen from the side. Compared with No. 30
@@ -33217,10 +33354,13 @@
       const k = Math.round((-PI / 2 - a) / (TAU / z)), ta = a + k * TAU / z, xt = R * Math.cos(ta); const sp = mod(xt - shift(ph), p); return Math.min(sp, p - sp); }, 0.05);
     m.setView(-46, yw - rw - 12, 46, R + 4);
     const deg = 180 / PI;
+    const WE = wormEff(p, rw);
     m.analysis = {
       input: { label: 'Worm', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => (thW(mm.phase()) - thW(0)) * deg }],
-      keys: ['ratio'],
+      keys: ['ratio'], eff: WE.eff,
+      notes: ['Efficiency allowed for: a single-start worm of lead angle ' + WE.lam.toFixed(1) + '° (lead ÷ 2π × the pitch radius of the worm), with μ ≈ 0.1 on the thread: η = tan λ / tan(λ + φ) = ' + (100 * WE.eff).toFixed(0) + '%. Bearings and the wheel’s teeth are taken as frictionless.'],
+      warns: [...(WE.locks ? ['The worm is self-locking at μ ≈ 0.1 (its lead angle is below the friction angle, 5.7°): the wheel cannot turn the worm back, so a load on the wheel is held when the worm stops, and under half the work put in reaches the wheel.'] : [])],
       extra: [{ label: 'Turns of the thread in gear at once', unit: '', reduce: 'value', fn: () => 2 * Math.sqrt(Math.max(0, R * R - (R - 2 * h) ** 2)) / p, digits: 1 }]
     };
   };
@@ -33490,8 +33630,8 @@
     m.setView(-30, -27, 32, 47);
     const deg = 180 / PI;
     m.analysis = {
-      input: { label: 'Rocking of the lever (phase)', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Wheel', unit: '°', fn: mm => -thW(mm.phase()) * deg }, { label: 'Lever', unit: '°', fn: mm => lam(mm.phase()) * deg }],
+      input: { label: 'Lever', unit: '°', fn: mm => lam(mm.phase()) * deg }, // the lever's own angle (not the phase), so the force block reads lever torque in, wheel torque out
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => -thW(mm.phase()) * deg }, { force: false /* no force block: the lever is the input itself */, label: 'Lever', unit: '°', fn: mm => lam(mm.phase()) * deg }],
       keys: ['travel', 'ratio', 'dwell'],
       extra: [{ label: 'Teeth per double stroke', unit: '', reduce: 'value', fn: () => nTeeth, digits: 0 }]
     };
@@ -33508,6 +33648,8 @@
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
+  // the worm's efficiency from its lead angle λ = atan(lead / 2πr) and the friction angle φ = atan μ: η = tan λ / tan(λ + φ); it locks if λ ≤ φ
+  const wormEff = (lead, r, mu = 0.1) => { const l = Math.atan(lead / (2 * Math.PI * r)), f = Math.atan(mu); return { lam: l * 180 / Math.PI, eff: Math.tan(l) / Math.tan(l + f), locks: l <= f }; };
   const { TAU, PI, mod } = K;
 
   /* Brown's figure (a modification of No. 195): two equal worm-wheels side by side above one horizontal shaft, each geared with its own
@@ -33543,10 +33685,13 @@
         const d = mod(xt - hand * shift(ph) + p / 2, p) - p / 2; w = Math.max(w, Math.abs(d)); } return w; }, 1e-3);
     m.setView(Math.min(-36, -cx - Rr - 4), yw - 11, Math.max(36, cx + Rr + 4), Rr + 6);
     const deg = 180 / PI;
+    const WE = wormEff(p, rs);
     m.analysis = {
       input: { label: 'Shaft', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Left wheel', unit: '°', fn: mm => (thL(mm.phase()) - thL(0)) * deg }, { label: 'Right wheel', unit: '°', fn: mm => (thR(mm.phase()) - thR(0)) * deg }],
-      keys: ['ratio']
+      keys: ['ratio'], eff: WE.eff,
+      notes: ['Efficiency allowed for: a single-start worm of lead angle ' + WE.lam.toFixed(1) + '° (lead ÷ 2π × the pitch radius of the worms), with μ ≈ 0.1 on the thread: η = tan λ / tan(λ + φ) = ' + (100 * WE.eff).toFixed(0) + '%. Bearings and the wheel’s teeth are taken as frictionless.', 'Both wheels are driven at once: each figure is for that wheel taking the whole of the shaft’s torque; with both rolls loaded the torque is shared between them.'],
+      warns: [...(WE.locks ? ['The worm is self-locking at μ ≈ 0.1 (its lead angle is below the friction angle, 5.7°): the wheel cannot turn the worm back, so a load on the wheel is held when the worm stops, and under half the work put in reaches the wheel.'] : [])]
     };
   };
   S[207] = m => doubleWorm(m.params)(m);
@@ -33616,7 +33761,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Wheel', unit: '°', fn: mm => -St(mm.phase()).th * deg },
-      outputs: [{ label: 'Pinion', unit: '°', fn: mm => -St(mm.phase()).psi * deg }, { label: 'Pinion along its shaft', unit: 'mm', fn: mm => St(mm.phase()).x }],
+      outputs: [{ label: 'Pinion', unit: '°', fn: mm => -St(mm.phase()).psi * deg }, { force: false /* no force block: shifting the pinion selects the speed: not a drive */, label: 'Pinion along its shaft', unit: 'mm', fn: mm => St(mm.phase()).x }],
       keys: ['ratio'],
       extra: Nk.map((n, k) => ({ label: 'Speed on the ' + ['inner', 'middle', 'outer'][k] + ' circle', unit: '', reduce: 'value', fn: () => n / Ns, digits: 2 })),
       cycle: per, notes: ['A cycle: a turn of the wheel on each circle (inner, middle, outer, middle), the wheel standing while the pinion is slid.']
@@ -34103,7 +34248,7 @@
     m.touch('at the ends of the swing the pin is at the plain rim', mm => { const ph = mm.phase(); if (Math.min(ph - m.swing[0], m.swing[1] - ph) > 0.03) return 0; const q = pinAt(m.angleOf(arb)); return Math.abs(Math.hypot(q[0] - U[0], q[1] - U[1]) - Ru - rp) - 0.2; }, 0.2);
     m.measure('Turns of the arbor allowed', () => String(k));
     m.setView(-Ru - 8, -RL - 5, Ru + 8, d + Ru + 5);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a winding stop. The stop-wheel only counts the turns and carries no load beyond its own friction; the force that matters is the arbor's torque taken by the stop at the end */,
       input: { label: 'Arbor', unit: '°', fn: () => m.angleOf(arb) * deg },
       outputs: [{ label: 'Stop-wheel (the other way)', unit: '°', fn: () => -sw2.body.getAngle() * deg }],
       keys: ['dwell', 'ratio'],
@@ -34194,7 +34339,7 @@
     const turns = (hi - lo) / TAU;
     m.measure('Turns of the winding arbor between the stops', () => turns.toFixed(2));
     m.measure('Left arbor', () => ((t1() - lo) / TAU).toFixed(2) + ' turns from the first stop');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a winding stop. The stop-wheel only counts the turns and carries no load beyond its own friction; the force that matters is the arbor's torque taken by the stop at the end */,
       input: { label: 'Left (winding) arbor', unit: '°', fn: () => t1() * 180 / PI },
       outputs: [{ label: 'Right wheel', unit: '°', fn: () => th2(t1()) * 180 / PI }],
       keys: ['travel', 'ratio'],
@@ -34505,7 +34650,7 @@
       m.setView(...(view === 217 ? [Q[0] - Rc - 5, Q[1] - Rc - 5, Q[0] + Rc + 5, Q[1] + Rc + 5] : [-l - 6, -l - 6, l + 6, l + 6]));
       m.analysis = {
         input: { label: 'Cam', unit: '°', fn: mm => mm.phase() * 180 / PI },
-        outputs: [{ label: 'Roller (F), on = anticlockwise', unit: '°', fn: mm => Fang(mm.phase()) * 180 / PI }, { label: 'Arm', unit: '°', fn: mm => (alpha(mm.phase()) - A_C) * 180 / PI }],
+        outputs: [{ label: 'Roller (F), on = anticlockwise', unit: '°', fn: mm => Fang(mm.phase()) * 180 / PI }, { force: false /* no force block: the arm only passes the drive on to the roller */, label: 'Arm', unit: '°', fn: mm => (alpha(mm.phase()) - A_C) * 180 / PI }],
         keys: ['travel', 'dwell', 'accel'],
         notes: ['Each turn of the cam the roller goes 120° back, 240° on, and rests while the arm returns: a net third of a turn delivered.']
       };
@@ -34677,7 +34822,7 @@
     m.measure('Speed of A / speed of C', () => ratioA(m.phase()).toFixed(2));
     m.analysis = {
       input: { label: 'Elliptical wheel C', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Wheel A', unit: '°', fn: () => P(m.phase()).thA * 180 / PI }, { label: 'Arm', unit: '°', fn: () => P(m.phase()).lam * 180 / PI }],
+      outputs: [{ label: 'Wheel A', unit: '°', fn: () => P(m.phase()).thA * 180 / PI }, { force: false /* no force block: the arm only carries B to keep it in mesh: not loaded */, label: 'Arm', unit: '°', fn: () => P(m.phase()).lam * 180 / PI }],
       keys: ['ratio', 'accel'],
       extra: [{ label: 'Mean turns of A per turn of C', unit: '', reduce: 'value', fn: () => mean, digits: 3 }]
     };
@@ -34912,8 +35057,9 @@
     m.touch('turning d anticlockwise turns c clockwise and opens the pulley', mm => { const ph = mm.phase(), h = 1e-4, dd = thD(beta(ph + h)) - thD(beta(ph - h)), dD = dia(ph + h) - dia(ph - h); return Math.abs(dd) < 1e-7 ? 0 : Math.max(0, -Math.sign(dd) * dD); }, 1e-12);
     m.measure('Pulley diameter', () => dia(m.phase()).toFixed(1) + ' (from ' + (2 * (r0 + Larm + 2.6)).toFixed(1) + ' to ' + (2 * (r1 + Larm + 2.6)).toFixed(1) + ')');
     m.analysis = {
+      notes: ['The output force is the push across the diameter: with the six arms each pushing outward with f, it is 6f ÷ 2 = 3f (the diameter grows twice as fast as each arm goes out).'],
       input: { label: 'Pinion d', unit: '°', fn: () => thD(beta(m.phase())) * 180 / PI },
-      outputs: [{ label: 'Pulley diameter', unit: 'mm', fn: () => dia(m.phase()) }, { label: 'Wheel c', unit: '°', fn: () => beta(m.phase()) * 180 / PI }],
+      outputs: [{ label: 'Pulley diameter', unit: 'mm', fn: () => dia(m.phase()) }, { force: false /* no force block: an intermediate wheel: the pulley's arms are the output */, label: 'Wheel c', unit: '°', fn: () => beta(m.phase()) * 180 / PI }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Diameter gained per turn of d', unit: 'mm', reduce: 'value', fn: () => 2 * k * TAU * zd / zc }]
     };
@@ -35134,7 +35280,7 @@
     const k0 = pins(0).kL + 1, yL = th => { const kL = Math.round((PI - th - c0) / step); return Rp * Math.sin(vAng(th, kL)) - (k0 - kL) * p; };
     m.analysis = {
       input: { label: 'Pulley', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Left run, lowered by', unit: 'mm', fn: () => -yL(m.phase()) }, { label: 'Left run, sideways', unit: 'mm', fn: () => { const th = m.phase(), kL = Math.round((PI - th - c0) / step); return Rp * Math.cos(vAng(th, kL)); } }],
+      outputs: [{ label: 'Left run, lowered by', unit: 'mm', fn: () => -yL(m.phase()) }, { force: false /* no force block: the chordal sway of the chain: not a load */, label: 'Left run, sideways', unit: 'mm', fn: () => { const th = m.phase(), kL = Math.round((PI - th - c0) / step); return Rp * Math.cos(vAng(th, kL)); } }],
       keys: ['travel', 'ratio', 'accel'],
       extra: [{ label: 'Pitch radius', unit: 'mm', reduce: 'value', fn: () => Rp }, { label: 'Chordal speed change', unit: '%', reduce: 'value', fn: () => 100 * (1 - Math.cos(PI / nJ)), digits: 1 }]
     };
@@ -35276,7 +35422,7 @@
     const k0 = pins(0).kL + 1, yL = th => { const kL = Math.round((PI - th - c0) / step); return Rp * Math.sin(vAng(th, kL)) - (k0 - kL) * p; };
     m.analysis = {
       input: { label: 'Pulley', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Left run, lowered by', unit: 'mm', fn: () => -yL(m.phase()) }, { label: 'Left run, sideways', unit: 'mm', fn: () => { const th = m.phase(), kL = Math.round((PI - th - c0) / step); return Rp * Math.cos(vAng(th, kL)); } }],
+      outputs: [{ label: 'Left run, lowered by', unit: 'mm', fn: () => -yL(m.phase()) }, { force: false /* no force block: the chordal sway of the chain: not a load */, label: 'Left run, sideways', unit: 'mm', fn: () => { const th = m.phase(), kL = Math.round((PI - th - c0) / step); return Rp * Math.cos(vAng(th, kL)); } }],
       keys: ['travel', 'ratio', 'accel'],
       extra: [{ label: 'Pitch radius', unit: 'mm', reduce: 'value', fn: () => Rp }, { label: 'Chordal speed change', unit: '%', reduce: 'value', fn: () => 100 * (1 - Math.cos(PI / nJ)), digits: 1 }]
     };
@@ -35385,7 +35531,7 @@
     m.analysis = {
       input: { label: 'Driving crank', unit: '°', fn: () => c1.body.getAngle() * deg },
       outputs: [{ label: 'Driven crank', unit: '°', fn: () => c2.body.getAngle() * deg }],
-      keys: mode === 'rocker' ? ['travel', 'quickReturn', 'ratio', 'accel'] : ['ratio', 'accel', 'ma'],
+      keys: mode === 'rocker' ? ['travel', 'quickReturn', 'ratio', 'accel'] : ['ratio', 'accel'], // no 'ma' row: the force block gives the mechanical advantage over the turn
       extra: [{ label: 'Transmission angle, least', unit: '°', reduce: 'min', fn: trans,
         warn: v => v < 30 ? `The link and the driven crank come within ${v.toFixed(0)}° of a straight line: under load it will bind or knock there.` : null }],
       notes: mode === 'rocker' ? ['The driving crank is now the shortest bar, so the driven crank only rocks to and fro: a crank and rocker, not a drag link.'] : []
@@ -35474,8 +35620,8 @@
     m.touch('the wheel is drawn round only as B is lowered', mm => { const t = mm.phase(), s = st(t), s2 = st(t + 0.01); return s2.W < s.W - 1e-9 && s2.b > s.b ? 1 : 0; }, 0);
     m.measure('Pawl C', () => { const s = st(m.phase()), u = mod(m.phase(), TAU); return u < PI ? (s.d < dr - 1e-9 ? 'rising out of the teeth' : 'carried back over the teeth') : (s.d > de + 1e-9 ? 'dropping between two teeth' : 'drawing the wheel round'); });
     m.analysis = {
-      input: { label: 'Cycle of the arm B (up, then down)', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Wheel', unit: '°', fn: () => st(m.phase()).W * 180 / PI }, { label: 'Arm B', unit: '°', fn: () => st(m.phase()).b * 180 / PI }, { label: 'Plate A', unit: '°', fn: () => st(m.phase()).a * 180 / PI }],
+      input: { label: 'Arm B', unit: '°', fn: () => st(m.phase()).b * 180 / PI }, // B's own angle (not the phase), so the force block reads B's torque in, the wheel's out
+      outputs: [{ label: 'Wheel', unit: '°', fn: () => st(m.phase()).W * 180 / PI }, { force: false /* no force block: B is the input itself */, label: 'Arm B', unit: '°', fn: () => st(m.phase()).b * 180 / PI }, { force: false /* no force block: A only carries the pawl */, label: 'Plate A', unit: '°', fn: () => st(m.phase()).a * 180 / PI }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'Swing of B', unit: '°', reduce: 'value', fn: () => Sw * 180 / PI, digits: 1 }, { label: 'Lost motion (C lifting or dropping)', unit: '°', reduce: 'value', fn: () => Dd * 180 / PI, digits: 1 }]
     };
@@ -35557,10 +35703,11 @@
     // ---- what must hold
     m.touch('neither stop ever enters a pin', mm => { const t = mm.phase(), w = wAt(t); return Math.max(0, G.rolOver(rolAng(t), w), G.clkOver(clkAng(t), w)); }, 0.02);
     m.touch('the roller rests on the pins (touching)', mm => { const t = mm.phase(); return G.rolOver(rolAng(t) - 0.01, wAt(t)) > 0 ? 0 : 1; }, 1e-9);
-    m.touch('the click rests on the pins (touching)', mm => { const t = mm.phase(); return G.clkOver(clkAng(t) + 0.01, wAt(t)) > 0 ? 0 : 1; }, 1e-9);
+    m.touch('the click rests on the pins (touching)', mm => { const t = mm.phase(), w = wAt(t), a = clkAng(t); // within one step of its table: at the instant it drops off a pin it is between two rests
+      return [0, -1, 1].some(k => G.clkOver(a + 0.01, w + k * pitch / NT) > 0) ? 0 : 1; }, 1e-9);
     m.touch('the wheel only goes anticlockwise, a pin (' + (360 / zp).toFixed(1) + '°) at a time', mm => { const t = mm.phase(), n = Math.floor(t / C); return wAt(n * C + T[0]) - wAt(n * C) - pitch; }, 1e-9);
     m.measure('Wheel per step', () => (360 / zp).toFixed(1) + '° (one pin)');
-    m.analysis = { input: { label: 'Wheel', unit: '°', fn: mm => wAt(mm.phase()) / D }, outputs: [{ label: 'Roller arm', unit: '°', fn: mm => rolAng(mm.phase()) / D }, { label: 'Click', unit: '°', fn: mm => clkAng(mm.phase()) / D }], keys: ['travel'], cycle: C,
+    m.analysis = { force: false /* no force block: a stop. The click or detent is lifted by the teeth against its spring and carries no load, so the input does no useful work on it */, input: { label: 'Wheel', unit: '°', fn: mm => wAt(mm.phase()) / D }, outputs: [{ label: 'Roller arm', unit: '°', fn: mm => rolAng(mm.phase()) / D }, { label: 'Click', unit: '°', fn: mm => clkAng(mm.phase()) / D }], keys: ['travel'], cycle: C,
       notes: ['The click is a one-way stop: a pin pushed back against its slanting face presses it down harder. The roller holds both ways, but only up to the force that lifts it over a pin.'] };
     m.setView(-27, -22, 33, 20);
   };
@@ -35681,7 +35828,7 @@
     m.touch('one point (' + (360 / G.z).toFixed(1) + '°) per stroke, anticlockwise', mm => { const k = Math.floor(mm.phase()); return starAng(k + 0.99) - starAng(k) - pitch; }, 1e-9);
     m.measure('Star per stroke', () => (360 / G.z).toFixed(1) + '°: ' + ((G.crest - rest) / D).toFixed(0) + '° by the tappet, ' + ((G.sN - G.crest) / D).toFixed(0) + '° by the click');
     m.analysis = { input: { label: 'Arm (up)', unit: '°', fn: mm => -G.armAng(mm.phase()) / D },
-      outputs: [{ label: 'Star wheel', unit: '°', fn: mm => starAng(mm.phase()) / D }, { label: 'Tappet folded', unit: '°', fn: mm => -fold(mm.phase()) / D }], keys: ['travel', 'dwell'], cycle: T,
+      outputs: [{ label: 'Star wheel', unit: '°', fn: mm => starAng(mm.phase()) / D }, { force: false /* no force block: the tappet folds against its spring on the return: not a drive */, label: 'Tappet folded', unit: '°', fn: mm => -fold(mm.phase()) / D }], keys: ['travel', 'dwell'], cycle: T,
       extra: [{ label: 'Largest fold of the tappet', unit: '°', reduce: 'value', fn: () => G.maxFold / D }],
       notes: ['The nose turns the star only while the point it drives lies across its path; the click’s spring must then carry the star on into its next rest, or the wheel would stand short of a full point.'] };
     m.setView(-7, -11, 21, 9);
@@ -35783,8 +35930,8 @@
       const x = both(n * PI - e), y = both(n * PI + e); return Math.hypot(x.b.tip[0] - y.b.tip[0], x.b.tip[1] - y.b.tip[1]) + Math.hypot(x.c.tip[0] - y.c.tip[1] * 0 - y.c.tip[0], x.c.tip[1] - y.c.tip[1]); }, 1e-4);
     m.measure('Driving', () => st(m.phase()).bDrives ? 'b (lever going down)' : 'c (lever coming up)');
     m.analysis = {
-      input: { label: 'Cycle of the lever (down, then up)', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Wheel', unit: '°', fn: () => st(m.phase()).W * 180 / PI }, { label: 'Lever a', unit: '°', fn: () => st(m.phase()).d * 180 / PI }],
+      input: { label: 'Lever a', unit: '°', fn: () => st(m.phase()).d * 180 / PI, effort: { force: 200, radius: 62, label: 'Hand on the lever’s handle' } }, // the lever's own angle (not the phase)
+      outputs: [{ label: 'Wheel', unit: '°', fn: () => st(m.phase()).W * 180 / PI }, { force: false /* no force block: the lever is the input itself */, label: 'Lever a', unit: '°', fn: () => st(m.phase()).d * 180 / PI }],
       keys: ['travel', 'ratio', 'dwell'],
       extra: [{ label: 'Swing of the lever', unit: '°', reduce: 'value', fn: () => 2 * A * 180 / PI, digits: 1 }, { label: 'Arm of c (× Brown’s)', unit: '', reduce: 'value', fn: () => kc, digits: 2 }]
     };
@@ -35915,7 +36062,7 @@
       R.arrowArc(0, 0, Rt + 1.1, 1.75, 2.75); });
     escChecks(m, E, wheel, 1, 'pallets');
     m.measure('Wheel per swing', () => E.nT + ' point (60°)'); m.measure('Largest free run (drop)', () => { let d = 0; for (let i = 0; i < E.N; i++) d = Math.max(d, E.tab[i + 1] - E.tab[i]); return (d / D).toFixed(1) + '°'; });
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Swing', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Star wheel', unit: '°', fn: mm => E.aAt(mm.phase()) / D }, { label: 'Pallets', unit: '°', fn: mm => th(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
@@ -36007,7 +36154,7 @@
     m.touch('the detent rests on the gear (touching)', mm => { const t = mm.phase(); return G.detOver(detAng(t) + 0.01, wAt(t)) > 0 ? 0 : 1; }, 1e-9);
     m.touch('the gear only goes clockwise, a tooth (' + (360 / z) + '°) at a time', mm => { const t = mm.phase(), n = Math.floor(t / C); return wAt(n * C) - wAt(n * C + T[0]) - pitch; }, 1e-9);
     m.measure('Gear per step', () => 360 / z + '° (one tooth)');
-    m.analysis = { input: { label: 'Gear (clockwise)', unit: '°', fn: mm => -wAt(mm.phase()) / D }, outputs: [{ label: 'Click', unit: '°', fn: mm => clawAng(mm.phase()) / D }, { label: 'Detent', unit: '°', fn: mm => detAng(mm.phase()) / D }], keys: ['travel'], cycle: C,
+    m.analysis = { force: false /* no force block: a stop. The click or detent is lifted by the teeth against its spring and carries no load, so the input does no useful work on it */, input: { label: 'Gear (clockwise)', unit: '°', fn: mm => -wAt(mm.phase()) / D }, outputs: [{ label: 'Click', unit: '°', fn: mm => clawAng(mm.phase()) / D }, { label: 'Detent', unit: '°', fn: mm => detAng(mm.phase()) / D }], keys: ['travel'], cycle: C,
       notes: ['The click is a one-way stop: a tooth pushed back against its steep face drives it endwise against its own pivot. The detent holds both ways, but only up to the force that lifts it out of its space.'] };
     m.setView(-26, -23, 33, 24);
   };
@@ -36093,7 +36240,7 @@
       a.forEach((v, i) => { if (b[i] < v - 1e-6 && b[i] > Rw - h - 1e-6 && v - b[i] < 1e-3) w = Math.max(w, v - b[i]); if (v < Rw - h - 1e-6) w = 9; }); return w; }, 1e-9);
     m.rel('the wheel turns steadily anticlockwise (the free way)', mm => mm.phase(), wh, 1, 1e-6);
     m.measure('Clicks per turn', () => z + ' from each stop');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a stop. The click or detent is lifted by the teeth against its spring and carries no load, so the input does no useful work on it */,
       input: { label: 'Wheel', unit: '°', fn: () => W(m.phase()) * 180 / PI },
       outputs: pw.map((s, i) => ({ label: s.name[0].toUpperCase() + s.name.slice(1), unit: '°', fn: () => { const r = poses(m.phase()).r[i]; return r ? r.beta * 180 / PI : 0; } })),
       keys: ['travel'],
@@ -36363,8 +36510,8 @@
     m.measure('Drum speed', () => (Rc / rd).toFixed(2) + ' × the driving pulley');
     m.setView(...(o.view || [Math.min(-50, -xd - rd - 5), -22, Math.max(50, xd + rd + 5), Math.max(32, yd + hd / 2 + 18)]));
     const deg = 180 / PI;
-    m.analysis = { input: { label: 'Driving pulley (clockwise)', unit: '°', fn: () => -big.body.getAngle() * deg }, outputs: [{ label: 'Each drum', unit: '°', fn: mm => -drumAng(mm.phase()) * deg }, { label: 'Guide pulleys', unit: '°', fn: mm => s(mm.phase()) / rg * deg }], keys: ['ratio'],
-      notes: ['Both vertical shafts turn the same way at the same speed, Rc/rd times the driving pulley; the guide pulleys only lead the band.'] };
+    m.analysis = { input: { label: 'Driving pulley (clockwise)', unit: '°', fn: () => -big.body.getAngle() * deg }, outputs: [{ label: 'Each drum', unit: '°', fn: mm => -drumAng(mm.phase()) * deg }, { force: false /* no force block: idlers: they only lead the band */, label: 'Guide pulleys', unit: '°', fn: mm => s(mm.phase()) / rg * deg }], keys: ['ratio'],
+      notes: ['Both drums are driven at once: each figure is for that drum taking the whole of the driving pulley’s torque; with both loaded it is shared between them.', 'Both vertical shafts turn the same way at the same speed, Rc/rd times the driving pulley; the guide pulleys only lead the band.'] };
   };
   S[243] = fn();
   S[243].note = "Brown draws the band's straight return run level with the other runs; here it is drawn behind the pulleys, a little lower, as it winds round the drums.";
@@ -36703,7 +36850,10 @@
     m.touch('the nut keeps at least two threads on C', mm => Math.max(0, 2 * p - (0 - (nutY(mm.phase()) - hN))), 1e-9);
     m.touch('the nut stays above the shoulder of C', mm => Math.max(0, yCs - (nutY(mm.phase()) - hN)), 1e-9);
     m.measure('Nut', () => (turn(m.phase()) / TAU).toFixed(2) + ' turns on');
-    m.analysis = { cycle: T, input: { label: 'Nut turned', unit: '°', fn: mm => turn(mm.phase()) * 180 / PI }, outputs: [{ label: 'Lip above the flange', unit: 'mm', fn: mm => nutY(mm.phase()) - fl }], keys: ['travel', 'ratio'] };
+    // tightening efficiency: the thread at its mean radius, and the nut's lip rubbing on A's flange (mean radius of the ring they share), μ ≈ 0.1
+    const mu = 0.1, rT = (rMaj + rMin) / 2, rL = (lipIn + rFl) / 2, lamT = Math.atan(p / (TAU * rT)), eff = (p / TAU) / (rT * Math.tan(lamT + Math.atan(mu)) + mu * rL);
+    m.analysis = { cycle: T, input: { label: 'Nut turned', unit: '°', fn: mm => turn(mm.phase()) * 180 / PI }, outputs: [{ label: 'Lip above the flange', unit: 'mm', fn: mm => nutY(mm.phase()) - fl }], keys: ['travel', 'ratio'], eff,
+      notes: ['Efficiency allowed for: the thread (lead angle ' + (lamT * 180 / PI).toFixed(1) + '° at radius ' + rT.toFixed(1) + ') and the lip rubbing on the flange (radius ' + rL.toFixed(1) + '), μ ≈ 0.1 on both: ' + (100 * eff).toFixed(0) + '%. Most of the torque on the nut goes in friction, as in any screwed joint, and the thread is self-locking, so the pull cannot turn the nut back; the force is the pull drawing the flange down once the lip bears on it.'] };
     m.setView(...(o.view || [-30, yCb - 6, 60, 30]));
   };
   S[248] = fn();
@@ -36805,7 +36955,7 @@
     m.rel('the wheels roll the other way, at shaft radius / wheel radius', shaft, wl, -rs / Rw, 0.001);
     m.rel('both wheels turn alike', wl, wr, 1, 0.001);
     m.measure('Wheels', () => (rs / Rw).toFixed(3) + ' × the shaft’s speed, the other way');
-    m.analysis = { input: { label: 'Shaft', unit: '°', fn: () => -shaft.body.getAngle() * 180 / PI }, outputs: [{ label: 'Each wheel', unit: '°', fn: () => wl.body.getAngle() * 180 / PI }], keys: ['ratio'],
+    m.analysis = { force: false /* no force block: an anti-friction bearing. The wheels or rollers carry the shaft's weight and roll with it but transmit no torque */, input: { label: 'Shaft', unit: '°', fn: () => -shaft.body.getAngle() * 180 / PI }, outputs: [{ label: 'Each wheel', unit: '°', fn: () => wl.body.getAngle() * 180 / PI }], keys: ['ratio'],
       extra: [{ label: 'Angle between the two contacts, at the shaft', unit: '°', reduce: 'value', fn: () => 2 * Math.atan2(d, -yW) * 180 / PI,
         warn: v => v > 150 ? 'The wheels are so far apart that the shaft is nearly wedged between them.' : v < 50 ? 'The wheels are so close that the shaft may roll off sideways under a side pull.' : null }] };
     m.setView(...(o.view || [-d - Rw - 4, yF - 3, d + Rw + 4, Math.max(Rp, 0) + 4]));
@@ -36954,7 +37104,7 @@
     m.rel('B moves tan(lean) as far as D rises (apart as D rises)', mm => z(mm.phase()), mm => xB(mm.phase()), k, 0.001);
     m.touch('the rollers never run into each other', mm => { const t = mm.phase(); return Math.max(0, 2 * Rr + 0.2 - (xB(t) - xA(t))); }, 1e-9);
     m.measure('Rollers', () => 'apart ' + (xB(m.phase()) - xA(m.phase())).toFixed(1) + ' mm (centres)');
-    m.analysis = { input: { label: 'D, rise', unit: 'mm', fn: mm => z(mm.phase()) }, outputs: [{ label: 'B, to the right', unit: 'mm', fn: mm => xB(mm.phase()) }, { label: 'A, to the right', unit: 'mm', fn: mm => xA(mm.phase()) }], keys: ['travel', 'ratio'] };
+    m.analysis = { notes: ['Efficiency allowed for: each pin slides in its oblique slot, μ ≈ 0.1: η = tan β / tan(β + φ) with β the arms’ lean. Both rollers are moved at once: each figure is for that roller taking the whole of D’s push; with both loaded it is shared between them.'], input: { label: 'D, rise', unit: 'mm', fn: mm => z(mm.phase()) }, eff: k / Math.tan(lean + Math.atan(0.1)), outputs: [{ label: 'B, to the right', unit: 'mm', fn: mm => xB(mm.phase()) }, { label: 'A, to the right', unit: 'mm', fn: mm => xA(mm.phase()) }], keys: ['travel', 'ratio'] };
     m.setView(...(o.view || [-36, yb - 17, 30, Math.max(12, zHi + 4)]));
   };
   S[252] = fn();
@@ -37500,14 +37650,18 @@
       R.text('A', -6, 2.6, { size: 11 }); R.text('F', (xF0 + xF1) / 2, rF + 2.6, { size: 11 }); R.text('B', xE + 5, 3.2, { size: 11 }); R.text('D', xD - 4.5, yC + 8, { size: 11 }); R.text('E', xE - 4.6, yC + 8, { size: 11 }); R.text('C', (x0 + xE) / 2, yC + rs + 2.4, { size: 11 });
       R.text('screw travel ' + x.toFixed(2), 44, yC - rs - 7.5, { size: 9, align: 'right' });
     });
-    m.rel('D turns the other way to A, zF/zD as fast', mm2 => aA(mm2.phase()), mm2 => aD(mm2.phase()), -zF / zD, 1e-6);
-    m.rel('E turns the other way to A, zB/zE as fast', mm2 => aA(mm2.phase()), mm2 => aE(mm2.phase()), -zB / zE, 1e-6);
-    m.rel('the screw travels one pitch per turn it gains on the nut', mm2 => (aD(mm2.phase()) - aE(mm2.phase())) / TAU, mm2 => s(mm2.phase()), p, 1e-6);
+    const fwd = mm2 => mod(mm2.phase(), T) < T / 2; // A goes some turns and comes back: the ratios are checked on the way out (over a whole cycle they sum to nothing)
+    m.rel('D turns the other way to A, zF/zD as fast', mm2 => aA(mm2.phase()), mm2 => aD(mm2.phase()), -zF / zD, 1e-6, fwd);
+    m.rel('E turns the other way to A, zB/zE as fast', mm2 => aA(mm2.phase()), mm2 => aE(mm2.phase()), -zB / zE, 1e-6, fwd);
+    m.rel('the screw travels one pitch per turn it gains on the nut', mm2 => (aD(mm2.phase()) - aE(mm2.phase())) / TAU, mm2 => s(mm2.phase()), p, 1e-6, fwd);
     m.touch('the pitch circles touch (F on D, B on E: one centre distance)', () => Math.abs(rF + rD - c) + Math.abs(rB + rE - c), 1e-9);
     m.touch('D stays in mesh along the long pinion F', mm2 => { const xD = xD0 + s(mm2.phase()); return Math.max(0, xF0 - (xD - wD / 2), xD + wD / 2 - xF1); }, 1e-9);
     m.measure('Screw', () => 'travels ' + (p * Math.abs(zB / zE - zF / zD)).toFixed(3) + ' per turn of A');
+    const lam = Math.atan(p / (TAU * rs)), eta = Math.tan(lam) / Math.tan(lam + Math.atan(0.1)); // the screw's lead angle and efficiency, μ ≈ 0.1
     m.analysis = { cycle: T, input: { label: 'Shaft A', unit: '°', fn: mm2 => aA(mm2.phase()) * 180 / PI }, outputs: [{ label: 'Screw C, travel', unit: 'mm', fn: mm2 => s(mm2.phase()) }], keys: ['ratio', 'travel'],
-      notes: ['The screw advances pitch × (zB/zE − zF/zD) per turn of A: the nearer the two ratios, the finer the feed.'] };
+      eff: eta,
+      notes: ['The screw advances pitch × (zB/zE − zF/zD) per turn of A: the nearer the two ratios, the finer the feed.',
+        'Efficiency allowed for: the screw in its nut (radius ' + rs + ' as drawn, lead angle ' + (lam * 180 / PI).toFixed(1) + '°), μ ≈ 0.1: η = tan λ / tan(λ + φ) = ' + (100 * eta).toFixed(0) + '%; the gears are taken as frictionless.'] };
     m.setView(...(o.view || [-52, yC - rD - 4, 46, 8]));
   };
   S[260] = fn();
@@ -37580,7 +37734,7 @@
     // over one turn, how far W rises and how far it falls
     let up = 0, dn = 0; { let prev = state(0).yW; for (let i = 1; i <= 720; i++) { const y = state(i / 720 * TAU).yW; if (y > prev) up += y - prev; else dn += prev - y; prev = y; } }
     m.measure('Per turn of B', () => 'W rises ' + up.toFixed(1) + ', sinks ' + dn.toFixed(1));
-    m.analysis = { cycle: T, input: { label: 'Disk B', unit: '°', fn: mm => beta(mm.phase()) * deg }, outputs: [{ label: 'W, height', unit: 'mm', fn: mm => state(beta(mm.phase())).yW }, { label: 'Pulley E, height', unit: 'mm', fn: mm => state(beta(mm.phase())).E[1] }], keys: ['travel'],
+    m.analysis = { cycle: T, input: { label: 'Disk B', unit: '°', fn: mm => beta(mm.phase()) * deg }, outputs: [{ label: 'W, height', unit: 'mm', fn: mm => state(beta(mm.phase())).yW }, { force: false /* no force block: an intermediate part: W is the output */, label: 'Pulley E, height', unit: 'mm', fn: mm => state(beta(mm.phase())).E[1] }], keys: ['travel'],
       extra: [{ label: 'Up-stroke of W per turn of B', unit: 'mm', reduce: 'value', fn: () => up }, { label: 'Down-stroke of W per turn of B', unit: 'mm', reduce: 'value', fn: () => dn }] };
     m.setView(...(o.view || [-27, -13, 24, 52]));
   };
@@ -37634,13 +37788,14 @@
     m.setView(...(o.view || [-R0 - e - 6, -e - R0 - 6, R0 + e + 6, R0 + e + 2 * rr + 12]));
 
     // checks (the same for both views)
-    m.rel('the cone goes along one pitch per turn of the screw', mm => phi(mm.phase()), mm => adv(phi(mm.phase())), p / TAU, 1e-6);
+    m.rel('the cone goes along one pitch per turn of the screw', mm => phi(mm.phase()), mm => adv(phi(mm.phase())), p / TAU, 1e-6, mm => mod(mm.phase(), T) < T / 2); // checked on the way out: over the whole cycle (out and back) the turns sum to nothing
     m.touch('C bears on the cone (centres R + rr apart in the section under it)', mm => { const f = phi(mm.phase()), c = cen(f); return Math.hypot(c[0], hOf(f) - c[1]) - Rsec(f) - rr; }, 1e-9);
     m.touch('C is turned without slipping', mm => { const f = phi(mm.phase()); if (f < 0.01 || f > fMax - 0.01) return 0; return (rollA(f + 0.004) - rollA(f - 0.004)) / 0.008 - rate(f); }, 0.01);
     m.touch('C stays on the cone', mm => { const u = xC - adv(phi(mm.phase())); return Math.max(0, -u + 1, u - Lc + 1); }, 1e-9);
     let up = 0, dn = 0; { let prev = hOf(0); for (let i = 1; i <= 720; i++) { const h = hOf(i / 720 * TAU); if (h > prev) up += h - prev; else dn += prev - h; prev = h; } }
     m.measure('C in the first turn', () => 'rises ' + up.toFixed(2) + ', falls ' + dn.toFixed(2));
-    m.analysis = { cycle: T, input: { label: 'Screw D', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Roller C, height', unit: 'mm', fn: mm => hOf(phi(mm.phase())) }, { label: 'Roller C, turned', unit: '°', fn: mm => rollA(phi(mm.phase())) * 180 / PI }], keys: ['travel', 'ratio'] };
+    m.analysis = { cycle: T, input: { label: 'Screw D', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ force: false /* no force block: C rises and falls on the cone against its spring; its turning is the output */, label: 'Roller C, height', unit: 'mm', fn: mm => hOf(phi(mm.phase())) }, { label: 'Roller C, turned', unit: '°', fn: mm => rollA(phi(mm.phase())) * 180 / PI }], keys: ['travel', 'ratio'],
+      notes: ['C is turned by friction alone: the torque it can pass is at most μ × the pressure holding it on the cone × its radius (about a tenth of the pressure × radius, dry); beyond that it slips, whatever the figures here say.'] };
   };
   S[262] = fn();
   S[262].params = [
@@ -37700,13 +37855,14 @@
     m.setView(...(o.view || [-12, gy - 3, xE + 16, R0 + e + 2 * rr + 16]));
 
     // checks (the same for both views)
-    m.rel('the cone goes along one pitch per turn of the screw', mm => phi(mm.phase()), mm => adv(phi(mm.phase())), p / TAU, 1e-6);
+    m.rel('the cone goes along one pitch per turn of the screw', mm => phi(mm.phase()), mm => adv(phi(mm.phase())), p / TAU, 1e-6, mm => mod(mm.phase(), T) < T / 2); // checked on the way out: over the whole cycle (out and back) the turns sum to nothing
     m.touch('C bears on the cone (centres R + rr apart in the section under it)', mm => { const f = phi(mm.phase()), c = cen(f); return Math.hypot(c[0], hOf(f) - c[1]) - Rsec(f) - rr; }, 1e-9);
     m.touch('C is turned without slipping', mm => { const f = phi(mm.phase()); if (f < 0.01 || f > fMax - 0.01) return 0; return (rollA(f + 0.004) - rollA(f - 0.004)) / 0.008 - rate(f); }, 0.01);
     m.touch('C stays on the cone', mm => { const u = xC - adv(phi(mm.phase())); return Math.max(0, -u + 1, u - Lc + 1); }, 1e-9);
     let up = 0, dn = 0; { let prev = hOf(0); for (let i = 1; i <= 720; i++) { const h = hOf(i / 720 * TAU); if (h > prev) up += h - prev; else dn += prev - h; prev = h; } }
     m.measure('C in the first turn', () => 'rises ' + up.toFixed(2) + ', falls ' + dn.toFixed(2));
-    m.analysis = { cycle: T, input: { label: 'Screw D', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Roller C, height', unit: 'mm', fn: mm => hOf(phi(mm.phase())) }, { label: 'Roller C, turned', unit: '°', fn: mm => rollA(phi(mm.phase())) * 180 / PI }], keys: ['travel', 'ratio'] };
+    m.analysis = { cycle: T, input: { label: 'Screw D', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ force: false /* no force block: C rises and falls on the cone against its spring; its turning is the output */, label: 'Roller C, height', unit: 'mm', fn: mm => hOf(phi(mm.phase())) }, { label: 'Roller C, turned', unit: '°', fn: mm => rollA(phi(mm.phase())) * 180 / PI }], keys: ['travel', 'ratio'],
+      notes: ['C is turned by friction alone: the torque it can pass is at most μ × the pressure holding it on the cone × its radius (about a tenth of the pressure × radius, dry); beyond that it slips, whatever the figures here say.'] };
   };
   S[263] = fn();
   S[263].params = [
@@ -37757,7 +37913,7 @@
     m.touch('the worm meets both wheels at their pitch circles', () => Math.abs(worm.body.getPosition().y - (R + rw)), 1e-9);
     m.touch('one wheel gains a whole turn on the other in z1 × z2 / (z2 − z1) turns of the worm', () => Math.abs(z1 * z2 / (z2 - z1) * (1 / z1 - 1 / z2) - 1), 1e-9);
     m.measure('Worm turns so far', () => (phi(m.phase()) / TAU).toFixed(0) + '; gain ' + (Math.abs(gain(m.phase())) / TAU * 360).toFixed(2) + '°');
-    m.analysis = { input: { label: 'Worm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Gain of one wheel on the other', unit: '°', fn: mm => Math.abs(gain(mm.phase())) * 180 / PI }], keys: ['ratio'],
+    m.analysis = { force: false /* no force block: the gain of one wheel on the other is a count, not a load */, input: { label: 'Worm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Gain of one wheel on the other', unit: '°', fn: mm => Math.abs(gain(mm.phase())) * 180 / PI }], keys: ['ratio'],
       extra: [{ label: 'Worm turns for one turn gained', unit: '', reduce: 'value', fn: () => z1 * z2 / (z2 - z1) }] };
     m.setView(...(o.view || [-14, -R - 5, 30, R + 2 * rw + 2]));
   };
@@ -37814,7 +37970,7 @@
     m.touch('the roller turns with the drum without slipping (speed = drum speed × r / rr)', mm => { const t = mm.phase(), d = 0.002; return (roll(t + d) - roll(t - d)) / (2 * d) - wd * rad(pose(sOf(t)).E[0]) / rr; }, 0.01);
     m.touch('the roller stays on the drum, where it is larger than the roller', mm => { const x = pose(sOf(mm.phase())).E[0]; return Math.max(0, 0.5 - x, x - Ld + 0.5, rr - rad(x)); }, 1e-9);
     m.measure('Roller speed', () => (rad(pose(sOf(m.phase())).E[0]) / rr).toFixed(2) + ' × the drum');
-    m.analysis = { cycle: T, input: { label: 'Drum', unit: '°', fn: mm => drumA(mm.phase()) * 180 / PI }, outputs: [{ label: 'Roller', unit: '°', fn: mm => roll(mm.phase()) * 180 / PI }, { label: 'Roller’s place along the drum', unit: 'mm', fn: mm => pose(sOf(mm.phase())).E[0] }], keys: ['ratio'] };
+    m.analysis = { notes: ['The roller is turned by friction alone: the torque it can pass is at most μ × the pressure holding it on the drum × its radius (about a tenth of the pressure × radius, dry); beyond that it slips, whatever the figures here say.'], cycle: T, input: { label: 'Drum', unit: '°', fn: mm => drumA(mm.phase()) * 180 / PI }, outputs: [{ label: 'Roller', unit: '°', fn: mm => roll(mm.phase()) * 180 / PI }, { force: false /* no force block: traversing the roller sets the speed: not a drive */, label: 'Roller’s place along the drum', unit: 'mm', fn: mm => pose(sOf(mm.phase())).E[0] }], keys: ['ratio'] };
     m.setView(...(o.view || [-10, -R0 - 6, 58, R0 + 12]));
   };
   S[265] = fn();
@@ -37859,11 +38015,19 @@
       R.text('fixed bearing', (xU0 + xU1) / 2, 8, { size: 9 }); R.text('movable bearing', (xN0 + xN1) / 2 + d, 8, { size: 9 });
       R.text('pitch ' + p1.toFixed(1), (cA[0] + cA[1]) / 2 + s + 4, -4.6, { size: 8 }); R.text('pitch ' + p2.toFixed(1), (cB[0] + cB[1]) / 2 + s + 5, -4.6, { size: 8 });
     });
-    m.rel('the shaft goes along one coarse pitch per turn', mm => th(mm.phase()) / TAU, mm => sh(mm.phase()), p1, 1e-6);
-    m.rel('the movable bearing goes along the difference of the pitches per turn', mm => th(mm.phase()) / TAU, mm => nut(mm.phase()), p1 - p2, 1e-6);
+    const fwd = mm => mod(mm.phase(), T) < T / 2; // the handle goes three turns and back: checked on the way out (over a whole cycle the turns sum to nothing)
+    m.rel('the shaft goes along one coarse pitch per turn', mm => th(mm.phase()) / TAU, mm => sh(mm.phase()), p1, 1e-6, fwd);
+    m.rel('the movable bearing goes along the difference of the pitches per turn', mm => th(mm.phase()) / TAU, mm => nut(mm.phase()), p1 - p2, 1e-6, fwd);
     m.touch('both screws stay in their nuts', mm => { const t = mm.phase(), s = sh(t), d = nut(t); return Math.max(0, cA[0] + s - xU0, xU1 - (cA[1] + s), cB[0] + s - (xN0 + d), xN1 + d - (cB[1] + s)); }, 1e-9);
     m.measure('Movable bearing', () => 'goes ' + (p1 - p2).toFixed(2) + ' per turn (' + nut(m.phase()).toFixed(2) + ' so far)');
-    m.analysis = { cycle: T, input: { label: 'Handle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }, outputs: [{ label: 'Movable bearing', unit: 'mm', fn: mm => nut(mm.phase()) }, { label: 'Shaft', unit: 'mm', fn: mm => sh(mm.phase()) }], keys: ['ratio', 'travel'] };
+    // efficiency of the differential screw, both threads at radius rs as drawn, μ ≈ 0.1: for a thrust F on the movable bearing the torque is
+    // F·rs·(tan(λ1 ± φ) − tan(λ2 ∓ φ)) (the coarse thread driving, the fine one driven back), against F·(p1 − p2)/2π without friction
+    const fr = Math.atan(0.1), l1 = Math.atan(p1 / (TAU * rs)), l2 = Math.atan(p2 / (TAU * rs)), sg = Math.sign(p1 - p2) || 1;
+    const tq = rs * (sg > 0 ? Math.tan(l1 + fr) - Math.tan(l2 - fr) : Math.tan(l2 + fr) - Math.tan(l1 - fr)), eta = Math.min(1, Math.abs(p1 - p2) / TAU / tq);
+    const back = rs * (sg > 0 ? Math.tan(l1 - fr) - Math.tan(l2 + fr) : Math.tan(l2 - fr) - Math.tan(l1 + fr)); // ≤ 0: the thrust cannot turn it back
+    m.analysis = { cycle: T, input: { label: 'Handle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI, effort: { force: 200, radius: 5.5, label: 'Hand on the handle' } },
+      outputs: [{ label: 'Movable bearing', unit: 'mm', fn: mm => nut(mm.phase()) }, { force: false /* no force block: the shaft only screws through the fixed bearing; the movable bearing is the output */, label: 'Shaft', unit: 'mm', fn: mm => sh(mm.phase()) }], keys: ['ratio', 'travel'], eff: eta,
+      notes: ['Efficiency allowed for: both threads at the radius drawn (' + rs + '), μ ≈ 0.1 on each. The fine feed costs friction in two threads for the work of one small difference: ' + (100 * eta).toFixed(0) + '%.' + (back <= 0 ? ' It is self-locking: a thrust on the movable bearing cannot turn the shaft back.' : '')] };
     m.setView(...(o.view || [-12, -16, 72, 14]));
   };
   S[266] = fn();
@@ -37962,7 +38126,7 @@
     m.touch('the rod lies on the roller', mm => { const a = ang(mm.phase()), r = rodAt(a), v = [F[0] - r.Q[0], F[1] - r.Q[1]]; return (r.u[0] * v[1] - r.u[1] * v[0]) - d; }, 1e-9);
     m.touch('the roller stays under the rod (between its ends)', mm => { const r = rodAt(ang(mm.phase())), v = [F[0] - r.Q[0], F[1] - r.Q[1]], s = r.u[0] * v[0] + r.u[1] * v[1]; return Math.max(0, -s, s - L + 1); }, 1e-9);
     m.touch('the rod hangs on the crank pin', () => { const a = disc.body.getAngle(), q = rod.body.getPosition(); return Math.hypot(q.x - rc * Math.cos(a), q.y - rc * Math.sin(a)); }, 1e-6);
-    m.analysis = { input: { label: 'Crank', unit: '°', fn: () => mod(disc.body.getAngle(), TAU) * 180 / PI }, outputs: [{ label: 'Rod end, along', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[0] }, { label: 'Rod end, height', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[1] }], keys: ['travel', 'quickReturn'] };
+    m.analysis = { input: { label: 'Crank', unit: '°', fn: () => mod(disc.body.getAngle(), TAU) * 180 / PI }, outputs: [{ label: 'Rod end, along', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[0] }, { force: false /* no force block: the rod's rocking as it slides over the roller: not a load */, label: 'Rod end, height', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[1] }], keys: ['travel', 'quickReturn'] };
     m.measure('Rod end', () => 'goes to and fro ' + (2 * rc).toFixed(1) + ' (about) and rocks');
     m.setView(...(o.view || [-L - rc - 4, -Rd - 8, Rd + 4, Rd + 12]));
   };
@@ -38148,7 +38312,7 @@
     m.rel('the rollers’ pins go round at bore / (bore + axle) of the pulley’s speed', pr, mm => cage(mm.phase()), Rh / (Rh + ra), 1e-6);
     m.rel('each roller spins at its centre’s radius over its own (rolling on the axle)', mm => cage(mm.phase()), rrs[0], d / rr, 1e-6);
     m.touch('no slip in the bore: roller surface speed = bore surface speed', () => Math.abs(w * Rh / (Rh + ra) * d + w * Rh / (Rh + ra) * d / rr * rr - w * Rh), 1e-9);
-    m.analysis = { input: { label: 'Pulley', unit: '°', fn: () => pr.body.getAngle() * 180 / PI }, outputs: [{ label: 'Rollers’ pins (cage)', unit: '°', fn: mm => cage(mm.phase()) * 180 / PI }, { label: 'A roller, about itself', unit: '°', fn: mm => (spin(mm.phase()) - cage(mm.phase())) * 180 / PI }], keys: ['ratio'] };
+    m.analysis = { force: false /* no force block: an anti-friction bearing. The wheels or rollers carry the shaft's weight and roll with it but transmit no torque */, input: { label: 'Pulley', unit: '°', fn: () => pr.body.getAngle() * 180 / PI }, outputs: [{ label: 'Rollers’ pins (cage)', unit: '°', fn: mm => cage(mm.phase()) * 180 / PI }, { label: 'A roller, about itself', unit: '°', fn: mm => (spin(mm.phase()) - cage(mm.phase())) * 180 / PI }], keys: ['ratio'] };
     m.setView(...(o.view || [-32, -24, 32, R + 6]));
   };
   S[270] = fn();
@@ -38271,8 +38435,8 @@
     m.measure('Bar travel per swing', () => E.nT + ' teeth (' + E.adv.toFixed(1) + ' mm)');
     m.measure('Bar moving', () => (E.moving * 100).toFixed(0) + '% of the time');
     m.analysis = {
-      input: { label: 'Lever swing', unit: '°', fn: mm => mm.phase() * 360 },
-      outputs: [{ label: 'Bar travel (to the left)', unit: 'mm', fn: mm => -at(E, mm.phase()).b }, { label: 'Lever angle', unit: '°', fn: mm => (E.lam(mm.phase()) - rad(35)) * 180 / PI }],
+      input: { label: 'Lever', unit: '°', fn: mm => (E.lam(mm.phase()) - rad(35)) * 180 / PI, effort: { force: 200, radius: 20, label: 'Hand on the lever’s handle' } }, // the lever's own angle (not the phase)
+      outputs: [{ label: 'Bar travel (to the left)', unit: 'mm', fn: mm => -at(E, mm.phase()).b }, { force: false /* no force block: the lever is the input itself */, label: 'Lever angle', unit: '°', fn: mm => (E.lam(mm.phase()) - rad(35)) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,
       extra: [{ label: 'Time the bar stands still', unit: '%', reduce: 'value', fn: () => (1 - E.moving) * 100, warn: v => v > 40 ? 'The bar stands still for much of the swing: the pawls give more of an intermittent than a continuous feed.' : null }],
       notes: ['Each pawl pushes while its pin moves left; the other drops into a fresh notch on its way back. The lost motion at the start of each stroke is the distance from where a pawl drops in to the face it then meets.']
@@ -38410,7 +38574,7 @@
     m.measure('Sleeve height', () => (ySl(xb(m.phase())) - ySl(x0)).toFixed(1) + ' mm above its lowest');
     m.measure('Balancing speed', () => 'the same at every height');
     m.setView(-50, -60, 50, 46);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a governor. The balls are moved by their own centrifugal force and set the sleeve; the ball radius is not an effort put in, and the sleeve's force comes from the speed */,
       input: { label: 'Ball radius of turning', unit: 'mm', fn: mm => xb(mm.phase()) },
       outputs: [{ label: 'Sleeve height', unit: 'mm', fn: mm => ySl(xb(mm.phase())) - ySl(x0) }, { label: 'Ball height', unit: 'mm', fn: mm => yb(xb(mm.phase())) - yb(x0) }],
       keys: ['travel', 'ratio'], cycle: Tb,
@@ -38481,11 +38645,15 @@
     m.measure('Per turn of the worm', () => lead.toFixed(1) + ' mm (one lead)');
     const H = half + Math.max(18, turns * lead / 2 + 6);
     m.setView(-ro - 27, -H - 4, ro + 19, H + 6);
+    const rm = (ro + rc) / 2, lam = Math.atan(lead / (TAU * rm)), eta = Math.tan(lam) / Math.tan(lam + Math.atan(0.1)); // lead angle at the mean radius, efficiency at μ ≈ 0.1
     m.analysis = {
       input: { label: 'Worm angle', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Rack', unit: 'mm', fn: mm => yR(mm.phase()) }],
       keys: ['travel', 'ratio'], cycle: 1,
-      notes: ['One turn of the worm moves the rack one lead (here one pitch: a single thread). The rack cannot drive the worm back: the thread is too flat.']
+      eff: eta,
+      notes: ['One turn of the worm moves the rack one lead (here one pitch: a single thread). ' + (lam <= Math.atan(0.1) ? 'The rack cannot drive the worm back: the thread is too flat.' : 'With μ ≈ 0.1 the rack could drive the worm back: the thread\u2019s lead angle (' + (lam * 180 / PI).toFixed(1) + '°) is above the friction angle (5.7°); a finer lead or a larger worm makes it lock.'),
+        'Efficiency allowed for: lead angle λ = ' + (lam * 180 / PI).toFixed(1) + '° at the thread\u2019s mean radius ' + rm.toFixed(1) + ', μ ≈ 0.1: η = tan λ / tan(λ + φ) = ' + (100 * eta).toFixed(0) + '%.'],
+      warns: lam <= Math.atan(0.1) ? ['The worm is self-locking at μ ≈ 0.1: the rack cannot turn it back, so a load on the rack is held when the worm stops, and under half the work put in reaches the rack.'] : []
     };
   };
   S[275].params = [
@@ -38659,7 +38827,7 @@
     m.touch('the dog keeps its length (pin on the tumbler to point)', mm => { const t = mm.phase(), q = G.pin(ham(t)), tp = tip(t); return Math.hypot(tp[0] - q[0], tp[1] - q[1]) - Ld; }, 1e-3);
     m.touch('one chamber (60°) for each cocking, anticlockwise seen from behind', mm => { const t = mm.phase(), n = cyc(t); return cylAng(n * C + T[0] + 0.01) - cylAng(n * C) - PI / 3; }, 1e-9);
     m.measure('Cylinder', () => 'one chamber per cocking');
-    m.analysis = { cycle: C, input: { label: 'Hammer (back from fired)', unit: '°', fn: mm => (thC - ham(mm.phase())) / D },
+    m.analysis = { cycle: C, input: { label: 'Hammer (back from fired)', unit: '°', fn: mm => (thC - ham(mm.phase())) / D, effort: { value: 1.4, label: 'Thumb on the hammer’s spur, about 40 N at 35 mm (a full-size revolver)' } },
       outputs: [{ label: 'Cylinder (anticlockwise from behind)', unit: '°', fn: mm => cylAng(mm.phase()) / D }], keys: ['travel', 'dwell'],
       notes: ['The dog meets the tooth only after the hammer has come back a little (the clearance below the face), then turns the cylinder 60° by full cock. In Colt’s arms a bolt rising from the frame locks the cylinder at full cock; Brown does not show it.'] };
     m.setView(-18, -13, 39, 21);
@@ -38847,7 +39015,7 @@
     m.setView(-fx - r - 32, -fy - 12, fx + r + 32, fy + 12);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
-      outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => xh.body.getPosition().x }, { label: 'Box up the slot', unit: 'mm', fn: () => box.body.getPosition().y }],
+      outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => xh.body.getPosition().x }, { force: false /* no force block: the box slides in the slot and carries no load along it */, label: 'Box up the slot', unit: 'mm', fn: () => box.body.getPosition().y }],
       keys: ['travel', 'quickReturn', 'accel', 'ma'], ma: { label: 'Thrust ÷ wrist force, least', scale: r },
       notes: ['A slotted cross-head gives a pure harmonic motion: no connecting rod, so no angularity. The box slides the whole height of the slot each turn; the gibs take up wear on both the wrist and the slot.']
     };
@@ -38966,8 +39134,8 @@
     m.touch('the pawls’ points rest on the ratchet', mm => { const w = wAt(mm.phase()); let e = 0; for (const pw of pawls) { const f = pawlAng(pw, w), T = add(pw.Q, [pw.L * Math.cos(f), pw.L * Math.sin(f)]); const r = len(T), th = ang(T) - w, fa = mod(th + st / 2, st) - st / 2; e = Math.max(e, Math.min(Math.abs(r - rR(th)), r > Rr - hr && r < Rr ? r * Math.abs(fa) : 1e9)); } return e; }, 0.02);
     m.measure('Wheel per stroke', () => (D.adv * 180 / PI).toFixed(1) + '°');
     m.analysis = {
-      input: { label: 'Hand-lever', unit: '°', fn: mm => D.psiAt(mod(mm.phase(), 1)) * 180 / PI },
-      outputs: [{ label: 'Wheel (anticlockwise)', unit: '°', fn: mm => wAt(mm.phase()) * 180 / PI }, { label: 'Block', unit: '°', fn: mm => bAt(mm.phase()) * 180 / PI }],
+      input: { label: 'Hand-lever', unit: '°', fn: mm => D.psiAt(mod(mm.phase(), 1)) * 180 / PI, effort: { force: 200, radius: D.Lh, label: 'Hand on the lever' } },
+      outputs: [{ label: 'Wheel (anticlockwise)', unit: '°', fn: mm => wAt(mm.phase()) * 180 / PI }, { force: false /* no force block: the block only carries the grip round with the wheel */, label: 'Block', unit: '°', fn: mm => bAt(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,
       extra: [{ label: 'Bite angle of the lever', unit: '°', reduce: 'value', fn: () => D.biteAng * 180 / PI }],
       notes: ['The grip is a wedge: it holds without slipping while the tangent of the bite angle (between the lever’s arm and the rim’s normal at its end) is less than the coefficient of friction, here ' + Math.tan(D.biteAng).toFixed(2) + '. The lost motion at the start of each stroke is the lever turning in the block to take up the clearance.']
@@ -39123,9 +39291,9 @@
     m.setView(-40, -34, 46, 54);
     m.analysis = {
       input: { label: 'Disk angle', unit: '°', fn: () => m.angleOf(disk) * 180 / PI },
-      outputs: [{ label: 'Rack', unit: 'mm', fn: () => rack.body.getPosition().x }, { label: 'Weight', unit: 'mm', fn: () => wt.body.getPosition().y }, { label: 'Bar angle', unit: '°', fn: () => (bar.body.getAngle() - PI / 2) * 180 / PI }],
+      outputs: [{ label: 'Rack', unit: 'mm', fn: () => rack.body.getPosition().x }, { label: 'Weight', unit: 'mm', fn: () => wt.body.getPosition().y }, { force: false /* no force block: an intermediate part: the rack and the weight are the outputs */, label: 'Bar angle', unit: '°', fn: () => (bar.body.getAngle() - PI / 2) * 180 / PI }],
       keys: ['travel', 'quickReturn', 'accel'],
-      notes: ['The bar swings through 2·asin(r/e) either way of upright: equal times out and back, since the bar’s centre is on the line through the disk’s centre.']
+      notes: ['The rack and the weight are worked at once: each figure is for that one taking the whole of the disk’s torque; with both loaded it is shared between them.', 'The bar swings through 2·asin(r/e) either way of upright: equal times out and back, since the bar’s centre is on the line through the disk’s centre.']
     };
   };
   S[282].note = 'Brown’s figure is small at the top: the bar’s upper end is taken to swing in the curved guide and to work the weight by a cord passing over the pulley at the top right.';
@@ -39190,10 +39358,10 @@
     m.measure('Stroke of each piston', () => (2 * rp * swing).toFixed(1) + ' mm');
     m.setView(-rp - 30, yBase - 30, rp + 30, yc + rackLen / 2 + rp * swing + 4);
     m.analysis = {
-      input: { label: 'Handle angle', unit: '°', fn: () => ang() * 180 / PI },
+      input: { label: 'Handle angle', unit: '°', fn: () => ang() * 180 / PI, effort: { force: 200, radius: (rp + 16), label: 'Hand on the handle' } },
       outputs: [{ label: 'Left piston', unit: 'mm', fn: () => racks[0].body.getPosition().y - yc }, { label: 'Right piston', unit: 'mm', fn: () => racks[1].body.getPosition().y - yc }],
       keys: ['travel', 'ratio'], cycle: 1,
-      notes: ['Each rack moves the pinion’s pitch radius for every radian of the handle: one piston rises as the other falls, so the pump draws on every stroke.']
+      notes: ['Both pistons are driven at once: each figure is for that piston taking the whole of the handle’s torque; with both loaded it is shared between them.', 'Each rack moves the pinion’s pitch radius for every radian of the handle: one piston rises as the other falls, so the pump draws on every stroke.']
     };
   };
   S[283].params = [
@@ -39315,7 +39483,7 @@
     m.setView(-28, -28, 46, 34);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => th() * 180 / PI },
-      outputs: [{ label: 'Carriage travel', unit: 'mm', fn: () => rpn * at(E, th()).W }, { label: 'Bell-crank', unit: '°', fn: () => E.gam(th()) * 180 / PI }],
+      outputs: [{ label: 'Carriage travel', unit: 'mm', fn: () => rpn * at(E, th()).W }, { force: false /* no force block: an intermediate part: the carriage is the output */, label: 'Bell-crank', unit: '°', fn: () => E.gam(th()) * 180 / PI }],
       keys: ['travel', 'dwell'],
       notes: ['The feed per stroke is a whole number of teeth: moving the rod’s hold along the bell-crank’s arm (Brown’s screw) changes the swing and so how many teeth the catch takes each stroke.']
     };
@@ -39384,11 +39552,14 @@
     m.touch('the spindle stays in the barrel (its end past the front, the nut on the screw)', mm => { const x = sp.body.getPosition().x; return Math.max(0, -26 - x + 2, x - (xBack - 4)); }, 1e-9);
     m.measure('Centre moved', () => (xSp(m.phase()) - xS0).toFixed(1) + ' mm');
     m.setView(-64, -30, 40, 42);
+    const lam = Math.atan(lead / (TAU * rsc)), eta = Math.tan(lam) / Math.tan(lam + Math.atan(0.1)); // the thread's lead angle and efficiency, μ ≈ 0.1
     m.analysis = {
-      input: { label: 'Hand-wheel', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
+      input: { label: 'Hand-wheel', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI, effort: { force: 200, radius: rw * 0.78, label: 'Hand on the handle' } },
       outputs: [{ label: 'Centre', unit: 'mm', fn: mm => xSp(mm.phase()) - xS0 }],
-      keys: ['travel', 'ratio', 'ma'], cycle: 1, ma: { label: 'Thrust ÷ force at the handle (frictionless)', scale: rw * 0.78 },
-      notes: ['One turn moves the centre one lead; the leverage is the handle’s circle over the lead (2π·r / lead), less a large share lost to friction in the thread.']
+      keys: ['travel', 'ratio', 'ma'], cycle: 1, ma: { label: 'Thrust ÷ force at the handle (frictionless)', scale: rw * 0.78 }, eff: eta,
+      notes: ['One turn moves the centre one lead; the leverage is the handle’s circle over the lead (2π·r / lead), less a large share lost to friction in the thread.',
+        'Efficiency allowed for: the thread as drawn (radius ' + rsc + ', lead angle ' + (lam * 180 / PI).toFixed(1) + '°), μ ≈ 0.1: η = tan λ / tan(λ + φ) = ' + (100 * eta).toFixed(0) + '%. The screw’s thrust collar at the back of the head takes a little more, not counted.' +
+          (lam <= Math.atan(0.1) ? ' The thread is self-locking: a thrust on the centre cannot turn the wheel back.' : ' As drawn the thread is steep enough (above the friction angle, 5.7°) that a thrust on the centre could run it back: the barrel’s clamp holds it.')]
     };
   };
   S[285].params = [
@@ -40202,7 +40373,7 @@
     m.measure('Recoil of the wheel', () => (E.rec / p).toFixed(2) + ' tooth');
     m.measure('Wheel per swing', () => E.nT + ' tooth (half a tooth a beat)');
     m.setView(-32, -48, 32, 46);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Pendulum swing', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) * 180 / PI }, { label: 'Pendulum angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
       keys: ['travel'], cycle: 1,
@@ -40356,7 +40527,7 @@
     m.touch('the wheel turns only while the balance turns back (anticlockwise), so the impulse goes with it', mm => { const t = mm.phase(), w0 = E.aAt(t), w1 = E.aAt(t + 1e-3); return w1 - w0 > 1e-7 && dth(t) >= 0 ? 1 : 0; }, 1e-9);
     m.measure('Wheel per full swing', () => E.nT + ' tooth (one impulse)');
     m.measure('Balance free of the escapement', () => (E.still * 100).toFixed(0) + '% of the time');
-    m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) / D }, { label: 'Balance angle (clockwise)', unit: '°', fn: mm => th(mm.phase()) / D }, { label: 'Detent A', unit: '°', fn: mm => det(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['Only at one point of each swing is the balance’s free motion opposed: the stud meets the light spring once each way, and the impulse comes once, as Brown says.'] };
@@ -40642,7 +40813,7 @@
     m.touch('the impulse: a crown tooth drives B only with the balance turning anticlockwise (at least 8° of the wheel per swing)', () => (B.imp > 8 * D ? 0 : 1) + (B.deadHit > 1e-6 ? 1 : 0), 0.5);
     m.touch('on the dead swing B passes between the crown teeth untouched (no crown tooth checks the wheel then)', () => B.deadHit, 1e-6);
     m.measure('Wheel turned while driving B (impulse)', () => (B.imp / D).toFixed(1) + '° of the ' + (360 / z).toFixed(0) + '° per swing');
-    m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => B.beta(mm.phase()) / D },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Balance', unit: '°', fn: mm => B.beta(mm.phase()) / D },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => E.aAt(mm.phase()) / D }], keys: ['travel', 'dwell'], cycle: 1,
       notes: ['One impulse in each full swing, given by a crown tooth to B with the balance turning anticlockwise; on the return the balance is touched only by the locking tooth on its roller (the friction of the duplex).'] };
     m.setView(-12.5, -11.5, 12.5, 16.2);
@@ -40709,7 +40880,7 @@
       R.text('end view', E[0], -k * r - 2.4, { size: 9.5 }); const w = Math.cos(TAU * t); if (Math.abs(w) > 0.15) R.arrowArc(E[0], E[1], k * r + 1.2, w > 0 ? 0.3 : 1.2, w > 0 ? 1.2 : 0.3); });
     m.touch('the cylinder swings as the balance does in No. 295 (same swing each way)', mm => Math.abs(th(mm.phase())) > Ab * D + 1e-9 ? 1 : 0, 1e-9);
     m.measure('Cylinder swing', () => '±' + Ab + '°');
-    m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 }, outputs: [{ label: 'Cylinder', unit: '°', fn: mm => th(mm.phase()) / D }], keys: ['travel'], cycle: 1,
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 }, outputs: [{ label: 'Cylinder', unit: '°', fn: mm => th(mm.phase()) / D }], keys: ['travel'], cycle: 1,
       notes: ['The cylinder keeps ' + span + '° of its round where the teeth’s heads work and only 90° at the level of their stalks: the wheel’s tooth rests on the outside, enters through the cut, rests on the inside and leaves (No. 295).'] };
     m.setView(x0 - 5, -9, x1 + 18, 9);
   };
@@ -40836,7 +41007,7 @@
     escChecks(m, E, wheel, -1, 'cylinder');
     m.measure('Wheel per vibration', () => 'half a tooth: a tooth in, then out');
     m.setView(-7.5, R - 6.5, 7.5, R + 5.5);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) * 180 / PI }, { label: 'Balance angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,
@@ -41001,7 +41172,7 @@
     m.touch('the lever never passes its bankings', mm => Math.max(0, Math.abs(lever(mm.phase())) - Al), 1e-12);
     m.measure('Wheel at rest', () => (E.still * 100).toFixed(0) + '% of the time');
     m.setView(-22, -13, 14, 21);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) * 180 / PI }, { label: 'Lever', unit: '°', fn: mm => lever(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,
@@ -41129,7 +41300,7 @@
     escChecks(m, E, wheel, 1, 'pallets');
     m.measure('Recoil of the wheel', () => (E.rec / p).toFixed(2) + ' pin-space');
     m.setView(-15, -15, 17, 23);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Arm swing', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => E.aAt(mm.phase()) * 180 / PI }, { label: 'Arm angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
       keys: ['travel'], cycle: 1,
@@ -41272,7 +41443,7 @@
     m.touch('recoil: a far tooth is driven back by pallet B and a near one by A (at least 1/20 tooth)', () => run.recoil > 0.05 * pitch ? 0 : 1, 0.5);
     m.measure('Wheel per swing', () => (run.adv / pitch).toFixed(3) + ' tooth');
     m.measure('Recoil', () => (run.recoil / pitch).toFixed(2) + ' tooth');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Balance angle', unit: '°', fn: mm => thAt(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Crown wheel', unit: '°', fn: () => wheel.body.getAngle() * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,
@@ -41705,7 +41876,7 @@
     m.touch("dead faces: the wheel does not recoil (backward turn over a swing, in pins; the arcs are drawn as fine chords)", () => run.recoil / pitch, 1e-4);
     const turn = t => run.at(t);
     m.measure('Wheel per swing', () => (run.adv / pitch).toFixed(3) + ' pin');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Anchor angle', unit: '°', fn: mm => thAt(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => turn(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,
@@ -41849,7 +42020,7 @@
     m.touch('the pin keeps inside the pockets (clear of their curved sides)', mm => Math.max(0, E.gaps(E.pinC(-disk.body.getAngle()), thAt(mm.phase()))[2] + rp - rk), 1e-6);
     let lock = 0; for (let i = 1; i <= run.N; i++) if (Math.abs(run.tab[i] - run.tab[i - 1]) < 1e-9) lock++;
     m.measure('Disk at rest (locked)', () => (100 * lock / run.N).toFixed(0) + '% of the time');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Pendulum angle', unit: '°', fn: mm => thAt(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Disk (clockwise)', unit: '°', fn: mm => W(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,
@@ -41986,7 +42157,7 @@
     m.touch('only the tips work: the legs never reach the pallets, and stay inside the opening', () => E.legClash + Math.max(0, E.out), 1e-6);
     m.touch('recoil: each pallet drives the wheel back a little after the drop', () => run.recoil > 0.01 * pitch ? 0 : 1, 0.5);
     m.measure('Recoil of the wheel', () => (run.recoil * 180 / PI).toFixed(1) + '°');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Pendulum angle', unit: '°', fn: mm => thAt(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => W(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,
@@ -42143,7 +42314,7 @@
     m.touch('impulse on both beats: a cam drives A to the right and B to the left (at least 10° of the wheel each)', () => (E.imp[0] > 10 * D ? 0 : 1) + (E.imp[1] > 10 * D ? 0 : 1), 0.5);
     m.touch('only the tips of the legs touch D and E; the cams stay inside the opening', () => E.legClash + Math.max(0, E.out), 1e-6);
     m.measure('Wheel driving A / B (impulse)', () => (E.imp[0] / D).toFixed(1) + '° / ' + (E.imp[1] / D).toFixed(1) + '° of each 60° beat');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Pendulum angle', unit: '°', fn: mm => thAt(mm.phase()) / D },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => W(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
@@ -42363,7 +42534,7 @@
     m.touch('the lever moves only on the swing to the left, the click only on the swing to the right', mm => { const t = mm.phase(), left = Math.cos(TAU * t) < 0; return left ? B.psi(t) : Math.abs(B.lev(t)); }, 1e-9);
     m.touch('the pendulum is free (no part touching it but the wheel at I and the lever at C) at the ends of its swing', () => Math.abs(B.lev(0.75)) + B.psi(0.25) + B.psi(0.75) + Math.abs(B.lev(0.25)), 1e-9);
     m.measure('Wheel turned while driving I (impulse)', () => (B.imp / D).toFixed(1) + '° of the 45° per swing');
-    m.analysis = { input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => E.aAt(mm.phase()) / D }, { label: 'Lever Q', unit: '°', fn: mm => -B.lev(mm.phase()) / D }, { label: 'Click C', unit: '°', fn: mm => B.psi(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The pendulum is touched only while the click lifts the lever and while I takes the impulse, both on the swing to the left; for the rest of its swing it is free.'] };
@@ -42514,7 +42685,7 @@
     m.touch('each arm rests on its banking, on the pendulum’s rod or on a tooth (never below the lowest of them)', mm => { const t = mm.phase(); let e = 0; for (let j = 0; j < 2; j++) e = Math.max(e, G.base(arms[j], t) - G.alAt(j, t)); return Math.max(0, e - 2e-4); }, 1e-3);
     m.measure('Wheel per full swing', () => G.nT + ' tooth (half at each pallet)');
     m.measure('Lift given by the wheel (the impulse)', () => lift.toFixed(1) + '° of the arm');
-    m.analysis = { input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => G.aAt(mm.phase()) / D }, { label: 'Arm A raised', unit: '°', fn: mm => G.alAt(0, mm.phase()) / D }, { label: 'Arm B raised', unit: '°', fn: mm => G.alAt(1, mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The pendulum is touched by the escapement only through the fork pins: it lifts each arm from where the wheel left it and lets it down to its banking, so the impulse is the arm’s weight times the wheel’s lift, whatever the force on the wheel.'] };
@@ -42685,7 +42856,7 @@
     m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - G.aAt(mm.phase()))), 1e-6);
     m.touch('each pallet rests on its banking, on the pendulum’s rod or on a pin (never below the lowest of them)', mm => { const t = mm.phase(); let e = 0; for (let j = 0; j < 2; j++) e = Math.max(e, G.base(arms[j], t) - G.alAt(j, t)); return Math.max(0, e - 2e-4); }, 1e-3);
     m.measure('Wheel per full swing', () => G.nT + ' leg (60° at each beat)');
-    m.analysis = { input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => G.aAt(mm.phase()) / D }, { label: 'Right pallet out', unit: '°', fn: mm => G.alAt(0, mm.phase()) / D }, { label: 'Left pallet out', unit: '°', fn: mm => G.alAt(1, mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The legs only lock and the pins only lift: the impulse is a pallet’s weight falling through the lift its pin gave it, whatever the force on the wheel.'] };
@@ -42852,7 +43023,7 @@
     m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - G.aAt(mm.phase()))), 1e-6);
     m.touch('each pallet rests on its banking, on the pendulum’s rod or on a pin (never below the lowest of them)', mm => { const t = mm.phase(); let e = 0; for (let j = 0; j < 2; j++) e = Math.max(e, G.base(arms[j], t) - G.alAt(j, t)); return Math.max(0, e - 2e-4); }, 1e-3);
     m.measure('Wheels per full swing', () => (G.nT * 120) + '° (60° at each beat, locked alternately by the back wheel on E and the front wheel on D)');
-    m.analysis = { input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => G.aAt(mm.phase()) / D }, { label: 'Right pallet out', unit: '°', fn: mm => G.alAt(0, mm.phase()) / D }, { label: 'Left pallet out', unit: '°', fn: mm => G.alAt(1, mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The legs only lock and the pins only lift: the impulse is a pallet’s weight falling through the lift its pin gave it, whatever the force on the wheel.'] };
@@ -43005,7 +43176,7 @@
     m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - sgw * G.aAt(mm.phase()))), 1e-6);
     m.touch('each pallet rests on its banking, on the pendulum’s rod or on a pin (never below the lowest of them)', mm => { const t = mm.phase(); let e = 0; for (let j = 0; j < 2; j++) e = Math.max(e, G.base(arms[j], t) - G.alAt(j, t)); return Math.max(0, e - 2e-4); }, 1e-3);
     m.measure('Wheels per full swing', () => G.nT + ' tooth (half a tooth at each beat)');
-    m.analysis = { input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
       outputs: [{ label: 'Wheels (clockwise)', unit: '°', fn: mm => G.aAt(mm.phase()) / D }, { label: 'Right pallet out', unit: '°', fn: mm => G.alAt(0, mm.phase()) / D }, { label: 'Left pallet out', unit: '°', fn: mm => G.alAt(1, mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The large wheel only locks and the small one only lifts: the impulse is a pallet’s weight falling through the lift the small wheel gave it, whatever the force on the wheels.'] };
@@ -43153,7 +43324,7 @@
     m.touch('the impulse is given while the detent is lifted or just after (the wheel turns only then)', mm => { const t = mm.phase(), w0 = E.aAt(t), w1 = E.aAt(t + 1e-3); return w1 - w0 > 1e-7 && dth(t) <= 0 ? 1 : 0; }, 1e-9);
     m.measure('Wheel per full swing', () => E.nT + ' tooth (one impulse)');
     m.measure('Balance free of the escapement', () => (E.still * 100).toFixed(0) + '% of the time');
-    m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) / D }, { label: 'Balance angle', unit: '°', fn: mm => th(mm.phase()) / D }, { label: 'Detent', unit: '°', fn: mm => det(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['A detached escapement: the balance meets the detent and the wheel only near the middle of its swing, and gets impulse only one way; P is the only pallet.'] };
@@ -43318,7 +43489,7 @@
       const tb = thB(t), pin = [Cb[0] - rq * Math.sin(tb), Cb[1] - rq * Math.cos(tb)], u = [Math.sin(l), Math.cos(l)], v = [pin[0] - Pa[0], pin[1] - Pa[1]]; return Math.abs(u[0] * v[1] - u[1] * v[0]); }, 1e-9);
     m.measure('Wheel per full swing', () => E.nT + ' tooth'); m.measure('Wheel’s travel driving C (impulse)', () => (impW / D).toFixed(1) + '° (balance going ' + (impDir > 0 ? 'anticlockwise' : 'clockwise') + ')');
     m.measure('Balance free of the escapement', () => (E.still * 100).toFixed(0) + '% of the time (wheel at rest)');
-    m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) / D }, { label: 'Lever', unit: '°', fn: mm => lever(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The pallets only lock: the balance itself does the unlocking at each vibration, and receives impulse at C only once in each full swing, as in the chronometer (No. 313).'] };
@@ -43573,7 +43744,7 @@
     let rateErr = 0; for (let i = 1; i < 600; i++) { const t = G.Tl * i / 600, h = 1e-4, d = (Phi(t + h) - Phi(t - h)) / (2 * h); rateErr = Math.max(rateErr, Math.abs(d / G.w(t) - 1)); }
     m.touch('the balance’s rate goes as 1/√(acting length): faster with the index towards FAST', () => rateErr, 1e-3);
     m.measure('Rate against the middle setting', mm => { const r = Math.sqrt(L0 / Lact(lamAt(mm.phase()))); return ((r - 1) * 100 >= 0 ? '+' : '') + ((r - 1) * 100).toFixed(1) + '% (' + ((r - 1) * 86400).toFixed(0) + ' s a day)'; });
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a regulator setting. The curb pins carry no load */,
       input: { label: 'Index lever', unit: '°', fn: mm => lamAt(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Rate against the middle setting', unit: '%', fn: mm => (Math.sqrt(L0 / Lact(lamAt(mm.phase()))) - 1) * 100 }, { label: 'Acting length of the spring', unit: 'mm', fn: mm => Lact(lamAt(mm.phase())) }],
       keys: ['travel', 'ratio'], cycle: G.Tl,
@@ -43892,7 +44063,7 @@
     m.touch('A keeps its direction (no turning)', () => A.body.getAngle(), 1e-9);
     m.touch('A’s hypotenuse lies on B’s (its corner stays on the diagonal)', () => { const [x, y] = pA(); return x * dy - y * dx; }, 1e-9);
     m.touch('A’s top edge moves up h/w as far as it moves along (positions)', () => pA()[1] - pA()[0] * h / w, 1e-9);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a parallel ruler, moved by hand, carries no load */,
       input: { label: 'Slide along the diagonal', unit: 'mm', fn: mm => off(mm.phase()) },
       outputs: [{ label: 'Shift of A’s top edge (square to it)', unit: 'mm', fn: () => pA()[1] }, { label: 'Shift along the edge', unit: 'mm', fn: () => pA()[0] }],
       keys: ['travel', 'ratio']
@@ -43939,7 +44110,7 @@
     m.drawUnder(R => { for (const k of [-1, 1]) { const yy = k * s + H / 2; R.g.save(); R.g.setLineDash([R.lw(4), R.lw(3)]); R.line(-L / 2 - 3, yy, L / 2 + 3, yy, 0.8, 'accent'); R.g.restore(); } });
     m.touch('the ruler keeps its direction', () => rul.body.getAngle(), 1e-9);
     m.touch('the wheels roll without slipping: turn = travel ÷ radius', () => K.wrap(wheel.body.getAngle() - rul.body.getPosition().y / r), 1e-9);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a parallel ruler, moved by hand, carries no load */,
       input: { label: 'Wheel turn', unit: '°', fn: mm => ang(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Ruler travel', unit: 'mm', fn: () => rul.body.getPosition().y }],
       keys: ['travel', 'ratio']
@@ -43987,7 +44158,7 @@
     m.touch('each sliding pin stays on its ruler’s centre line (in the slot)', mm => Math.abs(end(a1, L)[1] - bot.body.getPosition().y) + Math.abs(end(a2, L)[1]), 1e-9);
     m.touch('the lower ruler neither turns nor shifts endways (ends kept parallel)', () => Math.abs(bot.body.getAngle()) + Math.abs(bot.body.getPosition().x), 1e-9);
     m.touch('the pins stay within their slots', mm => { const x = pose(mm.phase()).xL; return Math.max(0, slotX0 - x, x - slotX1); }, 1e-9);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a parallel ruler, moved by hand, carries no load */,
       input: { label: 'Arm angle from the ruler', unit: '°', fn: mm => { const q = pose(mm.phase()); return Math.atan2(q.d, xR - q.xL) * 180 / PI; } },
       outputs: [{ label: 'Opening between the rulers', unit: 'mm', fn: mm => gap(mm.phase()) }, { label: 'Pin travel in the slot', unit: 'mm', fn: mm => pose(mm.phase()).xL - slotX0 }],
       keys: ['travel', 'ratio']
@@ -44033,7 +44204,7 @@
     m.touch('the arms swing together (stay parallel)', () => K.wrap(arms[0].body.getAngle() - arms[1].body.getAngle()), 1e-12);
     m.trail(B, x1 - bx, 0, { max: 300 });
     m.drawOver(R => { const b = B.body.getPosition(); for (const x of [x1, x2]) R.circle(x + b.x - bx, b.y, 0.8, 'paper', 1); });
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a parallel ruler, moved by hand, carries no load */,
       input: { label: 'Arm angle below the rulers', unit: '°', fn: mm => -ang(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Opening (square to the rulers)', unit: 'mm', fn: () => -B.body.getPosition().y }, { label: 'Endways shift of B', unit: 'mm', fn: () => B.body.getPosition().x - bx }],
       keys: ['travel', 'ratio']
@@ -44094,9 +44265,9 @@
     m.touch('the rod keeps its length between crank pin and slide', mm => { const p = pin(c.body.getAngle()), q = sl.body.getPosition(); return Math.hypot(p[0] - q.x, p[1] - q.y) - L; }, 1e-6);
     m.touch('the slide stays within the slot', () => { const y = sl.body.getPosition().y; return Math.max(0, s0 - (y - bh / 2), (y + bh / 2) - s1); }, 1e-9);
     m.measure('Stroke', () => (2 * r).toFixed(1) + ' (twice the crank)');
-    m.analysis = {
+    m.analysis = { notes: ['In the engine the piston drives the crank: the force block takes the thrust on the slide (from the piston rod) and gives the torque on the crank. Taken as double-acting, the steam pushing on both strokes.'],
       input: { label: 'Crank angle', unit: '°', fn: () => c.body.getAngle() * deg },
-      outputs: [{ label: 'Slide A', unit: 'mm', fn: () => sl.body.getPosition().y }],
+      outputs: [{ label: 'Slide A', unit: 'mm', fn: () => sl.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel', 'ma'],
       ma: { label: 'Rod thrust ÷ crank-pin force, least', scale: r },
       extra: [{ label: 'Greatest lean of the rod', unit: '°', reduce: 'max', fn: () => Math.abs(PI / 2 - Math.abs(rod.body.getAngle())) * deg }]
@@ -44161,9 +44332,9 @@
     m.touch('the left roller turns the other way, as much', () => K.wrap(rolls[0].body.getAngle() + rolls[1].body.getAngle()), 1e-9);
     m.touch('the rod keeps its length', () => { const p = pin(c.body.getAngle()), q = ch.body.getPosition(); return Math.hypot(p[0] - q.x, p[1] - q.y) - L; }, 1e-6);
     m.touch('the rollers stay within the guide loops', () => { const y = ch.body.getPosition().y; return Math.max(0, g0 - (y - rr), (y + rr) - g1); }, 1e-9);
-    m.analysis = {
+    m.analysis = { notes: ['In the engine the piston drives the crank: the force block takes the thrust on the cross-head (from the piston rod) and gives the torque on the crank, the steam taken as pushing on both strokes (double-acting).'],
       input: { label: 'Crank angle', unit: '°', fn: () => c.body.getAngle() * deg },
-      outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => ch.body.getPosition().y }, { label: 'Roller turn', unit: '°', fn: () => rolls[1].body.getAngle() * deg }],
+      outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => ch.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }, { force: false /* the guide rollers carry the side thrust but transmit no work */, label: 'Roller turn', unit: '°', fn: () => rolls[1].body.getAngle() * deg }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Greatest lean of the rod', unit: '°', reduce: 'max', fn: () => Math.abs(PI / 2 - Math.abs(rod.body.getAngle())) * deg }]
     };
@@ -44209,10 +44380,10 @@
     const xm = Math.max(40, 2 * R0 + 5);
     m.setView(-xm, Math.min(-40, -20 - R0 - 6), xm, Math.max(52, yh + 45));
     const hp = () => head.body.getPosition();
-    m.analysis = {
+    m.analysis = { notes: ['In the engine the piston drives the two cranks: the force block takes the thrust on the cross-head (from the piston rod) and gives the torque it produces, all of it referred to the left wheel’s shaft (the wheels are equal, so the two shafts share it between them through the gearing), the steam taken as pushing on both strokes (double-acting).'],
       input: { label: 'Left wheel', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Cross-head', kind: 'path', unit: 'mm', x: () => hp().x, y: () => hp().y, origin: [0, -20], originLabel: 'x, y in mm from the middle of the line of centres', line: true },
-        { label: 'Cross-head height', unit: 'mm', fn: () => hp().y }],
+        { label: 'Cross-head height', unit: 'mm', fn: () => hp().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Rod angle from upright, greatest', unit: '°', reduce: 'max', fn: () => 90 - Math.abs(Math.atan2(Math.abs(Math.sin(rod1.body.getAngle())), Math.abs(Math.cos(rod1.body.getAngle())))) * 180 / PI }]
     };
@@ -44263,10 +44434,10 @@
     const xm = Math.max(46, 2 * rb + 17.2);
     m.setView(-xm, Math.min(-38, -2 * rb - 9.2), xm, Math.max(66, 66 + off));
     const wr = () => p.body.getWorldPoint(w);
-    m.analysis = {
+    m.analysis = { notes: ['In the engine the piston drives the plate C and its shaft: the force block takes the thrust on the piston rod and gives the torque on the plate, the steam taken as pushing on both strokes (double-acting). With no rod angularity the torque is the thrust × the ring’s pitch radius × |cos| of the plate’s angle from upright.'],
       input: { label: 'Plate C', unit: '°', fn: () => arm.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Wrist (piston-rod end)', kind: 'path', unit: 'mm', x: () => wr().x, y: () => wr().y, origin: [0, 0], originLabel: 'x, y in mm from the shaft', line: true },
-        { label: 'Piston rod', unit: 'mm', fn: () => wr().y }],
+        { label: 'Piston rod', unit: 'mm', fn: () => wr().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Stroke (the ring’s pitch diameter)', unit: 'mm', reduce: 'range', fn: () => wr().y }]
     };
@@ -44335,9 +44506,9 @@
     m.touch('the rod keeps its length: seen height² + (crank’s reach towards us)² = rod²', mm => { const a = mm.phase(); return Math.hypot(pinY(a) - pr.body.getPosition().y, r * Math.cos(a)) - L; }, 1e-9);
     m.touch('the piston rod stays upright, in line with the cylinder', () => Math.abs(pr.body.getPosition().x) + Math.abs(pr.body.getAngle()), 1e-12);
     m.measure('Least clearance inside the fork', () => least.toFixed(2));
-    m.analysis = {
+    m.analysis = { notes: ['In the engine the piston drives the crank: the force block takes the thrust on the piston rod and gives the torque on the crank, the steam taken as pushing on both strokes (double-acting).'],
       input: { label: 'Crank angle', unit: '°', fn: mm => (mm.phase() % (2 * PI)) * deg },
-      outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => pr.body.getPosition().y }],
+      outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => pr.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Least clearance inside the fork', unit: 'mm', reduce: 'value', fn: () => least }]
     };
@@ -44410,9 +44581,9 @@
     m.setView(-Rf - 6, yCyl - 18, Rf + 6, Math.max(Rf, yTop + 10) + 6);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
-      outputs: [{ label: 'Cross-head A (height)', unit: 'mm', fn: () => xh.body.getPosition().y }],
+      outputs: [{ label: 'Cross-head A (height)', unit: 'mm', fn: () => xh.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'accel', 'ma'], ma: { label: 'Thrust on the piston ÷ force at the wrist, least', scale: r },
-      notes: ['With a slotted cross-head there is no connecting rod, so no angularity: the stroke is 2r and the motion exactly harmonic, and the engine is short.']
+      notes: ['In the engine the piston drives the crank: the force block takes the thrust on the cross-head (from the piston rod) and gives the torque on the crank, thrust × r × |cos θ| (θ from the horizontal), the steam taken as pushing on both strokes (double-acting).', 'With a slotted cross-head there is no connecting rod, so no angularity: the stroke is 2r and the motion exactly harmonic, and the engine is short.']
     };
   };
   S[331].params = [
@@ -44467,9 +44638,10 @@
     m.setView(-12, -Math.max(b * Math.sin(A0), 8) - 6, F[0] + 9, h + b * Math.sin(A0) + 8);
     m.analysis = {
       input: { label: 'Side lever', unit: '°', fn: () => phi(m.phase()) * 180 / PI },
-      outputs: [{ label: 'Cross-head E', kind: 'path', unit: 'mm', x: () => at().E[0], y: () => at().E[1], origin: [b, h], originLabel: 'x, y in mm from E at mid-stroke', line: true }],
+      outputs: [{ label: 'Cross-head E', kind: 'path', unit: 'mm', x: () => at().E[0], y: () => at().E[1], origin: [b, h], originLabel: 'x, y in mm from E at mid-stroke', line: true },
+        { label: 'Cross-head E (height)', unit: 'mm', fn: () => at().E[1], reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel'],
-      notes: ['C is put where the rod’s straight-going point (height h·a/b) divides the rod below C inversely as the lever arm a and the radius bar: that fixes C at ' + c.toFixed(1) + ' up the rod.']
+      notes: ['In the engine the piston drives the side lever (and through it the crank): the force block for the cross-head’s height takes the thrust on the piston rod and gives the torque on the side lever about A, the steam taken as pushing on both strokes (double-acting). The equivalent arm is close to A E × cos(lever’s angle).', 'C is put where the rod’s straight-going point (height h·a/b) divides the rod below C inversely as the lever arm a and the radius bar: that fixes C at ' + c.toFixed(1) + ' up the rod.']
     };
   };
   S[332].params = [
@@ -44603,9 +44775,9 @@
     m.setView(xA - rA - 6, -r * 0.75, 30, r * 0.62);
     m.analysis = {
       input: { label: 'Beam', unit: '°', fn: () => phi(m.phase()) * 180 / PI },
-      outputs: [{ label: 'Piston rod (rack)', unit: 'mm', fn: () => rack.body.getPosition().y }, { label: 'Rod from the head D', unit: 'mm', fn: () => -Rd * phi(m.phase()) }],
+      outputs: [{ label: 'Piston rod (rack)', unit: 'mm', fn: () => rack.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' }, driven: mm => Math.cos(mm.phase()) > 0 }, { force: false /* the pump rod hung from the head D: the load, not the driver */, label: 'Rod from the head D', unit: 'mm', fn: () => -Rd * phi(m.phase()) }],
       keys: ['travel', 'ratio'],
-      notes: ['A rack and segment give an exact straight line with no linkage at all; the price is the teeth’s wear and the roller’s pressure on the rack. Segment ' + z + ' teeth to the full circle, module ' + mm + '.']
+      notes: ['In the engine the piston drives the beam. The engine is single-acting: the steam (or the atmosphere) pushes the piston down only, and the weight of the pump rods at the other end of the beam draws it up again, so the force block counts the down-strokes alone: it takes the thrust on the piston rod and gives the torque on the beam, thrust × the segment’s pitch radius (' + r.toFixed(1) + ' mm) all the stroke.', 'A rack and segment give an exact straight line with no linkage at all; the price is the teeth’s wear and the roller’s pressure on the rack. Segment ' + z + ' teeth to the full circle, module ' + mm + '.']
     };
   };
   S[334].params = [
@@ -44670,10 +44842,10 @@
     m.touch('P (on BC), the beam centre O and D in one line: the parallelogram enlarges P’s path', mm2 => { const q = pose(mm2.phase()); return ((q.P[0] - O[0]) * (q.D[1] - O[1]) - (q.P[1] - O[1]) * (q.D[0] - O[0])) / dist(q.D, O); }, 0.01);
     m.measure('Sideways wander of D', () => dev.toFixed(2) + ' in a stroke of ' + (2 * OA * Math.sin(amp)).toFixed(0));
     m.setView(Math.min(-62, F[0] - 8, D0[0] - 14), Math.min(-50, D0[1] - OA * Math.sin(amp) - 12), 46, Math.max(40, O[1] + OA * Math.sin(amp) + 8));
-    m.analysis = {
+    m.analysis = { notes: ['In the engine the piston drives the beam: the force block for the piston rod takes the thrust on it and gives the torque on the beam, the steam taken as pushing on both strokes (double-acting, as in Watt’s rotative engines).'],
       input: { label: 'Beam', unit: '°', fn: mm2 => pose(mm2.phase()).b * 180 / PI },
       outputs: [{ label: 'Piston-rod end D', kind: 'path', unit: 'mm', x: mm2 => pose(mm2.phase()).D[0], y: mm2 => pose(mm2.phase()).D[1], origin: D0, originLabel: 'x, y in mm from D at mid-stroke', line: { label: 'Off a straight line' } },
-        { label: 'Piston rod', unit: 'mm', fn: mm2 => pose(mm2.phase()).D[1] - D0[1] }],
+        { label: 'Piston rod', unit: 'mm', fn: mm2 => pose(mm2.phase()).D[1] - D0[1], reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Radius rod FC (from Watt’s condition)', unit: 'mm', reduce: 'value', fn: () => FC }]
     };
@@ -44901,7 +45073,7 @@
     m.analysis = {
       input: { label: 'Radius bar FA', unit: '°', fn: () => crank.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Piston-rod end C', kind: 'path', unit: 'mm', x: () => C().x, y: () => C().y, origin: [0, 0], originLabel: 'x, y in mm from the fixed pivot F', line: true },
-        { label: 'Slide B', unit: 'mm', fn: () => sl.body.getPosition().x }],
+        { force: false /* no force block: the slide only guides the bar; no load along the slot */, label: 'Slide B', unit: 'mm', fn: () => sl.body.getPosition().x }],
       keys: ['travel', 'ratio', 'accel'],
       extra: [{ label: 'Stroke of C', unit: 'mm', reduce: 'range', fn: () => C().y }]
     };
@@ -44962,7 +45134,7 @@
     m.analysis = {
       input: { label: 'Beam', unit: '°', fn: () => at().th * 180 / PI },
       outputs: [{ label: 'Piston-rod end C', kind: 'path', unit: 'mm', x: () => at().C[0], y: () => at().C[1], origin: [BC, 0], originLabel: 'x, y in mm from C at mid-stroke', line: true },
-        { label: 'Top of the pillar B (to and fro)', unit: 'mm', fn: () => at().B[0] }],
+        { force: false /* no force block: the pillar only lets the beam's centre move: not a load */, label: 'Top of the pillar B (to and fro)', unit: 'mm', fn: () => at().B[0] }],
       keys: ['travel'],
       notes: ['The pillar lets the beam’s centre go to and fro by ' + (pose(PI / 2).B[0] - pose(0).B[0]).toFixed(2) + ' mm each way: enough to take the arc out of C’s path.']
     };
@@ -45034,9 +45206,9 @@
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
       outputs: [{ label: 'Piston-rod end', kind: 'path', unit: 'mm', x: () => at().P[0], y: () => at().P[1], origin: [0, 0], originLabel: 'x, y in mm from the mid-stroke position', line: true },
-        { label: 'Piston (height)', unit: 'mm', fn: () => at().P[1] }],
+        { label: 'Piston (height)', unit: 'mm', fn: () => at().P[1], reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn'],
-      notes: ['The piston’s stroke is the crank’s throw enlarged in the ratio beam : (pillar end to connecting rod): ' + (Lb / (Lb - q)).toFixed(2) + '. The radius bar joins the beam ' + q2.toFixed(1) + ' from the piston end.']
+      notes: ['In the engine the piston drives the crank: the force block for the piston’s height takes the thrust on the piston rod and gives the torque on the crank, the steam taken as pushing on both strokes (double-acting).', 'The piston’s stroke is the crank’s throw enlarged in the ratio beam : (pillar end to connecting rod): ' + (Lb / (Lb - q)).toFixed(2) + '. The radius bar joins the beam ' + q2.toFixed(1) + ' from the piston end.']
     };
   };
   S[341].params = [
@@ -45165,9 +45337,9 @@
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
       outputs: [{ label: 'Piston-rod top', kind: 'path', unit: 'mm', x: () => at().P[0], y: () => at().P[1], origin: [0, 0], originLabel: 'x, y in mm from the mid-stroke position', line: true },
-        { label: 'Piston (height)', unit: 'mm', fn: () => at().P[1] }],
+        { label: 'Piston (height)', unit: 'mm', fn: () => at().P[1], reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'accel'],
-      notes: ['Equal radius rods: the middle of the vibrating piece is the point that goes straight. Its path is a long figure eight; only the middle of it is used, so the crank must be well shorter than the rods.']
+      notes: ['In the engine the piston drives the crank: the force block for the piston’s height takes the thrust on the piston rod and gives the torque on the crank, the steam taken as pushing on both strokes (double-acting).', 'Equal radius rods: the middle of the vibrating piece is the point that goes straight. Its path is a long figure eight; only the middle of it is used, so the crank must be well shorter than the rods.']
     };
   };
   S[343].params = [
@@ -45274,10 +45446,10 @@
     m.setView(-wc / 2 - 22, -r - 12, wc / 2 + 22, gTop + 4);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
-      outputs: [{ label: 'Cross-head (height above the shaft)', unit: 'mm', fn: () => xh.body.getPosition().y }],
+      outputs: [{ label: 'Cross-head (height above the shaft)', unit: 'mm', fn: () => xh.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'accel', 'ma'], ma: { label: 'Piston thrust ÷ force at the crank pin, least', scale: r },
       extra: [{ label: 'Connecting rod ÷ crank', unit: '', reduce: 'value', fn: () => L / r }],
-      notes: ['The connecting rods are long for the stroke because the cross-head is above the cylinder and the shaft below the table.']
+      notes: ['In the engine the piston drives the cranks: the force block takes the thrust on the piston rod and gives the torque on the shaft (both side rods together), the steam taken as pushing on both strokes (double-acting).', 'The connecting rods are long for the stroke because the cross-head is above the cylinder and the shaft below the table.']
     };
   };
   S[346].params = [
@@ -45336,10 +45508,11 @@
     m.rel('the crank turns once for each round of the disk’s tilt', crank, () => { const n = nn(); return Math.atan2(n[1], n[2]); }, 1, 1e-6, () => { const n = nn(); return Math.abs(Math.atan2(n[1], n[2])) < 2.8; });
     m.setView(xc - 32, -Rd - 6, Rd + 6, Rd + 6);
     m.analysis = {
+      force: false, // no force block: the steam's moment on the disk is not taken by either output alone (the slope in the section is a projection, the pin's height one component); its effect on the crank is in the notes
       input: { label: 'Crank', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
       outputs: [{ label: 'Slope of the disk in the section', unit: '°', fn: () => { const n = nn(); return Math.atan2(n[1], n[0]) * 180 / PI; } }, { label: 'Crank pin (height)', unit: 'mm', fn: () => rho * Math.sin(th()) }],
       keys: ['travel'],
-      notes: ['Each side of the disk sweeps the space between the disk and one cone; steam let into the two sides in turn keeps the tilt going round. The disk itself does not turn about its own axis.']
+      notes: ['The disk drives the crank: the steam’s moment on it reaches the crank as a push of the rod’s end round the crank-pin circle, so the torque on the shaft is that push × the crank radius, ' + rho.toFixed(1) + ' mm. With the steam let in round the disk in turn the push never falls to nothing: the disk engine has no dead point.', 'Each side of the disk sweeps the space between the disk and one cone; steam let into the two sides in turn keeps the tilt going round. The disk itself does not turn about its own axis.']
     };
   };
   S[347].params = [
@@ -45398,7 +45571,7 @@
     m.setView(-Rd - 6, -Rd - 4, Rd + 6, L + d + 8);
     m.analysis = {
       input: { label: 'Disk A', unit: '°', fn: () => m.angleOf(disk) * 180 / PI },
-      outputs: [{ label: 'Rod B (height of its end)', unit: 'mm', fn: () => at().T[1] }, { label: 'Lean of the rod', unit: '°', fn: () => at().ph * 180 / PI }],
+      outputs: [{ label: 'Rod B (height of its end)', unit: 'mm', fn: () => at().T[1] }, { label: 'Lean of the rod', unit: '°', force: false /* the lean carries no load */, fn: () => at().ph * 180 / PI }],
       keys: ['travel', 'quickReturn', 'accel'],
       notes: ['Two strokes per turn, each nearly as long as the slides are apart (exactly so with an infinitely long rod, when the motion is harmonic at twice the shaft’s speed).']
     };
@@ -45452,6 +45625,7 @@
     m.rel('the rulers open 2 l × d(cos) of the arms’ angle', () => Math.cos(P().g.a), () => -bot.body.getPosition().y, 2 * l, 1e-6, () => Math.sin(m.phase()) > 0.1);
     m.setView(-Lr / 2 - 4, -2 * l * Math.cos(lo * PI / 180) - hR, Math.max(Lr / 2, l * Math.sin(hi * PI / 180) + Lm / 2) + 4, hR + 2);
     m.analysis = {
+      force: false, // no force block: a drawing instrument: the rulers are set by hand and carry no load
       input: { label: 'Arms (from upright)', unit: '°', fn: () => P().g.a * 180 / PI },
       outputs: [{ label: 'Opening between the rulers’ edges', unit: 'mm', fn: () => -bot.body.getPosition().y - 2 * e }, { label: 'Intermediate bar, sideways', unit: 'mm', fn: () => mid.body.getPosition().x }],
       keys: ['travel'], cycle: 2 * PI
@@ -45609,9 +45783,10 @@
     m.setView(xc - 22, yDie - 12, B.ra + 8, B.yRest + rodTop + B.lift + 4);
     m.analysis = {
       input: { label: 'Pinion (turned)', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Stamp rod (height)', unit: 'mm', fn: () => rod.body.getPosition().y - B.yRest }],
+      outputs: [{ label: 'Stamp rod (height)', unit: 'mm', fn: () => rod.body.getPosition().y - B.yRest, driven: mm => !!pushAt(mm.phase()) }],   // driven only while the teeth have the rack
       keys: ['travel', 'dwell'],
-      notes: ['Lift ' + B.lift.toFixed(1) + ' mm per turn from ' + nT + ' teeth: about the teeth’s pitch × their number, a little more for the rise the rod carries on after the last tooth leaves.']
+      notes: ['Lift ' + B.lift.toFixed(1) + ' mm per turn from ' + nT + ' teeth: about the teeth’s pitch × their number, a little more for the rise the rod carries on after the last tooth leaves.',
+        'While a tooth is in the rack the rod rises at the pinion’s pitch radius, ' + (mm * z / 2).toFixed(1) + ' mm: the lifting force is the torque on the shaft ÷ that radius (ideal). The force figures are for the lift alone: the rod’s fall and its rest on the die are its own weight’s doing.']
     };
   };
   S[351].params = [
@@ -45757,9 +45932,10 @@
     m.setView(-Lh - 22, yAnvil - 20, W[0] + Rt + 6, Math.max(W[1] + Rt + 6, Lh * Math.sin(C.lift - phiR) + 10));
     m.analysis = {
       input: { label: 'Wiper wheel', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Head (height above the anvil)', unit: 'mm', fn: () => Lh * (Math.sin(phiR) - Math.sin(helve.body.getAngle())) }],
+      outputs: [{ label: 'Head (height above the anvil)', unit: 'mm', fn: () => Lh * (Math.sin(phiR) - Math.sin(helve.body.getAngle())),
+        driven: mm => { const i = Math.round(K.mod(mm.phase() - th0, per) / per * N) % N; return !!(C.Pu[i] && C.Pu[(i + 1) % N] && C.Pu[(i + N - 1) % N]); } }],   // driven only while a wiper presses the tail
       keys: ['travel', 'dwell'], cycle: per,
-      notes: ['The head rises Lh/Lt = ' + (Lh / Lt).toFixed(1) + ' times as far as the wiper presses the tail down: a lever of the first order, the wipers working against a short arm.']
+      notes: ['The head rises Lh/Lt = ' + (Lh / Lt).toFixed(1) + ' times as far as the wiper presses the tail down: a lever of the first order, the wipers working against a short arm. The force figures are for the lift alone: the head falls on the anvil by its own weight.']
     };
   };
   S[353].params = [
@@ -45877,6 +46053,7 @@
     m.measure('Precession (real rate)', () => (Om / TAU).toFixed(2) + ' turns/s with the disk at ' + (k * Om / TAU).toFixed(0) + ' turns/s');
     m.setView(-d - RA - 10, -62, d + RA + 10, 44);
     m.analysis = {
+      force: false, // no force block: an instrument: the ring goes round under the disk's gyroscopic action, and time is no effort
       input: { label: 'Time (slowed)', unit: '°', fn: () => t() * 180 / PI },
       outputs: [{ label: 'Ring, round the pillar', unit: '°', fn: () => -psi(t()) * 180 / PI }],
       keys: ['ratio'],
@@ -45946,6 +46123,7 @@
     m.touch('the rings never come into line (gimbal lock): the axis stays well off A¹’s pivots', () => Math.max(0, Math.abs(app(tr(stand(t())), s)[1]) - 0.97), 1e-9);
     m.setView(-R0 - 10, -R0 - 18, R0 + 10, R0 + 8);
     m.analysis = {
+      force: false, // no force block: an instrument: the rings move with the stand and carry no load
       input: { label: 'Time', unit: '°', fn: () => t() * 180 / PI },
       outputs: [{ label: 'Ring A¹ (relative to A)', unit: '°', fn: () => angles(t()).a1 * 180 / PI }, { label: 'Ring A² (relative to A¹)', unit: '°', fn: () => angles(t()).a2 * 180 / PI }],
       keys: ['travel'],
@@ -46024,6 +46202,7 @@
     m.touch('the rods C and P and the levers keep their lengths; the valve rod keeps to the axis', () => { const q = pose(t()); return Math.abs(dist(q.E, q.D) - Lc) + Math.abs(dist(q.Nr, q.D) - Lp) + Math.abs(q.D[0]); }, 1e-6);
     m.setView(-RG - 12, -58, RG + 10, 68);
     m.analysis = {
+      force: false, // no force block: a governor: the engine's steam does the work and the gyroscope only regulates the valve; the input is time, not an effort
       input: { label: 'Time', unit: '°', fn: () => t() * 180 / PI }, cycle: TAU * Tm,
       outputs: [{ label: 'Valve rod (rise)', unit: 'mm', fn: () => pose(t()).D[1] - pose(0).D[1] }, { label: 'Axle B (tilt)', unit: '°', fn: () => tilt(t()) * 180 / PI }, { label: 'Speed (of the mean)', unit: '%', fn: () => Om(t()) / O0 * 100 }],
       keys: ['travel'],
@@ -46089,10 +46268,10 @@
     m.rel('the carriage comes on toward the fusee as the band winds (mean rate over the winding)', () => th(t()), () => pose(t()).yc, kMean, 0.5, () => Math.sin(t()) > 0.1);
     m.setView(xL - 18, -rL - 4, xh + 22, Ltot + rL + 26);
     m.analysis = {
-      input: { label: 'Handle', unit: '°', fn: () => th(t()) * 180 / PI }, cycle: TAU,
-      outputs: [{ label: 'Carriage', unit: 'mm', fn: () => pose(t()).yc }, { label: 'Radius where the band acts', unit: 'mm', fn: () => rOf(uOf(th(t()))) }],
+      input: { label: 'Handle', unit: '°', fn: () => th(t()) * 180 / PI, effort: { force: 200, radius: 6, label: 'Hand on the handle' } }, cycle: TAU,
+      outputs: [{ label: 'Carriage', unit: 'mm', fn: () => pose(t()).yc, driven: mm => Math.sin(mm.phase()) > 0 /* the winding stroke */ }, { label: 'Radius where the band acts', unit: 'mm', force: false /* a dimension, not a load */, fn: () => rOf(uOf(th(t()))) }],
       keys: ['travel', 'ratio'],
-      notes: ['The carriage’s speed per turn of the handle grows from 2π × ' + rS + ' at the small end to 2π × ' + (rOf(uOf(TH))).toFixed(1) + ' where the winding stops: the fusee shapes the traverse as its profile is cut.']
+      notes: ['The carriage’s speed per turn of the handle grows from 2π × ' + rS + ' at the small end to 2π × ' + (rOf(uOf(TH))).toFixed(1) + ' where the winding stops: the fusee shapes the traverse as its profile is cut.', 'The force figures are for the winding stroke; on the way back the weight draws the carriage and the handle only lets the band out.']
     };
   };
   S[358].params = [
@@ -46145,6 +46324,7 @@
     m.rel('the bar goes down while the cords unwind (spindle running toward unwound)', () => Math.abs(ang(m.phase())), () => at().yb, rs * 1.05, 0.6, () => Math.abs(Math.sin(m.phase())) > 0.25 && Math.sin(2 * m.phase()) < 0);
     m.setView(-w - 10, yFoot - 9, w + 10, yA + 3);
     m.analysis = {
+      force: false, // no force block: the input is time through the cycle, not an effort: the hand on the bar drives the spindle on the down-push only, and the fly-wheel drives the rest
       input: { label: 'Cycle', unit: '°', fn: () => m.phase() * 180 / PI },
       outputs: [{ label: 'Spindle', unit: '°', fn: () => ang(m.phase()) * 180 / PI }, { label: 'Cross-bar (height)', unit: 'mm', fn: () => at().yb }],
       keys: ['travel'],
@@ -46240,6 +46420,7 @@
     m.measure('Fly-wheel', () => P.n + ' teeth per stroke');
     m.setView(-Ra - 10, yBase - 3, D[0] + Rf + 3, Ra * Math.sin(ext + B) + 6);
     m.analysis = {
+      force: false, // no force block: the input is time through the cycle, not an effort: the rocking beam is the driver, and the pawl passes its effort to the fly-wheel only for part of each stroke
       input: { label: 'Cycle', unit: '°', fn: () => t() * 180 / PI },
       outputs: [{ label: 'Fly-wheel', unit: '°', fn: () => shaftA(t()) * 180 / PI }, { label: 'Drum', unit: '°', fn: () => drumA(t()) * 180 / PI }, { label: 'Beam', unit: '°', fn: () => beta(t()) * 180 / PI }],
       keys: ['travel', 'dwell'],
@@ -46335,7 +46516,7 @@
     m.touch('the pins overlap along the shaft whenever the shaft turns', mm => { const t = mm.phase(); return driving(t) ? Math.max(0, -ov(U(t))) : 0; }, 1e-9);
     m.measure('Shaft', () => '2 turns in each 6 of the pulley (as timed here)');
     m.analysis = { cycle: T, input: { label: 'Upper shaft', unit: '°', fn: mm => aU(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => aS(mm.phase()) * 180 / PI }, { label: 'Loose pulley along the shaft', unit: 'mm', fn: mm => shift(U(mm.phase())) }],
+      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => aS(mm.phase()) * 180 / PI }, { label: 'Loose pulley along the shaft', unit: 'mm', force: false /* shifted by its lever, not by the shaft */, fn: mm => shift(U(mm.phase())) }],
       keys: ['ratio', 'dwell'],
       notes: ['In gear the shaft turns at the pulley’s speed, rU/rL times the upper shaft’s. The pins meet with a knock: put in gear slowly or with the drive stopped.'] };
     m.setView(-46, -36, 70, 38);
@@ -46567,7 +46748,7 @@
         { label: 'Rod, endwise', unit: 'mm', fn: mm => rodY(mm.phase()) }, { label: 'Rod, turned', unit: '°', fn: mm => rodA(mm.phase()) * 180 / PI }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Lead (advance per turn of the rod)', unit: 'mm', reduce: 'value', fn: () => TAU * rho / Math.tan(g) }],
-      notes: ['The rollers act like the thread of a nut: the steeper the crossing (gamma), the more turning and the less feed. With gamma = 0 the rod is only fed; the rollers must press hard enough not to slip.'] };
+      notes: ['The rollers act like the thread of a nut: the steeper the crossing (gamma), the more turning and the less feed. With gamma = 0 the rod is only fed; the rollers must press hard enough not to slip.', 'A friction drive: whatever the ratio gives, the thrust and torque passed to the rod are limited to the grip, about μ × the rollers’ pressure on it (μ ≈ 0.1–0.2 for iron on iron, dry).'] };
     const hx = Lr / 2 * Math.cos(g) + r * Math.sin(g) + 7;
     m.setView(-hx, -48, hx, 44);
   };
@@ -46663,8 +46844,9 @@
     m.touch('the drill goes down only as the treadle’s foot end goes down', mm => { const t = mm.phase(), a = pose(t), b = pose(t + 0.01); return Math.max(0, (b.F[1] - a.F[1]) * (b.d - a.d)); }, 1e-12);
     m.touch('the drill’s point is at the spindle’s depth', mm => { const q = pose(mm.phase()); return Math.abs((q.Sp[1] - 64) - (tip0 - q.d)); }, 1e-9);
     m.measure('Drill', () => (zL / zs).toFixed(2) + ' turns per turn of the handle');
-    m.analysis = { cycle: Tc, input: { label: 'Treadle (foot end down)', unit: 'mm', fn: mm => J10[1] - pose(mm.phase()).J1[1] },
-      outputs: [{ label: 'Drill fed down', unit: 'mm', fn: mm => pose(mm.phase()).d }, { label: 'Drill spindle', unit: '°', fn: mm => ths(mm.phase()) * 180 / PI }],
+    const F0 = pose(0).F; // the foot end (the input was measured at the rod's end of the treadle, which moves the other way)
+    m.analysis = { cycle: Tc, input: { label: 'Treadle (foot end down)', unit: 'mm', fn: mm => F0[1] - pose(mm.phase()).F[1], effort: { value: 200, label: 'Foot on the treadle' } },
+      outputs: [{ label: 'Drill fed down', unit: 'mm', fn: mm => pose(mm.phase()).d }, { label: 'Drill spindle', unit: '°', force: false /* turned by hand through the bevel wheels, not by the treadle */, fn: mm => ths(mm.phase()) * 180 / PI }],
       keys: ['travel', 'ratio'], notes: ['The levers multiply the foot’s force about (foot arm / rod arm) × (lever arms) ≈ ' + (af / at).toFixed(1) + ' : 1.'] };
     m.setView(-44, -50, 50, 61);
   };
@@ -46726,6 +46908,7 @@
     m.rel('the width is l sin(theta) - 8: it grows l per unit of sin(theta) (opening)', () => Math.sin(lk[0].body.getAngle()), () => width(), l, 1e-6, mm => Math.sin(TAU * mm.phase() / Tc) > 0.05);
     m.measure('Width between the blades', () => width().toFixed(2) + ' mm');
     m.analysis = { cycle: Tc, input: { label: 'Links (from the lower blade)', unit: '°', fn: () => lk[0].body.getAngle() * 180 / PI },
+      force: false, // no force block: a drawing instrument: the blades are set by hand and carry no load
       outputs: [{ label: 'Width between the blades', unit: 'mm', fn: () => width() },
         { label: 'Upper blade (a pivot)', kind: 'path', unit: 'mm', x: () => upper.body.getPosition().x, y: () => upper.body.getPosition().y, origin: [0, 0], originLabel: 'x, y in mm from the closed position’s middle' }],
       keys: ['travel'], notes: ['The scale is not evenly divided: the divisions follow from the links’ length, the arc’s radius and where it is riveted.'] };
@@ -46815,7 +46998,7 @@
     m.measure('Helix', () => 'lead ' + lead.toFixed(1) + ' mm per turn of the cylinder');
     m.analysis = { cycle: Tc, input: { label: 'Top shaft (turned back)', unit: '°', fn: mm => -th(mm.phase()) * 180 / PI },
       outputs: [{ label: 'The point on the cylinder, opened out', kind: 'path', unit: 'mm', x: mm => -Rc * cyl(mm.phase()), y: mm => yM(mm.phase()) - yM0, origin: [0, 0], originLabel: 'round the cylinder, along it (mm)', line: { label: 'Off a straight line (a true helix opens out straight)' } },
-        { label: 'Cylinder', unit: '°', fn: mm => cyl(mm.phase()) * 180 / PI }, { label: 'Marking point', unit: 'mm', fn: mm => yM(mm.phase()) - yM0 }],
+        { label: 'Cylinder', unit: '°', fn: mm => cyl(mm.phase()) * 180 / PI }, { label: 'Marking point', unit: 'mm', force: false /* a marker: it carries no load */, fn: mm => yM(mm.phase()) - yM0 }],
       keys: ['travel', 'ratio'], extra: [{ label: 'Lead of the helix', unit: 'mm', reduce: 'value', fn: () => lead }] };
     m.setView(-40, yc0 - 6, 42, yS + 16);
   };
@@ -46965,7 +47148,7 @@
     m.touch('the eccentric rod and the lever keep their lengths', mm => { const f = mm.phase(), k = Kp(f), ee = E(f), w = Wc(f); return Math.abs(Math.hypot(k[0] - ee[0], k[1] - ee[1]) - ell) + Math.abs(Math.hypot(k[0] - w[0], k[1] - w[1]) - lam); }, 1e-6);
     m.measure('Mirror', () => 'turns ' + run.nT + ' of ' + z + ' teeth on the bar per turn of the crank');
     const mp = f => { const w = Wc(f), a = barA(f) + wRel(f); return [w[0] + 15 * Math.cos(a), w[1] + 15 * Math.sin(a)]; };
-    m.analysis = { input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI },
+    m.analysis = { input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI, effort: { value: 200 * r / 1000, label: 'Hand on the crank, 200 N at ' + r + ' mm' } },
       outputs: [{ label: 'A point on the mirror’s edge', kind: 'path', unit: 'mm', x: mm => mp(mm.phase())[0], y: mm => mp(mm.phase())[1], origin: Wc(PI / 2) },
         { label: 'Wheel on the bar (clockwise)', unit: '°', fn: mm => -wRel(mm.phase()) * 180 / PI }, { label: 'Bar, swing', unit: '°', fn: mm => barA(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], notes: ['Teeth per turn and crank throw are not commensurate with the bar’s swing, so the strokes fall on the glass in ever-changing directions.'] };
@@ -47137,6 +47320,7 @@
     m.rel('the planets turn on their spindles as fast as B turns relative to the hoop (equal bevels)', mm => thB(mm.phase()) - thC(mm.phase()), mm => -(thB(mm.phase()) - thC(mm.phase())), -1, 1e-9);
     m.measure('Holding the hoop', () => 'W × ' + rd + ' mm = 2 × the torque passed through');
     m.analysis = { cycle: Tc, input: { label: 'Loose bevel B (driven)', unit: '°', fn: mm => thB(mm.phase()) * 180 / PI },
+      force: false, // no force block: the cycle alternates the hoop held (power passes 1 : 1 to the fast bevel, reversed, and the hoop needs twice the torque to hold it) and let go (the hoop runs free and the shaft stands); a single ratio over it would mislead
       outputs: [{ label: 'Fast bevel A and the shaft', unit: '°', fn: mm => thA(mm.phase()) * 180 / PI }, { label: 'Hoop', unit: '°', fn: mm => thC(mm.phase()) * 180 / PI }],
       keys: ['ratio', 'dwell'], extra: [{ label: 'Torque passed per unit of weight on the band', unit: 'N·mm/N', reduce: 'value', fn: () => rd / 2 }],
       notes: ['Power passed = W·rd·ω/2, with ω the shaft’s speed. The gears’ own friction is counted in, which is the point of the instrument.'] };
@@ -47211,7 +47395,7 @@
     m.touch('the rod keeps its length', mm => { const t = mm.phase(), al = armAng(t), P = [xd - ra * Math.sin(al), yd - ra * Math.cos(al)]; return Math.hypot(P[0] - xq0 + give(t), P[1] - yq) - Lrod; }, 1e-6);
     m.measure('Indicator', () => 'follows the load, not the speed');
     m.analysis = { cycle: Tc, input: { label: 'Large wheel', unit: '°', fn: mm => Phi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Pull on the indicator (× the first load’s)', unit: '', fn: mm => Wt(mm.phase()) }, { label: 'Wagon wheel', unit: '°', fn: () => wheels[0].body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Pull on the indicator (× the first load’s)', unit: '', fn: mm => Wt(mm.phase()) }, { label: 'Wagon wheel', unit: '°', force: false /* turned by friction on the large wheel; the load is the rolling resistance read on the indicator, not a torque on its axle */, fn: () => wheels[0].body.getAngle() * 180 / PI }],
       keys: ['travel'], notes: ['Roberts found the pull the same at every speed and in proportion to the load: rolling resistance behaves like Coulomb friction, F = mu W.'] };
     m.setView(-46, -43, 46, 30);
   };
@@ -47267,10 +47451,12 @@
     m.touch('the roller is drawn at that angle', mm => K.wrap(ro.body.getAngle() - rA(mm.phase())), 1e-9);
     const trans = f => { const ee = E(f), t = Tp(f), u = [ee[0] - t[0], ee[1] - t[1]], v = [P[0] - t[0], P[1] - t[1]]; const c = (u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v); const ang = Math.acos(Math.max(-1, Math.min(1, c))) * 180 / PI; return Math.min(ang, 180 - ang); };
     m.measure('Treadle', () => 'one stroke down and up per turn of the shaft');
+    const fy = f => P[1] + af * Math.sin(tau(f));   // the foot end's height
     m.analysis = { input: { label: 'Shaft', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Treadle', unit: '°', fn: () => tr.body.getAngle() * 180 / PI }, { label: 'Foot end, height', unit: 'mm', fn: () => P[1] + af * Math.sin(tr.body.getAngle()) }],
+      outputs: [{ label: 'Foot end (height)', unit: 'mm', fn: () => P[1] + af * Math.sin(tr.body.getAngle()), reverse: true, effort: { value: 300, label: 'Foot on the treadle’s end' }, driven: mm => fy(mm.phase() + 1e-4) < fy(mm.phase() - 1e-4) },
+        { label: 'Treadle', force: false /* the same motion as the foot end: its force block is there */, unit: '°', fn: () => tr.body.getAngle() * 180 / PI }],
       keys: ['travel', 'quickReturn', 'accel'], extra: [{ label: 'Angle between band and treadle, least', unit: '°', reduce: 'min', fn: mm => trans(mm.phase()), warn: v => v < 25 ? 'The band pulls nearly along the treadle at times: the foot does little there.' : null }],
-      notes: ['The band only pulls: it stays taut while the foot presses down and while the flywheel draws the treadle up.'] };
+      notes: ['The band only pulls: it stays taut while the foot presses down and while the flywheel draws the treadle up.', 'The foot drives the shaft on the down stroke only (the flywheel lifts the treadle again), so the force block counts the down strokes alone: the torque on the shaft is the foot’s force × the foot end’s fall per radian of the shaft.'] };
     m.setView(-40, -40, 40, 40);
   };
   S[374].params = [
@@ -47349,7 +47535,7 @@
     m.touch('the pitch cones of the bevels meet on one line', () => Math.abs(Lo * Math.sin(dG) / zG - Lo * Math.sin(dP) / zP), 1e-9);
     m.measure('Runners', () => (Rm / rR).toFixed(2) + ' turns on their axle per turn of the shaft');
     m.analysis = { input: { label: 'Pinion', unit: '°', fn: mm => thP(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Upright shaft', unit: '°', fn: mm => Om(mm.phase()) * 180 / PI }, { label: 'Runner on its axle', unit: '°', fn: mm => spin(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Upright shaft', unit: '°', fn: mm => Om(mm.phase()) * 180 / PI }, { label: 'Runner on its axle', unit: '°', force: false /* it rolls on the pan; the work is done dragging it round, through the upright shaft */, fn: mm => spin(mm.phase()) * 180 / PI }],
       keys: ['ratio'], extra: [{ label: 'Scrub across the breadth (inner edge to outer, per turn)', unit: 'mm', reduce: 'value', fn: () => TAU * wR }],
       notes: ['Only the runner’s mid-breadth rolls truly: its inner edge is dragged forward and its outer edge back, which is what grinds.'] };
     m.setView(-48, yF - 8, 48, yA + 12);
@@ -47663,9 +47849,13 @@
     m.touch('the drill’s point is at the bottom of the hole while it cuts', mm => { const t = mm.phase(), u = mod(t, Tc); if (u > Tf || feed(t) < gap0) return 0; return tip(t) - (tw / 2 - (feed(t) - gap0)); }, 1e-9);
     m.touch('the drill never goes through the plate', mm => Math.max(0, -tw / 2 - tip(mm.phase())), 1e-9);
     m.measure('Feed', () => p.toFixed(2) + ' mm per turn of the screw');
-    m.analysis = { cycle: Tc, input: { label: 'Feed-screw', unit: '°', fn: mm => scr(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Drill’s point, down into the plate', unit: 'mm', fn: mm => feed(mm.phase()) - gap0 }, { label: 'Drill', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
-      keys: ['ratio', 'travel'], notes: ['The thrust on the drill is the screw’s thrust: the cramp’s frame carries it round the edge of the work, so the frame must be stiff.'] };
+    // the screw's efficiency, tan λ / tan(λ + φ), from its drawn diameter (3.2 mm) and pitch, μ = 0.1
+    const tL = p / (PI * (3.2 - p / 2)), lam = Math.atan(tL), phiF = Math.atan(0.1), effS = tL / Math.tan(lam + phiF);
+    m.analysis = { cycle: Tc, eff: effS,
+      warns: lam < phiF ? ['The screw is self-locking (lead angle ' + (lam * 180 / PI).toFixed(1) + '° under the friction angle ' + (phiF * 180 / PI).toFixed(1) + '°): it holds the thrust by itself, and needs turning back to release it.'] : [],
+      input: { label: 'Feed-screw', unit: '°', fn: mm => scr(mm.phase()) * 180 / PI, effort: { value: 1.8, label: 'Hand on the cross handle, 200 N at 9 mm' } },
+      outputs: [{ label: 'Drill’s point, down into the plate', unit: 'mm', fn: mm => feed(mm.phase()) - gap0 }, { label: 'Drill', unit: '°', force: false /* turned by the crank handle, not by the feed-screw */, fn: mm => th(mm.phase()) * 180 / PI }],
+      keys: ['ratio', 'travel'], notes: ['The thrust on the drill is the screw’s thrust: the cramp’s frame carries it round the edge of the work, so the frame must be stiff.', 'The screw’s friction is allowed for: thread μ = 0.1, efficiency tan λ / tan(λ + φ) = ' + (100 * effS).toFixed(0) + '% from the drawn screw (' + (3.2 - p / 2).toFixed(1) + ' mm mean diameter); friction where its point bears on the pad is not counted.'] };
     m.setView(-22, -34, 36, 36);
   };
   S[379].params = [
@@ -47719,9 +47909,13 @@
     m.touch('the screw stays in the nut (its collar below the arm, its handle above)', mm => { const f = feed(mm.phase()); return Math.max(0, ys0 - f - (yT - 5), (yT + 5) - (yT + 12 - f - 1.4)); }, 1e-9);
     m.touch('the drill never goes through the lower jaw', mm => Math.max(0, -tw / 2 - tip(mm.phase())), 1e-9);
     m.measure('Feed', () => p.toFixed(2) + ' mm per turn of the screw');
-    m.analysis = { cycle: Tc, input: { label: 'Hollow screw (clockwise)', unit: '°', fn: mm => -scr(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Drill’s point, down into the plate', unit: 'mm', fn: mm => feed(mm.phase()) - gap0 }, { label: 'Drill', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
-      keys: ['ratio', 'travel'], notes: ['With the screw round the spindle the thrust is in line with the drill, and the feed can be given without letting go of the crank.'] };
+    // the screw's efficiency, tan λ / tan(λ + φ), from its drawn diameter (4.8 mm) and pitch, μ = 0.1
+    const tL = p / (PI * (4.8 - p / 2)), lam = Math.atan(tL), phiF = Math.atan(0.1), effS = tL / Math.tan(lam + phiF);
+    m.analysis = { cycle: Tc, eff: effS,
+      warns: lam < phiF ? ['The screw is self-locking (lead angle ' + (lam * 180 / PI).toFixed(1) + '° under the friction angle ' + (phiF * 180 / PI).toFixed(1) + '°): it holds the thrust by itself, and needs turning back to release it.'] : [],
+      input: { label: 'Hollow screw (clockwise)', unit: '°', fn: mm => -scr(mm.phase()) * 180 / PI, effort: { value: 2.0, label: 'Hand on the cross handle, 200 N at 10 mm' } },
+      outputs: [{ label: 'Drill’s point, down into the plate', unit: 'mm', fn: mm => feed(mm.phase()) - gap0 }, { label: 'Drill', unit: '°', force: false /* turned by the crank handle, not by the feed-screw */, fn: mm => th(mm.phase()) * 180 / PI }],
+      keys: ['ratio', 'travel'], notes: ['With the screw round the spindle the thrust is in line with the drill, and the feed can be given without letting go of the crank.', 'The screw’s friction is allowed for: thread μ = 0.1, efficiency tan λ / tan(λ + φ) = ' + (100 * effS).toFixed(0) + '% from the drawn screw (' + (4.8 - p / 2).toFixed(1) + ' mm mean diameter); friction of its collar on the spindle’s shoulder is not counted.'] };
     m.setView(-22, -13, 36, 50);
   };
   S[380].params = [
@@ -47777,7 +47971,7 @@
     m.measure('Wedges', () => 'close ' + ta.toFixed(3) + ' mm for each mm driven');
     m.analysis = { cycle: Tc, input: { label: 'Wedge driven in', unit: 'mm', fn: mm => xOpen - x0(mm.phase()) }, outputs: [{ label: 'Gap between the wedges', unit: 'mm', fn: mm => 2 * yIn(mm.phase()) }],
       keys: ['travel', 'ratio'], extra: [{ label: 'Grip ÷ push along the cheek (frictionless)', unit: '', reduce: 'value', fn: () => 1 / ta }],
-      notes: ['The flatter the cheeks (small alpha), the harder the grip for a given push, and the more surely the wedges stay put (they lock when tan(alpha) is less than the friction coefficient).'] };
+      notes: ['The flatter the cheeks (small alpha), the harder the grip for a given push, and the more surely the wedges stay put (they lock when tan(alpha) is less than the friction coefficient).', 'The force figures are for the push on the two wedges together and are ideal; friction on both faces of each wedge takes much of it: with μ ≈ 0.3 (wood) the grip is only about tan α / (tan(α + φ) + μ) = ' + (100 * ta / (Math.tan(Math.atan(ta) + Math.atan(0.3)) + 0.3)).toFixed(0) + '% of the ideal. The wedges are usually knocked in, so the push is a blow.'] };
     m.setView(xA - 3, -wC - 15, 50, 44);
   };
   S[381].params = [
@@ -47899,8 +48093,9 @@
     m.rel('the brush cylinder turns steadily against the cloth', mm => mm.phase(), mm => wc * mm.phase(), wc, 1e-9);
     m.measure('Cloth on the upper roller', () => Lw(m.phase()).toFixed(0) + ' mm');
     m.analysis = { cycle: Tc, input: { label: 'Cloth run through', unit: 'mm', fn: mm => Lw(mm.phase()) },
+      force: false, // no force block: which roller drives changes as the cloth goes to and fro, and the cloth is not an effort put in; the torque on either roller is the cloth's tension × its radius of winding (the notes)
       outputs: [{ label: 'Upper roller', unit: '°', fn: mm => st(mm.phase()).thU * 180 / PI }, { label: 'Lower roller', unit: '°', fn: mm => st(mm.phase()).thL * 180 / PI }],
-      keys: ['travel'], notes: ['Driven at a steady speed, a roller takes up cloth faster as it fills; machines of this kind drive the rollers by friction or make up the speed by cones.'] };
+      keys: ['travel'], notes: ['Driven at a steady speed, a roller takes up cloth faster as it fills; machines of this kind drive the rollers by friction or make up the speed by cones.', 'The torque on either roller is the cloth’s tension × the radius it winds at, which grows as the roller fills.'] };
     m.setView(-38, -46, 38, 42);
   };
   S[383].params = [
@@ -47947,6 +48142,7 @@
     m.touch('the wheel stays on the axle (within its threaded length)', mm => Math.max(0, rho(mm.phase()) - rmax - 0.01), 1e-9);
     m.measure('Spiral', () => 'rho = ' + rho0 + ' · e^(' + k.toFixed(4) + ' phi): grows ' + (100 * (Math.exp(k * TAU) - 1)).toFixed(1) + '% a turn');
     m.analysis = { cycle: Tc, input: { label: 'Carried round', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
+      force: false, // no force block: a drawing instrument: the wheel's track carries no load
       outputs: [{ label: 'The wheel’s track on the paper', kind: 'path', unit: 'mm', x: mm => rho(mm.phase()) * Math.cos(phi(mm.phase())), y: mm => rho(mm.phase()) * Math.sin(phi(mm.phase())), origin: [0, 0], originLabel: 'x, y in mm from the centre point' },
         { label: 'Distance from the centre', unit: 'mm', fn: mm => rho(mm.phase()) }],
       keys: ['travel'], extra: [{ label: 'Growth of the spiral per turn', unit: '%', reduce: 'value', fn: () => 100 * (Math.exp(k * TAU) - 1) }],
@@ -48051,6 +48247,7 @@
     m.rel('folding, the free piece rises L cos(alpha) per radian', mm => al(mm.phase()), mm => off(mm.phase())[1], L, 0.02, mm => { const a = al(mm.phase()); return a < 0.15 && a > 1e-3 && mod(mm.phase(), Tc) < 4; });
     m.measure('Width between the side-pieces', () => off(m.phase())[0].toFixed(1) + ' mm');
     m.analysis = { cycle: Tc, input: { label: 'Rounds from level', unit: '°', fn: mm => al(mm.phase()) * 180 / PI },
+      force: false, // no force block: the ladder is opened by hand and the opening carries no load
       outputs: [{ label: 'Free side-piece', kind: 'path', unit: 'mm', x: mm => off(mm.phase())[0], y: mm => off(mm.phase())[1], origin: [0, 0], originLabel: 'x, y in mm from the standing piece’s pivots' },
         { label: 'Width between the pieces', unit: 'mm', fn: mm => off(mm.phase())[0] }], keys: ['travel'] };
     m.setView(-16, yb - 8, 22, yb + Hp + d + 2);
@@ -48098,6 +48295,7 @@
     m.touch('the ladder’s foot rides on the float', mm => { const t = mm.phase(); return along(t, Lb)[1] - (water(t) + 2.5); }, 1e-9);
     m.measure('Slope of the ladder', () => ((PI - beta(m.phase())) * 180 / PI).toFixed(1) + '°; the steps stay level');
     m.analysis = { cycle: Tc, input: { label: 'Tide', unit: 'mm', fn: mm => water(mm.phase()) },
+      force: false, // no force block: the tide moves the ladder through its float; the steps only level themselves, and no load is passed
       outputs: [{ label: 'Ladder’s slope', unit: '°', fn: mm => (PI - beta(mm.phase())) * 180 / PI }, { label: 'Tilt of a step', unit: '°', fn: mm => { const q = stepAt(mm.phase(), 3); return Math.atan2(q.Q[1] - q.P[1], q.Q[0] - q.P[0]) * 180 / PI; } },
         { label: 'Ladder’s foot', kind: 'path', unit: 'mm', x: mm => along(mm.phase(), Lb)[0], y: mm => along(mm.phase(), Lb)[1], origin: A, originLabel: 'x, y in mm from the wharf pivot' }],
       keys: ['travel'], notes: ['The steps hang from the rail like a parallel ruler: any slope from level down to the steepest leaves them level.'] };
@@ -48221,9 +48419,10 @@
     m.touch('the eccentric rod keeps its length', mm => { const f = f0(mm.phase()), ee = E(f); return Math.hypot(xg - ee[0], Cy(f) - ee[1]) - ell; }, 1e-9);
     m.measure('Lift', () => (sim.nT * p).toFixed(1) + ' mm (' + sim.nT + ' tooth) per turn of the eccentric');
     m.analysis = { cycle: Tc, input: { label: 'Eccentric', unit: '°', fn: mm => f0(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Bar raised', unit: 'mm', fn: mm => Yat(mm.phase()) - sim.Y0 }, { label: 'Cross-head', unit: 'mm', fn: mm => Cy(f0(mm.phase())) }], keys: ['travel', 'dwell'],
+      // driven only while the lifting pawl carries the bar up: it settles back onto the stop by its weight, and is let down at the end
+      outputs: [{ label: 'Bar raised', unit: 'mm', fn: mm => Yat(mm.phase()) - sim.Y0, driven: mm => { const t = mm.phase(); return K.mod(t, Tc) < Tl && Yat(t + 1e-4) > Yat(t - 1e-4) + 1e-9; } }, { label: 'Cross-head', force: false /* the cross-head only carries the lifting pawl: the load is on the bar */, unit: 'mm', fn: mm => Cy(f0(mm.phase())) }], keys: ['travel', 'dwell'],
       extra: [{ label: 'Stroke of the cross-head', unit: 'mm', reduce: 'range', fn: mm => Cy(f0(mm.phase())) }],
-      notes: ['The stroke must exceed one tooth for the pawl to take a fresh tooth each turn; what it exceeds by is lost motion. The mechanical advantage is roughly (handle radius) / (eccentric throw).'] };
+      notes: ['The stroke must exceed one tooth for the pawl to take a fresh tooth each turn; what it exceeds by is lost motion. The mechanical advantage is roughly (handle radius) / (eccentric throw). The force figures are for the lifts alone (the bar settles back onto the stop, and is let down at the end, by its own weight); each lift ends with the eccentric at the top of its throw, where the ideal force is unbounded.'] };
     m.setView(-30, -36, 34, 45);
   };
   S[389].params = [
@@ -48318,7 +48517,7 @@
     m.touch('contact run: the same advance every swing', () => sim.er + (sim.adv > 0 ? 0 : 1), 1e-6);
     m.measure('Fly-wheel', () => (sim.adv / TAU).toFixed(3) + ' turn per double swing of A (both strokes drive)');
     m.analysis = { cycle: T, input: { label: 'A (rocking)', unit: '°', fn: mm => al(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Fly-wheel shaft', unit: '°', fn: mm => sh(mm.phase()) * 180 / PI }, { label: 'Pulley C', unit: '°', fn: mm => P1(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Fly-wheel shaft', unit: '°', fn: mm => sh(mm.phase()) * 180 / PI }, { label: 'Pulley C', force: false /* an intermediate part: the load is on the fly-wheel shaft */, unit: '°', fn: mm => P1(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell', 'ratio'], extra: [{ label: 'Lost at each reversal (the free pawl taking up its tooth), at most', unit: '°', reduce: 'value', fn: () => 360 / z }],
       notes: ['Both strokes of A drive the shaft the same way. With a heavy fly-wheel the shaft runs on through the reversals and the pawls only drive while their pulleys go faster than it.'] };
     m.setView(-RA - 10, B[1] - rB - 4, RA + 10, a0[1] + 6);
@@ -48475,7 +48674,7 @@
     m.setView(-36, yC - 22, xS + 10, yFree + 14);
     m.analysis = {
       input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Blade (height)', unit: 'mm', fn: lowP }, { label: 'Spring’s pull (as its bend)', unit: 'mm', fn: mm => yFree - yLow(mm.phase()) - Lb }],
+      outputs: [{ label: 'Blade (height)', unit: 'mm', fn: lowP }, { label: 'Spring’s pull (as its bend)', force: false /* the spring is not a load the crank drives: it keeps the blade strained */, unit: 'mm', fn: mm => yFree - yLow(mm.phase()) - Lb }],
       keys: ['travel', 'quickReturn', 'accel'],
       notes: ['The blade travels twice the crank radius. The spring pulls hardest at the bottom of the stroke and least at the top; it must be set so it is still bent at the top, or the blade goes slack and buckles on the up stroke.']
     };
@@ -48606,9 +48805,11 @@
     m.setView(-Ls - rho - Rr - 10, -Rr - rho - 12, T[0] + 38, Rr + rho + 7);
     m.analysis = {
       input: { label: 'Pinion (turns)', unit: '°', fn: mm => mm.phase() * 180 / PI }, cycle: (2 * Ls + TAU * rho) / rp,
-      outputs: [{ label: 'Frame (piston rod) along its stroke', unit: 'mm', fn: mm => -c(sOf(mm.phase())).p[0] }, { label: 'Rod’s swing', unit: '°', fn: mm => pose(sOf(mm.phase())).ph * 180 / PI }],
+      // the piston's travel along the swinging cylinder (the frame's distance from the trunnion, from where it is on the straight teeth)
+      outputs: [{ label: 'Frame (piston rod) along its stroke', unit: 'mm', fn: mm => { const P = pose(sOf(mm.phase())); return -P.q.p[0] - Dt * (Math.cos(P.ph) - 1); }, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } },
+        { label: 'Rod’s swing', force: false /* the cylinder swings on its trunnions: no work is done on it */, unit: '°', fn: mm => pose(sOf(mm.phase())).ph * 180 / PI }],
       keys: ['travel', 'quickReturn'],
-      notes: ['On the straight teeth the piston moves at a steady pinion’s pitch speed; round the ends it slows to a stop and reverses as the pinion carries the frame across. The pinion makes (teeth round the frame ÷ its teeth − 1) turns per double stroke.']
+      notes: ['The piston drives the pinion: the force block takes the thrust on the piston rod (along the cylinder) and gives the torque on the pinion, the steam taken as pushing on both strokes (double-acting). On the straight teeth the torque is the thrust × the pinion’s pitch radius, ' + rp.toFixed(1) + ' mm; round the ends it falls to nothing where the piston stops and turns back. Unlike a crank, the frame cannot stick there: the teeth carry it round, so a flywheel need only carry the pinion over the short stretch at each end.', 'On the straight teeth the piston moves at a steady pinion’s pitch speed; round the ends it slows to a stop and reverses as the pinion carries the frame across. The pinion makes (teeth round the frame ÷ its teeth − 1) turns per double stroke.']
     };
   };
   S[394].params = [
@@ -48880,6 +49081,7 @@
     m.measure('Impulse through the lever', () => (B.impL / D).toFixed(1) + '° of the wheel (balance going ' + dn(B.dirL) + ')');
     m.measure('Impulse straight to C', () => (B.impC / D).toFixed(1) + '° of the wheel (balance going ' + dn(B.dirC) + ')');
     m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
+      force: false, // no force block: an escapement: the mainspring drives the wheel, and the balance only times and releases it
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) / D }, { label: 'Lever', unit: '°', fn: mm => B.lever(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       extra: [{ label: 'Impulse through the lever (wheel)', unit: '°', reduce: 'value', fn: () => B.impL / D }, { label: 'Impulse to C (wheel)', unit: '°', reduce: 'value', fn: () => B.impC / D }],
@@ -48970,7 +49172,7 @@
     m.setView(Math.min(-14, xl - 14), -6, Math.max(C[0] + r + 8, xh + 6), H + 8);
     m.analysis = {
       input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Bar', unit: 'mm', fn: mm => barX(th(mm.phase())) }, { label: 'Lever', unit: '°', fn: mm => (psi(th(mm.phase())) - PI / 2) * 180 / PI }],
+      outputs: [{ label: 'Bar', unit: 'mm', fn: mm => barX(th(mm.phase())) }, { label: 'Lever', force: false /* an intermediate part: the load is on the bar (the shuttle) */, unit: '°', fn: mm => (psi(th(mm.phase())) - PI / 2) * 180 / PI }],
       keys: ['travel', 'dwell', 'accel'],
       notes: ['Whatever the slot\u2019s shape, the lever must swing at least twice asin(r/d) (here ' + (2 * Math.asin(r / d) * 180 / PI).toFixed(0) + '°): at any distance from the pivot the pin passes once going out and once coming back, at angles that differ by up to that much. The rests come from the parts of the slot that lie, at the lever’s end positions, on the circle of the crank pin; the longer those parts, the longer the rests and the quicker the moves between.']
     };
@@ -49034,7 +49236,7 @@
     m.setView(-Rd - 4, -Rd - 4, W[0] + 18, Rd + 6);
     m.analysis = {
       input: { label: 'Cam C', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Crank', unit: '°', fn: mm => { const k = Kp(mm.phase()); return Math.atan2(k[1] - W[1], k[0] - W[0]) * 180 / PI; } }, { label: 'Slide', unit: 'mm', fn: mm => x(mm.phase()) }],
+      outputs: [{ label: 'Crank', unit: '°', fn: mm => { const k = Kp(mm.phase()); return Math.atan2(k[1] - W[1], k[0] - W[0]) * 180 / PI; } }, { label: 'Slide', force: false /* an intermediate part: the load is on the crank */, unit: 'mm', fn: mm => x(mm.phase()) }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'Groove’s steepest pressure angle', unit: '°', reduce: 'value', fn: () => pa * 180 / PI, warn: v => v > 50 ? 'The groove is very steep for a sliding follower: it will bind. Lengthen the moves (less rest) or reduce the lift.' : null }],
       notes: ['Three strokes out and back to each turn of C. The slide’s stroke (' + h.toFixed(1) + ' mm) is much less than the crank’s diameter, so the wheel rocks rather than turns.']
@@ -49095,11 +49297,14 @@
     m.touch('the screws never reach the far end of the nuts (the arms)', () => Math.max(0, 2 * a + 0.8 + e + 0.3 - gap()), 1e-9);
     m.measure('Halves closed', () => (D0 - gap()).toFixed(2) + ' mm');
     m.setView(-28, -D0 / 2 - rr - 28, 28, D0 / 2 + rr + 26);
+    const tS = p / (PI * (2.2 - p / 2)), lamS = Math.atan(tS), effS = tS / Math.tan(lamS + Math.atan(0.1));
     m.analysis = {
-      input: { label: 'Nuts', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, cycle: TAU,
+      input: { label: 'Nuts', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI, effort: { value: 10, label: 'Torque on the two nuts together' } }, cycle: TAU,
+      // the screws' efficiency, tan λ / tan(λ + φ), from their drawn diameter (2.2 mm) and pitch, μ = 0.1
+      eff: effS, warns: lamS < Math.atan(0.1) ? ['The screws are self-locking (lead angle ' + (lamS * 180 / PI).toFixed(1) + '°, under the friction angle 5.7°): the pull cannot unscrew them.'] : [],
       outputs: [{ label: 'Link length taken up', unit: 'mm', fn: mm => D0 - D(mm.phase()) }],
       keys: ['travel', 'ratio', 'ma'], ma: { label: 'Pull ÷ force at the nut’s flats (ideal, no friction)', scale: wN / 2 * TAU / p },
-      notes: ['The two sides are in parallel: both nuts must be turned alike, each taking up one pitch per turn. The nuts swivel on their arms, so the link need not be twisted to tighten it.']
+      notes: ['The two sides are in parallel: both nuts must be turned alike, each taking up one pitch per turn. The nuts swivel on their arms, so the link need not be twisted to tighten it.', 'The screws’ friction is allowed for: thread μ = 0.1, efficiency tan λ / tan(λ + φ) = ' + (100 * effS).toFixed(0) + '% for the drawn screws (' + (2.2 - p / 2).toFixed(1) + ' mm mean diameter); the swivel nuts’ friction on their arms is not counted. The two sides share the pull.']
     };
   };
   S[399].params = [
@@ -49245,11 +49450,14 @@
     m.touch('away from the dead centre the slide is back on its stops', mm => { const u = K.wrap(th(mm.phase()) - thDC); return u > 1.2 || u < -0.6 ? sig(th(mm.phase())) : 0; }, 1e-9);
     m.measure('Pull’s moment arm at the dead centre', () => arm(thDC).toFixed(2) + ' mm (0 without the slide)');
     m.setView(-36, T[1] - 18, 32, Rw + 12);
+    const foot = t => { const j = J(t); return T[1] + (a + 4) * Math.sin(Math.atan2(j[1] - T[1], j[0] - T[0])); };   // the middle of the foot plate
     m.analysis = {
       input: { label: 'Wheel', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Moment arm of the rod’s pull', unit: 'mm', fn: mm => arm(mm.phase()) }, { label: 'Slide A, forward', unit: 'mm', fn: mm => sig(th(mm.phase())) }],
+      outputs: [{ label: 'Moment arm of the rod’s pull', force: false /* a length, not a load */, unit: 'mm', fn: mm => arm(mm.phase()) },
+        { label: 'Foot on the treadle (height)', unit: 'mm', fn: mm => foot(mm.phase()), reverse: true, effort: { value: 300, label: 'Foot on the treadle' }, driven: mm => foot(mm.phase() + 1e-4) < foot(mm.phase() - 1e-4) },
+        { label: 'Slide A, forward', force: false /* moved by the pull and put back by the spring B: it stores and returns work, it is not the drive */, unit: 'mm', fn: mm => sig(th(mm.phase())) }],
       keys: ['travel'],
-      notes: ['Without the slide the moment arm of the rod’s pull falls to nothing at the dead centre; with the wrist carried ' + sm.toFixed(1) + ' mm forward it is about that much there, so a press on the treadle can start the wheel from rest.']
+      notes: ['Without the slide the moment arm of the rod’s pull falls to nothing at the dead centre; with the wrist carried ' + sm.toFixed(1) + ' mm forward it is about that much there, so a press on the treadle can start the wheel from rest.', 'The foot presses on the down stroke only, so the force block for the foot counts the down strokes alone: it takes the foot’s force on the plate and gives the torque on the wheel (ideal, the spring’s small store and return of work on the slide left out). The foot itself still stops at the top and bottom of its stroke, so those are dead points of the foot; what the slide does is keep the wheel from ever resting with the rod’s line through the shaft, so a press can always start it.']
     };
   };
   S[401].feasible = p => { const d = Math.hypot(28, 44); return p.r + d > p.L + 22 || p.r + p.L > d + 22 ? 'The treadle cannot follow the crank round.' : null; };
@@ -49413,6 +49621,7 @@
     m.measure('Balances', () => 'swing ' + (Lam * zO / zp).toFixed(0) + '° and ' + (Lam * zI / zp).toFixed(0) + '° each way, opposite to one another');
     m.setView(PO[0] - Rb - 4, Wc[1] - R - 6, Wc[0] + R + 5, PI_[1] + Rb + 4);
     m.analysis = {
+      force: false, // no force block: an escapement: the mainspring drives the wheel, and the balances only time and release it
       input: { label: 'Lever', unit: '°', fn: mm => lever(mm.phase()) * 180 / PI }, cycle: 1,
       outputs: [{ label: 'Escape-wheel', unit: '°', fn: mm => E.aAt(mm.phase()) * 180 / PI }, { label: 'Balance on the outer teeth', unit: '°', fn: mm => (balO(mm.phase()) - balO(0)) * 180 / PI }, { label: 'Balance on the inner teeth', unit: '°', fn: mm => (balI(mm.phase()) - balI(0)) * 180 / PI }],
       keys: ['travel', 'dwell'],
@@ -49525,6 +49734,7 @@
     m.measure('Radius of the arc', () => arcOf(rise(m.phase())).R.toFixed(1) + ' mm');
     m.setView(-Lb / 2 - 8, yb - 20, Lb / 2 + 8, yb + h1 + 12);
     m.analysis = {
+      force: false, // no force block: a drawing instrument: the bar is bent to the arc by hand and carries no load
       input: { label: 'Rise at the middle', unit: 'mm', fn: mm => rise(mm.phase()) }, cycle: TAU,
       outputs: [{ label: 'Radius of the arc', unit: 'mm', fn: mm => arcOf(rise(mm.phase())).R }, { label: 'Chord (ends apart)', unit: 'mm', fn: mm => 2 * arcOf(rise(mm.phase())).c }],
       keys: ['travel'],
@@ -49745,6 +49955,7 @@
     m.measure('Legs set at', () => (legA * 180 / PI).toFixed(1) + '° and ' + (-legB * 180 / PI).toFixed(1) + '° to the blade');
     m.setView(V[0] - 6, -h * 2.2, Lb + 8, h * 2.2);
     m.analysis = {
+      force: false, // no force block: a drawing instrument: the blade carries no load
       input: { label: 'Joint, round the circle', unit: '°', fn: mm => ph(mm.phase()) * 180 / PI }, cycle: TAU,
       outputs: [{ label: 'Blade’s direction', unit: '°', fn: mm => bladeAng(mm.phase()) * 180 / PI }, { label: 'Joint', kind: 'path', unit: 'mm', x: mm => J(mm.phase())[0], y: mm => J(mm.phase())[1], origin: [0, 0], originLabel: 'x, y in mm from midway between the pins' }],
       keys: ['travel'],
@@ -49793,6 +50004,7 @@
     m.measure('Proportion', () => '1 : ' + k.toFixed(2));
     m.setView(-b * 0.55 - 6, -b - 13, b * 0.55 + 6, a + 13);
     m.analysis = {
+      force: false, // no force block: a drawing instrument: the points carry no load
       input: { label: 'Opening of the legs', unit: '°', fn: mm => 2 * half(mm.phase()) * 180 / PI }, cycle: TAU,
       outputs: [{ label: 'Lower span', unit: 'mm', fn: mm => sb(mm.phase()) }, { label: 'Upper span', unit: 'mm', fn: mm => sa(mm.phase()) }],
       keys: ['travel', 'ratio'],
@@ -49908,6 +50120,7 @@
     m.measure('Slope under the carriage', () => (pose(m.phase()).al * 180 / PI).toFixed(1) + '°');
     m.setView(-54, -34, 54, yRec + 14);
     m.analysis = {
+      force: false, // no force block: a surveying instrument: the pencil and the base carry no load
       input: { label: 'Distance run (rear wheel)', unit: 'mm', fn: mm => xr(mm.phase()) + 44 }, cycle: TAU,
       outputs: [{ label: 'Pencil off the middle (the record)', unit: 'mm', fn: mm => -off(mm.phase()) }, { label: 'Slope of the base', unit: '°', fn: mm => pose(mm.phase()).al * 180 / PI }],
       keys: ['travel'],
@@ -49975,7 +50188,7 @@
     m.measure('Purchase', () => 'drumhead ' + (zr / zs).toFixed(0) + ' turns : barrel 1 turn, opposite ways');
     m.setView(-Rt - 8, -Rt - 17, Rt + 8, Rt + 10);
     m.analysis = {
-      input: { label: 'Drumhead (spindle)', unit: '°', fn: mm => ths(mm.phase()) * 180 / PI },
+      input: { label: 'Drumhead (spindle)', unit: '°', fn: mm => ths(mm.phase()) * 180 / PI, effort: { value: 1200, label: 'Four men on the bars, 200 N each at 1.5 m' } },
       outputs: [{ label: 'Barrel', unit: '°', fn: mm => thr(mm.phase()) * 180 / PI }],
       keys: ['ratio', 'ma'], ma: { label: 'Purchase (barrel torque ÷ drumhead torque, no friction)', scale: 1 },
       notes: ['z_ring = z_spindle wheel + 2 z_pinion; with equal wheels and pinions the barrel goes 1/3 as fast as the drumhead, the other way, so the bars give three times the purchase of single purchase.']
@@ -50098,7 +50311,7 @@
     m.setView(-Rp - 6, -Rp - 9, Rp + 6, Rp + 8);
     m.analysis = {
       input: { label: 'Pinion B', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }, cycle: 4 * PI,
-      outputs: [{ label: 'Plate A', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }, { label: 'Pinion’s radius on A', unit: 'mm', fn: mm => rho(mm.phase()) }],
+      outputs: [{ label: 'Plate A', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }, { label: 'Pinion’s radius on A', force: false /* a dimension, not a load */, unit: 'mm', fn: mm => rho(mm.phase()) }],
       keys: ['ratio', 'travel'],
       notes: ['A’s speed goes from ' + (rB / rho1).toFixed(3) + ' to ' + (rB / rho2).toFixed(3) + ' of the pinion’s (' + (rho1 / rho2).toFixed(1) + ' times) as the pinion works from the outer end of the spiral to the inner.']
     };
@@ -50238,12 +50451,15 @@
     m.touch('the spring turns the crank at each dead centre (its turning moment is not zero there)', () => Math.max(0, 0.3 * k * r - Math.min(...dcs.map(d => Math.abs(torque(d))))), 1e-9);
     m.measure('Rests with the crank at', () => (rest * 180 / PI).toFixed(0) + '° (dead centres at ' + dcs.map(d => (K.mod(d, TAU) * 180 / PI).toFixed(0)).join('° and ') + '°)');
     m.setView(-64, T[1] - 7, r + 14, r + 14);
+    const foot = t => { const j = J(t); return T[1] - 40 * Math.sin(Math.atan2(j[1] - T[1], j[0] - T[0])); };   // the foot, near the treadle's long end
     m.analysis = {
       input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Spring’s turning moment on the crank', unit: 'N·mm', fn: mm => torque(mm.phase()) }, { label: 'Treadle', unit: '°', fn: mm => { const j = J(mm.phase()); return Math.atan2(j[1] - T[1], j[0] - T[0]) * 180 / PI; } }],
+      outputs: [{ label: 'Spring’s turning moment on the crank', unit: 'N·mm', fn: mm => torque(mm.phase()) },
+        { label: 'Foot on the treadle (height)', unit: 'mm', fn: mm => foot(mm.phase()), reverse: true, effort: { value: 300, label: 'Foot on the treadle' }, driven: mm => foot(mm.phase() + 1e-4) < foot(mm.phase() - 1e-4) },
+        { label: 'Treadle', force: false /* the same motion as the foot: its force block is there */, unit: '°', fn: mm => { const j = J(mm.phase()); return Math.atan2(j[1] - T[1], j[0] - T[0]) * 180 / PI; } }],
       keys: ['travel'],
       extra: [{ label: 'Spring’s moment at the dead centres, least', unit: 'N·mm', reduce: 'value', fn: () => Math.min(...dcs.map(d => Math.abs(torque(d)))) }],
-      notes: ['Left to itself the crank settles where the cord is shortest, the pin toward A, about a right angle from the dead centres. The spring takes back on one half-turn what it gives on the other: it moves the resting place, it adds no work.']
+      notes: ['Left to itself the crank settles where the cord is shortest, the pin toward A, about a right angle from the dead centres. The spring takes back on one half-turn what it gives on the other: it moves the resting place, it adds no work.', 'The foot presses on the down stroke only, so the force block for the foot counts the down strokes alone: it takes the foot’s force and gives the torque on the crank from the foot (the spring’s moment, shown on its own, comes on top of it and nets to nothing over a turn).']
     };
   };
   S[416].params = [
@@ -50448,7 +50664,7 @@
     m.setView(-W - 14, yF - 4, W + 14, H + 34);
     m.analysis = {
       input: { label: 'Wheel A', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Cradle’s tilt', unit: '°', fn: mm => eps(mm.phase()) * 180 / PI }, { label: 'Wheel B', unit: '°', fn: mm => beta(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Cradle’s tilt', unit: '°', fn: mm => eps(mm.phase()) * 180 / PI }, { label: 'Wheel B', force: false /* an intermediate part: the load is the cradle */, unit: '°', fn: mm => beta(mm.phase()) * 180 / PI }],
       keys: ['travel', 'quickReturn'],
       notes: ['One rock of the cradle each turn of A. The swing of B (set by A’s crank and B’s pin radius) is passed to the posts by the bands; a larger rocker radius gives the same swing of the posts with less tilt.']
     };
@@ -50612,10 +50828,10 @@
     const wUp = Math.log(A / (A - a));   // work of the up-stroke ÷ that of the down-stroke (same steam, no back pressure)
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Piston (height)', unit: 'mm', fn: mm => yq(mm.phase()) }],
+      outputs: [{ label: 'Piston (height)', unit: 'mm', fn: mm => yq(mm.phase()), reverse: true, effort: { value: 1000, label: 'Thrust on the piston' } }],
       keys: ['travel', 'accel'],
       extra: [{ label: 'Area of the annulus ÷ the piston’s area', unit: '', reduce: 'value', fn: () => (A - a) / A }, { label: 'Up-stroke work ÷ down-stroke work (ideal, isothermal)', unit: '', reduce: 'value', fn: () => wUp }],
-      notes: ['The trunk takes (d/D)² of the piston’s upper face. The steam that did the down-stroke on the annulus expands A/(A − a) = ' + (A / (A - a)).toFixed(2) + ' times on the up-stroke. With these proportions the up-stroke gets about ' + Math.round(100 * wUp) + '% of the down-stroke’s work; a wider trunk evens them out.',
+      notes: ['The piston drives the crank through the pitman, on both strokes (the steam acting above on the down-stroke and below on the up-stroke): the force block takes a thrust on the piston, the same each way, and gives the torque on the crank. In this engine the up-stroke’s thrust is the less, as the next note says.', 'The trunk takes (d/D)² of the piston’s upper face. The steam that did the down-stroke on the annulus expands A/(A − a) = ' + (A / (A - a)).toFixed(2) + ' times on the up-stroke. With these proportions the up-stroke gets about ' + Math.round(100 * wUp) + '% of the down-stroke’s work; a wider trunk evens them out.',
         'The pitman is short for the stroke (no piston-rod or cross-head), which is why the trunk engine suited low engine-rooms: the trunk must be wide enough for the rod to swing in it.']
     };
   };
@@ -50711,9 +50927,9 @@
     m.setView(-Rs - 6, y0 - 12, Math.max(A[0] + a + 6, Lv / 2 + e + 30), yS + 16);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Vane (lean from upright)', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }, { label: 'Valve', unit: 'mm', fn: mm => xv(mm.phase()) }],
+      outputs: [{ label: 'Vane (lean from upright)', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI, reverse: true, effort: { value: 10, label: 'Steam’s turning moment on the vane' } }, { label: 'Valve', force: false /* worked by the eccentric: no load to speak of */, unit: 'mm', fn: mm => xv(mm.phase()) }],
       keys: ['travel', 'quickReturn', 'accel'],
-      notes: ['The vane’s face is a rectangle of area (radius × width); its thrust acts at half the radius, so the turning moment on the rock-shaft is p × width × radius² / 2.', 'Packing the vane’s three edges steam-tight is the weak point of every engine of this kind.']
+      notes: ['The vane drives the crank on both strokes, the steam acting on one side and the other in turn: the force block takes the steam’s turning moment on the vane (the same each way) and gives the torque on the crank.', 'The vane’s face is a rectangle of area (radius × width); its thrust acts at half the radius, so the turning moment on the rock-shaft is p × width × radius² / 2.', 'Packing the vane’s three edges steam-tight is the weak point of every engine of this kind.']
     };
   };
   S[422].params = [
@@ -50821,10 +51037,11 @@
     m.setView(Math.min(...xs) - 10, Math.min(...ys) - 17, Math.max(...xs) + 10, V[1] + rv + 10);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Left vane', unit: '°', fn: mm => pose(mm.phase() + phF, 0).psi * 180 / PI }, { label: 'Right vane', unit: '°', fn: mm => pose(mm.phase() + phF, 1).psi * 180 / PI }],
+      outputs: [0, 1].map(k => ({ label: k ? 'Right vane' : 'Left vane', unit: '°', fn: mm => pose(mm.phase() + phF, k).psi * 180 / PI,
+        reverse: true, effort: { value: 10, label: 'Steam’s turning moment on the ' + (k ? 'right' : 'left') + ' vane' }, driven: mm => working(mm.phase() + phF, k) })),
       keys: ['travel', 'quickReturn'],
       extra: [{ label: 'Turning effort from the steam, least ÷ greatest', unit: '', reduce: 'min', fn: mm => drive(mm.phase() + phF) / Math.max(1e-9, ...Array.from({ length: 90 }, (_, i) => drive(i / 90 * TAU))) }],
-      notes: ['Each vane and its rod make a quick-return crank-and-rocker: the working stroke takes 240° of the crank, the return 120°. The second vane works half a turn behind the first, so for 60° at each change both take steam.']
+      notes: ['Each vane is single-acting: the steam drives it on its slow (working) stroke only, and the crank brings it back on the quick return. So each vane’s force block counts its working stroke alone: it takes the steam’s turning moment on that vane and gives the torque on the crank. The working stroke ends at a dead point of that vane, but the other vane is then well into its own stroke, so the engine has none.', 'Each vane and its rod make a quick-return crank-and-rocker: the working stroke takes 240° of the crank, the return 120°. The second vane works half a turn behind the first, so for 60° at each change both take steam.']
     };
   };
   S[423].params = [
@@ -50893,10 +51110,11 @@
     m.setView(-xA - wA - 8, -yA - wA - 7.5, xA + wA + 8, yA + wA + 7);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'B (horizontal)', unit: 'mm', fn: () => B.body.getPosition().x }, { label: 'C (vertical, in B)', unit: 'mm', fn: () => C.body.getPosition().y }],
+      outputs: [{ label: 'Piston B (horizontal)', unit: 'mm', fn: () => B.body.getPosition().x, reverse: true, effort: { value: 1000, label: 'Thrust on the piston B' } },
+        { label: 'Piston C (vertical, in B)', unit: 'mm', fn: () => C.body.getPosition().y, reverse: true, effort: { value: Math.round(1000 * s / Bh), label: 'Thrust on the piston C' } }],
       keys: ['travel', 'accel'],
       extra: [{ label: 'Turning effort, least ÷ greatest', unit: '', reduce: 'min', fn: mm => torque(mm.phase()) / tmax }],
-      notes: ['B’s face is as tall as A, C’s as wide as B’s opening; their thrusts act on the wrist at right angles, so the turning effort is p·r·(h_B |sin θ| + w_C |cos θ|) per unit depth: it never falls below ' + Math.round(100 * tmin / tmax) + '% of its greatest.', 'The steam for C has to reach it through ports in B, which slides: B’s frame carries the passages.']
+      notes: ['Both pistons are double-acting and both drive the crank: each one’s force block takes the thrust on that piston and gives the torque it puts on the crank; the engine’s torque is the two added. The thrusts first shown are for the same steam pressure on both, in proportion to their faces (B ' + Bh.toFixed(1) + ' mm tall, C ' + s.toFixed(1) + ' mm wide). Each piston has its dead points where the other is at its best.', 'B’s face is as tall as A, C’s as wide as B’s opening; their thrusts act on the wrist at right angles, so the turning effort is p·r·(h_B |sin θ| + w_C |cos θ|) per unit depth: it never falls below ' + Math.round(100 * tmin / tmax) + '% of its greatest.', 'The steam for C has to reach it through ports in B, which slides: B’s frame carries the passages.']
     };
   };
   S[424].params = [
@@ -50971,10 +51189,11 @@
     m.measure('Abutment’s travel', () => (2 * e).toFixed(1) + ' mm');
     m.setView(-Rc - 18, -Rc - 9, Rc + 18, Rc + H + 7);
     m.analysis = {
+      force: false, // no force block: the steam presses straight on pistons that turn with the shaft (no linkage between them to analyse), and the outputs here are the parts it does not drive; its turning effort is in the notes
       input: { label: 'Shaft (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Abutment D (height)', unit: 'mm', fn: () => ab.body.getPosition().y }, { label: 'Space taking steam', unit: 'mm²', fn: mm => steamA(mm.phase()) }],
       keys: ['travel', 'accel'],
-      notes: ['The abutment rises and falls 2 × the throw each turn and must follow the piston closely, against its own inertia, at speed: the weak point of all engines of this kind.', 'While the line of contact passes under the abutment the steam side is closed (a dead point): a fly-wheel carries it through.']
+      notes: ['The steam presses on the face of the eccentric piston between the line of contact and the abutment, and that piston is the shaft’s own: the turning moment is p × the cylinder’s depth × the growth of the steam space per radian of the shaft (ideal), so there is no linkage between steam and shaft for a force block to work through.', 'The abutment rises and falls 2 × the throw each turn and must follow the piston closely, against its own inertia, at speed: the weak point of all engines of this kind.', 'While the line of contact passes under the abutment the steam side is closed (a dead point): a fly-wheel carries it through.']
     };
   };
   S[425].params = [
@@ -51047,6 +51266,7 @@
     m.measure('Each piston out of the hub, at most', () => (Rb - rh).toFixed(1) + ' mm');
     m.setView(-Ro - 24, -Ro - 5, Ro + 24, Ro + 7);
     m.analysis = {
+      force: false, // no force block: the steam presses straight on pistons that turn with the shaft (no linkage between them to analyse), and the outputs here are the parts it does not drive; its turning effort is in the notes
       input: { label: 'Hub', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Upper piston, out of the hub', unit: 'mm', fn: mm => prof(ang(mm.phase(), 0)) - rh }, { label: 'Steam spaces (both)', unit: 'mm²', fn: mm => sA(mm.phase()) }],
       keys: ['travel', 'dwell', 'accel'],
@@ -51127,10 +51347,11 @@
     m.measure('Piston’s slide in its packing, each turn', () => (2 * e).toFixed(1) + ' mm');
     m.setView(-Rc - 13, -Rc - 8, Rc + 13, Rc + 13);
     m.analysis = {
+      force: false, // no force block: the steam presses straight on pistons that turn with the shaft (no linkage between them to analyse), and the outputs here are the parts it does not drive; its turning effort is in the notes
       input: { label: 'Shaft (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Piston’s lean on the hub (piston angle − packing angle)', unit: '°', fn: mm => K.wrap(psi(mm.phase(), 0) - th(mm.phase(), 0)) * 180 / PI }, { label: 'Steam space', unit: 'mm²', fn: mm => steamA(mm.phase()) }],
       keys: ['travel'],
-      notes: ['Being kept radial to the cylinder, the pistons meet its wall square all round and need no spring to follow it; the rolling packings take up the lean between piston and hub, which is greatest at the sides.']
+      notes: ['The pistons turn with the shaft and the steam presses straight on them: the turning moment is p × the cylinder’s depth × the growth of the steam space per radian of the shaft (ideal), so there is no linkage between steam and shaft for a force block to work through.', 'Being kept radial to the cylinder, the pistons meet its wall square all round and need no spring to follow it; the rolling packings take up the lean between piston and hub, which is greatest at the sides.']
     };
   };
   S[427].params = [
@@ -51308,9 +51529,9 @@
     m.setView(-rp - Rk - 5, -yc - 12, rp + Rk + 5, yc + 12);
     m.analysis = {
       input: { label: 'Left piston', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Right piston (clockwise)', unit: '°', fn: mm => -(aR(mm.phase()) - aR(0)) * 180 / PI }],
+      outputs: [{ label: 'Right piston (clockwise)', unit: '°', fn: mm => -(aR(mm.phase()) - aR(0)) * 180 / PI, reverse: true, effort: { value: 10, label: 'Steam’s turning moment on the right piston' } }],
       keys: ['ratio'],
-      notes: ['Like a gear pump run backwards: each piston carries the steam round between its lobes and the casing from the inlet to the outlet. The steam’s push on the teeth where they mesh is what the gearing carries across; the lobes give the large working area.', '“These rotary engines can all be converted into pumps” (Brown): driven the other way it is the rotary pump of later practice.']
+      notes: ['The steam turns both pistons; taking the power off the left one’s shaft, the right one’s share comes across through the teeth at 1 : 1. The force block takes the steam’s moment on the right piston and gives what it adds at the left shaft (how that moment varies as the lobes go round is not worked out here).', 'Like a gear pump run backwards: each piston carries the steam round between its lobes and the casing from the inlet to the outlet. The steam’s push on the teeth where they mesh is what the gearing carries across; the lobes give the large working area.', '“These rotary engines can all be converted into pumps” (Brown): driven the other way it is the rotary pump of later practice.']
     };
   };
   S[429].params = [
@@ -51444,6 +51665,7 @@
     m.measure('Vane speed ÷ jet speed at the strike', () => (u / v).toFixed(2));
     m.setView(-38, yW - 26, 44, yTop + 5);
     m.analysis = {
+      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
       input: { label: 'Wheel (clockwise from above)', unit: '°', fn: mm => mm.phase() * w * 180 / PI },
       outputs: [{ label: 'A vane, across the drawing', unit: 'mm', fn: mm => R0 * Math.sin(beta(mm.phase(), 0)) }],
       keys: ['travel'],
@@ -51525,6 +51747,7 @@
     const Rv = Math.max(cfg.rg0, cfg.rg1, cfg.r1, cfg.r2) + 12;
     m.setView(-Rv, -Rv, Rv, Rv);
     m.analysis = {
+      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
       input: { label: 'Wheel (clockwise)', unit: '°', fn: mm => w * mm.phase() * 180 / PI }, cycle: TAU / w,
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => w * mm.phase() * 180 / PI }],
       keys: ['ratio'],
@@ -51610,6 +51833,7 @@
     const Rv = Math.max(cfg.rg0, cfg.rg1, cfg.r1, cfg.r2) + 12;
     m.setView(-Rv, -Rv, Rv, Rv);
     m.analysis = {
+      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
       input: { label: 'Wheel (clockwise)', unit: '°', fn: mm => w * mm.phase() * 180 / PI }, cycle: TAU / w,
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => w * mm.phase() * 180 / PI }],
       keys: ['ratio'],
@@ -51696,6 +51920,7 @@
     m.measure('Water’s speed round leaving ÷ entering', () => (ct2 / ct).toFixed(2));
     m.setView(-Wc - 6, yW1 - 21, Wc + 18, ycas + 9);
     m.analysis = {
+      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
       input: { label: 'Wheel', unit: '°', fn: mm => w * mm.phase() * 180 / PI }, cycle: TAU / w,
       outputs: [{ label: 'A bucket, across the drawing', unit: 'mm', fn: mm => X(K.mod(u * mm.phase() + PI * Rm, TAU * Rm) - PI * Rm) }],
       keys: ['travel'],
@@ -51764,6 +51989,7 @@
     m.measure('Vanes’ speed ÷ water’s speed round', () => kv.toFixed(2));
     m.setView(-Ld - 2, -r2 - Wv - 11, r2 + Wv + 9, r2 + Wv + 7);
     m.analysis = {
+      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
       input: { label: 'Wheel (clockwise)', unit: '°', fn: mm => w * mm.phase() * 180 / PI }, cycle: TAU / w,
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => w * mm.phase() * 180 / PI }], keys: ['ratio'],
       notes: ['The scroll keeps the water acting on every vane at once, not just at one place as in an undershot wheel. The water still leaves at the speed of the inner part of the wheel; the inclined buckets c give it a last push as it escapes.', 'With flat radial vanes the water strikes them with shock; curved vanes, as in the turbines that followed, take it more smoothly.']
@@ -52661,7 +52887,7 @@
       input: { label: 'Crank (driving the rod)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Bucket', unit: 'mm', fn: mm => yp(mm.phase()) }, { label: 'Flow out through the flap-valve', unit: '', fn: mm => qOut(mm.phase()) }],
       keys: ['travel'],
-      notes: ['Unlike the common lift pump (No. 448), whose water runs off over the top, this one is closed: the stuffing-box and the flap-valve let it push the water on up a rising main to any height, the flap-valve holding the column when the bucket goes down.', 'The suction still can’t raise water more than about 30 ft (the air’s pressure) up to the barrel.']
+      notes: ['The force on the piston ÷ its area is the pressure it works against: on a 75 mm (3 in) barrel each kN is 2.3 bar, a head of about 23 m of water.', 'Unlike the common lift pump (No. 448), whose water runs off over the top, this one is closed: the stuffing-box and the flap-valve let it push the water on up a rising main to any height, the flap-valve holding the column when the bucket goes down.', 'The suction still can’t raise water more than about 30 ft (the air’s pressure) up to the barrel.']
     };
   };
   S[449].params = [
@@ -52739,10 +52965,10 @@
     m.measure('Stroke', () => (yHi - yLo).toFixed(1) + ' mm; delivered per stroke ' + (A * (yHi - yLo)).toFixed(0));
     m.setView(xD - 10, yBot - 26, xr + Lh + 6, G[1] + 6);
     m.analysis = {
-      input: { label: 'Handle', unit: '°', fn: mm => lamAt(mm.phase()) * 180 / PI },
+      input: { label: 'Handle', unit: '°', fn: mm => lamAt(mm.phase()) * 180 / PI, effort: { value: 200 * Lh / 1000, label: 'Hand on the knob, 200 N at ' + Lh + ' mm' } },
       outputs: [{ label: 'Piston', unit: 'mm', fn: mm => yp(mm.phase()) }],
       keys: ['travel', 'ma'], ma: { label: 'Force on the piston ÷ force at the knob, least', scale: Lh },
-      notes: ['The bridle lets the handle’s end swing a little sideways so the rod can go straight up and down: no side-thrust on the piston.', 'It delivers only on the down-stroke; an air-vessel on the delivery-pipe is added where a steady stream is wanted.']
+      notes: ['The force on the piston ÷ its area is the pressure it works against: on a 75 mm (3 in) barrel each kN is 2.3 bar, a head of about 23 m of water.', 'The bridle lets the handle’s end swing a little sideways so the rod can go straight up and down: no side-thrust on the piston.', 'It delivers only on the down-stroke; an air-vessel on the delivery-pipe is added where a steady stream is wanted.']
     };
   };
   S[450].params = [
@@ -52836,12 +53062,14 @@
     m.setView(-50, -64, 70, 50);
     const air = t => cTop - 2 - yw(t);
     m.measure('Air pressure swing', () => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 72; i++) { const v = air(i / 72 * TAU); lo = Math.min(lo, v); hi = Math.max(hi, v); } return '±' + (50 * (hi - lo) / ((hi + lo) / 2)).toFixed(1) + '%'; });
+    const knob = t => { const F = Fof(t), P = pinP(t), g = Math.atan2(P[1] - F[1], P[0] - F[0]); return [F[0] + b * Math.cos(g) + 7.5 * Math.sin(g), F[1] + b * Math.sin(g) - 7.5 * Math.cos(g)]; };
     m.analysis = {
-      input: { label: 'Stroke cycle', unit: '°', fn: mm => tt(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Chamber level', unit: 'mm', fn: mm => yw(mm.phase()) }, { label: 'Piston', unit: 'mm', fn: mm => yP(mm.phase()) }],
+      // the input is the knob's fall (the lever's fulcrum is on a swinging link, so its angle is not a turning effort)
+      input: { label: 'Knob, down', unit: 'mm', fn: mm => knob(0)[1] - knob(mm.phase())[1], effort: { value: 200, label: 'Hand on the knob' } }, cycle: TAU,
+      outputs: [{ label: 'Chamber level', unit: 'mm', force: false /* a water level: it carries no load */, fn: mm => yw(mm.phase()) }, { label: 'Piston', unit: 'mm', fn: mm => yP(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Air pressure swing (from the air’s volume), each way', unit: '%', reduce: 'value', fn: mm => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 72; i++) { const v = air(i / 72 * TAU); lo = Math.min(lo, v); hi = Math.max(hi, v); } return 50 * (hi - lo) / ((hi + lo) / 2); } }],
-      notes: ['The pump delivers only on the down-stroke; the chamber stores the surplus and gives it out on the up-stroke. The larger the chamber against the barrel, the smaller the swing of its level and of the air’s pressure, and the steadier the flow.']
+      notes: ['The force on the piston ÷ its area is the pressure it works against: on a 75 mm (3 in) barrel each kN is 2.3 bar, a head of about 23 m of water.', 'The pump delivers only on the down-stroke; the chamber stores the surplus and gives it out on the up-stroke. The larger the chamber against the barrel, the smaller the swing of its level and of the air’s pressure, and the steadier the flow.']
     };
   };
   S[451].params = [
@@ -52917,7 +53145,7 @@
       outputs: [{ label: 'Piston', unit: 'mm', fn: mm => yP(mm.phase()) }, { label: 'Delivered, per stroke cycle', unit: 'mm·mm²', fn: mm => PI / 4 * (delivered(mm.phase()) - delivered(0)) }],
       keys: ['travel'],
       extra: [{ label: 'Up-stroke delivery ÷ down-stroke', unit: '', reduce: 'value', fn: () => 1 - (dr / D) ** 2 }],
-      notes: ['Both strokes deliver, so the flow is twice a single-acting pump’s of the same size and far steadier; the up-stroke gives a little less, by the rod’s area.']
+      notes: ['The force on the piston ÷ its area is the pressure it works against: on a 75 mm (3 in) barrel each kN is 2.3 bar, a head of about 23 m of water.', 'Both strokes deliver, so the flow is twice a single-acting pump’s of the same size and far steadier; the up-stroke gives a little less, by the rod’s area.']
     };
   };
   S[452].params = [
@@ -53004,10 +53232,10 @@
     m.touch('the rods keep their length', mm => { const t = mm.phase(); let e = 0; for (const sg of [-1, 1]) { const p = pin(t, sg); e += Math.abs(Math.hypot(p[0] - sg * xb, p[1] - top(t, sg)) - Lr); } return e; }, 1e-9);
     m.setView(-d - wb / 2 - 10, -36, d + 42, Y + 4 + (d + 36) * Math.sin(A));
     m.analysis = {
-      input: { label: 'Beam cycle', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
+      input: { label: 'Beam', unit: '°', fn: mm => th(mm.phase()) * 180 / PI, effort: { value: 200 * (d + 36) / 1000, label: 'Hand on the beam’s end, 200 N at ' + (d + 36) + ' mm' } }, cycle: TAU, // the beam's own angle (was the cycle's phase, which is no effort)
       outputs: [{ label: 'Left bellows, height', unit: 'mm', fn: mm => h(mm.phase(), -1) }, { label: 'Right bellows, height', unit: 'mm', fn: mm => h(mm.phase(), 1) }],
       keys: ['travel'],
-      notes: ['Each stroke of the beam fills one bellows and empties the other, so the discharge is fed on both strokes, as with a double-acting pump.']
+      notes: ['Each bellows’ figure takes the whole effort as going to it; worked together (one drawing, one forcing) they share it. The force ÷ the bellows’ effective area is the pressure.', 'Each stroke of the beam fills one bellows and empties the other, so the discharge is fed on both strokes, as with a double-acting pump.']
     };
   };
   S[453].params = [
@@ -53080,11 +53308,11 @@
     m.touch('the diaphragm stays clear of the floor and of the suction valve', mm => Math.max(0, fl + 4 - yc(mm.phase())), 1e-9);
     m.setView(P0[0] - 34, fl - 34, xr + 14, P0[1] + 10);
     m.analysis = {
-      input: { label: 'Lever cycle', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
+      input: { label: 'Lever', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI, effort: { value: 6.5, label: 'Hand on the lever, 200 N at 32 mm' } }, cycle: TAU, // the lever's own angle (was the cycle's phase, which is no effort)
       outputs: [{ label: 'Diaphragm centre', unit: 'mm', fn: mm => yc(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Water per stroke (2D section)', unit: 'mm²', reduce: 'value', fn: () => Math.abs(vol(PI / 2) - vol(3 * PI / 2)) }],
-      notes: ['A diaphragm has no sliding packing to leak or wear, so it suits gritty water; its stroke is short, limited by how far the leather or rubber can stretch.']
+      notes: ['The force on the diaphragm’s centre ÷ its effective area (about a third of the whole) is the pressure it works against.', 'A diaphragm has no sliding packing to leak or wear, so it suits gritty water; its stroke is short, limited by how far the leather or rubber can stretch.']
     };
   };
   S[454].params = [
@@ -53176,7 +53404,7 @@
     m.setView(-Rc - 12, -Rc - 24, Rc + 24, Rc + 18);
     m.analysis = {
       input: { label: 'Drum angle (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Flap opening from the drum face', unit: '°', fn: mm => flaps(mm.phase())[0] * 180 / PI }, { label: 'Flap tip', kind: 'path', unit: 'mm', x: mm => tipAt(phi(mm.phase()), flaps(mm.phase())[0])[0], y: mm => tipAt(phi(mm.phase()), flaps(mm.phase())[0])[1], origin: [0, 0], originLabel: 'x, y in mm from the drum’s axis' }],
+      outputs: [{ label: 'Flap opening from the drum face', unit: '°', force: false /* the flaps are worked by the casing's projection; the pumping load is on the drum */, fn: mm => flaps(mm.phase())[0] * 180 / PI }, { label: 'Flap tip', kind: 'path', unit: 'mm', x: mm => tipAt(phi(mm.phase()), flaps(mm.phase())[0])[0], y: mm => tipAt(phi(mm.phase()), flaps(mm.phase())[0])[1], origin: [0, 0], originLabel: 'x, y in mm from the drum’s axis' }],
       keys: ['travel', 'dwell'],
       notes: ['Each flap sweeps the water round from the inlet to the outlet; the abutment shuts the short way back. There is always one flap standing against the casing between inlet and outlet the long way round.']
     };
@@ -53251,6 +53479,7 @@
     m.measure('Swept per turn (section)', () => disp.toFixed(0) + ' mm²');
     m.setView(-c0 - 8, -r - 30, c0 + 18, c0 + 10);
     m.analysis = {
+      force: false, // no force block: the sliding pistons are pushed in and out by the fixed cam; the pumping load is on the drum, carrying them round against the water, not on their sliding
       input: { label: 'Drum angle (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Piston’s reach beyond the drum', unit: 'mm', fn: mm => ends(mm.phase())[0].end - r }],
       keys: ['travel'],
@@ -53543,7 +53772,7 @@
     m.measure('Water per stroke (section)', () => Vb.toFixed(0) + ' mm²');
     m.setView(-70, floor - 16, 70, 50);
     m.analysis = {
-      input: { label: 'Engine stroke', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
+      input: { label: 'Engine beam’s lever', unit: '°', fn: mm => gam(mm.phase()) * 180 / PI }, cycle: TAU, // the lever's own angle (was the cycle's phase, which is no effort)
       outputs: [{ label: 'Scoop angle', unit: '°', fn: mm => al(mm.phase()) * 180 / PI }, { label: 'Water in the scoop (section)', unit: 'mm²', fn: mm => V(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Lift (lower level to the hinge)', unit: 'mm', reduce: 'value', fn: () => H[1] - wlow }],
@@ -53617,6 +53846,7 @@
     m.touch('each full swing lifts the water two stages', () => prog(TAU + 0.3) - prog(0.3) - 2, 1e-9);
     m.setView(-62, wl - 24, 62, P[1] + 8);
     m.analysis = {
+      force: false, // no force block: the frame's swing is the input itself; the load, the water lifted stage by stage, is not a motion of a part
       input: { label: 'Swing', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }, cycle: TAU,
       outputs: [{ label: 'Frame angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }, { label: 'Water’s progress (stages)', unit: '', fn: mm => p(mm.phase()) }],
       keys: ['travel'],
@@ -53924,10 +54154,10 @@
     m.touch('the plungers stay in their barrels', mm => { let e = 0; for (const sg of [-1, 1]) { const y = yP(mm.phase(), sg); e += Math.max(0, y + 7 - yTopB - 4) + Math.max(0, yBot + 6 - y); } return e; }, 1e-9);
     m.setView(-62, yBot - 14, 62, Y + 20);
     m.analysis = {
-      input: { label: 'Beam cycle', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
+      input: { label: 'Beam', unit: '°', fn: mm => be(mm.phase()) * 180 / PI, effort: { value: 700 * 0.55 * Lb / 1000, label: 'A man’s weight, 700 N, on one side at ' + (0.55 * Lb).toFixed(0) + ' mm' } }, cycle: TAU, // the beam's own angle (was the cycle's phase, which is no effort)
       outputs: [{ label: 'Left plunger', unit: 'mm', fn: mm => yP(mm.phase(), -1) }, { label: 'Right plunger', unit: 'mm', fn: mm => yP(mm.phase(), 1) }],
       keys: ['travel'],
-      notes: ['The balls at the beam’s ends add to the swing (a pendulum), so the man has only to keep it going; each pump delivers on its down-stroke, and as they are worked in turn the joined main is always being fed.']
+      notes: ['Each plunger’s figure takes the whole effort as going to it; the two are worked in turn, one forcing while the other draws. The force on a plunger ÷ its area is the pressure it works against.', 'The balls at the beam’s ends add to the swing (a pendulum), so the man has only to keep it going; each pump delivers on its down-stroke, and as they are worked in turn the joined main is always being fed.']
     };
   };
   S[465].params = [
@@ -54091,11 +54321,12 @@
     m.measure('Force gain', () => '(D/d)² = ' + (1 / k2).toFixed(1));
     m.setView(Fl[0] - 32, yb - 14, Wres / 2 + 10, yRt + 32 + k2 * N * s);
     m.analysis = {
-      input: { label: 'Cycle', unit: '', fn: mm => K.mod(mm.phase(), Cyc) / Cyc }, cycle: Cyc,
-      outputs: [{ label: 'Cylinder (claw) rise', unit: 'mm', fn: mm => st(mm.phase()).rise }, { label: 'Plunger', unit: 'mm', fn: mm => st(mm.phase()).y }],
+      // the input is the pump lever's angle (was the cycle's phase, which is no effort): a hand on its end, 27 mm from the pivot
+      input: { label: 'Pump lever', unit: '°', fn: mm => { const q = st(mm.phase()), yt = yPl0 + q.y + 16; return Math.atan2(yt - Fl[1], xp - Fl[0]) * 180 / PI; }, effort: { force: 200, radius: 27, label: 'Hand on the lever’s end' } }, cycle: Cyc,
+      outputs: [{ label: 'Cylinder (claw) rise', unit: 'mm', fn: mm => st(mm.phase()).rise }, { label: 'Plunger', force: false /* an intermediate part: the load is on the claw */, unit: 'mm', fn: mm => st(mm.phase()).y }],
       keys: ['travel'],
       extra: [{ label: 'Force gain (D/d)²', unit: '', reduce: 'value', fn: () => 1 / k2 }, { label: 'Rise per stroke', unit: 'mm', reduce: 'value', fn: () => k2 * s }],
-      notes: ['The force on the claw is the force on the plunger × (D/d)²; the rise per stroke is the stroke ÷ (D/d)². The release screw lets the load down as slowly as wished.']
+      notes: ['The force on the claw is the force on the plunger × (D/d)²; the rise per stroke is the stroke ÷ (D/d)². The release screw lets the load down as slowly as wished.', 'The force figures are for the pumping strokes; while the plunger draws, the valves hold the cylinder, and on lowering the load lets itself down.']
     };
   };
   S[467].params = [
@@ -54389,7 +54620,7 @@
     m.setView(-30, Y0 + yW + cOff - 26, 30, Y0 + rc + 8);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
-      outputs: [{ label: 'Hammer-head', unit: 'mm', fn: mm => pis(mm.phase()) }, { label: 'Cylinder', unit: 'mm', fn: mm => cylC(mm.phase()) }, { label: 'Piston in the cylinder', unit: 'mm', fn: mm => rel(mm.phase()) }],
+      outputs: [{ label: 'Hammer-head', force: false /* the head rides on air cushions, not joined to the crank: its force is the air's, not set by the motion */, unit: 'mm', fn: mm => pis(mm.phase()) }, { label: 'Cylinder', unit: 'mm', fn: mm => cylC(mm.phase()) }, { label: 'Piston in the cylinder', force: false /* the piston's motion in the cylinder is the air cushions' doing, not a load the crank drives */, unit: 'mm', fn: mm => rel(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Speed at the blow', unit: 'mm/s', reduce: 'value', fn: () => vBlow }],
       notes: ['The hammer is never rigidly joined to the crank: the air cushions soften the shock on the crank and let the head strike harder than the crank alone would drive it. Work set lower or higher changes the timing and force of the blow.']
@@ -54471,9 +54702,9 @@
     m.setView(-48, -52, 44, E[1] + 12);
     m.analysis = {
       input: { label: 'Shaft E', unit: '°', fn: mm => K.mod(th(mm.phase()), TAU) * 180 / PI },
-      outputs: [{ label: 'Hammer', unit: 'mm', fn: mm => yA(mm.phase()) }, { label: 'Pump plunger', unit: 'mm', fn: mm => yPl(mm.phase()) }],
+      outputs: [{ label: 'Hammer', force: false /* the compressed air drives the hammer; the shaft only drives the pump that fills the reservoir */, unit: 'mm', fn: mm => yA(mm.phase()) }, { label: 'Pump plunger', unit: 'mm', fn: mm => yPl(mm.phase()) }],
       keys: ['travel'],
-      notes: ['Like a double-acting steam hammer, but on air from its own pump: the air above the piston adds to the blow, and the reservoir in the frame keeps the pressure steady between strokes of the pump.']
+      notes: ['The force on the pump plunger ÷ its area is the pressure it can pump to.', 'Like a double-acting steam hammer, but on air from its own pump: the air above the piston adds to the blow, and the reservoir in the frame keeps the pressure steady between strokes of the pump.']
     };
   };
   S[472].params = [
@@ -54546,8 +54777,9 @@
     m.touch('the ropes keep their length', mm => { const t = mm.phase(); let e = 0; for (const sg of [-1, 1]) { const E = inner(t, sg), B = att(t, sg); e += Math.abs(Math.hypot(E[0] - B[0], E[1] - B[1]) - Lr); } return e; }, 1e-6);
     m.setView(-40, F - 24, 40, Pv[1] + 8);
     m.analysis = {
-      input: { label: 'Cycle', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
-      outputs: [{ label: 'Tub (top)', unit: 'mm', fn: mm => yTop(mm.phase()) }, { label: 'Inner level − outer', unit: 'mm', fn: mm => d(mm.phase()) }],
+      // the input is the left lever's angle (was the cycle's phase, which is no effort); both levers move alike, a hand on each
+      input: { label: 'Levers', unit: '°', fn: mm => { const P = piv(-1), E = inner(mm.phase(), -1); return Math.atan2(E[1] - P[1], E[0] - P[0]) * 180 / PI; }, effort: { value: 2 * 200 * b / 1000, label: 'A hand on each lever’s end, 200 N at ' + b + ' mm' } }, cycle: TAU,
+      outputs: [{ label: 'Tub (top)', unit: 'mm', fn: mm => yTop(mm.phase()) }, { label: 'Inner level − outer', force: false /* a water level: it carries no load */, unit: 'mm', fn: mm => d(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Gas drawn per stroke (section)', unit: 'mm²', reduce: 'value', fn: () => (wB - 2 * tW) * A }],
       notes: ['The difference of the levels inside and outside is the pressure (in height of water) the valves need to open; the gas is drawn at little more than that below the atmosphere, so the pump suits a light gas load from a deep shaft.']
@@ -55190,6 +55422,7 @@
     m.measure('Per turn of the shaft', () => (4 * s * Hc).toFixed(0) + ' mm³-units of gas');
     m.setView(xL - 4, O[1] - s - 6, xR + 22, yT + tw + 21);
     m.analysis = {
+      force: false, // no force block: the gas drives the bellows and they the crank-shaft; the valve, worked by the crank, carries only its own friction
       input: { label: 'Crank-shaft', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Plate', unit: 'mm', fn: mm => xp(mm.phase()) }, { label: 'Valve', unit: 'mm', fn: mm => u(mm.phase()) }],
       keys: ['travel'],
@@ -55408,6 +55641,7 @@
     m.measure('Pitch ÷ diameter', () => (p / (2 * R)).toFixed(2));
     m.setView(-44, -R - 18, 50, R + 16);
     m.analysis = {
+      force: false, // no force block: a propeller slips through the water, so its thrust is not the torque × 2π ÷ pitch of a screw in a nut
       input: { label: 'Shaft', unit: '°', fn: mm => -th(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Vessel’s advance', unit: 'mm', fn: mm => advance(mm.phase()) }],
       keys: ['ratio'],
@@ -55468,7 +55702,7 @@
     m.setView(-Rw - 14, yw - 15, Rw + 14, Rw + hb / 2 + 6);
     m.analysis = {
       input: { label: 'Wheel', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Bucket 1, height', unit: 'mm', fn: mm => P(0, mm.phase())[1] }, { label: 'Bucket 1, angle', unit: '°', fn: () => 0 }],
+      outputs: [{ label: 'Bucket 1, height', force: false /* the water's resistance on the buckets is across their path, not their height */, unit: 'mm', fn: mm => P(0, mm.phase())[1] }, { label: 'Bucket 1, angle', unit: '°', fn: () => 0 }],
       keys: ['travel'],
       notes: ['The crank, the arm, the ring’s arm and the line O–E form a parallelogram for every bucket, so all the cranks stay parallel to O–E and the buckets keep their angle; the eccentric’s throw must equal the crank’s length exactly.', 'Upright buckets lose nothing in lifting water as they rise out of it nor in beating it on entry; in practice the eccentric and crank angles are set a little differently so the buckets enter where the water meets them edgeways.']
     };
@@ -55539,10 +55773,10 @@
     m.measure('Wheel turns, hard over to hard over', () => (2 * A / TAU).toFixed(2));
     m.setView(xw - 8, -h - 14, Sx + Lr + 6, h + 12);
     m.analysis = {
-      input: { label: 'Wheel', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI },
+      input: { label: 'Wheel', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI, effort: { value: 200 * Rw / 1000, label: 'Hand on the wheel’s rim, 200 N at ' + Rw + ' mm' } }, eff: 0.95,
       outputs: [{ label: 'Tiller (rudder)', unit: '°', fn: mm => beta(mm.phase()) * 180 / PI }],
-      keys: ['ratio', 'ma'], ma: { label: 'Purchase at the tiller (torque ÷ torque at the wheel, no friction)', scale: 1 },
-      notes: ['With the sweep the tiller turns in exact proportion to the wheel, rb/rs: a larger sweep or a smaller barrel gives more purchase and more turns of the wheel from hard over to hard over.', 'Ropes made fast to the end of a plain straight tiller, as Brown draws it, slacken on one side and would have to stretch on the other as the helm goes over; in practice such ropes were set up a little slack or with springs.']
+      keys: ['ratio'],
+      notes: ['Friction: about 95% for the guide-pulley each rope runs round; the rudder-head’s own friction is not counted.', 'With the sweep the tiller turns in exact proportion to the wheel, rb/rs: a larger sweep or a smaller barrel gives more purchase and more turns of the wheel from hard over to hard over.', 'Ropes made fast to the end of a plain straight tiller, as Brown draws it, slacken on one side and would have to stretch on the other as the helm goes over; in practice such ropes were set up a little slack or with springs.']
     };
   };
   S[490].params = [
@@ -55619,7 +55853,8 @@
     m.measure('Rope hauled per stroke', () => (haul * rb).toFixed(1) + ' mm');
     m.setView(-Lb - 6, -8, Lb + 8, yh + 10);
     m.analysis = {
-      input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, cycle: Tc * 4,
+      // the input is the capstan's turn (was time, which is no effort); four men on the bars
+      input: { label: 'Capstan (hauling)', unit: '°', fn: mm => -th(mm.phase()) * 180 / PI, effort: { value: 4 * 200 * Lb / 1000, label: 'Four men on the bars, 200 N each at ' + Lb + ' mm' } }, cycle: Tc * 4,
       outputs: [{ label: 'Rope hauled in', unit: 'mm', fn: mm => ropeIn(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Purchase: pull on the rope ÷ push at the bars’ ends (no friction)', unit: '', reduce: 'value', fn: () => Lb / rb }, { label: 'Most it can run back before a pawl catches', unit: '°', reduce: 'value', fn: () => { let a = np, b = nt; while (b) [a, b] = [b, a % b]; return P * a / np * 180 / PI; } }],
@@ -55922,7 +56157,7 @@
     m.analysis = {
       input: { label: 'Shaft D', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
       outputs: [{ label: 'C (with its drum)', unit: '°', fn: mm => thC(mm.phase()) * 180 / PI }],
-      keys: ['ratio', 'ma'], ma: { label: 'Torque on C ÷ torque on D (no friction)', scale: 1 },
+      keys: ['ratio'],
       extra: [{ label: 'B’s turns on its stud per turn of D', unit: '', reduce: 'value', fn: () => Math.abs(kB) }],
       notes: ['Relative to the shaft, A and C turn equally and oppositely, so C = D + (D − A): with A held, C goes twice as fast as D; driving C instead gives D at half speed.', 'Another ratio needs B made of two bevels of different sizes fixed together, or A and C of different sizes with the stud not square to the shaft; with one plain B and the stud square they must be equal, as here.']
     };
@@ -56046,6 +56281,7 @@
     m.measure('Tip speed ÷ shaft speed', () => Rb.toFixed(0) + ' mm per radian');
     m.setView(-R1 - 8, -R1 - 9, Ls + 6, R1 + 8);
     m.analysis = {
+      force: false, // no force block: the output is the path of the air, not a part carrying a load; the fan's load is the air's pressure and flow
       input: { label: 'Fan', unit: '°', fn: mm => rot(mm.phase()) * 180 / PI },
       outputs: [{ label: 'An air particle’s distance from the shaft', unit: 'mm', fn: mm => { const q = air(0, K.mod(mm.phase(), life)); return Math.hypot(q[0], q[1]); } }],
       keys: ['travel'],
@@ -56413,11 +56649,15 @@
     m.touch('pitch circles touch: A–F and D–E at the same distance (zA + zF = zD + zE), E–B beyond', () => Math.abs(r(zA) + r(zF) - r(zD) - r(zE)), 1e-9);
     m.measure('Per turn of the arm', () => 'B ' + kB.toFixed(3) + ', D ' + kD.toFixed(3) + ' turns');
     const V = La + r(zB) + md + 4; m.setView(-V, -V - 6, V, V);
+    // efficiency of a train with one wheel fixed, driven by the arm: k = the train's value relative to the arm, e0 = its efficiency with the
+    // arm held (0.98 a mesh); the relative power that circulates through the meshes is large when k is near 1, so little gets through
+    const effEpi = (k, e0) => k < 1 ? (1 - k) / (1 - e0 * k) : (k - 1) / (k / e0 - 1);
+    const kV = zA * zE / (zF * zD), effD = effEpi(kV, 0.96);
     m.analysis = {
       input: { label: 'Arm C', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'B (on the arm’s end)', unit: '°', fn: mm => th.B(mm.phase()) * 180 / PI }, { label: 'D (concentric)', unit: '°', fn: mm => th.D(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'B (on the arm’s end)', unit: '°', force: false /* a planet: an intermediate wheel of the train */, fn: mm => th.B(mm.phase()) * 180 / PI }, { label: 'D (concentric)', unit: '°', eff: effD, fn: mm => th.D(mm.phase()) * 180 / PI }],
       keys: ['ratio'],
-      notes: ['Willis’s rule: relative to the arm, the train A–F–E–D has the value (zA·zE)/(zF·zD); with A held, D turns (1 − that value) times the arm, and backwards when the value is over 1.', 'Making the value close to 1 makes D creep: the basis of the slow-motion trains of Nos. 504 and 507.']
+      notes: ['Friction allowed for at D: 98% a mesh, two meshes with the arm held; driven by the arm that gives ' + (100 * effD).toFixed(0) + '%, falling fast as the value (here ' + kV.toFixed(3) + ') nears 1, when most of the power circulates through the teeth.', 'Willis’s rule: relative to the arm, the train A–F–E–D has the value (zA·zE)/(zF·zD); with A held, D turns (1 − that value) times the arm, and backwards when the value is over 1.', 'Making the value close to 1 makes D creep: the basis of the slow-motion trains of Nos. 504 and 507.']
     };
   };
   S[502].params = [
@@ -56563,11 +56803,15 @@
     m.touch('teeth interleave: A–B and B–F', mm => { const t = mm.phase(); return Math.max(tooth(0, zA, thB(t), zB, phi(t)), tooth(thB(t), zB, thF(t), zF, phi(t))); }, 1e-6);
     m.measure('Per turn of the arm', () => 'E ' + kX(zE).toFixed(4) + ', F 0, G ' + kX(zG).toFixed(4) + ' turn');
     m.setView(-V, -V - 3, V, V);
+    // efficiency of a train with one wheel fixed, driven by the arm: k = the train's value relative to the arm, e0 = its efficiency with the
+    // arm held (0.98 a mesh); the relative power that circulates through the meshes is large when k is near 1, so little gets through
+    const effEpi = (k, e0) => k < 1 ? (1 - k) / (1 - e0 * k) : (k - 1) / (k / e0 - 1);
+    const effE = effEpi(zA / zE, 0.96), effG = effEpi(zA / zG, 0.96);
     m.analysis = {
       input: { label: 'Arm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'E (one more tooth than A)', unit: '°', fn: mm => (thE(mm.phase()) - E0) * 180 / PI }, { label: 'G (one fewer)', unit: '°', fn: mm => (thG(mm.phase()) - G0) * 180 / PI }],
+      outputs: [{ label: 'E (one more tooth than A)', unit: '°', eff: effE, fn: mm => (thE(mm.phase()) - E0) * 180 / PI }, { label: 'G (one fewer)', unit: '°', eff: effG, fn: mm => (thG(mm.phase()) - G0) * 180 / PI }],
       keys: ['ratio'],
-      notes: ['Each of E, F, G turns (1 − zA/z) of the arm’s turn in space, whatever B is: a wheel with the same number as A keeps its direction (it is carried round in parallel), one more tooth makes it creep forward, one fewer back.', 'E, F and G are made the same size so all three mesh the one idler; the odd ones have their teeth cut a little finer or coarser, which Ferguson found works well enough for a demonstration.']
+      notes: ['Friction allowed for: 98% a mesh, two meshes (A to the idler, the idler to the wheel) with the arm held; driven by the arm that gives E ' + (100 * effE).toFixed(0) + '% and G ' + (100 * effG).toFixed(0) + '%, as most of the power circulates through the teeth. The paradox is a demonstration: its wheels carry no load.', 'Each of E, F, G turns (1 − zA/z) of the arm’s turn in space, whatever B is: a wheel with the same number as A keeps its direction (it is carried round in parallel), one more tooth makes it creep forward, one fewer back.', 'E, F and G are made the same size so all three mesh the one idler; the odd ones have their teeth cut a little finer or coarser, which Ferguson found works well enough for a demonstration.']
     };
   };
   S[504].params = [
@@ -56680,12 +56924,15 @@
       return Math.max(meshErr(Ga, za, rot.a(t), Gb, zb, rot.b(t)), meshErr(Ga, za, rot.a(t), Gg, zb, rot.g(t)), meshErr(Gc, zc, rot.c(t), Gd(ps), zd, rot.d(t)), meshErr(Gf, zf, rot.f(t), Ge(ps), ze, rot.e(t))); }, 1e-6);
     m.measure('Arm ÷ c', () => kArm.toFixed(4));
     m.setView(-xa - 30, -yT - 20, xa + 18, yT + 10);
+    // friction: with c and f turned opposite ways the relative power through the train c-d-e-f is about half the arm's torque × c's speed,
+    // so with 98% a mesh (two meshes) the loss is (1 - 0.96) of that against an output of arm torque × arm speed
+    const effArm = 1 / (1 + 0.04 / (2 * Math.abs(kArm)));
     m.analysis = {
       input: { label: 'Driving shaft A', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Arm k l (shaft m n)', unit: '°', fn: mm => arm(mm.phase()) * 180 / PI }, { label: 'c (with b)', unit: '°', fn: mm => W(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Arm k l (shaft m n)', unit: '°', eff: effArm, fn: mm => arm(mm.phase()) * 180 / PI }, { label: 'c (with b)', unit: '°', force: false /* turned with the driving shaft through b: a part of the drive, not the load */, fn: mm => W(mm.phase()) * 180 / PI }],
       keys: ['ratio'],
       extra: [{ label: 'Value of the train c–d–e–f (relative to the arm)', unit: '', reduce: 'value', fn: () => v }],
-      notes: ['With c and f turned opposite ways at equal speeds, the arm goes (v − 1)/(v + 1) as fast as c: the nearer v is to 1, the slower; v exactly 1 and it stands.', 'Brown’s variation: g fixed to the shaft m n instead of to f; then A drives the arm directly through g, and the loose wheel f takes the aggregate of the arm’s and c’s motions.']
+      notes: ['Friction allowed for at the arm: 98% a mesh in the train c–d–e–f; as the arm creeps, most of the power circulates through those teeth, leaving about ' + (100 * effArm).toFixed(0) + '% (the bevels a, b, g not counted).', 'With c and f turned opposite ways at equal speeds, the arm goes (v − 1)/(v + 1) as fast as c: the nearer v is to 1, the slower; v exactly 1 and it stands.', 'Brown’s variation: g fixed to the shaft m n instead of to f; then A drives the arm directly through g, and the loose wheel f takes the aggregate of the arm’s and c’s motions.']
     };
   };
   S[506].params = [
@@ -56751,12 +56998,15 @@
     m.touch('A and D gear with C above and below its centre (C’s radius = 10 pinion radii)', () => Math.abs(yA - yC - rC) + Math.abs(yC - yD - rC), 1e-9);
     m.measure('Arm turns per turn of C', () => R.toFixed(0));
     m.setView(-d - rF - 4, yD - 19, d + rF + 4, yArm + 7);
+    // friction: E and H turn opposite ways at 1/RE of the arm, so the relative power through E-F-G-H is about half E's torque × the arm's
+    // speed; with 98% a mesh (two meshes) the loss is (1 - 0.96) of that against an output of E's torque × E's speed
+    const RE = (kv + 1) / (kv - 1), effE = 1 / (1 + 0.04 * RE / 2);
     m.analysis = {
       input: { label: 'Arm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'C (seconds of arc)', unit: '″', fn: mm => thC(mm.phase()) * 180 / PI * 3600 }, { label: 'E', unit: '°', fn: mm => thE(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'C (seconds of arc)', unit: '″', fn: mm => thC(mm.phase()) * 180 / PI * 3600 }, { label: 'E', unit: '°', eff: effE, fn: mm => thE(mm.phase()) * 180 / PI }],
       keys: ['ratio'],
       extra: [{ label: 'Arm turns per turn of C', unit: '', reduce: 'value', fn: () => R }, { label: 'Value of the train E–F–G–H', unit: '', reduce: 'value', fn: () => kv }],
-      notes: ['The reduction is (k + 1)/(k − 1) × 10, k the value of the train: the nearer k is to 1, the slower C goes. 61·41 = 2501 and 49·51 = 2499 differ by 2, so k − 1 = 2/2499.', 'Brown has the arm turned and C crawling; turned the other way, C driven, the arm would race, which no gearing of this kind could stand.']
+      notes: ['Friction allowed for at E: 98% a mesh in E–F–G–H; as the arm goes ' + RE.toFixed(0) + ' times as fast, nearly all the power circulates through those teeth and only about ' + (100 * effE).toFixed(1) + '% gets through. Driven the other way, from C or E, the train locks: it cannot turn the arm.', 'The reduction is (k + 1)/(k − 1) × 10, k the value of the train: the nearer k is to 1, the slower C goes. 61·41 = 2501 and 49·51 = 2499 differ by 2, so k − 1 = 2/2499.', 'Brown has the arm turned and C crawling; turned the other way, C driven, the arm would race, which no gearing of this kind could stand.']
     };
   };
   S[507].params = [

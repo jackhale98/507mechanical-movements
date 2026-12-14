@@ -32,6 +32,7 @@
     m.touch('the ladder’s foot rides on the float', mm => { const t = mm.phase(); return along(t, Lb)[1] - (water(t) + 2.5); }, 1e-9);
     m.measure('Slope of the ladder', () => ((PI - beta(m.phase())) * 180 / PI).toFixed(1) + '°; the steps stay level');
     m.analysis = { cycle: Tc, input: { label: 'Tide', unit: 'mm', fn: mm => water(mm.phase()) },
+      force: false, // no force block: the tide moves the ladder through its float; the steps only level themselves, and no load is passed
       outputs: [{ label: 'Ladder’s slope', unit: '°', fn: mm => (PI - beta(mm.phase())) * 180 / PI }, { label: 'Tilt of a step', unit: '°', fn: mm => { const q = stepAt(mm.phase(), 3); return Math.atan2(q.Q[1] - q.P[1], q.Q[0] - q.P[0]) * 180 / PI; } },
         { label: 'Ladder’s foot', kind: 'path', unit: 'mm', x: mm => along(mm.phase(), Lb)[0], y: mm => along(mm.phase(), Lb)[1], origin: A, originLabel: 'x, y in mm from the wharf pivot' }],
       keys: ['travel'], notes: ['The steps hang from the rail like a parallel ruler: any slope from level down to the steepest leaves them level.'] };

@@ -50,6 +50,7 @@
     m.measure('Pitch ÷ diameter', () => (p / (2 * R)).toFixed(2));
     m.setView(-44, -R - 18, 50, R + 16);
     m.analysis = {
+      force: false, // no force block: a propeller slips through the water, so its thrust is not the torque × 2π ÷ pitch of a screw in a nut
       input: { label: 'Shaft', unit: '°', fn: mm => -th(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Vessel’s advance', unit: 'mm', fn: mm => advance(mm.phase()) }],
       keys: ['ratio'],

@@ -70,7 +70,7 @@
     m.setView(-30, Y0 + yW + cOff - 26, 30, Y0 + rc + 8);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
-      outputs: [{ label: 'Hammer-head', unit: 'mm', fn: mm => pis(mm.phase()) }, { label: 'Cylinder', unit: 'mm', fn: mm => cylC(mm.phase()) }, { label: 'Piston in the cylinder', unit: 'mm', fn: mm => rel(mm.phase()) }],
+      outputs: [{ label: 'Hammer-head', force: false /* the head rides on air cushions, not joined to the crank: its force is the air's, not set by the motion */, unit: 'mm', fn: mm => pis(mm.phase()) }, { label: 'Cylinder', unit: 'mm', fn: mm => cylC(mm.phase()) }, { label: 'Piston in the cylinder', force: false /* the piston's motion in the cylinder is the air cushions' doing, not a load the crank drives */, unit: 'mm', fn: mm => rel(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Speed at the blow', unit: 'mm/s', reduce: 'value', fn: () => vBlow }],
       notes: ['The hammer is never rigidly joined to the crank: the air cushions soften the shock on the crank and let the head strike harder than the crank alone would drive it. Work set lower or higher changes the timing and force of the blow.']

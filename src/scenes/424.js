@@ -53,10 +53,11 @@
     m.setView(-xA - wA - 8, -yA - wA - 7.5, xA + wA + 8, yA + wA + 7);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'B (horizontal)', unit: 'mm', fn: () => B.body.getPosition().x }, { label: 'C (vertical, in B)', unit: 'mm', fn: () => C.body.getPosition().y }],
+      outputs: [{ label: 'Piston B (horizontal)', unit: 'mm', fn: () => B.body.getPosition().x, reverse: true, effort: { value: 1000, label: 'Thrust on the piston B' } },
+        { label: 'Piston C (vertical, in B)', unit: 'mm', fn: () => C.body.getPosition().y, reverse: true, effort: { value: Math.round(1000 * s / Bh), label: 'Thrust on the piston C' } }],
       keys: ['travel', 'accel'],
       extra: [{ label: 'Turning effort, least ÷ greatest', unit: '', reduce: 'min', fn: mm => torque(mm.phase()) / tmax }],
-      notes: ['B’s face is as tall as A, C’s as wide as B’s opening; their thrusts act on the wrist at right angles, so the turning effort is p·r·(h_B |sin θ| + w_C |cos θ|) per unit depth: it never falls below ' + Math.round(100 * tmin / tmax) + '% of its greatest.', 'The steam for C has to reach it through ports in B, which slides: B’s frame carries the passages.']
+      notes: ['Both pistons are double-acting and both drive the crank: each one’s force block takes the thrust on that piston and gives the torque it puts on the crank; the engine’s torque is the two added. The thrusts first shown are for the same steam pressure on both, in proportion to their faces (B ' + Bh.toFixed(1) + ' mm tall, C ' + s.toFixed(1) + ' mm wide). Each piston has its dead points where the other is at its best.', 'B’s face is as tall as A, C’s as wide as B’s opening; their thrusts act on the wrist at right angles, so the turning effort is p·r·(h_B |sin θ| + w_C |cos θ|) per unit depth: it never falls below ' + Math.round(100 * tmin / tmax) + '% of its greatest.', 'The steam for C has to reach it through ports in B, which slides: B’s frame carries the passages.']
     };
   };
   S[424].params = [

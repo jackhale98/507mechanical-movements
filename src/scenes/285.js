@@ -54,11 +54,14 @@
     m.touch('the spindle stays in the barrel (its end past the front, the nut on the screw)', mm => { const x = sp.body.getPosition().x; return Math.max(0, -26 - x + 2, x - (xBack - 4)); }, 1e-9);
     m.measure('Centre moved', () => (xSp(m.phase()) - xS0).toFixed(1) + ' mm');
     m.setView(-64, -30, 40, 42);
+    const lam = Math.atan(lead / (TAU * rsc)), eta = Math.tan(lam) / Math.tan(lam + Math.atan(0.1)); // the thread's lead angle and efficiency, μ ≈ 0.1
     m.analysis = {
-      input: { label: 'Hand-wheel', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
+      input: { label: 'Hand-wheel', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI, effort: { force: 200, radius: rw * 0.78, label: 'Hand on the handle' } },
       outputs: [{ label: 'Centre', unit: 'mm', fn: mm => xSp(mm.phase()) - xS0 }],
-      keys: ['travel', 'ratio', 'ma'], cycle: 1, ma: { label: 'Thrust ÷ force at the handle (frictionless)', scale: rw * 0.78 },
-      notes: ['One turn moves the centre one lead; the leverage is the handle’s circle over the lead (2π·r / lead), less a large share lost to friction in the thread.']
+      keys: ['travel', 'ratio', 'ma'], cycle: 1, ma: { label: 'Thrust ÷ force at the handle (frictionless)', scale: rw * 0.78 }, eff: eta,
+      notes: ['One turn moves the centre one lead; the leverage is the handle’s circle over the lead (2π·r / lead), less a large share lost to friction in the thread.',
+        'Efficiency allowed for: the thread as drawn (radius ' + rsc + ', lead angle ' + (lam * 180 / PI).toFixed(1) + '°), μ ≈ 0.1: η = tan λ / tan(λ + φ) = ' + (100 * eta).toFixed(0) + '%. The screw’s thrust collar at the back of the head takes a little more, not counted.' +
+          (lam <= Math.atan(0.1) ? ' The thread is self-locking: a thrust on the centre cannot turn the wheel back.' : ' As drawn the thread is steep enough (above the friction angle, 5.7°) that a thrust on the centre could run it back: the barrel’s clamp holds it.')]
     };
   };
   S[285].params = [

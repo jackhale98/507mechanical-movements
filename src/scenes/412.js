@@ -50,7 +50,7 @@
     m.measure('Purchase', () => 'drumhead ' + (zr / zs).toFixed(0) + ' turns : barrel 1 turn, opposite ways');
     m.setView(-Rt - 8, -Rt - 17, Rt + 8, Rt + 10);
     m.analysis = {
-      input: { label: 'Drumhead (spindle)', unit: '°', fn: mm => ths(mm.phase()) * 180 / PI },
+      input: { label: 'Drumhead (spindle)', unit: '°', fn: mm => ths(mm.phase()) * 180 / PI, effort: { value: 1200, label: 'Four men on the bars, 200 N each at 1.5 m' } },
       outputs: [{ label: 'Barrel', unit: '°', fn: mm => thr(mm.phase()) * 180 / PI }],
       keys: ['ratio', 'ma'], ma: { label: 'Purchase (barrel torque ÷ drumhead torque, no friction)', scale: 1 },
       notes: ['z_ring = z_spindle wheel + 2 z_pinion; with equal wheels and pinions the barrel goes 1/3 as fast as the drumhead, the other way, so the bars give three times the purchase of single purchase.']

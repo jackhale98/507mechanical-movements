@@ -66,9 +66,9 @@
     m.setView(-48, -52, 44, E[1] + 12);
     m.analysis = {
       input: { label: 'Shaft E', unit: '°', fn: mm => K.mod(th(mm.phase()), TAU) * 180 / PI },
-      outputs: [{ label: 'Hammer', unit: 'mm', fn: mm => yA(mm.phase()) }, { label: 'Pump plunger', unit: 'mm', fn: mm => yPl(mm.phase()) }],
+      outputs: [{ label: 'Hammer', force: false /* the compressed air drives the hammer; the shaft only drives the pump that fills the reservoir */, unit: 'mm', fn: mm => yA(mm.phase()) }, { label: 'Pump plunger', unit: 'mm', fn: mm => yPl(mm.phase()) }],
       keys: ['travel'],
-      notes: ['Like a double-acting steam hammer, but on air from its own pump: the air above the piston adds to the blow, and the reservoir in the frame keeps the pressure steady between strokes of the pump.']
+      notes: ['The force on the pump plunger ÷ its area is the pressure it can pump to.', 'Like a double-acting steam hammer, but on air from its own pump: the air above the piston adds to the blow, and the reservoir in the frame keeps the pressure steady between strokes of the pump.']
     };
   };
   S[472].params = [

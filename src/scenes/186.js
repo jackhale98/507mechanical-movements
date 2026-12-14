@@ -86,7 +86,7 @@
       const swing = (() => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 90; i++) { const v = psi(i / 90 * TAU); lo = Math.min(lo, v); hi = Math.max(hi, v); } return (hi - lo) * 180 / PI; })();
       m.analysis = {
         input: { label: 'Eccentric', unit: '°', fn: mm => mm.phase() * 180 / PI }, cycle: C,
-        outputs: [{ label: 'Valve-arm', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }, { label: 'Gab lifted', unit: 'mm', fn: mm => H(mm.phase()) }],
+        outputs: [{ label: 'Valve-arm', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }, { force: false /* no force block: the gab is lifted by hand, not by the eccentric */, label: 'Gab lifted', unit: 'mm', fn: mm => H(mm.phase()) }],
         keys: ['travel', 'dwell'],
         extra: [{ label: 'Valve-arm swing in gear', unit: '°', reduce: 'value', fn: () => swing, digits: 1 }],
         notes: ['Lifted and dropped at the end of the rod’s stroke, where it stands for a moment, so the gab comes down squarely on the pin.']

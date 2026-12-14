@@ -41,9 +41,13 @@
     m.touch('the screw stays in the nut (its collar below the arm, its handle above)', mm => { const f = feed(mm.phase()); return Math.max(0, ys0 - f - (yT - 5), (yT + 5) - (yT + 12 - f - 1.4)); }, 1e-9);
     m.touch('the drill never goes through the lower jaw', mm => Math.max(0, -tw / 2 - tip(mm.phase())), 1e-9);
     m.measure('Feed', () => p.toFixed(2) + ' mm per turn of the screw');
-    m.analysis = { cycle: Tc, input: { label: 'Hollow screw (clockwise)', unit: '°', fn: mm => -scr(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Drill’s point, down into the plate', unit: 'mm', fn: mm => feed(mm.phase()) - gap0 }, { label: 'Drill', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
-      keys: ['ratio', 'travel'], notes: ['With the screw round the spindle the thrust is in line with the drill, and the feed can be given without letting go of the crank.'] };
+    // the screw's efficiency, tan λ / tan(λ + φ), from its drawn diameter (4.8 mm) and pitch, μ = 0.1
+    const tL = p / (PI * (4.8 - p / 2)), lam = Math.atan(tL), phiF = Math.atan(0.1), effS = tL / Math.tan(lam + phiF);
+    m.analysis = { cycle: Tc, eff: effS,
+      warns: lam < phiF ? ['The screw is self-locking (lead angle ' + (lam * 180 / PI).toFixed(1) + '° under the friction angle ' + (phiF * 180 / PI).toFixed(1) + '°): it holds the thrust by itself, and needs turning back to release it.'] : [],
+      input: { label: 'Hollow screw (clockwise)', unit: '°', fn: mm => -scr(mm.phase()) * 180 / PI, effort: { value: 2.0, label: 'Hand on the cross handle, 200 N at 10 mm' } },
+      outputs: [{ label: 'Drill’s point, down into the plate', unit: 'mm', fn: mm => feed(mm.phase()) - gap0 }, { label: 'Drill', unit: '°', force: false /* turned by the crank handle, not by the feed-screw */, fn: mm => th(mm.phase()) * 180 / PI }],
+      keys: ['ratio', 'travel'], notes: ['With the screw round the spindle the thrust is in line with the drill, and the feed can be given without letting go of the crank.', 'The screw’s friction is allowed for: thread μ = 0.1, efficiency tan λ / tan(λ + φ) = ' + (100 * effS).toFixed(0) + '% from the drawn screw (' + (4.8 - p / 2).toFixed(1) + ' mm mean diameter); friction of its collar on the spindle’s shoulder is not counted.'] };
     m.setView(-22, -13, 36, 50);
   };
   S[380].params = [

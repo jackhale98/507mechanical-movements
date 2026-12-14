@@ -136,7 +136,7 @@
     m.touch('the impulse: a crown tooth drives B only with the balance turning anticlockwise (at least 8° of the wheel per swing)', () => (B.imp > 8 * D ? 0 : 1) + (B.deadHit > 1e-6 ? 1 : 0), 0.5);
     m.touch('on the dead swing B passes between the crown teeth untouched (no crown tooth checks the wheel then)', () => B.deadHit, 1e-6);
     m.measure('Wheel turned while driving B (impulse)', () => (B.imp / D).toFixed(1) + '° of the ' + (360 / z).toFixed(0) + '° per swing');
-    m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => B.beta(mm.phase()) / D },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Balance', unit: '°', fn: mm => B.beta(mm.phase()) / D },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => E.aAt(mm.phase()) / D }], keys: ['travel', 'dwell'], cycle: 1,
       notes: ['One impulse in each full swing, given by a crown tooth to B with the balance turning anticlockwise; on the return the balance is touched only by the locking tooth on its roller (the friction of the duplex).'] };
     m.setView(-12.5, -11.5, 12.5, 16.2);

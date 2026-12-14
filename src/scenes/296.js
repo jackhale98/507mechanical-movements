@@ -148,7 +148,7 @@
     m.touch('the lever never passes its bankings', mm => Math.max(0, Math.abs(lever(mm.phase())) - Al), 1e-12);
     m.measure('Wheel at rest', () => (E.still * 100).toFixed(0) + '% of the time');
     m.setView(-22, -13, 14, 21);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) * 180 / PI }, { label: 'Lever', unit: '°', fn: mm => lever(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,

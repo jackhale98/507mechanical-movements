@@ -42,7 +42,7 @@
     m.setView(-Rw - 14, yw - 15, Rw + 14, Rw + hb / 2 + 6);
     m.analysis = {
       input: { label: 'Wheel', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Bucket 1, height', unit: 'mm', fn: mm => P(0, mm.phase())[1] }, { label: 'Bucket 1, angle', unit: '°', fn: () => 0 }],
+      outputs: [{ label: 'Bucket 1, height', force: false /* the water's resistance on the buckets is across their path, not their height */, unit: 'mm', fn: mm => P(0, mm.phase())[1] }, { label: 'Bucket 1, angle', unit: '°', fn: () => 0 }],
       keys: ['travel'],
       notes: ['The crank, the arm, the ring’s arm and the line O–E form a parallelogram for every bucket, so all the cranks stay parallel to O–E and the buckets keep their angle; the eccentric’s throw must equal the crank’s length exactly.', 'Upright buckets lose nothing in lifting water as they rise out of it nor in beating it on entry; in practice the eccentric and crank angles are set a little differently so the buckets enter where the water meets them edgeways.']
     };

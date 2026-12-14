@@ -73,7 +73,7 @@
     m.touch('the eccentric rod and the lever keep their lengths', mm => { const f = mm.phase(), k = Kp(f), ee = E(f), w = Wc(f); return Math.abs(Math.hypot(k[0] - ee[0], k[1] - ee[1]) - ell) + Math.abs(Math.hypot(k[0] - w[0], k[1] - w[1]) - lam); }, 1e-6);
     m.measure('Mirror', () => 'turns ' + run.nT + ' of ' + z + ' teeth on the bar per turn of the crank');
     const mp = f => { const w = Wc(f), a = barA(f) + wRel(f); return [w[0] + 15 * Math.cos(a), w[1] + 15 * Math.sin(a)]; };
-    m.analysis = { input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI },
+    m.analysis = { input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI, effort: { value: 200 * r / 1000, label: 'Hand on the crank, 200 N at ' + r + ' mm' } },
       outputs: [{ label: 'A point on the mirror’s edge', kind: 'path', unit: 'mm', x: mm => mp(mm.phase())[0], y: mm => mp(mm.phase())[1], origin: Wc(PI / 2) },
         { label: 'Wheel on the bar (clockwise)', unit: '°', fn: mm => -wRel(mm.phase()) * 180 / PI }, { label: 'Bar, swing', unit: '°', fn: mm => barA(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], notes: ['Teeth per turn and crank throw are not commensurate with the bar’s swing, so the strokes fall on the glass in ever-changing directions.'] };

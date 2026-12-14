@@ -756,7 +756,7 @@
     m.touch('the rods keep their length', mm => { const t = mm.phase(); return Math.hypot(armEnd(1, t)[0] - Q(1, t)[0], armEnd(1, t)[1] - Q(1, t)[1]) - Lr[1]; }, 1e-6);
     m.setView(-42, -32, 42, 24);
     m.analysis = {
-      input: { label: 'Treadle (the first)', unit: '°', fn: mm => tau(0, mm.phase()) * 180 / PI },
+      input: { label: 'Treadle (the first)', unit: '°', fn: mm => tau(0, mm.phase()) * 180 / PI, effort: { force: 200, radius: 62, label: 'Foot on the treadle’s end' } },
       outputs: [{ label: 'Ratchet-wheel A (clockwise)', unit: '°', fn: mm => -beta(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'A moves per double stroke (two teeth)', unit: '°', reduce: 'value', fn: () => 720 / z, digits: 1 }, { label: 'Swing of the treadles, each way (worked out for one tooth a stroke)', unit: '°', reduce: 'value', fn: () => T * 180 / PI, digits: 1 }]

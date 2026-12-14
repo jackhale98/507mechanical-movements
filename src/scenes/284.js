@@ -109,7 +109,7 @@
     m.setView(-28, -28, 46, 34);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => th() * 180 / PI },
-      outputs: [{ label: 'Carriage travel', unit: 'mm', fn: () => rpn * at(E, th()).W }, { label: 'Bell-crank', unit: '°', fn: () => E.gam(th()) * 180 / PI }],
+      outputs: [{ label: 'Carriage travel', unit: 'mm', fn: () => rpn * at(E, th()).W }, { force: false /* no force block: an intermediate part: the carriage is the output */, label: 'Bell-crank', unit: '°', fn: () => E.gam(th()) * 180 / PI }],
       keys: ['travel', 'dwell'],
       notes: ['The feed per stroke is a whole number of teeth: moving the rod’s hold along the bell-crank’s arm (Brown’s screw) changes the swing and so how many teeth the catch takes each stroke.']
     };

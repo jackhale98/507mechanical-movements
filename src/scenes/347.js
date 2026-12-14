@@ -46,10 +46,11 @@
     m.rel('the crank turns once for each round of the disk’s tilt', crank, () => { const n = nn(); return Math.atan2(n[1], n[2]); }, 1, 1e-6, () => { const n = nn(); return Math.abs(Math.atan2(n[1], n[2])) < 2.8; });
     m.setView(xc - 32, -Rd - 6, Rd + 6, Rd + 6);
     m.analysis = {
+      force: false, // no force block: the steam's moment on the disk is not taken by either output alone (the slope in the section is a projection, the pin's height one component); its effect on the crank is in the notes
       input: { label: 'Crank', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
       outputs: [{ label: 'Slope of the disk in the section', unit: '°', fn: () => { const n = nn(); return Math.atan2(n[1], n[0]) * 180 / PI; } }, { label: 'Crank pin (height)', unit: 'mm', fn: () => rho * Math.sin(th()) }],
       keys: ['travel'],
-      notes: ['Each side of the disk sweeps the space between the disk and one cone; steam let into the two sides in turn keeps the tilt going round. The disk itself does not turn about its own axis.']
+      notes: ['The disk drives the crank: the steam’s moment on it reaches the crank as a push of the rod’s end round the crank-pin circle, so the torque on the shaft is that push × the crank radius, ' + rho.toFixed(1) + ' mm. With the steam let in round the disk in turn the push never falls to nothing: the disk engine has no dead point.', 'Each side of the disk sweeps the space between the disk and one cone; steam let into the two sides in turn keeps the tilt going round. The disk itself does not turn about its own axis.']
     };
   };
   S[347].params = [

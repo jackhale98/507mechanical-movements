@@ -828,10 +828,11 @@
     m.setView(Math.min(-30, -RW - 5), Math.min(-26, -RW - 7), 36, Math.max(21, RW + 3));
     m.analysis = {
       input: { label: 'Shaft and cam C (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Pump-rod (rope drawn in)', unit: 'mm', fn: mm => -w(mm.phase()) * RW }, { label: 'Wheel A', unit: '°', fn: mm => w(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Pump-rod (rope drawn in)', unit: 'mm', fn: mm => -w(mm.phase()) * RW, driven: mm => drv(mm.phase()) /* hooked to the cam; the bucket's weight returns it */ },
+        { label: 'Wheel A', force: false /* the same drive seen at the wheel: its force block is on the pump-rod */, unit: '°', fn: mm => w(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell', 'ratio'],
       extra: [{ label: 'Stroke of the pump', unit: 'mm', reduce: 'value', fn: () => -wR * RW }],
-      notes: ['The return is drawn as a fall under the weight of the pump-bucket taking ' + Math.round(tF * 180 / PI) + '° of the shaft’s turn; the real fall depends on the load.']
+      notes: ['The return is drawn as a fall under the weight of the pump-bucket taking ' + Math.round(tF * 180 / PI) + '° of the shaft’s turn; the real fall depends on the load. The force figures are for the draw alone.']
     };
   }
   /* ================= 86: rope wheel worked by a cam and a releasing catch ================= */

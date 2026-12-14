@@ -30,7 +30,7 @@
     m.drawUnder(R => { for (const k of [-1, 1]) { const yy = k * s + H / 2; R.g.save(); R.g.setLineDash([R.lw(4), R.lw(3)]); R.line(-L / 2 - 3, yy, L / 2 + 3, yy, 0.8, 'accent'); R.g.restore(); } });
     m.touch('the ruler keeps its direction', () => rul.body.getAngle(), 1e-9);
     m.touch('the wheels roll without slipping: turn = travel ÷ radius', () => K.wrap(wheel.body.getAngle() - rul.body.getPosition().y / r), 1e-9);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a parallel ruler, moved by hand, carries no load */,
       input: { label: 'Wheel turn', unit: '°', fn: mm => ang(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Ruler travel', unit: 'mm', fn: () => rul.body.getPosition().y }],
       keys: ['travel', 'ratio']

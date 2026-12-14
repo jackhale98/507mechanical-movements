@@ -50,12 +50,15 @@
     m.touch('the spring turns the crank at each dead centre (its turning moment is not zero there)', () => Math.max(0, 0.3 * k * r - Math.min(...dcs.map(d => Math.abs(torque(d))))), 1e-9);
     m.measure('Rests with the crank at', () => (rest * 180 / PI).toFixed(0) + '° (dead centres at ' + dcs.map(d => (K.mod(d, TAU) * 180 / PI).toFixed(0)).join('° and ') + '°)');
     m.setView(-64, T[1] - 7, r + 14, r + 14);
+    const foot = t => { const j = J(t); return T[1] - 40 * Math.sin(Math.atan2(j[1] - T[1], j[0] - T[0])); };   // the foot, near the treadle's long end
     m.analysis = {
       input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Spring’s turning moment on the crank', unit: 'N·mm', fn: mm => torque(mm.phase()) }, { label: 'Treadle', unit: '°', fn: mm => { const j = J(mm.phase()); return Math.atan2(j[1] - T[1], j[0] - T[0]) * 180 / PI; } }],
+      outputs: [{ label: 'Spring’s turning moment on the crank', unit: 'N·mm', fn: mm => torque(mm.phase()) },
+        { label: 'Foot on the treadle (height)', unit: 'mm', fn: mm => foot(mm.phase()), reverse: true, effort: { value: 300, label: 'Foot on the treadle' }, driven: mm => foot(mm.phase() + 1e-4) < foot(mm.phase() - 1e-4) },
+        { label: 'Treadle', force: false /* the same motion as the foot: its force block is there */, unit: '°', fn: mm => { const j = J(mm.phase()); return Math.atan2(j[1] - T[1], j[0] - T[0]) * 180 / PI; } }],
       keys: ['travel'],
       extra: [{ label: 'Spring’s moment at the dead centres, least', unit: 'N·mm', reduce: 'value', fn: () => Math.min(...dcs.map(d => Math.abs(torque(d)))) }],
-      notes: ['Left to itself the crank settles where the cord is shortest, the pin toward A, about a right angle from the dead centres. The spring takes back on one half-turn what it gives on the other: it moves the resting place, it adds no work.']
+      notes: ['Left to itself the crank settles where the cord is shortest, the pin toward A, about a right angle from the dead centres. The spring takes back on one half-turn what it gives on the other: it moves the resting place, it adds no work.', 'The foot presses on the down stroke only, so the force block for the foot counts the down strokes alone: it takes the foot’s force and gives the torque on the crank from the foot (the spring’s moment, shown on its own, comes on top of it and nets to nothing over a turn).']
     };
   };
   S[416].params = [

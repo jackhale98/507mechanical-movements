@@ -26,7 +26,7 @@
     m.touch('the arms swing together (stay parallel)', () => K.wrap(arms[0].body.getAngle() - arms[1].body.getAngle()), 1e-12);
     m.trail(B, x1 - bx, 0, { max: 300 });
     m.drawOver(R => { const b = B.body.getPosition(); for (const x of [x1, x2]) R.circle(x + b.x - bx, b.y, 0.8, 'paper', 1); });
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a parallel ruler, moved by hand, carries no load */,
       input: { label: 'Arm angle below the rulers', unit: '°', fn: mm => -ang(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Opening (square to the rulers)', unit: 'mm', fn: () => -B.body.getPosition().y }, { label: 'Endways shift of B', unit: 'mm', fn: () => B.body.getPosition().x - bx }],
       keys: ['travel', 'ratio']

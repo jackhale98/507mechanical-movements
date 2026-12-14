@@ -65,6 +65,7 @@
     const Rv = Math.max(cfg.rg0, cfg.rg1, cfg.r1, cfg.r2) + 12;
     m.setView(-Rv, -Rv, Rv, Rv);
     m.analysis = {
+      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
       input: { label: 'Wheel (clockwise)', unit: '°', fn: mm => w * mm.phase() * 180 / PI }, cycle: TAU / w,
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => w * mm.phase() * 180 / PI }],
       keys: ['ratio'],

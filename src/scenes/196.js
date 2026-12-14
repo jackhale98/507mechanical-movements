@@ -84,7 +84,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion B', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Arm', unit: '°', fn: mm => { const v = A(mm.phase()); return Math.atan2(v.q[1] - O[1], v.q[0] - O[0]) * deg; } }, { label: 'Wheel A', unit: '°', fn: mm => A(mm.phase()).th * deg }],
+      outputs: [{ label: 'Arm', unit: '°', fn: mm => { const v = A(mm.phase()); return Math.atan2(v.q[1] - O[1], v.q[0] - O[0]) * deg; } }, { force: false /* no force block: A's own turning is a by-product: the arm is the output */, label: 'Wheel A', unit: '°', fn: mm => A(mm.phase()).th * deg }],
       keys: ['travel', 'ratio', 'accel'],
       cycle: Math.abs(dPsi), notes: ['One cycle: B walks once round A (A makes one turn).']
     };

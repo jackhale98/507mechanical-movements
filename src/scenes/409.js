@@ -31,6 +31,7 @@
     m.measure('Proportion', () => '1 : ' + k.toFixed(2));
     m.setView(-b * 0.55 - 6, -b - 13, b * 0.55 + 6, a + 13);
     m.analysis = {
+      force: false, // no force block: a drawing instrument: the points carry no load
       input: { label: 'Opening of the legs', unit: '°', fn: mm => 2 * half(mm.phase()) * 180 / PI }, cycle: TAU,
       outputs: [{ label: 'Lower span', unit: 'mm', fn: mm => sb(mm.phase()) }, { label: 'Upper span', unit: 'mm', fn: mm => sa(mm.phase()) }],
       keys: ['travel', 'ratio'],

@@ -43,9 +43,10 @@
     m.setView(-12, -Math.max(b * Math.sin(A0), 8) - 6, F[0] + 9, h + b * Math.sin(A0) + 8);
     m.analysis = {
       input: { label: 'Side lever', unit: '°', fn: () => phi(m.phase()) * 180 / PI },
-      outputs: [{ label: 'Cross-head E', kind: 'path', unit: 'mm', x: () => at().E[0], y: () => at().E[1], origin: [b, h], originLabel: 'x, y in mm from E at mid-stroke', line: true }],
+      outputs: [{ label: 'Cross-head E', kind: 'path', unit: 'mm', x: () => at().E[0], y: () => at().E[1], origin: [b, h], originLabel: 'x, y in mm from E at mid-stroke', line: true },
+        { label: 'Cross-head E (height)', unit: 'mm', fn: () => at().E[1], reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel'],
-      notes: ['C is put where the rod’s straight-going point (height h·a/b) divides the rod below C inversely as the lever arm a and the radius bar: that fixes C at ' + c.toFixed(1) + ' up the rod.']
+      notes: ['In the engine the piston drives the side lever (and through it the crank): the force block for the cross-head’s height takes the thrust on the piston rod and gives the torque on the side lever about A, the steam taken as pushing on both strokes (double-acting). The equivalent arm is close to A E × cos(lever’s angle).', 'C is put where the rod’s straight-going point (height h·a/b) divides the rod below C inversely as the lever arm a and the radius bar: that fixes C at ' + c.toFixed(1) + ' up the rod.']
     };
   };
   S[332].params = [

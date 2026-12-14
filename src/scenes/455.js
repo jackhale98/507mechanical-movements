@@ -78,7 +78,7 @@
     m.setView(-Rc - 12, -Rc - 24, Rc + 24, Rc + 18);
     m.analysis = {
       input: { label: 'Drum angle (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Flap opening from the drum face', unit: '°', fn: mm => flaps(mm.phase())[0] * 180 / PI }, { label: 'Flap tip', kind: 'path', unit: 'mm', x: mm => tipAt(phi(mm.phase()), flaps(mm.phase())[0])[0], y: mm => tipAt(phi(mm.phase()), flaps(mm.phase())[0])[1], origin: [0, 0], originLabel: 'x, y in mm from the drum’s axis' }],
+      outputs: [{ label: 'Flap opening from the drum face', unit: '°', force: false /* the flaps are worked by the casing's projection; the pumping load is on the drum */, fn: mm => flaps(mm.phase())[0] * 180 / PI }, { label: 'Flap tip', kind: 'path', unit: 'mm', x: mm => tipAt(phi(mm.phase()), flaps(mm.phase())[0])[0], y: mm => tipAt(phi(mm.phase()), flaps(mm.phase())[0])[1], origin: [0, 0], originLabel: 'x, y in mm from the drum’s axis' }],
       keys: ['travel', 'dwell'],
       notes: ['Each flap sweeps the water round from the inlet to the outlet; the abutment shuts the short way back. There is always one flap standing against the casing between inlet and outlet the long way round.']
     };

@@ -73,7 +73,7 @@
     m.analysis = {
       input: { label: 'Shaft D', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
       outputs: [{ label: 'C (with its drum)', unit: '°', fn: mm => thC(mm.phase()) * 180 / PI }],
-      keys: ['ratio', 'ma'], ma: { label: 'Torque on C ÷ torque on D (no friction)', scale: 1 },
+      keys: ['ratio'],
       extra: [{ label: 'B’s turns on its stud per turn of D', unit: '', reduce: 'value', fn: () => Math.abs(kB) }],
       notes: ['Relative to the shaft, A and C turn equally and oppositely, so C = D + (D − A): with A held, C goes twice as fast as D; driving C instead gives D at half speed.', 'Another ratio needs B made of two bevels of different sizes fixed together, or A and C of different sizes with the stud not square to the shaft; with one plain B and the stud square they must be equal, as here.']
     };

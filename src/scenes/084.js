@@ -92,7 +92,7 @@
     m.setView(xbL - 6, -top - 8, xbR + 6, slotY + 24);
     m.analysis = {
       input: { label: 'D', unit: '°', fn: mm => mm.phase() * 180 / PI }, cycle: 4 * TAU,
-      outputs: [{ label: 'Rack-frame', unit: 'mm', fn: mm => Xat(mm.phase()) }, { label: 'Rod A (height)', unit: 'mm', fn: mm => yAt(mm.phase(), dY) }],
+      outputs: [{ label: 'Rack-frame', unit: 'mm', fn: mm => Xat(mm.phase()) }, { label: 'Rod A (height)', unit: 'mm', fn: mm => yAt(mm.phase(), dY), force: false /* no force block: the rod is raised or lowered by the governor to choose a rack; the cam does not drive it */ }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'Frame’s move per push', unit: 'mm', reduce: 'value', fn: () => k * pit }, { label: 'Rack pitch', unit: 'mm', reduce: 'value', fn: () => pit }],
       notes: ['Two pushes a turn of D while a rack is in reach, none midway: the frame (and the throttle) moves in steps of ' + (k * pit).toFixed(1) + ' mm for as long as the governor holds A off the middle.']

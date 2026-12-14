@@ -88,7 +88,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion turned', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Wheel', unit: '°', fn: mm => M.at(mm.phase()).W * deg }, { label: 'Pinion shaft, from the axis', unit: 'mm', fn: mm => Math.hypot(M.at(mm.phase()).g[0], M.at(mm.phase()).g[1]) }],
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => M.at(mm.phase()).W * deg }, { force: false /* no force block: the shaft is guided by the groove: not a load */, label: 'Pinion shaft, from the axis', unit: 'mm', fn: mm => Math.hypot(M.at(mm.phase()).g[0], M.at(mm.phase()).g[1]) }],
       keys: ['travel', 'ratio', 'dwell', 'accel'],
       cycle: Math.abs(M.dPsi), notes: ['One cycle: the pinion goes once round the groove, the wheel there and back.']
     };

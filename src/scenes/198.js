@@ -74,7 +74,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Frame', unit: 'mm', fn: mm => frameX(mm.phase()) }, { label: 'Rack, height in the frame', unit: 'mm', fn: mm => rack(mm.phase())[1] }],
+      outputs: [{ label: 'Frame', unit: 'mm', fn: mm => frameX(mm.phase()) }, { force: false /* no force block: the rack is only lifted over the pinion at the ends: not a load */, label: 'Rack, height in the frame', unit: 'mm', fn: mm => rack(mm.phase())[1] }],
       keys: ['travel', 'ratio', 'accel'],
       cycle: per / rp
     };

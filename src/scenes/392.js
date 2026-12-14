@@ -53,7 +53,7 @@
     m.setView(-36, yC - 22, xS + 10, yFree + 14);
     m.analysis = {
       input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Blade (height)', unit: 'mm', fn: lowP }, { label: 'Spring’s pull (as its bend)', unit: 'mm', fn: mm => yFree - yLow(mm.phase()) - Lb }],
+      outputs: [{ label: 'Blade (height)', unit: 'mm', fn: lowP }, { label: 'Spring’s pull (as its bend)', force: false /* the spring is not a load the crank drives: it keeps the blade strained */, unit: 'mm', fn: mm => yFree - yLow(mm.phase()) - Lb }],
       keys: ['travel', 'quickReturn', 'accel'],
       notes: ['The blade travels twice the crank radius. The spring pulls hardest at the bottom of the stroke and least at the top; it must be set so it is still bent at the top, or the blade goes slack and buckles on the up stroke.']
     };

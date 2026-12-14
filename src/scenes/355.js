@@ -50,6 +50,7 @@
     m.measure('Precession (real rate)', () => (Om / TAU).toFixed(2) + ' turns/s with the disk at ' + (k * Om / TAU).toFixed(0) + ' turns/s');
     m.setView(-d - RA - 10, -62, d + RA + 10, 44);
     m.analysis = {
+      force: false, // no force block: an instrument: the ring goes round under the disk's gyroscopic action, and time is no effort
       input: { label: 'Time (slowed)', unit: '°', fn: () => t() * 180 / PI },
       outputs: [{ label: 'Ring, round the pillar', unit: '°', fn: () => -psi(t()) * 180 / PI }],
       keys: ['ratio'],

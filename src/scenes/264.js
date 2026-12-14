@@ -34,7 +34,7 @@
     m.touch('the worm meets both wheels at their pitch circles', () => Math.abs(worm.body.getPosition().y - (R + rw)), 1e-9);
     m.touch('one wheel gains a whole turn on the other in z1 × z2 / (z2 − z1) turns of the worm', () => Math.abs(z1 * z2 / (z2 - z1) * (1 / z1 - 1 / z2) - 1), 1e-9);
     m.measure('Worm turns so far', () => (phi(m.phase()) / TAU).toFixed(0) + '; gain ' + (Math.abs(gain(m.phase())) / TAU * 360).toFixed(2) + '°');
-    m.analysis = { input: { label: 'Worm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Gain of one wheel on the other', unit: '°', fn: mm => Math.abs(gain(mm.phase())) * 180 / PI }], keys: ['ratio'],
+    m.analysis = { force: false /* no force block: the gain of one wheel on the other is a count, not a load */, input: { label: 'Worm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Gain of one wheel on the other', unit: '°', fn: mm => Math.abs(gain(mm.phase())) * 180 / PI }], keys: ['ratio'],
       extra: [{ label: 'Worm turns for one turn gained', unit: '', reduce: 'value', fn: () => z1 * z2 / (z2 - z1) }] };
     m.setView(...(o.view || [-14, -R - 5, 30, R + 2 * rw + 2]));
   };

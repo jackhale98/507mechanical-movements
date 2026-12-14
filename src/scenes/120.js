@@ -102,7 +102,7 @@
     const tipGap = () => { const c = jawCl[jawCl.length - 1], tA = rotP(rotP(c, k * thC), ang(jA)), tB = rotP(rotP([-c[0], c[1]], -k * thC), ang(jB)); return Math.hypot(tA[0] - tB[0], tA[1] - tB[1]) - 1.4; };
     m.analysis = {
       input: { label: 'Shaft', unit: '°', fn: () => ang(ps) * 180 / PI },
-      outputs: [{ label: 'Gap between the jaws’ tips', unit: 'mm', fn: tipGap }, { label: 'Left jaw', unit: '°', fn: () => ang(jA) * 180 / PI }],
+      outputs: [{ label: 'Gap between the jaws’ tips', unit: 'mm', fn: tipGap }, { label: 'Left jaw', unit: '°', fn: () => ang(jA) * 180 / PI, force: false /* no force block: each jaw has its own pinion, so the shaft’s torque is shared; the grip between the tips is the useful figure */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Each jaw turns, per turn of the shaft', unit: '', reduce: 'value', fn: () => k, digits: 3 },
         { label: 'Distance from the jaws’ pin to the shaft', unit: 'mm', reduce: 'value', fn: () => d }],

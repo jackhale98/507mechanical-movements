@@ -111,7 +111,7 @@
       m.setView(...(view === 217 ? [Q[0] - Rc - 5, Q[1] - Rc - 5, Q[0] + Rc + 5, Q[1] + Rc + 5] : [-l - 6, -l - 6, l + 6, l + 6]));
       m.analysis = {
         input: { label: 'Cam', unit: '°', fn: mm => mm.phase() * 180 / PI },
-        outputs: [{ label: 'Roller (F), on = anticlockwise', unit: '°', fn: mm => Fang(mm.phase()) * 180 / PI }, { label: 'Arm', unit: '°', fn: mm => (alpha(mm.phase()) - A_C) * 180 / PI }],
+        outputs: [{ label: 'Roller (F), on = anticlockwise', unit: '°', fn: mm => Fang(mm.phase()) * 180 / PI }, { force: false /* no force block: the arm only passes the drive on to the roller */, label: 'Arm', unit: '°', fn: mm => (alpha(mm.phase()) - A_C) * 180 / PI }],
         keys: ['travel', 'dwell', 'accel'],
         notes: ['Each turn of the cam the roller goes 120° back, 240° on, and rests while the arm returns: a net third of a turn delivered.']
       };

@@ -35,8 +35,8 @@
       R.rect(px - 1.2, y - pr - 4, 2.4, 4, 'iron', 1); R.weight(px, y - pr - 4, 10, 7);
     });
     m.rel('the pulley rises half the difference of the radii per radian', mm => mm.phase(), mm => y0 + lift(mm.phase()), (rL - rS) / 2);
-    m.analysis = { input: { label: 'Crank angle', unit: '°', fn: () => m.phase() * 180 / Math.PI }, outputs: [{ label: 'Load height', unit: 'mm', fn: () => lift(m.phase()) }],
-      keys: ['travel', 'ratio', 'ma'], ma: { label: 'Load ÷ force at the crank handle', scale: crank } };
+    m.analysis = { input: { label: 'Crank angle', unit: '°', fn: () => m.phase() * 180 / Math.PI, effort: { force: 200, radius: crank, label: 'Hand on the crank handle' } }, outputs: [{ label: 'Load height', unit: 'mm', fn: () => lift(m.phase()) }],
+      keys: ['travel', 'ratio'] }; // (load ÷ force at the handle is in the force block)
     m.setView(-36, -44, 40, 36);
     m.measure('Rise per turn of the crank', () => (Math.PI * (rL - rS)).toFixed(1) + ' (π × (R − r))');
   };

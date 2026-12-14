@@ -54,7 +54,7 @@
     const k0 = pins(0).kL + 1, yL = th => { const kL = Math.round((PI - th - c0) / step); return Rp * Math.sin(vAng(th, kL)) - (k0 - kL) * p; };
     m.analysis = {
       input: { label: 'Pulley', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Left run, lowered by', unit: 'mm', fn: () => -yL(m.phase()) }, { label: 'Left run, sideways', unit: 'mm', fn: () => { const th = m.phase(), kL = Math.round((PI - th - c0) / step); return Rp * Math.cos(vAng(th, kL)); } }],
+      outputs: [{ label: 'Left run, lowered by', unit: 'mm', fn: () => -yL(m.phase()) }, { force: false /* no force block: the chordal sway of the chain: not a load */, label: 'Left run, sideways', unit: 'mm', fn: () => { const th = m.phase(), kL = Math.round((PI - th - c0) / step); return Rp * Math.cos(vAng(th, kL)); } }],
       keys: ['travel', 'ratio', 'accel'],
       extra: [{ label: 'Pitch radius', unit: 'mm', reduce: 'value', fn: () => Rp }, { label: 'Chordal speed change', unit: '%', reduce: 'value', fn: () => 100 * (1 - Math.cos(PI / nJ)), digits: 1 }]
     };

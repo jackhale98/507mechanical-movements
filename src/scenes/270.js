@@ -37,7 +37,7 @@
     m.rel('the rollers’ pins go round at bore / (bore + axle) of the pulley’s speed', pr, mm => cage(mm.phase()), Rh / (Rh + ra), 1e-6);
     m.rel('each roller spins at its centre’s radius over its own (rolling on the axle)', mm => cage(mm.phase()), rrs[0], d / rr, 1e-6);
     m.touch('no slip in the bore: roller surface speed = bore surface speed', () => Math.abs(w * Rh / (Rh + ra) * d + w * Rh / (Rh + ra) * d / rr * rr - w * Rh), 1e-9);
-    m.analysis = { input: { label: 'Pulley', unit: '°', fn: () => pr.body.getAngle() * 180 / PI }, outputs: [{ label: 'Rollers’ pins (cage)', unit: '°', fn: mm => cage(mm.phase()) * 180 / PI }, { label: 'A roller, about itself', unit: '°', fn: mm => (spin(mm.phase()) - cage(mm.phase())) * 180 / PI }], keys: ['ratio'] };
+    m.analysis = { force: false /* no force block: an anti-friction bearing. The wheels or rollers carry the shaft's weight and roll with it but transmit no torque */, input: { label: 'Pulley', unit: '°', fn: () => pr.body.getAngle() * 180 / PI }, outputs: [{ label: 'Rollers’ pins (cage)', unit: '°', fn: mm => cage(mm.phase()) * 180 / PI }, { label: 'A roller, about itself', unit: '°', fn: mm => (spin(mm.phase()) - cage(mm.phase())) * 180 / PI }], keys: ['ratio'] };
     m.setView(...(o.view || [-32, -24, 32, R + 6]));
   };
   S[270] = fn();

@@ -106,6 +106,8 @@
     m.measure('E swings', () => (D.eSpan * 180 / PI).toFixed(0) + '° each way');
     m.setView(-34, -38, 72, 24);
     m.analysis = {
+      force: false, // no force block: E only trips the bell crank, and the weighted lever F falls over by its own weight; neither carries the shaft’s load
+
       input: { label: 'Driving bevel', unit: '°', fn: mm => G.w0 * mm.phase() * 180 / PI }, cycle: D.Tp,
       outputs: [{ label: 'E', unit: '°', fn: mm => (D.at(mm.phase()).e - D.e0) * 180 / PI }, { label: 'Weighted lever F (from upright)', unit: '°', fn: mm => (D.at(mm.phase()).lam - PI / 2) * 180 / PI }],
       keys: ['travel', 'dwell'],

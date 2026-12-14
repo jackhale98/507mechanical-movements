@@ -34,6 +34,8 @@
     m.touch('A clears the fixed pulleys B above it', mm => Math.max(0, yAof(mm.phase()) + 5 - (B1[1] - rB - 1)), 0.001);
     m.setView(...grow([-42, -32, 36, 40], [Lc[0] - rL - 3, Math.min(-20 - dD - rD - 1, gLo - 4), 36, 40]));
     m.analysis = {
+      force: false, // no force block: the weight C draws A up to take up the slack; moving D only lets it, so no power passes from D to A
+
       input: { label: 'Lower pulley D raised', unit: 'mm', fn: mm => Dy(mm.phase()) + 20 },
       outputs: [{ label: 'Tension pulley A raised', unit: 'mm', fn: mm => yAof(mm.phase()) - yA0 }],
       keys: ['travel', 'ratio'], cycle: TAU / 0.35,

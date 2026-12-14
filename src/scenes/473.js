@@ -59,8 +59,9 @@
     m.touch('the ropes keep their length', mm => { const t = mm.phase(); let e = 0; for (const sg of [-1, 1]) { const E = inner(t, sg), B = att(t, sg); e += Math.abs(Math.hypot(E[0] - B[0], E[1] - B[1]) - Lr); } return e; }, 1e-6);
     m.setView(-40, F - 24, 40, Pv[1] + 8);
     m.analysis = {
-      input: { label: 'Cycle', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
-      outputs: [{ label: 'Tub (top)', unit: 'mm', fn: mm => yTop(mm.phase()) }, { label: 'Inner level − outer', unit: 'mm', fn: mm => d(mm.phase()) }],
+      // the input is the left lever's angle (was the cycle's phase, which is no effort); both levers move alike, a hand on each
+      input: { label: 'Levers', unit: '°', fn: mm => { const P = piv(-1), E = inner(mm.phase(), -1); return Math.atan2(E[1] - P[1], E[0] - P[0]) * 180 / PI; }, effort: { value: 2 * 200 * b / 1000, label: 'A hand on each lever’s end, 200 N at ' + b + ' mm' } }, cycle: TAU,
+      outputs: [{ label: 'Tub (top)', unit: 'mm', fn: mm => yTop(mm.phase()) }, { label: 'Inner level − outer', force: false /* a water level: it carries no load */, unit: 'mm', fn: mm => d(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Gas drawn per stroke (section)', unit: 'mm²', reduce: 'value', fn: () => (wB - 2 * tW) * A }],
       notes: ['The difference of the levels inside and outside is the pressure (in height of water) the valves need to open; the gas is drawn at little more than that below the atmosphere, so the pump suits a light gas load from a deep shaft.']

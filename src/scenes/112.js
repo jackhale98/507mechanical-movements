@@ -88,6 +88,9 @@
       extra: [{ label: 'Drill turns per stroke of the button', unit: '', reduce: 'value', fn: () => 2 * A / lead, digits: 2 },
         { label: 'Turning moment on the drill per unit pull (lead ÷ 2π, no friction)', unit: 'mm', reduce: 'value', fn: () => lead / TAU }]
     };
+    { const rm = rs - 0.3, lam = Math.atan(lead / (TAU * rm)), phi = Math.atan(0.1 / Math.cos(PI / 6)), ef = lam > phi ? Math.tan(lam - phi) / Math.tan(lam) : 0;
+      m.analysis.eff = ef;
+      m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef)}%: the button’s push turns the stock through its steep thread (${(lam * 180 / PI).toFixed(0)}° at the mean radius), the screw driven from its nut, tan(λ − φ′) ÷ tan λ with a friction coefficient of about 0.1 on the thread (μ ÷ cos 30°).`]; }
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,

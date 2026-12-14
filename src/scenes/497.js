@@ -42,6 +42,7 @@
     m.measure('Tip speed ÷ shaft speed', () => Rb.toFixed(0) + ' mm per radian');
     m.setView(-R1 - 8, -R1 - 9, Ls + 6, R1 + 8);
     m.analysis = {
+      force: false, // no force block: the output is the path of the air, not a part carrying a load; the fan's load is the air's pressure and flow
       input: { label: 'Fan', unit: '°', fn: mm => rot(mm.phase()) * 180 / PI },
       outputs: [{ label: 'An air particle’s distance from the shaft', unit: 'mm', fn: mm => { const q = air(0, K.mod(mm.phase(), life)); return Math.hypot(q[0], q[1]); } }],
       keys: ['travel'],

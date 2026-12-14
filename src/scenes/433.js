@@ -52,6 +52,7 @@
     m.measure('Vane speed ÷ jet speed at the strike', () => (u / v).toFixed(2));
     m.setView(-38, yW - 26, 44, yTop + 5);
     m.analysis = {
+      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
       input: { label: 'Wheel (clockwise from above)', unit: '°', fn: mm => mm.phase() * w * 180 / PI },
       outputs: [{ label: 'A vane, across the drawing', unit: 'mm', fn: mm => R0 * Math.sin(beta(mm.phase(), 0)) }],
       keys: ['travel'],

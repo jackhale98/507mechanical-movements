@@ -49,7 +49,9 @@
     m.touch('the rod keeps its arms (roller pin on its circle round the pivot)', mm => { const q = roller(mm.phase()); return Math.hypot(q[0] - F[0], q[1] - F[1]) - Lr0; }, 1e-4);
     m.touch('the bar rises as the roller falls, in the ratio of the arms (the rod is straight through its pivot)', mm => { const q = roller(mm.phase()), b = barTop(mm.phase()); return (b[1] - F[1]) * Math.hypot(q[0] - F[0], q[1] - F[1]) + (q[1] - F[1]) * Ll; }, 1e-6);
     m.measure('Bar strokes', () => n + ' up and down for each turn of the wheel');
-    m.analysis = { input: { label: 'Waved wheel', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Upright bar', unit: 'mm', fn: mm => barTop(mm.phase())[1] }], keys: ['travel', 'accel'] };
+    m.analysis = {
+ input: { label: 'Waved wheel', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Upright bar', unit: 'mm', fn: mm => barTop(mm.phase())[1], driven: mm => barTop(mm.phase() + 1e-4)[1] > barTop(mm.phase() - 1e-4)[1] /* lifted by a trough; it falls by its weight */ }], keys: ['travel', 'accel'],
+      notes: ['A trough of the wave presses the roller down and lifts the bar; a crest lets the bar fall by its own weight. The force figures are for the lifts alone.'] };
     m.setView(F[0] - Ll - 8, -50, R + 4, yTop + 34);
   };
   S[165] = m => wavedWheel(m.params)(m);

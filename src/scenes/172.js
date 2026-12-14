@@ -39,7 +39,7 @@
     m.measure('Egg', () => (w1 - w0).toFixed(1) + ' wide, ' + (h1 - h0).toFixed(1) + ' high');
     m.analysis = { input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [
       { label: 'Marked point', kind: 'path', unit: 'mm', x: mm => pt(mm.phase())[0], y: mm => pt(mm.phase())[1], origin: [0, 0], originLabel: 'x, y in mm from the crank shaft' },
-      { label: 'Marked point, height', unit: 'mm', fn: mm => pt(mm.phase())[1] }, { label: 'Marked point, along', unit: 'mm', fn: mm => pt(mm.phase())[0] },
+      { force: false /* no force block: a traced point's coordinate: a path, not a load */, label: 'Marked point, height', unit: 'mm', fn: mm => pt(mm.phase())[1] }, { force: false /* no force block: a traced point's coordinate: a path, not a load */, label: 'Marked point, along', unit: 'mm', fn: mm => pt(mm.phase())[0] },
       { label: 'Cross-head', unit: 'mm', fn: mm => X(mm.phase()) }], keys: ['travel', 'quickReturn', 'ratio', 'accel'] };
     m.setView(-r - 10, -r - 12, L + r + 34, r + 14);
   };

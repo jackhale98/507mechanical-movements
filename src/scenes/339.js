@@ -34,7 +34,7 @@
     m.analysis = {
       input: { label: 'Radius bar FA', unit: '°', fn: () => crank.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Piston-rod end C', kind: 'path', unit: 'mm', x: () => C().x, y: () => C().y, origin: [0, 0], originLabel: 'x, y in mm from the fixed pivot F', line: true },
-        { label: 'Slide B', unit: 'mm', fn: () => sl.body.getPosition().x }],
+        { force: false /* no force block: the slide only guides the bar; no load along the slot */, label: 'Slide B', unit: 'mm', fn: () => sl.body.getPosition().x }],
       keys: ['travel', 'ratio', 'accel'],
       extra: [{ label: 'Stroke of C', unit: 'mm', reduce: 'range', fn: () => C().y }]
     };

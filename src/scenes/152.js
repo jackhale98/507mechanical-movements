@@ -30,7 +30,7 @@
     m.analysis = {
       input: { label: 'Traverse bar', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Pencil', kind: 'path', unit: 'mm', x: () => pen()[0], y: () => pen()[1], origin: [0, 0], originLabel: 'x, y in mm from the crossing of the grooves' },
-        { label: 'Stud in the horizontal groove', unit: 'mm', fn: () => on(0)[0] }],
+        { label: 'Stud in the horizontal groove', unit: 'mm', fn: () => on(0)[0], force: false /* no force block: the studs only guide the bar; the pencil traces the ellipse and nothing is loaded */ }],
       keys: ['travel', 'ratio', 'accel'],
       extra: [{ label: 'Ellipse, across (2P)', unit: 'mm', reduce: 'value', fn: () => 2 * P }, { label: 'Ellipse, along the upright groove (2(L + P))', unit: 'mm', reduce: 'value', fn: () => 2 * (L + P) }]
     };

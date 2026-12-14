@@ -39,8 +39,8 @@
     m.touch('raising the handle presses the foot down', mm => { const t = mm.phase(), d = beta(t + 0.01) - beta(t); return Math.max(0, d * (foot(t + 0.01)[1] - foot(t)[1])); }, 1e-9);
     const lev = t => { const dt = 1e-4, dh = H * Math.abs(beta(t + dt) - beta(t - dt)), df = Math.abs(foot(t + dt)[1] - foot(t - dt)[1]); return df > 1e-12 ? dh / df : Infinity; };
     m.measure('Leverage (handle end travel / foot travel)', () => { const v = lev(m.phase()); return isFinite(v) && v < 1e4 ? v.toFixed(0) + ' : 1' : '—'; });
-    m.analysis = { input: { label: 'Handle', unit: '°', fn: mm => (beta(mm.phase()) + hOff) * 180 / PI }, outputs: [{ label: 'Foot', unit: 'mm', fn: mm => foot(mm.phase())[1] }], keys: ['travel', 'ma'], cycle: PI,
-      ma: { label: 'Force on the work ÷ force on the handle, least', scale: H }, notes: ['From the most bent to nearly straight: the leverage grows without limit as the knee straightens.'] };
+    m.analysis = { input: { label: 'Handle', unit: '°', fn: mm => (beta(mm.phase()) + hOff) * 180 / PI, effort: { force: 200, radius: H, label: 'Hand on the handle' } }, outputs: [{ label: 'Foot', unit: 'mm', fn: mm => foot(mm.phase())[1] }], keys: ['travel'], cycle: PI, // (force on the work ÷ force on the handle is in the force block)
+      notes: ['From the most bent to nearly straight: the leverage grows without limit as the knee straightens.'] };
     m.setView(-24, yF - 6, T[0] + H + 4, T[1] + 10);
   };
   S[164] = m => kneeLever(Object.assign({}, m.params, { b0: m.params.b0 * Math.PI / 180 }))(m);

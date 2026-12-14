@@ -67,7 +67,7 @@
     m.setView(-a - b - wt - 12 - r * A, -b - wt - 4, a + b + wt + 12 + r * A, b + wt + 4);
     m.analysis = {
       input: { label: 'Upper wheel', unit: '°', fn: () => up.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Double rack', unit: 'mm', fn: fx }, { label: 'Lower wheel', unit: '°', fn: () => lo.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Double rack', unit: 'mm', fn: fx }, { label: 'Lower wheel', unit: '°', fn: () => lo.body.getAngle() * 180 / PI, force: false /* no force block: in Brown both wheels drive the rack; the lower one is not a load */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Rack travel per turn of the wheels', unit: 'mm', reduce: 'value', fn: () => TAU * r }]
     };

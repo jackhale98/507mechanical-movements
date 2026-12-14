@@ -47,7 +47,7 @@
       return Math.max(Math.abs((G[0] - q.x) * Math.sin(a) - (G[1] - q.y) * Math.cos(a)), Math.hypot(e[0] - P[0] - Lo * Math.cos(g), e[1] - P[1] - Lo * Math.sin(g))); }, 1e-3);
     m.touch('the rod’s top is at Lo·sin(ψ + δ) as the lever turns', () => P[1] + Lo * Math.sin(lever.body.getAngle() + del) - tipOf(rod, Lrod)[1], 1e-6);
     m.measure('Lever swing / rod stroke', () => ((w1 - w0) * 180 / PI).toFixed(0) + '° / ' + (ey1 - ey0).toFixed(1) + ' units');
-    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Rod', unit: 'mm', fn: mm => end(mm.phase())[1] }, { label: 'Elbow lever', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }], keys: ['travel', 'quickReturn', 'accel'],
+    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Rod', unit: 'mm', fn: mm => end(mm.phase())[1] }, { label: 'Elbow lever', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI, force: false /* no force block: the lever carries the crank’s drive to the rod; the load is on the rod */ }], keys: ['travel', 'quickReturn', 'accel'],
       extra: [{ label: 'Transmission angle, least', unit: '°', reduce: 'min', fn: mm => { const ph = mm.phase(), b = B(ph), c = C(ph), u = [c[0] - b[0], c[1] - b[1]], v = [c[0] - P[0], c[1] - P[1]]; const a = Math.acos(Math.abs(u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v)) * 180 / PI; return a; }, warn: v => v < 30 ? 'The connecting-rod meets the arm at a flat angle: it pushes along the arm more than it turns it.' : null }] };
     m.setView(-Rd - 4, ey0 - Lrod - 5, P[0] + Lo + 8, Math.max(Rd, P[1] + Lu) + 6);
   };

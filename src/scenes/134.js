@@ -15,10 +15,9 @@
     const xm = Math.max(40, rh + 22, r + 30);
     m.setView(-xm, -40, xm, Math.max(36, 18 + rh + 4));
     m.analysis = {
-      input: { label: 'Drum', unit: '°', fn: mm => mm.phase() * 180 / PI },
+      input: { label: 'Drum', unit: '°', fn: mm => mm.phase() * 180 / PI, effort: { force: 200, radius: rh, label: 'Hand on the handle' } },
       outputs: [{ label: 'Weight', unit: 'mm', fn: mm => yOf(mm.phase()) }],
-      keys: ['ratio', 'ma'],
-      ma: { label: 'Weight lifted ÷ force on the handle', scale: rh },
+      keys: ['ratio'], // (weight ÷ force on the handle is in the force block)
       cycle: 2 * sw,
       extra: [{ label: 'Rope wound per turn', unit: 'mm', reduce: 'value', fn: () => TAU * r }]
     };

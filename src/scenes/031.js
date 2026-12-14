@@ -31,13 +31,18 @@
     m.rel('thread moves with the wheel rim at the contact', wheel, mm2 => shiftOf(mm2.phase()), -r);
     m.setView(...grow([-46, -38, 46, 36], [-Math.max(46, r + 6), W0[1] - r - mm * 2 - 4, Math.max(46, r + 6), wy + 2 * 3.25 * mm + 7.6]));
     m.measure('Worm turns per wheel turn', () => (z / n).toFixed(n > 1 ? 2 : 0));
+    const lam = Math.atan(lead / (TAU * 3.25 * mm)), phi = Math.atan(0.1); // lead angle at the worm's pitch radius; angle of friction
     m.analysis = {
       input: { label: 'Worm', unit: '°', fn: mm2 => mm2.phase() * deg },
       outputs: [{ label: 'Wheel', unit: '°', fn: () => (wheel.body.getAngle() - PI / 2) * deg }],
       keys: ['ratio'],
       extra: [{ label: 'Worm turns per turn of the wheel', unit: '', reduce: 'value', fn: () => z / n, digits: 2 },
-        { label: 'Lead angle of the thread', unit: '°', reduce: 'value', fn: () => Math.atan(lead / (TAU * 3.25 * mm)) * deg, digits: 1,
-          warn: v => v > 25 ? 'With so steep a thread the wheel can drive the worm backwards: it no longer holds its load.' : null }]
+        { label: 'Lead angle of the thread', unit: '°', reduce: 'value', fn: () => lam * deg, digits: 1,
+          warn: v => v > phi * deg ? 'The lead angle is above the angle of friction (μ ≈ 0.1), so a load on the wheel can drive the worm backwards, the more easily the steeper the thread: do not rely on the worm to hold it.' : null }],
+      // the worm's efficiency from its lead angle λ, with μ ≈ 0.1 on the thread: tan λ ÷ tan(λ + φ), φ = atan μ
+      eff: Math.tan(lam) / Math.tan(lam + phi),
+      notes: [`Efficiency allowed for: ${Math.round(100 * Math.tan(lam) / Math.tan(lam + phi))}%, the worm’s from its lead angle (${(lam * deg).toFixed(1)}°) with a friction coefficient of about 0.1 on the thread, tan λ ÷ tan(λ + φ); bearings not counted.`],
+      warns: lam <= phi ? ['Self-locking: the lead angle is below the angle of friction, so the wheel cannot drive the worm backwards, and under 50% of the effort reaches the wheel.'] : []
     };
   };
   S[31].params = [

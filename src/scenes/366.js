@@ -81,8 +81,9 @@
     m.touch('the drill goes down only as the treadle’s foot end goes down', mm => { const t = mm.phase(), a = pose(t), b = pose(t + 0.01); return Math.max(0, (b.F[1] - a.F[1]) * (b.d - a.d)); }, 1e-12);
     m.touch('the drill’s point is at the spindle’s depth', mm => { const q = pose(mm.phase()); return Math.abs((q.Sp[1] - 64) - (tip0 - q.d)); }, 1e-9);
     m.measure('Drill', () => (zL / zs).toFixed(2) + ' turns per turn of the handle');
-    m.analysis = { cycle: Tc, input: { label: 'Treadle (foot end down)', unit: 'mm', fn: mm => J10[1] - pose(mm.phase()).J1[1] },
-      outputs: [{ label: 'Drill fed down', unit: 'mm', fn: mm => pose(mm.phase()).d }, { label: 'Drill spindle', unit: '°', fn: mm => ths(mm.phase()) * 180 / PI }],
+    const F0 = pose(0).F; // the foot end (the input was measured at the rod's end of the treadle, which moves the other way)
+    m.analysis = { cycle: Tc, input: { label: 'Treadle (foot end down)', unit: 'mm', fn: mm => F0[1] - pose(mm.phase()).F[1], effort: { value: 200, label: 'Foot on the treadle' } },
+      outputs: [{ label: 'Drill fed down', unit: 'mm', fn: mm => pose(mm.phase()).d }, { label: 'Drill spindle', unit: '°', force: false /* turned by hand through the bevel wheels, not by the treadle */, fn: mm => ths(mm.phase()) * 180 / PI }],
       keys: ['travel', 'ratio'], notes: ['The levers multiply the foot’s force about (foot arm / rod arm) × (lever arms) ≈ ' + (af / at).toFixed(1) + ' : 1.'] };
     m.setView(-44, -50, 50, 61);
   };

@@ -19,7 +19,7 @@
     m.setView(Math.min(-40, -r - 27), Math.min(-44, yb - r - 9), Math.max(34, fx + 18), Math.max(44, yt + r + 5));
     m.analysis = {
       input: { label: 'Lower pulley', unit: '°', fn: () => a.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Blade', unit: 'mm', fn: blade }, { label: 'Upper pulley', unit: '°', fn: () => b.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Blade', unit: 'mm', fn: blade }, { label: 'Upper pulley', unit: '°', fn: () => b.body.getAngle() * 180 / PI, force: false /* no force block: the upper pulley is carried round by the blade; it is not a load */ }],
       keys: ['ratio', 'travel'],
       extra: [{ label: 'Length of the band', unit: 'mm', reduce: 'value', fn: () => 2 * c + TAU * r },
         { label: 'Blade speed per turn of the pulleys', unit: 'mm', reduce: 'value', fn: () => TAU * r }],

@@ -124,6 +124,11 @@
       cycle: cyc,
       extra: [{ label: 'Traverse each way', unit: 'mm', reduce: 'range', fn: sx }, { label: 'Spindle travel per turn of the roller', unit: 'mm', reduce: 'value', fn: () => p }]
     };
+    { // the thread's efficiency: a V-thread dep deep on radius r, μ ≈ 0.1: tan λ ÷ tan(λ + φ′)
+      const lam = Math.atan(p / (TAU * (r - dep / 2))), phi = Math.atan(0.1 / Math.cos(PI / 6)), ef = Math.tan(lam) / Math.tan(lam + phi);
+      m.analysis.eff = ef;
+      m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef)}%, the half-nut’s thread, from its lead angle (${(lam * 180 / PI).toFixed(1)}° at the mean radius) with a friction coefficient of about 0.1 on a V-thread (μ ÷ cos 30°): tan λ ÷ tan(λ + φ′).`];
+      if (lam <= phi) m.analysis.warns = ['Self-locking: the fine thread is flatter than the angle of friction, so a push on the spindle cannot turn the roller, and under half the effort reaches the spindle.']; }
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,

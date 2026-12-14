@@ -64,7 +64,7 @@
     m.touch('the pitch cones of the bevels meet on one line', () => Math.abs(Lo * Math.sin(dG) / zG - Lo * Math.sin(dP) / zP), 1e-9);
     m.measure('Runners', () => (Rm / rR).toFixed(2) + ' turns on their axle per turn of the shaft');
     m.analysis = { input: { label: 'Pinion', unit: '°', fn: mm => thP(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Upright shaft', unit: '°', fn: mm => Om(mm.phase()) * 180 / PI }, { label: 'Runner on its axle', unit: '°', fn: mm => spin(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Upright shaft', unit: '°', fn: mm => Om(mm.phase()) * 180 / PI }, { label: 'Runner on its axle', unit: '°', force: false /* it rolls on the pan; the work is done dragging it round, through the upright shaft */, fn: mm => spin(mm.phase()) * 180 / PI }],
       keys: ['ratio'], extra: [{ label: 'Scrub across the breadth (inner edge to outer, per turn)', unit: 'mm', reduce: 'value', fn: () => TAU * wR }],
       notes: ['Only the runner’s mid-breadth rolls truly: its inner edge is dragged forward and its outer edge back, which is what grinds.'] };
     m.setView(-48, yF - 8, 48, yA + 12);

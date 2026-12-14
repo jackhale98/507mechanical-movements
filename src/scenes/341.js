@@ -53,9 +53,9 @@
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
       outputs: [{ label: 'Piston-rod end', kind: 'path', unit: 'mm', x: () => at().P[0], y: () => at().P[1], origin: [0, 0], originLabel: 'x, y in mm from the mid-stroke position', line: true },
-        { label: 'Piston (height)', unit: 'mm', fn: () => at().P[1] }],
+        { label: 'Piston (height)', unit: 'mm', fn: () => at().P[1], reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn'],
-      notes: ['The piston’s stroke is the crank’s throw enlarged in the ratio beam : (pillar end to connecting rod): ' + (Lb / (Lb - q)).toFixed(2) + '. The radius bar joins the beam ' + q2.toFixed(1) + ' from the piston end.']
+      notes: ['In the engine the piston drives the crank: the force block for the piston’s height takes the thrust on the piston rod and gives the torque on the crank, the steam taken as pushing on both strokes (double-acting).', 'The piston’s stroke is the crank’s throw enlarged in the ratio beam : (pillar end to connecting rod): ' + (Lb / (Lb - q)).toFixed(2) + '. The radius bar joins the beam ' + q2.toFixed(1) + ' from the piston end.']
     };
   };
   S[341].params = [

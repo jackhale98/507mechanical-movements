@@ -114,7 +114,7 @@
     m.touch('only the tips work: the legs never reach the pallets, and stay inside the opening', () => E.legClash + Math.max(0, E.out), 1e-6);
     m.touch('recoil: each pallet drives the wheel back a little after the drop', () => run.recoil > 0.01 * pitch ? 0 : 1, 0.5);
     m.measure('Recoil of the wheel', () => (run.recoil * 180 / PI).toFixed(1) + '°');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Pendulum angle', unit: '°', fn: mm => thAt(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => W(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,

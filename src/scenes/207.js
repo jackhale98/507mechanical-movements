@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
+  // the worm's efficiency from its lead angle λ = atan(lead / 2πr) and the friction angle φ = atan μ: η = tan λ / tan(λ + φ); it locks if λ ≤ φ
+  const wormEff = (lead, r, mu = 0.1) => { const l = Math.atan(lead / (2 * Math.PI * r)), f = Math.atan(mu); return { lam: l * 180 / Math.PI, eff: Math.tan(l) / Math.tan(l + f), locks: l <= f }; };
   const { TAU, PI, mod } = K;
 
   /* Brown's figure (a modification of No. 195): two equal worm-wheels side by side above one horizontal shaft, each geared with its own
@@ -37,10 +39,13 @@
         const d = mod(xt - hand * shift(ph) + p / 2, p) - p / 2; w = Math.max(w, Math.abs(d)); } return w; }, 1e-3);
     m.setView(Math.min(-36, -cx - Rr - 4), yw - 11, Math.max(36, cx + Rr + 4), Rr + 6);
     const deg = 180 / PI;
+    const WE = wormEff(p, rs);
     m.analysis = {
       input: { label: 'Shaft', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Left wheel', unit: '°', fn: mm => (thL(mm.phase()) - thL(0)) * deg }, { label: 'Right wheel', unit: '°', fn: mm => (thR(mm.phase()) - thR(0)) * deg }],
-      keys: ['ratio']
+      keys: ['ratio'], eff: WE.eff,
+      notes: ['Efficiency allowed for: a single-start worm of lead angle ' + WE.lam.toFixed(1) + '° (lead ÷ 2π × the pitch radius of the worms), with μ ≈ 0.1 on the thread: η = tan λ / tan(λ + φ) = ' + (100 * WE.eff).toFixed(0) + '%. Bearings and the wheel’s teeth are taken as frictionless.', 'Both wheels are driven at once: each figure is for that wheel taking the whole of the shaft’s torque; with both rolls loaded the torque is shared between them.'],
+      warns: [...(WE.locks ? ['The worm is self-locking at μ ≈ 0.1 (its lead angle is below the friction angle, 5.7°): the wheel cannot turn the worm back, so a load on the wheel is held when the worm stops, and under half the work put in reaches the wheel.'] : [])]
     };
   };
   S[207] = m => doubleWorm(m.params)(m);

@@ -52,8 +52,9 @@
     m.touch('turning d anticlockwise turns c clockwise and opens the pulley', mm => { const ph = mm.phase(), h = 1e-4, dd = thD(beta(ph + h)) - thD(beta(ph - h)), dD = dia(ph + h) - dia(ph - h); return Math.abs(dd) < 1e-7 ? 0 : Math.max(0, -Math.sign(dd) * dD); }, 1e-12);
     m.measure('Pulley diameter', () => dia(m.phase()).toFixed(1) + ' (from ' + (2 * (r0 + Larm + 2.6)).toFixed(1) + ' to ' + (2 * (r1 + Larm + 2.6)).toFixed(1) + ')');
     m.analysis = {
+      notes: ['The output force is the push across the diameter: with the six arms each pushing outward with f, it is 6f ÷ 2 = 3f (the diameter grows twice as fast as each arm goes out).'],
       input: { label: 'Pinion d', unit: '°', fn: () => thD(beta(m.phase())) * 180 / PI },
-      outputs: [{ label: 'Pulley diameter', unit: 'mm', fn: () => dia(m.phase()) }, { label: 'Wheel c', unit: '°', fn: () => beta(m.phase()) * 180 / PI }],
+      outputs: [{ label: 'Pulley diameter', unit: 'mm', fn: () => dia(m.phase()) }, { force: false /* no force block: an intermediate wheel: the pulley's arms are the output */, label: 'Wheel c', unit: '°', fn: () => beta(m.phase()) * 180 / PI }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Diameter gained per turn of d', unit: 'mm', reduce: 'value', fn: () => 2 * k * TAU * zd / zc }]
     };

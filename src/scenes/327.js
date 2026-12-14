@@ -47,9 +47,9 @@
     m.touch('the left roller turns the other way, as much', () => K.wrap(rolls[0].body.getAngle() + rolls[1].body.getAngle()), 1e-9);
     m.touch('the rod keeps its length', () => { const p = pin(c.body.getAngle()), q = ch.body.getPosition(); return Math.hypot(p[0] - q.x, p[1] - q.y) - L; }, 1e-6);
     m.touch('the rollers stay within the guide loops', () => { const y = ch.body.getPosition().y; return Math.max(0, g0 - (y - rr), (y + rr) - g1); }, 1e-9);
-    m.analysis = {
+    m.analysis = { notes: ['In the engine the piston drives the crank: the force block takes the thrust on the cross-head (from the piston rod) and gives the torque on the crank, the steam taken as pushing on both strokes (double-acting).'],
       input: { label: 'Crank angle', unit: '°', fn: () => c.body.getAngle() * deg },
-      outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => ch.body.getPosition().y }, { label: 'Roller turn', unit: '°', fn: () => rolls[1].body.getAngle() * deg }],
+      outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => ch.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }, { force: false /* the guide rollers carry the side thrust but transmit no work */, label: 'Roller turn', unit: '°', fn: () => rolls[1].body.getAngle() * deg }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Greatest lean of the rod', unit: '°', reduce: 'max', fn: () => Math.abs(PI / 2 - Math.abs(rod.body.getAngle())) * deg }]
     };

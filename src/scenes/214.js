@@ -65,7 +65,7 @@
     const turns = (hi - lo) / TAU;
     m.measure('Turns of the winding arbor between the stops', () => turns.toFixed(2));
     m.measure('Left arbor', () => ((t1() - lo) / TAU).toFixed(2) + ' turns from the first stop');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a winding stop. The stop-wheel only counts the turns and carries no load beyond its own friction; the force that matters is the arbor's torque taken by the stop at the end */,
       input: { label: 'Left (winding) arbor', unit: '°', fn: () => t1() * 180 / PI },
       outputs: [{ label: 'Right wheel', unit: '°', fn: () => th2(t1()) * 180 / PI }],
       keys: ['travel', 'ratio'],

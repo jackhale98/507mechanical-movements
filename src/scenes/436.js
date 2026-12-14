@@ -67,6 +67,7 @@
     m.measure('Water’s speed round leaving ÷ entering', () => (ct2 / ct).toFixed(2));
     m.setView(-Wc - 6, yW1 - 21, Wc + 18, ycas + 9);
     m.analysis = {
+      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
       input: { label: 'Wheel', unit: '°', fn: mm => w * mm.phase() * 180 / PI }, cycle: TAU / w,
       outputs: [{ label: 'A bucket, across the drawing', unit: 'mm', fn: mm => X(K.mod(u * mm.phase() + PI * Rm, TAU * Rm) - PI * Rm) }],
       keys: ['travel'],

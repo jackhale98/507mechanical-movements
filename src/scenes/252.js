@@ -41,7 +41,7 @@
     m.rel('B moves tan(lean) as far as D rises (apart as D rises)', mm => z(mm.phase()), mm => xB(mm.phase()), k, 0.001);
     m.touch('the rollers never run into each other', mm => { const t = mm.phase(); return Math.max(0, 2 * Rr + 0.2 - (xB(t) - xA(t))); }, 1e-9);
     m.measure('Rollers', () => 'apart ' + (xB(m.phase()) - xA(m.phase())).toFixed(1) + ' mm (centres)');
-    m.analysis = { input: { label: 'D, rise', unit: 'mm', fn: mm => z(mm.phase()) }, outputs: [{ label: 'B, to the right', unit: 'mm', fn: mm => xB(mm.phase()) }, { label: 'A, to the right', unit: 'mm', fn: mm => xA(mm.phase()) }], keys: ['travel', 'ratio'] };
+    m.analysis = { notes: ['Efficiency allowed for: each pin slides in its oblique slot, μ ≈ 0.1: η = tan β / tan(β + φ) with β the arms’ lean. Both rollers are moved at once: each figure is for that roller taking the whole of D’s push; with both loaded it is shared between them.'], input: { label: 'D, rise', unit: 'mm', fn: mm => z(mm.phase()) }, eff: k / Math.tan(lean + Math.atan(0.1)), outputs: [{ label: 'B, to the right', unit: 'mm', fn: mm => xB(mm.phase()) }, { label: 'A, to the right', unit: 'mm', fn: mm => xA(mm.phase()) }], keys: ['travel', 'ratio'] };
     m.setView(...(o.view || [-36, yb - 17, 30, Math.max(12, zHi + 4)]));
   };
   S[252] = fn();

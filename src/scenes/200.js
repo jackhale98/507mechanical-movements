@@ -53,7 +53,7 @@
     m.measure('Speeds', () => 'sleeve ' + Math.abs(kU).toFixed(2) + ', shaft ' + Math.abs(kL).toFixed(2) + ' turn per turn of the driver, opposite ways');
     m.setView(-R - 20, -Hl - 26, Ll + 16, Hu + 24);
     const deg = 180 / PI;
-    m.analysis = {
+    m.analysis = { notes: ['Both shafts are driven at once: each figure is for that shaft taking the whole of the driver’s torque; with both loaded it is shared between them.'],
       input: { label: 'Driver', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Sleeve (upper wheel)', unit: '°', fn: mm => kU * mm.phase() * deg }, { label: 'Shaft (lower wheel)', unit: '°', fn: mm => -kL * mm.phase() * deg }],
       keys: ['ratio'],

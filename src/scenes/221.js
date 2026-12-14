@@ -87,7 +87,7 @@
     m.measure('Speed of A / speed of C', () => ratioA(m.phase()).toFixed(2));
     m.analysis = {
       input: { label: 'Elliptical wheel C', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Wheel A', unit: '°', fn: () => P(m.phase()).thA * 180 / PI }, { label: 'Arm', unit: '°', fn: () => P(m.phase()).lam * 180 / PI }],
+      outputs: [{ label: 'Wheel A', unit: '°', fn: () => P(m.phase()).thA * 180 / PI }, { force: false /* no force block: the arm only carries B to keep it in mesh: not loaded */, label: 'Arm', unit: '°', fn: () => P(m.phase()).lam * 180 / PI }],
       keys: ['ratio', 'accel'],
       extra: [{ label: 'Mean turns of A per turn of C', unit: '', reduce: 'value', fn: () => mean, digits: 3 }]
     };

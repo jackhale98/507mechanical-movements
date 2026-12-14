@@ -55,9 +55,11 @@
     m.setView(-Ls - rho - Rr - 10, -Rr - rho - 12, T[0] + 38, Rr + rho + 7);
     m.analysis = {
       input: { label: 'Pinion (turns)', unit: '°', fn: mm => mm.phase() * 180 / PI }, cycle: (2 * Ls + TAU * rho) / rp,
-      outputs: [{ label: 'Frame (piston rod) along its stroke', unit: 'mm', fn: mm => -c(sOf(mm.phase())).p[0] }, { label: 'Rod’s swing', unit: '°', fn: mm => pose(sOf(mm.phase())).ph * 180 / PI }],
+      // the piston's travel along the swinging cylinder (the frame's distance from the trunnion, from where it is on the straight teeth)
+      outputs: [{ label: 'Frame (piston rod) along its stroke', unit: 'mm', fn: mm => { const P = pose(sOf(mm.phase())); return -P.q.p[0] - Dt * (Math.cos(P.ph) - 1); }, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } },
+        { label: 'Rod’s swing', force: false /* the cylinder swings on its trunnions: no work is done on it */, unit: '°', fn: mm => pose(sOf(mm.phase())).ph * 180 / PI }],
       keys: ['travel', 'quickReturn'],
-      notes: ['On the straight teeth the piston moves at a steady pinion’s pitch speed; round the ends it slows to a stop and reverses as the pinion carries the frame across. The pinion makes (teeth round the frame ÷ its teeth − 1) turns per double stroke.']
+      notes: ['The piston drives the pinion: the force block takes the thrust on the piston rod (along the cylinder) and gives the torque on the pinion, the steam taken as pushing on both strokes (double-acting). On the straight teeth the torque is the thrust × the pinion’s pitch radius, ' + rp.toFixed(1) + ' mm; round the ends it falls to nothing where the piston stops and turns back. Unlike a crank, the frame cannot stick there: the teeth carry it round, so a flywheel need only carry the pinion over the short stretch at each end.', 'On the straight teeth the piston moves at a steady pinion’s pitch speed; round the ends it slows to a stop and reverses as the pinion carries the frame across. The pinion makes (teeth round the frame ÷ its teeth − 1) turns per double stroke.']
     };
   };
   S[394].params = [

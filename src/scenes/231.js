@@ -45,7 +45,7 @@
     m.analysis = {
       input: { label: 'Driving crank', unit: '°', fn: () => c1.body.getAngle() * deg },
       outputs: [{ label: 'Driven crank', unit: '°', fn: () => c2.body.getAngle() * deg }],
-      keys: mode === 'rocker' ? ['travel', 'quickReturn', 'ratio', 'accel'] : ['ratio', 'accel', 'ma'],
+      keys: mode === 'rocker' ? ['travel', 'quickReturn', 'ratio', 'accel'] : ['ratio', 'accel'], // no 'ma' row: the force block gives the mechanical advantage over the turn
       extra: [{ label: 'Transmission angle, least', unit: '°', reduce: 'min', fn: trans,
         warn: v => v < 30 ? `The link and the driven crank come within ${v.toFixed(0)}° of a straight line: under load it will bind or knock there.` : null }],
       notes: mode === 'rocker' ? ['The driving crank is now the shortest bar, so the driven crank only rocks to and fro: a crank and rocker, not a drag link.'] : []

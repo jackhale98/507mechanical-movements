@@ -66,8 +66,8 @@
     m.touch('the wheel is drawn round only as B is lowered', mm => { const t = mm.phase(), s = st(t), s2 = st(t + 0.01); return s2.W < s.W - 1e-9 && s2.b > s.b ? 1 : 0; }, 0);
     m.measure('Pawl C', () => { const s = st(m.phase()), u = mod(m.phase(), TAU); return u < PI ? (s.d < dr - 1e-9 ? 'rising out of the teeth' : 'carried back over the teeth') : (s.d > de + 1e-9 ? 'dropping between two teeth' : 'drawing the wheel round'); });
     m.analysis = {
-      input: { label: 'Cycle of the arm B (up, then down)', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Wheel', unit: '°', fn: () => st(m.phase()).W * 180 / PI }, { label: 'Arm B', unit: '°', fn: () => st(m.phase()).b * 180 / PI }, { label: 'Plate A', unit: '°', fn: () => st(m.phase()).a * 180 / PI }],
+      input: { label: 'Arm B', unit: '°', fn: () => st(m.phase()).b * 180 / PI }, // B's own angle (not the phase), so the force block reads B's torque in, the wheel's out
+      outputs: [{ label: 'Wheel', unit: '°', fn: () => st(m.phase()).W * 180 / PI }, { force: false /* no force block: B is the input itself */, label: 'Arm B', unit: '°', fn: () => st(m.phase()).b * 180 / PI }, { force: false /* no force block: A only carries the pawl */, label: 'Plate A', unit: '°', fn: () => st(m.phase()).a * 180 / PI }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'Swing of B', unit: '°', reduce: 'value', fn: () => Sw * 180 / PI, digits: 1 }, { label: 'Lost motion (C lifting or dropping)', unit: '°', reduce: 'value', fn: () => Dd * 180 / PI, digits: 1 }]
     };

@@ -23,7 +23,7 @@
     m.setView(...grow([-34, -46, 44, 20], [-RD - 6, -RD - 18, RD + 16, 2 + 2 * rw + 6]));
     m.analysis = {
       input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Small wheel', unit: '°', fn: mm => -wheelAng(mm.phase()) * deg }, { label: 'Small wheel’s distance from the centre', unit: 'mm', fn: mm => rOf(mm.phase()) }],
+      outputs: [{ label: 'Small wheel', unit: '°', fn: mm => -wheelAng(mm.phase()) * deg }, { label: 'Small wheel’s distance from the centre', unit: 'mm', fn: mm => rOf(mm.phase()), force: false /* no force block: the wheel is slid along its shaft to choose a speed, not driven by the disk */ }],
       keys: ['ratio'], cycle: TAU / c,
       extra: [{ label: 'Speed of the small wheel, least', unit: '× the disk', reduce: 'value', fn: () => rmin / rw, digits: 2 }, { label: 'most', unit: '× the disk', reduce: 'value', fn: () => rmax / rw, digits: 2 }]
     };

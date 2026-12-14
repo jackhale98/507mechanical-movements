@@ -50,10 +50,10 @@
     m.measure('Stroke of each piston', () => (2 * rp * swing).toFixed(1) + ' mm');
     m.setView(-rp - 30, yBase - 30, rp + 30, yc + rackLen / 2 + rp * swing + 4);
     m.analysis = {
-      input: { label: 'Handle angle', unit: '°', fn: () => ang() * 180 / PI },
+      input: { label: 'Handle angle', unit: '°', fn: () => ang() * 180 / PI, effort: { force: 200, radius: (rp + 16), label: 'Hand on the handle' } },
       outputs: [{ label: 'Left piston', unit: 'mm', fn: () => racks[0].body.getPosition().y - yc }, { label: 'Right piston', unit: 'mm', fn: () => racks[1].body.getPosition().y - yc }],
       keys: ['travel', 'ratio'], cycle: 1,
-      notes: ['Each rack moves the pinion’s pitch radius for every radian of the handle: one piston rises as the other falls, so the pump draws on every stroke.']
+      notes: ['Both pistons are driven at once: each figure is for that piston taking the whole of the handle’s torque; with both loaded it is shared between them.', 'Each rack moves the pinion’s pitch radius for every radian of the handle: one piston rises as the other falls, so the pump draws on every stroke.']
     };
   };
   S[283].params = [

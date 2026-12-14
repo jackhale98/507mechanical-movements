@@ -148,7 +148,7 @@
       const tb = thB(t), pin = [Cb[0] - rq * Math.sin(tb), Cb[1] - rq * Math.cos(tb)], u = [Math.sin(l), Math.cos(l)], v = [pin[0] - Pa[0], pin[1] - Pa[1]]; return Math.abs(u[0] * v[1] - u[1] * v[0]); }, 1e-9);
     m.measure('Wheel per full swing', () => E.nT + ' tooth'); m.measure('Wheel’s travel driving C (impulse)', () => (impW / D).toFixed(1) + '° (balance going ' + (impDir > 0 ? 'anticlockwise' : 'clockwise') + ')');
     m.measure('Balance free of the escapement', () => (E.still * 100).toFixed(0) + '% of the time (wheel at rest)');
-    m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) / D }, { label: 'Lever', unit: '°', fn: mm => lever(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The pallets only lock: the balance itself does the unlocking at each vibration, and receives impulse at C only once in each full swing, as in the chronometer (No. 313).'] };

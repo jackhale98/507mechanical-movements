@@ -90,7 +90,7 @@
     m.touch('the dog keeps its length (pin on the tumbler to point)', mm => { const t = mm.phase(), q = G.pin(ham(t)), tp = tip(t); return Math.hypot(tp[0] - q[0], tp[1] - q[1]) - Ld; }, 1e-3);
     m.touch('one chamber (60°) for each cocking, anticlockwise seen from behind', mm => { const t = mm.phase(), n = cyc(t); return cylAng(n * C + T[0] + 0.01) - cylAng(n * C) - PI / 3; }, 1e-9);
     m.measure('Cylinder', () => 'one chamber per cocking');
-    m.analysis = { cycle: C, input: { label: 'Hammer (back from fired)', unit: '°', fn: mm => (thC - ham(mm.phase())) / D },
+    m.analysis = { cycle: C, input: { label: 'Hammer (back from fired)', unit: '°', fn: mm => (thC - ham(mm.phase())) / D, effort: { value: 1.4, label: 'Thumb on the hammer’s spur, about 40 N at 35 mm (a full-size revolver)' } },
       outputs: [{ label: 'Cylinder (anticlockwise from behind)', unit: '°', fn: mm => cylAng(mm.phase()) / D }], keys: ['travel', 'dwell'],
       notes: ['The dog meets the tooth only after the hammer has come back a little (the clearance below the face), then turns the cylinder 60° by full cock. In Colt’s arms a bolt rising from the frame locks the cylinder at full cock; Brown does not show it.'] };
     m.setView(-18, -13, 39, 21);

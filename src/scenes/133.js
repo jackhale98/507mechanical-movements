@@ -47,8 +47,8 @@
     m.measure('Platen travel', () => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 90; i++) { const y = Y(i / 90 * TAU); lo = Math.min(lo, y); hi = Math.max(hi, y); } return (hi - lo).toFixed(1); });
     m.setView(-44, -34, Math.max(54, Cp[0] + rp + 16), 76);
     m.analysis = {
-      input: { label: 'Hand-crank (pinion)', unit: '°', fn: () => pn.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Platen', unit: 'mm', fn: () => platen.body.getPosition().y }, { label: 'Sector', unit: '°', fn: () => sec.body.getAngle() * 180 / PI }],
+      input: { label: 'Hand-crank (pinion)', unit: '°', fn: () => pn.body.getAngle() * 180 / PI, effort: { force: 200, radius: 12, label: 'Hand on the crank' } },
+      outputs: [{ label: 'Platen', unit: 'mm', fn: () => platen.body.getPosition().y }, { label: 'Sector', unit: '°', fn: () => sec.body.getAngle() * 180 / PI, force: false /* no force block: the sector carries the drive to the rod; the load is on the platen */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Sector turns per turn of the pinion (zp ÷ zs)', unit: '', reduce: 'value', fn: () => zp / zs, digits: 3 }],
       notes: ['The platen’s travel per degree of the crank falls toward the top of the stroke, as the sector’s pin comes in line with the rod: that is where the press gives its greatest force.']

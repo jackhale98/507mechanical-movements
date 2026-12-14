@@ -32,8 +32,7 @@
     m.analysis = {
       input: { label: 'Driving gear', unit: '°', fn: () => a.body.getAngle() * deg },
       outputs: [{ label: 'Driven gear', unit: '°', fn: () => b.body.getAngle() * deg }],
-      keys: ['ratio', 'ma'],
-      ma: { label: 'Torque out ÷ torque in' },
+      keys: ['ratio'], // (the torque ratio is in the force block)
       extra: [
         { label: 'Centre distance', unit: 'mm', reduce: 'value', fn: () => (ra + rb) },
         { label: 'Contact ratio (20° teeth)', unit: '', reduce: 'value', fn: () => c.cr, digits: 2 }

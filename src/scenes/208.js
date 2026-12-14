@@ -55,7 +55,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Wheel', unit: '°', fn: mm => -St(mm.phase()).th * deg },
-      outputs: [{ label: 'Pinion', unit: '°', fn: mm => -St(mm.phase()).psi * deg }, { label: 'Pinion along its shaft', unit: 'mm', fn: mm => St(mm.phase()).x }],
+      outputs: [{ label: 'Pinion', unit: '°', fn: mm => -St(mm.phase()).psi * deg }, { force: false /* no force block: shifting the pinion selects the speed: not a drive */, label: 'Pinion along its shaft', unit: 'mm', fn: mm => St(mm.phase()).x }],
       keys: ['ratio'],
       extra: Nk.map((n, k) => ({ label: 'Speed on the ' + ['inner', 'middle', 'outer'][k] + ' circle', unit: '', reduce: 'value', fn: () => n / Ns, digits: 2 })),
       cycle: per, notes: ['A cycle: a turn of the wheel on each circle (inner, middle, outer, middle), the wheel standing while the pinion is slid.']

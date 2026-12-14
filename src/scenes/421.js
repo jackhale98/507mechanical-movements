@@ -73,10 +73,10 @@
     const wUp = Math.log(A / (A - a));   // work of the up-stroke ÷ that of the down-stroke (same steam, no back pressure)
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Piston (height)', unit: 'mm', fn: mm => yq(mm.phase()) }],
+      outputs: [{ label: 'Piston (height)', unit: 'mm', fn: mm => yq(mm.phase()), reverse: true, effort: { value: 1000, label: 'Thrust on the piston' } }],
       keys: ['travel', 'accel'],
       extra: [{ label: 'Area of the annulus ÷ the piston’s area', unit: '', reduce: 'value', fn: () => (A - a) / A }, { label: 'Up-stroke work ÷ down-stroke work (ideal, isothermal)', unit: '', reduce: 'value', fn: () => wUp }],
-      notes: ['The trunk takes (d/D)² of the piston’s upper face. The steam that did the down-stroke on the annulus expands A/(A − a) = ' + (A / (A - a)).toFixed(2) + ' times on the up-stroke. With these proportions the up-stroke gets about ' + Math.round(100 * wUp) + '% of the down-stroke’s work; a wider trunk evens them out.',
+      notes: ['The piston drives the crank through the pitman, on both strokes (the steam acting above on the down-stroke and below on the up-stroke): the force block takes a thrust on the piston, the same each way, and gives the torque on the crank. In this engine the up-stroke’s thrust is the less, as the next note says.', 'The trunk takes (d/D)² of the piston’s upper face. The steam that did the down-stroke on the annulus expands A/(A − a) = ' + (A / (A - a)).toFixed(2) + ' times on the up-stroke. With these proportions the up-stroke gets about ' + Math.round(100 * wUp) + '% of the down-stroke’s work; a wider trunk evens them out.',
         'The pitman is short for the stroke (no piston-rod or cross-head), which is why the trunk engine suited low engine-rooms: the trunk must be wide enough for the rod to swing in it.']
     };
   };

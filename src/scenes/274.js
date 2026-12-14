@@ -52,7 +52,7 @@
     m.measure('Sleeve height', () => (ySl(xb(m.phase())) - ySl(x0)).toFixed(1) + ' mm above its lowest');
     m.measure('Balancing speed', () => 'the same at every height');
     m.setView(-50, -60, 50, 46);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a governor. The balls are moved by their own centrifugal force and set the sleeve; the ball radius is not an effort put in, and the sleeve's force comes from the speed */,
       input: { label: 'Ball radius of turning', unit: 'mm', fn: mm => xb(mm.phase()) },
       outputs: [{ label: 'Sleeve height', unit: 'mm', fn: mm => ySl(xb(mm.phase())) - ySl(x0) }, { label: 'Ball height', unit: 'mm', fn: mm => yb(xb(mm.phase())) - yb(x0) }],
       keys: ['travel', 'ratio'], cycle: Tb,

@@ -35,6 +35,7 @@
     m.measure('Legs set at', () => (legA * 180 / PI).toFixed(1) + '° and ' + (-legB * 180 / PI).toFixed(1) + '° to the blade');
     m.setView(V[0] - 6, -h * 2.2, Lb + 8, h * 2.2);
     m.analysis = {
+      force: false, // no force block: a drawing instrument: the blade carries no load
       input: { label: 'Joint, round the circle', unit: '°', fn: mm => ph(mm.phase()) * 180 / PI }, cycle: TAU,
       outputs: [{ label: 'Blade’s direction', unit: '°', fn: mm => bladeAng(mm.phase()) * 180 / PI }, { label: 'Joint', kind: 'path', unit: 'mm', x: mm => J(mm.phase())[0], y: mm => J(mm.phase())[1], origin: [0, 0], originLabel: 'x, y in mm from midway between the pins' }],
       keys: ['travel'],

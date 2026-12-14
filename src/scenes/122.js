@@ -55,7 +55,7 @@
     const gcd = (a, b) => b ? gcd(b, a % b) : a, turns = z2 / gcd(z1, z2); // turns of the upper gear before the pattern repeats
     m.analysis = {
       input: { label: 'Upper gear', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },
-      outputs: [{ label: 'Horizontal bar', unit: 'mm', fn: () => bar.body.getPosition().x - xb }, { label: 'Lower gear', unit: '°', fn: () => g2.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Horizontal bar', unit: 'mm', fn: () => bar.body.getPosition().x - xb }, { label: 'Lower gear', unit: '°', fn: () => g2.body.getAngle() * 180 / PI, force: false /* no force block: the lower gear is in the train, carrying the drive to its wrist; the load is on the bar */ }],
       keys: ['travel', 'ratio', 'accel'],
       cycle: turns * TAU,
       extra: [{ label: 'Turns of the upper gear before the motion repeats', unit: '', reduce: 'value', fn: () => turns, digits: 0 }],

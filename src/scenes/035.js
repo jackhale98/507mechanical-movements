@@ -53,7 +53,7 @@
     m.setView(...grow([-30, -24, 30, 30], [-ext - 2, -a - 2 * mm - 2, a + 2 * mm + 2, Math.max(a + 2 * mm, barL * Math.sin(dir) + 3) + 2]));
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm2 => mm2.phase() * R2D },
-      outputs: [{ label: 'Elliptical gear', unit: '°', fn: () => El.body.getAngle() * R2D }, { label: 'Pinion’s shaft along the slot', unit: 'mm', fn: mm2 => at(mm2.phase()).rr }],
+      outputs: [{ label: 'Elliptical gear', unit: '°', fn: () => El.body.getAngle() * R2D }, { label: 'Pinion’s shaft along the slot', unit: 'mm', fn: mm2 => at(mm2.phase()).rr, force: false /* no force block: the pinion’s shaft is let float in the slot by its spring; it carries no load */ }],
       keys: ['ratio', 'accel'], cycle: Phi,
       extra: [{ label: 'Ellipse speed, least', unit: '× the pinion', reduce: 'value', fn: () => rp / a, digits: 3 }, { label: 'most', unit: '× the pinion', reduce: 'value', fn: () => rp / bb, digits: 3 },
         { label: 'Travel of the pinion’s shaft in the slot', unit: 'mm', reduce: 'value', fn: () => a - bb }]

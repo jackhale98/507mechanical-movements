@@ -314,7 +314,7 @@
     m.setView(-30, -24, 30, 22);
     m.analysis = {
       input: { label: 'Wheel C (tappet A)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Wheel D', unit: '°', fn: mm => sOf(mm.phase()) * 180 / PI }, { label: 'Stop lever', unit: '°', fn: mm => lever(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Wheel D', unit: '°', fn: mm => sOf(mm.phase()) * 180 / PI }, { label: 'Stop lever', unit: '°', fn: mm => lever(mm.phase()) * 180 / PI, force: false /* no force block: the lever is a lock thrust aside by the studs, not a loaded output */ }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'D moves per turn of C (one stud space)', unit: '°', reduce: 'value', fn: () => 360 / n, digits: 1 }, { label: 'Tappet length (worked out for one stud per turn)', unit: 'mm', reduce: 'value', fn: () => La }]
     };

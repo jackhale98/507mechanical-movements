@@ -31,7 +31,7 @@
     m.touch('each sliding pin stays on its ruler’s centre line (in the slot)', mm => Math.abs(end(a1, L)[1] - bot.body.getPosition().y) + Math.abs(end(a2, L)[1]), 1e-9);
     m.touch('the lower ruler neither turns nor shifts endways (ends kept parallel)', () => Math.abs(bot.body.getAngle()) + Math.abs(bot.body.getPosition().x), 1e-9);
     m.touch('the pins stay within their slots', mm => { const x = pose(mm.phase()).xL; return Math.max(0, slotX0 - x, x - slotX1); }, 1e-9);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a parallel ruler, moved by hand, carries no load */,
       input: { label: 'Arm angle from the ruler', unit: '°', fn: mm => { const q = pose(mm.phase()); return Math.atan2(q.d, xR - q.xL) * 180 / PI; } },
       outputs: [{ label: 'Opening between the rulers', unit: 'mm', fn: mm => gap(mm.phase()) }, { label: 'Pin travel in the slot', unit: 'mm', fn: mm => pose(mm.phase()).xL - slotX0 }],
       keys: ['travel', 'ratio']

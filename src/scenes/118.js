@@ -60,7 +60,7 @@
     m.setView(Math.min(-66, C0[0] - rd - 2), Math.min(-34, -r - 20), Math.max(60, Lb + 8), Math.max(32, r + 18));
     m.analysis = {
       input: { label: 'Crank', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Upper rack', unit: 'mm', fn: () => top.body.getPosition().x }, { label: 'Pinion centre (pitman end)', unit: 'mm', fn: mm2 => Xof(mm2.phase()) - X0 }],
+      outputs: [{ label: 'Upper rack', unit: 'mm', fn: () => top.body.getPosition().x }, { label: 'Pinion centre (pitman end)', unit: 'mm', fn: mm2 => Xof(mm2.phase()) - X0, force: false /* no force block: the pinion’s centre is where the pitman drives; the load is on the upper rack */ }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel']
     };
     m.measure('Stroke', () => 'pinion centre ' + (2 * rc).toFixed(0) + ', upper rack ' + (4 * rc).toFixed(0) + ' (about; the pitman is not infinitely long)');

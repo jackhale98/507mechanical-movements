@@ -46,11 +46,12 @@
     m.setView(Math.min(-36, -Rf - 8), -32, Math.max(68, hi + 10), 60);
     m.analysis = {
       input: { label: 'Fly-wheel (crank)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Beam', unit: '°', fn: () => beam.body.getAngle() * 180 / PI }, { label: 'Sliding standard', unit: 'mm', fn: () => std.body.getPosition().x }],
+      outputs: [{ label: 'Beam', unit: '°', fn: () => beam.body.getAngle() * 180 / PI, reverse: true, effort: { force: 1000, radius: Lb, label: 'Force on the beam at the rod’s joint, square to it' } },
+        { label: 'Sliding standard', force: false /* guided by the lever: it carries no load of its own */, unit: 'mm', fn: () => std.body.getPosition().x }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       extra: [{ label: 'Rod’s angle to the beam, least (how well the beam can turn the crank)', unit: '°', reduce: 'min', fn: mm => { const q = pose(mm.phase()), a = Math.atan2(q.E[1] - B[1], q.E[0] - B[0]), r = Math.atan2(q.M[1] - q.E[1], q.M[0] - q.E[0]); const d = Math.abs(Math.sin(r - a)); return Math.asin(Math.min(1, d)) * 180 / PI; },
         warn: v => v < 25 ? 'At some point the rod pulls nearly along the beam: there the beam can hardly turn the crank, and the fly-wheel must carry it through.' : null }],
-      notes: ['In Brown’s use the beam drives and the fly-wheel is driven; the curves are drawn against the fly-wheel, which turns steadily.']
+      notes: ['In Brown’s use the beam drives and the fly-wheel is driven; the curves are drawn against the fly-wheel, which turns steadily. The force block takes a force on the beam at the rod’s joint (both ways, as a double-acting engine gives it) and gives the torque on the fly-wheel’s shaft.']
     };
   };
   // the same geometry, for the check before building: does the rod reach between the beam and the lever all the way round?

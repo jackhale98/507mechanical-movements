@@ -76,7 +76,9 @@
     m.touch('the link keeps its length', mm => { const t = mm.phase(), q = armEnd(t); return Math.hypot(q[0] - xF, q[1] - forkY(t)) - Lk; }, 1e-6);
     m.touch('faster lifts the collar and lowers the belt', mm => { const t = mm.phase(); return Math.max(0, (theta(t + 0.05) - theta(t)) * (beltY(t + 0.05) - beltY(t))); }, 1e-9);
     m.measure('Speed', () => (om(m.phase()) / w0 * 100).toFixed(0) + '% of the right speed');
-    m.analysis = { input: { label: 'Spindle', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Belt', unit: 'mm', fn: mm => beltY(mm.phase()) }, { label: 'Speed', unit: '%', fn: mm => om(mm.phase()) / w0 * 100 }], keys: ['travel', 'dwell'], cycle: Tsp };
+    m.analysis = {
+      force: false, // no force block: the governor shifts the belt to choose a drive; the belt’s place is a selection, not driven by the spindle
+ input: { label: 'Spindle', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Belt', unit: 'mm', fn: mm => beltY(mm.phase()) }, { label: 'Speed', unit: '%', fn: mm => om(mm.phase()) / w0 * 100 }], keys: ['travel', 'dwell'], cycle: Tsp };
     m.setView(-30, -20, 70, yTop + 6);
   };
   S[163] = m => beltGovernor(m.params)(m);

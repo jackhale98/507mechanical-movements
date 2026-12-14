@@ -56,6 +56,12 @@
       ma: { label: 'Feed thrust ÷ force at the disk’s rim (no friction)', scale: Rd },
       extra: [{ label: 'Feed per turn', unit: 'mm', reduce: 'value', fn: () => pf }]
     };
+    { // force: friction where the rib slides past the stud, μ ≈ 0.1: efficiency tan λ ÷ tan(λ + φ), λ the rib's slant (feed per turn ÷
+      // circumference) at the stud's radius; taken at mid-feed, it falls toward the centre and rises toward the rim
+      const phi = Math.atan(0.1), ef = r => Math.tan(Math.atan(k / r)) / Math.tan(Math.atan(k / r) + phi), rM = rf(0), rO = Math.min(Rd - 1, r0 + k * turns * TAU), rI = r0 + pf / 2;
+      m.analysis.eff = ef(rM);
+      m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef(rM))}%, at mid-feed (the rib slants ${(Math.atan(k / rM) * 180 / PI).toFixed(1)}° there), with a friction coefficient of about 0.1 between rib and stud: tan λ ÷ tan(λ + φ). It runs from about ${Math.round(100 * ef(rO))}% at the rim to ${Math.round(100 * ef(rI))}% near the centre; the slide’s own guides are not counted.`];
+      m.analysis.warns = ['Self-locking: the rib slants far less than the angle of friction, so a push on the feed slide cannot turn the disk back.']; }
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,

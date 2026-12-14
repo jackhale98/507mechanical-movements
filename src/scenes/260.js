@@ -37,14 +37,18 @@
       R.text('A', -6, 2.6, { size: 11 }); R.text('F', (xF0 + xF1) / 2, rF + 2.6, { size: 11 }); R.text('B', xE + 5, 3.2, { size: 11 }); R.text('D', xD - 4.5, yC + 8, { size: 11 }); R.text('E', xE - 4.6, yC + 8, { size: 11 }); R.text('C', (x0 + xE) / 2, yC + rs + 2.4, { size: 11 });
       R.text('screw travel ' + x.toFixed(2), 44, yC - rs - 7.5, { size: 9, align: 'right' });
     });
-    m.rel('D turns the other way to A, zF/zD as fast', mm2 => aA(mm2.phase()), mm2 => aD(mm2.phase()), -zF / zD, 1e-6);
-    m.rel('E turns the other way to A, zB/zE as fast', mm2 => aA(mm2.phase()), mm2 => aE(mm2.phase()), -zB / zE, 1e-6);
-    m.rel('the screw travels one pitch per turn it gains on the nut', mm2 => (aD(mm2.phase()) - aE(mm2.phase())) / TAU, mm2 => s(mm2.phase()), p, 1e-6);
+    const fwd = mm2 => mod(mm2.phase(), T) < T / 2; // A goes some turns and comes back: the ratios are checked on the way out (over a whole cycle they sum to nothing)
+    m.rel('D turns the other way to A, zF/zD as fast', mm2 => aA(mm2.phase()), mm2 => aD(mm2.phase()), -zF / zD, 1e-6, fwd);
+    m.rel('E turns the other way to A, zB/zE as fast', mm2 => aA(mm2.phase()), mm2 => aE(mm2.phase()), -zB / zE, 1e-6, fwd);
+    m.rel('the screw travels one pitch per turn it gains on the nut', mm2 => (aD(mm2.phase()) - aE(mm2.phase())) / TAU, mm2 => s(mm2.phase()), p, 1e-6, fwd);
     m.touch('the pitch circles touch (F on D, B on E: one centre distance)', () => Math.abs(rF + rD - c) + Math.abs(rB + rE - c), 1e-9);
     m.touch('D stays in mesh along the long pinion F', mm2 => { const xD = xD0 + s(mm2.phase()); return Math.max(0, xF0 - (xD - wD / 2), xD + wD / 2 - xF1); }, 1e-9);
     m.measure('Screw', () => 'travels ' + (p * Math.abs(zB / zE - zF / zD)).toFixed(3) + ' per turn of A');
+    const lam = Math.atan(p / (TAU * rs)), eta = Math.tan(lam) / Math.tan(lam + Math.atan(0.1)); // the screw's lead angle and efficiency, μ ≈ 0.1
     m.analysis = { cycle: T, input: { label: 'Shaft A', unit: '°', fn: mm2 => aA(mm2.phase()) * 180 / PI }, outputs: [{ label: 'Screw C, travel', unit: 'mm', fn: mm2 => s(mm2.phase()) }], keys: ['ratio', 'travel'],
-      notes: ['The screw advances pitch × (zB/zE − zF/zD) per turn of A: the nearer the two ratios, the finer the feed.'] };
+      eff: eta,
+      notes: ['The screw advances pitch × (zB/zE − zF/zD) per turn of A: the nearer the two ratios, the finer the feed.',
+        'Efficiency allowed for: the screw in its nut (radius ' + rs + ' as drawn, lead angle ' + (lam * 180 / PI).toFixed(1) + '°), μ ≈ 0.1: η = tan λ / tan(λ + φ) = ' + (100 * eta).toFixed(0) + '%; the gears are taken as frictionless.'] };
     m.setView(...(o.view || [-52, yC - rD - 4, 46, 8]));
   };
   S[260] = fn();

@@ -58,9 +58,9 @@
     m.setView(xA - rA - 6, -r * 0.75, 30, r * 0.62);
     m.analysis = {
       input: { label: 'Beam', unit: '°', fn: () => phi(m.phase()) * 180 / PI },
-      outputs: [{ label: 'Piston rod (rack)', unit: 'mm', fn: () => rack.body.getPosition().y }, { label: 'Rod from the head D', unit: 'mm', fn: () => -Rd * phi(m.phase()) }],
+      outputs: [{ label: 'Piston rod (rack)', unit: 'mm', fn: () => rack.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' }, driven: mm => Math.cos(mm.phase()) > 0 }, { force: false /* the pump rod hung from the head D: the load, not the driver */, label: 'Rod from the head D', unit: 'mm', fn: () => -Rd * phi(m.phase()) }],
       keys: ['travel', 'ratio'],
-      notes: ['A rack and segment give an exact straight line with no linkage at all; the price is the teeth’s wear and the roller’s pressure on the rack. Segment ' + z + ' teeth to the full circle, module ' + mm + '.']
+      notes: ['In the engine the piston drives the beam. The engine is single-acting: the steam (or the atmosphere) pushes the piston down only, and the weight of the pump rods at the other end of the beam draws it up again, so the force block counts the down-strokes alone: it takes the thrust on the piston rod and gives the torque on the beam, thrust × the segment’s pitch radius (' + r.toFixed(1) + ' mm) all the stroke.', 'A rack and segment give an exact straight line with no linkage at all; the price is the teeth’s wear and the roller’s pressure on the rack. Segment ' + z + ' teeth to the full circle, module ' + mm + '.']
     };
   };
   S[334].params = [

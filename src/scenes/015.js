@@ -28,6 +28,8 @@
     ropes(m, { ceiling: [-Math.max(14, R + 2), Math.max(14, R + 2), CEIL], amp: 12, load: 'b1', view: [-w, Math.min(-40, bot - (2 * n - 1) * u - 22), Math.max(24, R + 6), 44], el, ropes: [rope] });
     ropeCheck(m, 12, 2 * n, 2 * n + ' strands hold the lower block');
     ropeAnalysis(m, 12);
+    m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' };
+    m.analysis.notes.push('Each block turns as one piece on a single pin, so it loses less than a common tackle of six sheaves; no friction is allowed for here.');
   };
   S[15].params = [
     { key: 'n', label: 'Grooves in each block', min: 1, max: 5, step: 1, value: 3, unit: '' },

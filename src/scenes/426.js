@@ -59,6 +59,7 @@
     m.measure('Each piston out of the hub, at most', () => (Rb - rh).toFixed(1) + ' mm');
     m.setView(-Ro - 24, -Ro - 5, Ro + 24, Ro + 7);
     m.analysis = {
+      force: false, // no force block: the steam presses straight on pistons that turn with the shaft (no linkage between them to analyse), and the outputs here are the parts it does not drive; its turning effort is in the notes
       input: { label: 'Hub', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Upper piston, out of the hub', unit: 'mm', fn: mm => prof(ang(mm.phase(), 0)) - rh }, { label: 'Steam spaces (both)', unit: 'mm²', fn: mm => sA(mm.phase()) }],
       keys: ['travel', 'dwell', 'accel'],

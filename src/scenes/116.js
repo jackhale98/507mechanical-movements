@@ -105,7 +105,7 @@
     m.setView(-a - b - wt - 12 - Ap, -2 * dy, a + b + wt + 2 + Ap, 2 * dy);
     m.analysis = {
       input: { label: 'Racks', unit: 'mm', fn: fx },
-      outputs: [{ label: 'Shaft', unit: '°', fn: () => shaft.body.getAngle() * 180 / PI }, { label: 'Upper pinion', unit: '°', fn: () => pins[0].body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Shaft', unit: '°', fn: () => shaft.body.getAngle() * 180 / PI }, { label: 'Upper pinion', unit: '°', fn: () => pins[0].body.getAngle() * 180 / PI, force: false /* no force block: the pinion passes the racks’ drive to the shaft through its pawl; the load is on the shaft */ }],
       keys: ['travel', 'ratio', 'dwell'],
       cycle: T,
       extra: [{ label: 'Stroke of the racks', unit: 'mm', reduce: 'range', fn: fx },

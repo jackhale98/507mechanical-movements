@@ -94,13 +94,21 @@
     m.measure('Die travel per turn', () => (p1 - p2) + ' (= ' + p1 + ' - ' + p2 + ')');
     m.setView(-30, Math.min(-48, -A / TAU * p1 + bot - 4), 30, 50);
     m.analysis = {
-      input: { label: 'Screw', unit: '°', fn: mm => ta(mm) * 180 / PI },
-      outputs: [{ label: 'Die', unit: 'mm', fn: mm => Yd(mm.phase()) }, { label: 'Screw (endways)', unit: 'mm', fn: mm => Yp(mm.phase()) }],
+      input: { label: 'Screw', unit: '°', fn: mm => ta(mm) * 180 / PI, effort: { force: 200, radius: 18, label: 'Hand at the bar’s end' } },
+      outputs: [{ label: 'Die', unit: 'mm', fn: mm => Yd(mm.phase()) }, { label: 'Screw (endways)', unit: 'mm', fn: mm => Yp(mm.phase()), force: false /* no force block: the screw’s own travel through the fixed nut; the load is on the die */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Die travel per turn (p1 − p2)', unit: 'mm', reduce: 'value', fn: () => p1 - p2 },
         { label: 'Thrust on the die ÷ force at the bar’s ends (no friction)', unit: '', reduce: 'value', fn: () => p1 === p2 ? Infinity : TAU * 18 / Math.abs(p1 - p2), digits: 0 }],
       notes: [p1 === p2 ? 'With equal pitches the die does not move at all.' : p2 > p1 ? 'With the fine thread the coarser of the two, the die moves the other way from the screw.' : null].filter(Boolean)
     };
+    { // efficiency of the two threads together (V-threads, μ ≈ 0.1, μ′ = μ ÷ cos 30°): against a load F on the die the coarser thread
+      // is worked against it and the finer one with it, so the torque is F (rA tan(λA + φ′) − rB tan(λB − φ′)) against F |p1 − p2| ÷ 2π ideal
+      const phi = Math.atan(0.1 / Math.cos(PI / 6)), th = (pp, r, d) => ({ r: r - d / 2, lam: Math.atan(pp / (TAU * (r - d / 2))) });
+      const t1 = th(p1, r1, Math.min(1.5, 0.3 * p1)), t2 = th(p2, r2, Math.min(0.9, 0.3 * p2)), [A, B] = p1 >= p2 ? [t1, t2] : [t2, t1];
+      const need = A.r * Math.tan(A.lam + phi) - B.r * Math.tan(B.lam - phi), back = A.r * Math.tan(A.lam - phi) - B.r * Math.tan(B.lam + phi);
+      if (p1 !== p2 && need > 0) { const ef = Math.abs(p1 - p2) / TAU / need; m.analysis.eff = ef;
+        m.analysis.notes.push(`Efficiency allowed for: ${Math.round(100 * ef)}%. Both threads rub under the whole load while the die moves only by their difference, so friction (about 0.1 on V-threads) takes most of the effort: the torque needed is the load × (rA tan(λA + φ′) − rB tan(λB − φ′)) against the load × |p1 − p2| ÷ 2π without friction.`);
+        if (back <= 0) m.analysis.warns = ['Self-locking: a push on the die cannot turn the screw back.']; } }
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,

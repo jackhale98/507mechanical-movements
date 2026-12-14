@@ -46,7 +46,7 @@
     m.setView(-84, -rs - 15, 84, D[1] + Math.max(28, Rk + 3));
     m.analysis = {
       input: { label: 'Disk', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Rack', unit: 'mm', fn: mm2 => rack.body.getPosition().x }, { label: 'Slotted arm', unit: '°', fn: () => arm.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Rack', unit: 'mm', fn: mm2 => rack.body.getPosition().x }, { label: 'Slotted arm', unit: '°', fn: () => arm.body.getAngle() * 180 / PI, force: false /* no force block: the arm carries the crank’s drive to the rack; the load is on the rack */ }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel']
     };
   };

@@ -50,6 +50,7 @@
     m.measure('Vanes’ speed ÷ water’s speed round', () => kv.toFixed(2));
     m.setView(-Ld - 2, -r2 - Wv - 11, r2 + Wv + 9, r2 + Wv + 7);
     m.analysis = {
+      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
       input: { label: 'Wheel (clockwise)', unit: '°', fn: mm => w * mm.phase() * 180 / PI }, cycle: TAU / w,
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => w * mm.phase() * 180 / PI }], keys: ['ratio'],
       notes: ['The scroll keeps the water acting on every vane at once, not just at one place as in an undershot wheel. The water still leaves at the speed of the inner part of the wheel; the inclined buckets c give it a last push as it escapes.', 'With flat radial vanes the water strikes them with shock; curved vanes, as in the turbines that followed, take it more smoothly.']

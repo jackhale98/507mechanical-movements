@@ -34,10 +34,10 @@
     m.setView(-wc / 2 - 22, -r - 12, wc / 2 + 22, gTop + 4);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
-      outputs: [{ label: 'Cross-head (height above the shaft)', unit: 'mm', fn: () => xh.body.getPosition().y }],
+      outputs: [{ label: 'Cross-head (height above the shaft)', unit: 'mm', fn: () => xh.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'accel', 'ma'], ma: { label: 'Piston thrust ÷ force at the crank pin, least', scale: r },
       extra: [{ label: 'Connecting rod ÷ crank', unit: '', reduce: 'value', fn: () => L / r }],
-      notes: ['The connecting rods are long for the stroke because the cross-head is above the cylinder and the shaft below the table.']
+      notes: ['In the engine the piston drives the cranks: the force block takes the thrust on the piston rod and gives the torque on the shaft (both side rods together), the steam taken as pushing on both strokes (double-acting).', 'The connecting rods are long for the stroke because the cross-head is above the cylinder and the shaft below the table.']
     };
   };
   S[346].params = [

@@ -36,11 +36,12 @@
     const gap = mm => { const b = upper.body.getAngle(); return Lj * Math.sin(b) + 2 * Math.cos(b) + 4.6; };
     m.analysis = {
       input: { label: 'Cam', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Opening at the jaw tip', unit: 'mm', fn: gap }, { label: 'Upper jaw', unit: '°', fn: () => upper.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Opening at the jaw tip', unit: 'mm', fn: gap, driven: mm => { const g = t => { const b = b0(t); return Lj * Math.sin(b) + 2 * Math.cos(b); }; return g(mm.phase() + 1e-4) < g(mm.phase() - 1e-4); } /* closing */ }, { label: 'Upper jaw', unit: '°', fn: () => upper.body.getAngle() * 180 / PI, force: false /* no force block: the same jaw as the opening at its tip, which is where the cut is made */ }],
       keys: ['travel', 'ratio', 'accel'],
       extra: [{ label: 'Force at the jaw tip ÷ force at the arm’s end (long arm ÷ jaw)', unit: '', reduce: 'value', fn: () => La / Lj, digits: 2 },
         { label: 'Jaw opening, least', unit: 'mm', reduce: 'min', fn: gap, warn: v => v > 0.5 ? 'The jaws never close: a larger throw on the cam.' : null }]
     };
+    m.analysis.notes = ['The cam closes the jaws; they open again under the long arm’s weight. Only the closing half of each turn is a working stroke: the force figures are for it alone.'];
   };
   S[130] = plateShears();
   S[130].params = [

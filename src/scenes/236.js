@@ -87,8 +87,8 @@
       const x = both(n * PI - e), y = both(n * PI + e); return Math.hypot(x.b.tip[0] - y.b.tip[0], x.b.tip[1] - y.b.tip[1]) + Math.hypot(x.c.tip[0] - y.c.tip[1] * 0 - y.c.tip[0], x.c.tip[1] - y.c.tip[1]); }, 1e-4);
     m.measure('Driving', () => st(m.phase()).bDrives ? 'b (lever going down)' : 'c (lever coming up)');
     m.analysis = {
-      input: { label: 'Cycle of the lever (down, then up)', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Wheel', unit: '°', fn: () => st(m.phase()).W * 180 / PI }, { label: 'Lever a', unit: '°', fn: () => st(m.phase()).d * 180 / PI }],
+      input: { label: 'Lever a', unit: '°', fn: () => st(m.phase()).d * 180 / PI, effort: { force: 200, radius: 62, label: 'Hand on the lever’s handle' } }, // the lever's own angle (not the phase)
+      outputs: [{ label: 'Wheel', unit: '°', fn: () => st(m.phase()).W * 180 / PI }, { force: false /* no force block: the lever is the input itself */, label: 'Lever a', unit: '°', fn: () => st(m.phase()).d * 180 / PI }],
       keys: ['travel', 'ratio', 'dwell'],
       extra: [{ label: 'Swing of the lever', unit: '°', reduce: 'value', fn: () => 2 * A * 180 / PI, digits: 1 }, { label: 'Arm of c (× Brown’s)', unit: '', reduce: 'value', fn: () => kc, digits: 2 }]
     };

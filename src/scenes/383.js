@@ -43,8 +43,9 @@
     m.rel('the brush cylinder turns steadily against the cloth', mm => mm.phase(), mm => wc * mm.phase(), wc, 1e-9);
     m.measure('Cloth on the upper roller', () => Lw(m.phase()).toFixed(0) + ' mm');
     m.analysis = { cycle: Tc, input: { label: 'Cloth run through', unit: 'mm', fn: mm => Lw(mm.phase()) },
+      force: false, // no force block: which roller drives changes as the cloth goes to and fro, and the cloth is not an effort put in; the torque on either roller is the cloth's tension × its radius of winding (the notes)
       outputs: [{ label: 'Upper roller', unit: '°', fn: mm => st(mm.phase()).thU * 180 / PI }, { label: 'Lower roller', unit: '°', fn: mm => st(mm.phase()).thL * 180 / PI }],
-      keys: ['travel'], notes: ['Driven at a steady speed, a roller takes up cloth faster as it fills; machines of this kind drive the rollers by friction or make up the speed by cones.'] };
+      keys: ['travel'], notes: ['Driven at a steady speed, a roller takes up cloth faster as it fills; machines of this kind drive the rollers by friction or make up the speed by cones.', 'The torque on either roller is the cloth’s tension × the radius it winds at, which grows as the roller fills.'] };
     m.setView(-38, -46, 38, 42);
   };
   S[383].params = [

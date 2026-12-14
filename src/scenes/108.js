@@ -78,6 +78,10 @@
       extra: [{ label: 'Travel per turn (the lead)', unit: 'mm', reduce: 'value', fn: () => lead },
         { label: 'Slant of the grooves to the cylinder’s axis', unit: '°', reduce: 'value', fn: () => Math.atan(TAU * Rc / lead) * 180 / PI, digits: 0 }]
     };
+    { // a point in the groove: friction μ ≈ 0.1 where it slides along the groove's side: tan λ ÷ tan(λ + φ), λ the groove's slant across the cylinder
+      const lam = Math.atan(lead / (TAU * Rc)), phi = Math.atan(0.1), ef = Math.tan(lam) / Math.tan(lam + phi);
+      m.analysis.eff = ef;
+      m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef)}%, from the groove’s slant (${(lam * 180 / PI).toFixed(1)}° across the cylinder) with a friction coefficient of about 0.1 between the point and the groove: tan λ ÷ tan(λ + φ). The carriage’s own guides are not counted.`]; }
   };
   /* ---------- racks and oblong frames ---------- */
   // a straight rack from X0 to X1 with its pitch line at y, teeth pointing `dir` (+1 up, -1 down), tooth centres at gap + p/2 + k p,

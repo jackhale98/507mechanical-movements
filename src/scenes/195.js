@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
+  // the worm's efficiency from its lead angle λ = atan(lead / 2πr) and the friction angle φ = atan μ: η = tan λ / tan(λ + φ); it locks if λ ≤ φ
+  const wormEff = (lead, r, mu = 0.1) => { const l = Math.atan(lead / (2 * Math.PI * r)), f = Math.atan(mu); return { lam: l * 180 / Math.PI, eff: Math.tan(l) / Math.tan(l + f), locks: l <= f }; };
   const { TAU, PI, mod } = K;
 
   /* Brown's view: two equal wheels one above the other, the endless screw lying across the narrow gap between them with its shaft running
@@ -46,10 +48,13 @@
       const gap = top.body.getAngle() + PI / z, d = mod(gap + PI / 2 + PI / z, TAU / z) - PI / z, xg = Rw * d; return mod(xr - xg + p / 2, p) - p / 2; }, 1e-3);
     m.setView(-46, yB - Rw - 8, 46, yT + Rw + 3);
     const deg = 180 / PI;
+    const WE = wormEff(p, rs);
     m.analysis = {
       input: { label: 'Screw', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Upper wheel', unit: '°', fn: mm => (thT(mm.phase()) - thT(0)) * deg }, { label: 'Lower wheel', unit: '°', fn: mm => (thB(mm.phase()) - thB(0)) * deg }],
-      keys: ['ratio'],
+      keys: ['ratio'], eff: WE.eff,
+      notes: ['Efficiency allowed for: a single-start worm of lead angle ' + WE.lam.toFixed(1) + '° (lead ÷ 2π × the pitch radius of the screw), with μ ≈ 0.1 on the thread: η = tan λ / tan(λ + φ) = ' + (100 * WE.eff).toFixed(0) + '%. Bearings and the wheel’s teeth are taken as frictionless.', 'Both wheels are driven at once: each figure is for that wheel taking the whole of the screw’s torque; with both rolls loaded the torque is shared between them.'],
+      warns: [...(WE.locks ? ['The worm is self-locking at μ ≈ 0.1 (its lead angle is below the friction angle, 5.7°): the wheel cannot turn the worm back, so a load on the wheel is held when the worm stops, and under half the work put in reaches the wheel.'] : [])],
       extra: [{ label: 'Surface speed of the rolls ÷ thread speed', unit: '', reduce: 'value', fn: () => 1 }]
     };
   };

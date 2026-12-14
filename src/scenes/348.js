@@ -45,7 +45,7 @@
     m.setView(-Rd - 6, -Rd - 4, Rd + 6, L + d + 8);
     m.analysis = {
       input: { label: 'Disk A', unit: '°', fn: () => m.angleOf(disk) * 180 / PI },
-      outputs: [{ label: 'Rod B (height of its end)', unit: 'mm', fn: () => at().T[1] }, { label: 'Lean of the rod', unit: '°', fn: () => at().ph * 180 / PI }],
+      outputs: [{ label: 'Rod B (height of its end)', unit: 'mm', fn: () => at().T[1] }, { label: 'Lean of the rod', unit: '°', force: false /* the lean carries no load */, fn: () => at().ph * 180 / PI }],
       keys: ['travel', 'quickReturn', 'accel'],
       notes: ['Two strokes per turn, each nearly as long as the slides are apart (exactly so with an infinitely long rod, when the motion is harmonic at twice the shaft’s speed).']
     };

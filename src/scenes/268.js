@@ -26,7 +26,7 @@
     m.touch('the rod lies on the roller', mm => { const a = ang(mm.phase()), r = rodAt(a), v = [F[0] - r.Q[0], F[1] - r.Q[1]]; return (r.u[0] * v[1] - r.u[1] * v[0]) - d; }, 1e-9);
     m.touch('the roller stays under the rod (between its ends)', mm => { const r = rodAt(ang(mm.phase())), v = [F[0] - r.Q[0], F[1] - r.Q[1]], s = r.u[0] * v[0] + r.u[1] * v[1]; return Math.max(0, -s, s - L + 1); }, 1e-9);
     m.touch('the rod hangs on the crank pin', () => { const a = disc.body.getAngle(), q = rod.body.getPosition(); return Math.hypot(q.x - rc * Math.cos(a), q.y - rc * Math.sin(a)); }, 1e-6);
-    m.analysis = { input: { label: 'Crank', unit: '°', fn: () => mod(disc.body.getAngle(), TAU) * 180 / PI }, outputs: [{ label: 'Rod end, along', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[0] }, { label: 'Rod end, height', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[1] }], keys: ['travel', 'quickReturn'] };
+    m.analysis = { input: { label: 'Crank', unit: '°', fn: () => mod(disc.body.getAngle(), TAU) * 180 / PI }, outputs: [{ label: 'Rod end, along', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[0] }, { force: false /* no force block: the rod's rocking as it slides over the roller: not a load */, label: 'Rod end, height', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[1] }], keys: ['travel', 'quickReturn'] };
     m.measure('Rod end', () => 'goes to and fro ' + (2 * rc).toFixed(1) + ' (about) and rocks');
     m.setView(...(o.view || [-L - rc - 4, -Rd - 8, Rd + 4, Rd + 12]));
   };

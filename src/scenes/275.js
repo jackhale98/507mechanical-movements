@@ -51,11 +51,15 @@
     m.measure('Per turn of the worm', () => lead.toFixed(1) + ' mm (one lead)');
     const H = half + Math.max(18, turns * lead / 2 + 6);
     m.setView(-ro - 27, -H - 4, ro + 19, H + 6);
+    const rm = (ro + rc) / 2, lam = Math.atan(lead / (TAU * rm)), eta = Math.tan(lam) / Math.tan(lam + Math.atan(0.1)); // lead angle at the mean radius, efficiency at μ ≈ 0.1
     m.analysis = {
       input: { label: 'Worm angle', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Rack', unit: 'mm', fn: mm => yR(mm.phase()) }],
       keys: ['travel', 'ratio'], cycle: 1,
-      notes: ['One turn of the worm moves the rack one lead (here one pitch: a single thread). The rack cannot drive the worm back: the thread is too flat.']
+      eff: eta,
+      notes: ['One turn of the worm moves the rack one lead (here one pitch: a single thread). ' + (lam <= Math.atan(0.1) ? 'The rack cannot drive the worm back: the thread is too flat.' : 'With μ ≈ 0.1 the rack could drive the worm back: the thread\u2019s lead angle (' + (lam * 180 / PI).toFixed(1) + '°) is above the friction angle (5.7°); a finer lead or a larger worm makes it lock.'),
+        'Efficiency allowed for: lead angle λ = ' + (lam * 180 / PI).toFixed(1) + '° at the thread\u2019s mean radius ' + rm.toFixed(1) + ', μ ≈ 0.1: η = tan λ / tan(λ + φ) = ' + (100 * eta).toFixed(0) + '%.'],
+      warns: lam <= Math.atan(0.1) ? ['The worm is self-locking at μ ≈ 0.1: the rack cannot turn it back, so a load on the rack is held when the worm stops, and under half the work put in reaches the rack.'] : []
     };
   };
   S[275].params = [

@@ -36,12 +36,13 @@
     const xm = Math.max(72, hl + 6);
     m.setView(-xm, -76, xm, 74);
     m.analysis = {
-      input: { label: 'Handle', unit: '°', fn: () => handle.body.getAngle() * 180 / PI },
+      input: { label: 'Handle', unit: '°', fn: () => handle.body.getAngle() * 180 / PI, effort: { force: 200, radius: hl, label: 'Hand at one end of the handle' } },
       outputs: [{ label: 'Left rack (piston)', unit: 'mm', fn: mm2 => yL(mm2.phase()) }, { label: 'Right rack (piston)', unit: 'mm', fn: mm2 => yR(mm2.phase()) }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Force on a piston ÷ force at a handle end (no friction)', unit: '', reduce: 'value', fn: () => hl / r, digits: 2 },
         { label: 'Stroke of each piston', unit: 'mm', reduce: 'value', fn: () => 2 * r * amp }]
     };
+    m.analysis.notes = ['Both pistons are worked at once, one up while the other goes down: the force shown for one rack is with the other pump idle; with both pumping, each gets half of it.'];
   };
   S[127] = pumpRacks();
   S[127].params = [

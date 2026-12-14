@@ -121,7 +121,7 @@
     m.touch('the pin keeps inside the pockets (clear of their curved sides)', mm => Math.max(0, E.gaps(E.pinC(-disk.body.getAngle()), thAt(mm.phase()))[2] + rp - rk), 1e-6);
     let lock = 0; for (let i = 1; i <= run.N; i++) if (Math.abs(run.tab[i] - run.tab[i - 1]) < 1e-9) lock++;
     m.measure('Disk at rest (locked)', () => (100 * lock / run.N).toFixed(0) + '% of the time');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Pendulum angle', unit: '°', fn: mm => thAt(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Disk (clockwise)', unit: '°', fn: mm => W(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,

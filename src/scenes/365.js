@@ -48,7 +48,7 @@
         { label: 'Rod, endwise', unit: 'mm', fn: mm => rodY(mm.phase()) }, { label: 'Rod, turned', unit: '°', fn: mm => rodA(mm.phase()) * 180 / PI }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Lead (advance per turn of the rod)', unit: 'mm', reduce: 'value', fn: () => TAU * rho / Math.tan(g) }],
-      notes: ['The rollers act like the thread of a nut: the steeper the crossing (gamma), the more turning and the less feed. With gamma = 0 the rod is only fed; the rollers must press hard enough not to slip.'] };
+      notes: ['The rollers act like the thread of a nut: the steeper the crossing (gamma), the more turning and the less feed. With gamma = 0 the rod is only fed; the rollers must press hard enough not to slip.', 'A friction drive: whatever the ratio gives, the thrust and torque passed to the rod are limited to the grip, about μ × the rollers’ pressure on it (μ ≈ 0.1–0.2 for iron on iron, dry).'] };
     const hx = Lr / 2 * Math.cos(g) + r * Math.sin(g) + 7;
     m.setView(-hx, -48, hx, 44);
   };

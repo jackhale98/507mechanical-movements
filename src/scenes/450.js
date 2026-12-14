@@ -65,10 +65,10 @@
     m.measure('Stroke', () => (yHi - yLo).toFixed(1) + ' mm; delivered per stroke ' + (A * (yHi - yLo)).toFixed(0));
     m.setView(xD - 10, yBot - 26, xr + Lh + 6, G[1] + 6);
     m.analysis = {
-      input: { label: 'Handle', unit: '°', fn: mm => lamAt(mm.phase()) * 180 / PI },
+      input: { label: 'Handle', unit: '°', fn: mm => lamAt(mm.phase()) * 180 / PI, effort: { value: 200 * Lh / 1000, label: 'Hand on the knob, 200 N at ' + Lh + ' mm' } },
       outputs: [{ label: 'Piston', unit: 'mm', fn: mm => yp(mm.phase()) }],
       keys: ['travel', 'ma'], ma: { label: 'Force on the piston ÷ force at the knob, least', scale: Lh },
-      notes: ['The bridle lets the handle’s end swing a little sideways so the rod can go straight up and down: no side-thrust on the piston.', 'It delivers only on the down-stroke; an air-vessel on the delivery-pipe is added where a steady stream is wanted.']
+      notes: ['The force on the piston ÷ its area is the pressure it works against: on a 75 mm (3 in) barrel each kN is 2.3 bar, a head of about 23 m of water.', 'The bridle lets the handle’s end swing a little sideways so the rod can go straight up and down: no side-thrust on the piston.', 'It delivers only on the down-stroke; an air-vessel on the delivery-pipe is added where a steady stream is wanted.']
     };
   };
   S[450].params = [

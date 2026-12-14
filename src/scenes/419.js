@@ -55,7 +55,7 @@
     m.setView(-W - 14, yF - 4, W + 14, H + 34);
     m.analysis = {
       input: { label: 'Wheel A', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Cradle’s tilt', unit: '°', fn: mm => eps(mm.phase()) * 180 / PI }, { label: 'Wheel B', unit: '°', fn: mm => beta(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Cradle’s tilt', unit: '°', fn: mm => eps(mm.phase()) * 180 / PI }, { label: 'Wheel B', force: false /* an intermediate part: the load is the cradle */, unit: '°', fn: mm => beta(mm.phase()) * 180 / PI }],
       keys: ['travel', 'quickReturn'],
       notes: ['One rock of the cradle each turn of A. The swing of B (set by A’s crank and B’s pin radius) is passed to the posts by the bands; a larger rocker radius gives the same swing of the posts with less tilt.']
     };

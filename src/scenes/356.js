@@ -52,6 +52,7 @@
     m.touch('the rings never come into line (gimbal lock): the axis stays well off A¹’s pivots', () => Math.max(0, Math.abs(app(tr(stand(t())), s)[1]) - 0.97), 1e-9);
     m.setView(-R0 - 10, -R0 - 18, R0 + 10, R0 + 8);
     m.analysis = {
+      force: false, // no force block: an instrument: the rings move with the stand and carry no load
       input: { label: 'Time', unit: '°', fn: () => t() * 180 / PI },
       outputs: [{ label: 'Ring A¹ (relative to A)', unit: '°', fn: () => angles(t()).a1 * 180 / PI }, { label: 'Ring A² (relative to A¹)', unit: '°', fn: () => angles(t()).a2 * 180 / PI }],
       keys: ['travel'],

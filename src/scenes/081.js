@@ -647,10 +647,10 @@
     m.setView(-30, -46, 30, 40);
     m.analysis = {
       input: { label: 'Mutilated gear A (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Rack-rod B', unit: 'mm', fn: mm => y(mm.phase()) }],
+      outputs: [{ label: 'Rack-rod B', unit: 'mm', fn: mm => y(mm.phase()), driven: mm => e(mm.phase()) <= nT * p /* the teeth draw it out; the spring returns it */ }],
       keys: ['travel', 'dwell', 'ratio', 'accel'],
       extra: [{ label: 'Stroke (teeth left × pitch)', unit: 'mm', reduce: 'value', fn: () => nT * pitch }],
-      notes: ['The return by the spring is drawn as a smooth fall taking ' + Math.round(tR * 180 / PI) + '° of A’s turn; a real spring may snap it back faster and strike the stop.']
+      notes: ['The return by the spring is drawn as a smooth fall taking ' + Math.round(tR * 180 / PI) + '° of A’s turn; a real spring may snap it back faster and strike the stop. The force figures are for the draw alone (and the spring’s pull must be taken from the force shown).']
     };
   }
   function stopWheel(m, o = {}) {

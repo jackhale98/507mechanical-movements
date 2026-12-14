@@ -97,11 +97,12 @@
     const D = [3.6, 3.6, 3.6], A = (t, k) => K.piecewise(t, D, [st(0), st(1), st(2)].map(s => s.w[k] || 0));
     m.analysis = {
       input: { label: 'Upper shaft (band drum)', unit: '°', fn: mm => A(mm.phase(), 'up') * 180 / PI },
-      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => A(mm.phase(), 'shaft') * 180 / PI }, { label: 'Right-hand pulley (carrier)', unit: '°', fn: mm => A(mm.phase(), 'carrier') * 180 / PI }],
+      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => A(mm.phase(), 'shaft') * 180 / PI }, { label: 'Right-hand pulley (carrier)', unit: '°', fn: mm => A(mm.phase(), 'carrier') * 180 / PI, force: false /* no force block: the carrier is on the way in from the band, not a loaded output */ }],
       keys: ['ratio', 'dwell'],
       cycle: 10.8,
       extra: [{ label: 'Shaft ÷ drum, band on the middle pulley', unit: '', reduce: 'value', fn: () => rD / rp, digits: 3 }, { label: 'Shaft ÷ drum, band on the right pulley', unit: '', reduce: 'value', fn: () => 2 * rD / rp, digits: 3 }],
-      notes: ['The curves run through Brown’s three settings in turn: band on the loose pulley, on the middle pulley, on the right-hand pulley.']
+      notes: ['The curves run through Brown’s three settings in turn: band on the loose pulley, on the middle pulley, on the right-hand pulley.',
+        'At double speed the third bevel is held only by the weighted friction band: it must resist a torque equal to the shaft’s, and beyond that it slips and the shaft slows.']
     };
   }
   // the carrier pulley is driven from the large drum; the third bevel is fast on a fourth pulley driven from the small pulley above,

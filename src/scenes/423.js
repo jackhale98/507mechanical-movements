@@ -92,10 +92,11 @@
     m.setView(Math.min(...xs) - 10, Math.min(...ys) - 17, Math.max(...xs) + 10, V[1] + rv + 10);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Left vane', unit: '°', fn: mm => pose(mm.phase() + phF, 0).psi * 180 / PI }, { label: 'Right vane', unit: '°', fn: mm => pose(mm.phase() + phF, 1).psi * 180 / PI }],
+      outputs: [0, 1].map(k => ({ label: k ? 'Right vane' : 'Left vane', unit: '°', fn: mm => pose(mm.phase() + phF, k).psi * 180 / PI,
+        reverse: true, effort: { value: 10, label: 'Steam’s turning moment on the ' + (k ? 'right' : 'left') + ' vane' }, driven: mm => working(mm.phase() + phF, k) })),
       keys: ['travel', 'quickReturn'],
       extra: [{ label: 'Turning effort from the steam, least ÷ greatest', unit: '', reduce: 'min', fn: mm => drive(mm.phase() + phF) / Math.max(1e-9, ...Array.from({ length: 90 }, (_, i) => drive(i / 90 * TAU))) }],
-      notes: ['Each vane and its rod make a quick-return crank-and-rocker: the working stroke takes 240° of the crank, the return 120°. The second vane works half a turn behind the first, so for 60° at each change both take steam.']
+      notes: ['Each vane is single-acting: the steam drives it on its slow (working) stroke only, and the crank brings it back on the quick return. So each vane’s force block counts its working stroke alone: it takes the steam’s turning moment on that vane and gives the torque on the crank. The working stroke ends at a dead point of that vane, but the other vane is then well into its own stroke, so the engine has none.', 'Each vane and its rod make a quick-return crank-and-rocker: the working stroke takes 240° of the crank, the return 120°. The second vane works half a turn behind the first, so for 60° at each change both take steam.']
     };
   };
   S[423].params = [

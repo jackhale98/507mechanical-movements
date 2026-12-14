@@ -59,7 +59,7 @@
     m.touch('the rod keeps its length', mm => { const t = mm.phase(), al = armAng(t), P = [xd - ra * Math.sin(al), yd - ra * Math.cos(al)]; return Math.hypot(P[0] - xq0 + give(t), P[1] - yq) - Lrod; }, 1e-6);
     m.measure('Indicator', () => 'follows the load, not the speed');
     m.analysis = { cycle: Tc, input: { label: 'Large wheel', unit: '°', fn: mm => Phi(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Pull on the indicator (× the first load’s)', unit: '', fn: mm => Wt(mm.phase()) }, { label: 'Wagon wheel', unit: '°', fn: () => wheels[0].body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Pull on the indicator (× the first load’s)', unit: '', fn: mm => Wt(mm.phase()) }, { label: 'Wagon wheel', unit: '°', force: false /* turned by friction on the large wheel; the load is the rolling resistance read on the indicator, not a torque on its axle */, fn: () => wheels[0].body.getAngle() * 180 / PI }],
       keys: ['travel'], notes: ['Roberts found the pull the same at every speed and in proportion to the load: rolling resistance behaves like Coulomb friction, F = mu W.'] };
     m.setView(-46, -43, 46, 30);
   };

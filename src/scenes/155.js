@@ -123,7 +123,9 @@
     m.rel('the wheel stands while the pawl rides back', mm => lamAt(mm.phase()), wheel, 0, 0.02, mm => { const t = mm.phase(); return !pushing(t) && !pushing(t - 0.05) && !pushing(t + 0.05); });
     const per = n => (Wt(n * TAU) - Wt((n - 1) * TAU)) / p;
     m.measure('Feed per stroke', () => { const c = Math.floor(m.phase() / TAU), v = per(c); return Math.abs(v).toFixed(2) + ' tooth ' + (v < -0.01 ? '(clockwise)' : v > 0.01 ? '(anticlockwise)' : ''); });
-    m.analysis = { input: { label: 'Rod (one turn = one stroke down and up)', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Toothed wheel', unit: '°', fn: mm => Wt(mm.phase()) * 180 / PI }], keys: ['dwell', 'travel'], cycle: Tper,
+    m.analysis = {
+      force: false, // no force block: the input is the cycle (one turn of it is a stroke down and up of the rod, with the pawl thrown over between), not the rod’s own travel
+ input: { label: 'Rod (one turn = one stroke down and up)', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Toothed wheel', unit: '°', fn: mm => Wt(mm.phase()) * 180 / PI }], keys: ['dwell', 'travel'], cycle: Tper,
       notes: ['The whole cycle: strokes with the pawl on the right, the pawl thrown over, strokes on the left, thrown back.'] };
     m.setView(-Rt - 4, -Rt - 10, La + 8, Rp + 10);
   };

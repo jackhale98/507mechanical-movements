@@ -186,6 +186,7 @@
     m.measure('Impulse through the lever', () => (B.impL / D).toFixed(1) + '° of the wheel (balance going ' + dn(B.dirL) + ')');
     m.measure('Impulse straight to C', () => (B.impC / D).toFixed(1) + '° of the wheel (balance going ' + dn(B.dirC) + ')');
     m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
+      force: false, // no force block: an escapement: the mainspring drives the wheel, and the balance only times and releases it
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) / D }, { label: 'Lever', unit: '°', fn: mm => B.lever(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       extra: [{ label: 'Impulse through the lever (wheel)', unit: '°', reduce: 'value', fn: () => B.impL / D }, { label: 'Impulse to C (wheel)', unit: '°', reduce: 'value', fn: () => B.impC / D }],

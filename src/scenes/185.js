@@ -169,7 +169,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Crank angle (full forward gear)', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Valve', unit: 'mm', fn: mm => P(mm.phase()).V[0] - (travel[2][0] + travel[2][1]) / 2 }, { label: 'Die in the slot (from the middle)', unit: 'mm', fn: mm => P(mm.phase()).u }],
+      outputs: [{ label: 'Valve', unit: 'mm', fn: mm => P(mm.phase()).V[0] - (travel[2][0] + travel[2][1]) / 2 }, { force: false /* no force block: the die's slip in the link: not a load */, label: 'Die in the slot (from the middle)', unit: 'mm', fn: mm => P(mm.phase()).u }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Valve travel, half gear', unit: 'mm', reduce: 'value', fn: () => travel[1][1] - travel[1][0] },
         { label: 'Valve travel, mid gear', unit: 'mm', reduce: 'value', fn: () => travel[0][1] - travel[0][0] },

@@ -507,7 +507,7 @@
     m.setView(-22, -18, 28, 20);
     m.analysis = {
       input: { label: 'Large wheel (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Ratchet-wheel A', unit: '°', fn: mm => alpha(mm.phase()) * 180 / PI }, { label: 'Tappet B', unit: '°', fn: mm => -lam(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Ratchet-wheel A', unit: '°', fn: mm => alpha(mm.phase()) * 180 / PI }, { label: 'Tappet B', unit: '°', fn: mm => -lam(mm.phase()) * 180 / PI, force: false /* no force block: the tappet passes the stud’s push on to the ratchet-wheel and falls back by its own weight; the load is on the wheel */ }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'A moves per turn of the large wheel (one tooth)', unit: '°', reduce: 'value', fn: () => 360 / z, digits: 1 }, { label: 'Tappet’s arm to A (worked out for one tooth)', unit: 'mm', reduce: 'value', fn: () => La }]
     };

@@ -44,11 +44,14 @@
     m.touch('the screws never reach the far end of the nuts (the arms)', () => Math.max(0, 2 * a + 0.8 + e + 0.3 - gap()), 1e-9);
     m.measure('Halves closed', () => (D0 - gap()).toFixed(2) + ' mm');
     m.setView(-28, -D0 / 2 - rr - 28, 28, D0 / 2 + rr + 26);
+    const tS = p / (PI * (2.2 - p / 2)), lamS = Math.atan(tS), effS = tS / Math.tan(lamS + Math.atan(0.1));
     m.analysis = {
-      input: { label: 'Nuts', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, cycle: TAU,
+      input: { label: 'Nuts', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI, effort: { value: 10, label: 'Torque on the two nuts together' } }, cycle: TAU,
+      // the screws' efficiency, tan λ / tan(λ + φ), from their drawn diameter (2.2 mm) and pitch, μ = 0.1
+      eff: effS, warns: lamS < Math.atan(0.1) ? ['The screws are self-locking (lead angle ' + (lamS * 180 / PI).toFixed(1) + '°, under the friction angle 5.7°): the pull cannot unscrew them.'] : [],
       outputs: [{ label: 'Link length taken up', unit: 'mm', fn: mm => D0 - D(mm.phase()) }],
       keys: ['travel', 'ratio', 'ma'], ma: { label: 'Pull ÷ force at the nut’s flats (ideal, no friction)', scale: wN / 2 * TAU / p },
-      notes: ['The two sides are in parallel: both nuts must be turned alike, each taking up one pitch per turn. The nuts swivel on their arms, so the link need not be twisted to tighten it.']
+      notes: ['The two sides are in parallel: both nuts must be turned alike, each taking up one pitch per turn. The nuts swivel on their arms, so the link need not be twisted to tighten it.', 'The screws’ friction is allowed for: thread μ = 0.1, efficiency tan λ / tan(λ + φ) = ' + (100 * effS).toFixed(0) + '% for the drawn screws (' + (2.2 - p / 2).toFixed(1) + ' mm mean diameter); the swivel nuts’ friction on their arms is not counted. The two sides share the pull.']
     };
   };
   S[399].params = [

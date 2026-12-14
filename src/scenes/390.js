@@ -81,7 +81,7 @@
     m.touch('contact run: the same advance every swing', () => sim.er + (sim.adv > 0 ? 0 : 1), 1e-6);
     m.measure('Fly-wheel', () => (sim.adv / TAU).toFixed(3) + ' turn per double swing of A (both strokes drive)');
     m.analysis = { cycle: T, input: { label: 'A (rocking)', unit: '°', fn: mm => al(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Fly-wheel shaft', unit: '°', fn: mm => sh(mm.phase()) * 180 / PI }, { label: 'Pulley C', unit: '°', fn: mm => P1(mm.phase()) * 180 / PI }],
+      outputs: [{ label: 'Fly-wheel shaft', unit: '°', fn: mm => sh(mm.phase()) * 180 / PI }, { label: 'Pulley C', force: false /* an intermediate part: the load is on the fly-wheel shaft */, unit: '°', fn: mm => P1(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell', 'ratio'], extra: [{ label: 'Lost at each reversal (the free pawl taking up its tooth), at most', unit: '°', reduce: 'value', fn: () => 360 / z }],
       notes: ['Both strokes of A drive the shaft the same way. With a heavy fly-wheel the shaft runs on through the reversals and the pawls only drive while their pulleys go faster than it.'] };
     m.setView(-RA - 10, B[1] - rB - 4, RA + 10, a0[1] + 6);

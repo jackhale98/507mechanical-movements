@@ -34,6 +34,7 @@
     m.touch('the wheel stays on the axle (within its threaded length)', mm => Math.max(0, rho(mm.phase()) - rmax - 0.01), 1e-9);
     m.measure('Spiral', () => 'rho = ' + rho0 + ' · e^(' + k.toFixed(4) + ' phi): grows ' + (100 * (Math.exp(k * TAU) - 1)).toFixed(1) + '% a turn');
     m.analysis = { cycle: Tc, input: { label: 'Carried round', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
+      force: false, // no force block: a drawing instrument: the wheel's track carries no load
       outputs: [{ label: 'The wheel’s track on the paper', kind: 'path', unit: 'mm', x: mm => rho(mm.phase()) * Math.cos(phi(mm.phase())), y: mm => rho(mm.phase()) * Math.sin(phi(mm.phase())), origin: [0, 0], originLabel: 'x, y in mm from the centre point' },
         { label: 'Distance from the centre', unit: 'mm', fn: mm => rho(mm.phase()) }],
       keys: ['travel'], extra: [{ label: 'Growth of the spiral per turn', unit: '%', reduce: 'value', fn: () => 100 * (Math.exp(k * TAU) - 1) }],

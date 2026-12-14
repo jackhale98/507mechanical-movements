@@ -27,12 +27,15 @@
     m.rel('the nut moves with the thread (no slip along the screw)', mm => threadShift(ph(mm)), mm => nutX(ph(mm)), 1);
     m.touch('nut stays on the threaded part', mm => { const x = nutX(ph(mm)); return Math.max(0, -44 + 6 - x, x - (48 - 6)); }, 0.001);
     m.setView(-66, -Math.max(22, rh + 4), 56, Math.max(22, rh + 4));
+    // the thread: outside radius 5 as drawn, a V-thread about 0.6 of the pitch deep, so its mean radius is 5 − 0.3 × pitch; μ ≈ 0.1
+    const rm = 5 - 0.3 * pitch, thr = (() => { const lam = Math.atan(pitch / (2 * PI * rm)), phi = Math.atan(0.1 / Math.cos(PI / 6)); return { lam, phi, fwd: Math.tan(lam) / Math.tan(lam + phi) }; })();
     m.analysis = {
-      input: { label: 'Screw', unit: '°', fn: mm => ph(mm) * 180 / PI },
+      input: { label: 'Screw', unit: '°', fn: mm => ph(mm) * 180 / PI, effort: { force: 200, radius: rh, label: 'Hand on the handle' } },
       outputs: [{ label: 'Nut', unit: 'mm', fn: mm => nutX(ph(mm)) }],
-      keys: ['travel', 'ratio', 'ma'],
-      ma: { label: 'Thrust on the nut ÷ force on the handle (no friction)', scale: rh },
-      notes: ['Friction in the thread takes much of the ideal advantage: with a plain V-thread in iron the screw usually gives back a third of it or less, and that friction is also what keeps the nut from running back under load.']
+      keys: ['travel', 'ratio'], // (thrust ÷ force on the handle is in the force block)
+      eff: thr.fwd,
+      notes: [`Efficiency allowed for: ${Math.round(100 * thr.fwd)}%, the thread’s alone, from its lead angle (${(thr.lam * 180 / PI).toFixed(1)}° at the mean radius ${rm.toFixed(1)}) with a friction coefficient of about 0.1 on a 60° V-thread (μ ÷ cos 30°): tan λ ÷ tan(λ + φ′). A dry iron thread (μ nearer 0.2) and the rubbing of the nut’s or the screw’s shoulder take more: then a third of the ideal or less comes through.`],
+      warns: thr.lam <= thr.phi ? ['Self-locking: the lead angle is below the angle of friction, so a push on the nut cannot turn the screw back, and under half the effort reaches the nut.'] : []
     };
     m.measure('Nut travel per turn', () => 'one pitch');
   };

@@ -77,8 +77,8 @@
     m.setView(-30, -27, 32, 47);
     const deg = 180 / PI;
     m.analysis = {
-      input: { label: 'Rocking of the lever (phase)', unit: '°', fn: mm => mm.phase() * deg },
-      outputs: [{ label: 'Wheel', unit: '°', fn: mm => -thW(mm.phase()) * deg }, { label: 'Lever', unit: '°', fn: mm => lam(mm.phase()) * deg }],
+      input: { label: 'Lever', unit: '°', fn: mm => lam(mm.phase()) * deg }, // the lever's own angle (not the phase), so the force block reads lever torque in, wheel torque out
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => -thW(mm.phase()) * deg }, { force: false /* no force block: the lever is the input itself */, label: 'Lever', unit: '°', fn: mm => lam(mm.phase()) * deg }],
       keys: ['travel', 'ratio', 'dwell'],
       extra: [{ label: 'Teeth per double stroke', unit: '', reduce: 'value', fn: () => nTeeth, digits: 0 }]
     };

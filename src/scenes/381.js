@@ -44,7 +44,7 @@
     m.measure('Wedges', () => 'close ' + ta.toFixed(3) + ' mm for each mm driven');
     m.analysis = { cycle: Tc, input: { label: 'Wedge driven in', unit: 'mm', fn: mm => xOpen - x0(mm.phase()) }, outputs: [{ label: 'Gap between the wedges', unit: 'mm', fn: mm => 2 * yIn(mm.phase()) }],
       keys: ['travel', 'ratio'], extra: [{ label: 'Grip ÷ push along the cheek (frictionless)', unit: '', reduce: 'value', fn: () => 1 / ta }],
-      notes: ['The flatter the cheeks (small alpha), the harder the grip for a given push, and the more surely the wedges stay put (they lock when tan(alpha) is less than the friction coefficient).'] };
+      notes: ['The flatter the cheeks (small alpha), the harder the grip for a given push, and the more surely the wedges stay put (they lock when tan(alpha) is less than the friction coefficient).', 'The force figures are for the push on the two wedges together and are ideal; friction on both faces of each wedge takes much of it: with μ ≈ 0.3 (wood) the grip is only about tan α / (tan(α + φ) + μ) = ' + (100 * ta / (Math.tan(Math.atan(ta) + Math.atan(0.3)) + 0.3)).toFixed(0) + '% of the ideal. The wedges are usually knocked in, so the push is a blow.'] };
     m.setView(xA - 3, -wC - 15, 50, 44);
   };
   S[381].params = [

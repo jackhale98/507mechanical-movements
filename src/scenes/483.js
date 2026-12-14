@@ -61,6 +61,7 @@
     m.measure('Per turn of the shaft', () => (4 * s * Hc).toFixed(0) + ' mm³-units of gas');
     m.setView(xL - 4, O[1] - s - 6, xR + 22, yT + tw + 21);
     m.analysis = {
+      force: false, // no force block: the gas drives the bellows and they the crank-shaft; the valve, worked by the crank, carries only its own friction
       input: { label: 'Crank-shaft', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Plate', unit: 'mm', fn: mm => xp(mm.phase()) }, { label: 'Valve', unit: 'mm', fn: mm => u(mm.phase()) }],
       keys: ['travel'],

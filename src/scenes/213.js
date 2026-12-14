@@ -59,7 +59,7 @@
     m.touch('at the ends of the swing the pin is at the plain rim', mm => { const ph = mm.phase(); if (Math.min(ph - m.swing[0], m.swing[1] - ph) > 0.03) return 0; const q = pinAt(m.angleOf(arb)); return Math.abs(Math.hypot(q[0] - U[0], q[1] - U[1]) - Ru - rp) - 0.2; }, 0.2);
     m.measure('Turns of the arbor allowed', () => String(k));
     m.setView(-Ru - 8, -RL - 5, Ru + 8, d + Ru + 5);
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a winding stop. The stop-wheel only counts the turns and carries no load beyond its own friction; the force that matters is the arbor's torque taken by the stop at the end */,
       input: { label: 'Arbor', unit: '°', fn: () => m.angleOf(arb) * deg },
       outputs: [{ label: 'Stop-wheel (the other way)', unit: '°', fn: () => -sw2.body.getAngle() * deg }],
       keys: ['dwell', 'ratio'],

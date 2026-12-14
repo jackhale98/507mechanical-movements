@@ -60,9 +60,10 @@
     m.touch('the eccentric rod keeps its length', mm => { const f = f0(mm.phase()), ee = E(f); return Math.hypot(xg - ee[0], Cy(f) - ee[1]) - ell; }, 1e-9);
     m.measure('Lift', () => (sim.nT * p).toFixed(1) + ' mm (' + sim.nT + ' tooth) per turn of the eccentric');
     m.analysis = { cycle: Tc, input: { label: 'Eccentric', unit: '°', fn: mm => f0(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Bar raised', unit: 'mm', fn: mm => Yat(mm.phase()) - sim.Y0 }, { label: 'Cross-head', unit: 'mm', fn: mm => Cy(f0(mm.phase())) }], keys: ['travel', 'dwell'],
+      // driven only while the lifting pawl carries the bar up: it settles back onto the stop by its weight, and is let down at the end
+      outputs: [{ label: 'Bar raised', unit: 'mm', fn: mm => Yat(mm.phase()) - sim.Y0, driven: mm => { const t = mm.phase(); return K.mod(t, Tc) < Tl && Yat(t + 1e-4) > Yat(t - 1e-4) + 1e-9; } }, { label: 'Cross-head', force: false /* the cross-head only carries the lifting pawl: the load is on the bar */, unit: 'mm', fn: mm => Cy(f0(mm.phase())) }], keys: ['travel', 'dwell'],
       extra: [{ label: 'Stroke of the cross-head', unit: 'mm', reduce: 'range', fn: mm => Cy(f0(mm.phase())) }],
-      notes: ['The stroke must exceed one tooth for the pawl to take a fresh tooth each turn; what it exceeds by is lost motion. The mechanical advantage is roughly (handle radius) / (eccentric throw).'] };
+      notes: ['The stroke must exceed one tooth for the pawl to take a fresh tooth each turn; what it exceeds by is lost motion. The mechanical advantage is roughly (handle radius) / (eccentric throw). The force figures are for the lifts alone (the bar settles back onto the stop, and is let down at the end, by its own weight); each lift ends with the eccentric at the top of its throw, where the ideal force is unbounded.'] };
     m.setView(-30, -36, 34, 45);
   };
   S[389].params = [

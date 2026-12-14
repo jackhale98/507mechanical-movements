@@ -46,7 +46,10 @@
     m.touch('the nut keeps at least two threads on C', mm => Math.max(0, 2 * p - (0 - (nutY(mm.phase()) - hN))), 1e-9);
     m.touch('the nut stays above the shoulder of C', mm => Math.max(0, yCs - (nutY(mm.phase()) - hN)), 1e-9);
     m.measure('Nut', () => (turn(m.phase()) / TAU).toFixed(2) + ' turns on');
-    m.analysis = { cycle: T, input: { label: 'Nut turned', unit: '°', fn: mm => turn(mm.phase()) * 180 / PI }, outputs: [{ label: 'Lip above the flange', unit: 'mm', fn: mm => nutY(mm.phase()) - fl }], keys: ['travel', 'ratio'] };
+    // tightening efficiency: the thread at its mean radius, and the nut's lip rubbing on A's flange (mean radius of the ring they share), μ ≈ 0.1
+    const mu = 0.1, rT = (rMaj + rMin) / 2, rL = (lipIn + rFl) / 2, lamT = Math.atan(p / (TAU * rT)), eff = (p / TAU) / (rT * Math.tan(lamT + Math.atan(mu)) + mu * rL);
+    m.analysis = { cycle: T, input: { label: 'Nut turned', unit: '°', fn: mm => turn(mm.phase()) * 180 / PI }, outputs: [{ label: 'Lip above the flange', unit: 'mm', fn: mm => nutY(mm.phase()) - fl }], keys: ['travel', 'ratio'], eff,
+      notes: ['Efficiency allowed for: the thread (lead angle ' + (lamT * 180 / PI).toFixed(1) + '° at radius ' + rT.toFixed(1) + ') and the lip rubbing on the flange (radius ' + rL.toFixed(1) + '), μ ≈ 0.1 on both: ' + (100 * eff).toFixed(0) + '%. Most of the torque on the nut goes in friction, as in any screwed joint, and the thread is self-locking, so the pull cannot turn the nut back; the force is the pull drawing the flange down once the lip bears on it.'] };
     m.setView(...(o.view || [-30, yCb - 6, 60, 30]));
   };
   S[248] = fn();

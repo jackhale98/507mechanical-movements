@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;
+  // the worm's efficiency from its lead angle λ = atan(lead / 2πr) and the friction angle φ = atan μ: η = tan λ / tan(λ + φ); it locks if λ ≤ φ
+  const wormEff = (lead, r, mu = 0.1) => { const l = Math.atan(lead / (2 * Math.PI * r)), f = Math.atan(mu); return { lam: l * 180 / Math.PI, eff: Math.tan(l) / Math.tan(l + f), locks: l <= f }; };
   const { TAU, PI, mod } = K;
 
   /* Brown's view: the large wheel with sharp V-teeth above, the long worm on its shaft below, seen from the side. Compared with No. 30
@@ -40,10 +42,13 @@
       const k = Math.round((-PI / 2 - a) / (TAU / z)), ta = a + k * TAU / z, xt = R * Math.cos(ta); const sp = mod(xt - shift(ph), p); return Math.min(sp, p - sp); }, 0.05);
     m.setView(-46, yw - rw - 12, 46, R + 4);
     const deg = 180 / PI;
+    const WE = wormEff(p, rw);
     m.analysis = {
       input: { label: 'Worm', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => (thW(mm.phase()) - thW(0)) * deg }],
-      keys: ['ratio'],
+      keys: ['ratio'], eff: WE.eff,
+      notes: ['Efficiency allowed for: a single-start worm of lead angle ' + WE.lam.toFixed(1) + '° (lead ÷ 2π × the pitch radius of the worm), with μ ≈ 0.1 on the thread: η = tan λ / tan(λ + φ) = ' + (100 * WE.eff).toFixed(0) + '%. Bearings and the wheel’s teeth are taken as frictionless.'],
+      warns: [...(WE.locks ? ['The worm is self-locking at μ ≈ 0.1 (its lead angle is below the friction angle, 5.7°): the wheel cannot turn the worm back, so a load on the wheel is held when the worm stops, and under half the work put in reaches the wheel.'] : [])],
       extra: [{ label: 'Turns of the thread in gear at once', unit: '', reduce: 'value', fn: () => 2 * Math.sqrt(Math.max(0, R * R - (R - 2 * h) ** 2)) / p, digits: 1 }]
     };
   };

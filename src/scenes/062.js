@@ -121,7 +121,7 @@
     const D = [6, 6], A = (t, k) => K.piecewise(t, D, [st(false), st(true)].map(s => s.w[k] || 0));
     m.analysis = {
       input: { label: 'Upper shaft', unit: '°', fn: mm => A(mm.phase(), 'up') * 180 / PI },
-      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => A(mm.phase(), 'shaft') * 180 / PI }, { label: 'Fourth pulley (third bevel)', unit: '°', fn: mm => A(mm.phase(), 'p4') * 180 / PI }],
+      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => A(mm.phase(), 'shaft') * 180 / PI }, { label: 'Fourth pulley (third bevel)', unit: '°', fn: mm => A(mm.phase(), 'p4') * 180 / PI, force: false /* no force block: the third bevel is driven by its own band from the upper shaft: power goes into the gearing there, it is not a load */ }],
       keys: ['ratio'],
       cycle: 12,
       extra: [{ label: 'Shaft ÷ upper shaft, right band open', unit: '', reduce: 'value', fn: () => (2 * rD - rS) / rp, digits: 3 }, { label: 'Shaft ÷ upper shaft, right band crossed', unit: '', reduce: 'value', fn: () => (2 * rD + rS) / rp, digits: 3 }],

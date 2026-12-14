@@ -75,7 +75,7 @@
       a.forEach((v, i) => { if (b[i] < v - 1e-6 && b[i] > Rw - h - 1e-6 && v - b[i] < 1e-3) w = Math.max(w, v - b[i]); if (v < Rw - h - 1e-6) w = 9; }); return w; }, 1e-9);
     m.rel('the wheel turns steadily anticlockwise (the free way)', mm => mm.phase(), wh, 1, 1e-6);
     m.measure('Clicks per turn', () => z + ' from each stop');
-    m.analysis = {
+    m.analysis = { force: false /* no force block: a stop. The click or detent is lifted by the teeth against its spring and carries no load, so the input does no useful work on it */,
       input: { label: 'Wheel', unit: '°', fn: () => W(m.phase()) * 180 / PI },
       outputs: pw.map((s, i) => ({ label: s.name[0].toUpperCase() + s.name.slice(1), unit: '°', fn: () => { const r = poses(m.phase()).r[i]; return r ? r.beta * 180 / PI : 0; } })),
       keys: ['travel'],

@@ -77,7 +77,7 @@
     m.touch('the pins overlap along the shaft whenever the shaft turns', mm => { const t = mm.phase(); return driving(t) ? Math.max(0, -ov(U(t))) : 0; }, 1e-9);
     m.measure('Shaft', () => '2 turns in each 6 of the pulley (as timed here)');
     m.analysis = { cycle: T, input: { label: 'Upper shaft', unit: '°', fn: mm => aU(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => aS(mm.phase()) * 180 / PI }, { label: 'Loose pulley along the shaft', unit: 'mm', fn: mm => shift(U(mm.phase())) }],
+      outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => aS(mm.phase()) * 180 / PI }, { label: 'Loose pulley along the shaft', unit: 'mm', force: false /* shifted by its lever, not by the shaft */, fn: mm => shift(U(mm.phase())) }],
       keys: ['ratio', 'dwell'],
       notes: ['In gear the shaft turns at the pulley’s speed, rU/rL times the upper shaft’s. The pins meet with a knock: put in gear slowly or with the drive stopped.'] };
     m.setView(-46, -36, 70, 38);

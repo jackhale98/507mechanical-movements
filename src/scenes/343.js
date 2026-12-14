@@ -46,9 +46,9 @@
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
       outputs: [{ label: 'Piston-rod top', kind: 'path', unit: 'mm', x: () => at().P[0], y: () => at().P[1], origin: [0, 0], originLabel: 'x, y in mm from the mid-stroke position', line: true },
-        { label: 'Piston (height)', unit: 'mm', fn: () => at().P[1] }],
+        { label: 'Piston (height)', unit: 'mm', fn: () => at().P[1], reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'quickReturn', 'accel'],
-      notes: ['Equal radius rods: the middle of the vibrating piece is the point that goes straight. Its path is a long figure eight; only the middle of it is used, so the crank must be well shorter than the rods.']
+      notes: ['In the engine the piston drives the crank: the force block for the piston’s height takes the thrust on the piston rod and gives the torque on the crank, the steam taken as pushing on both strokes (double-acting).', 'Equal radius rods: the middle of the vibrating piece is the point that goes straight. Its path is a long figure eight; only the middle of it is used, so the crank must be well shorter than the rods.']
     };
   };
   S[343].params = [

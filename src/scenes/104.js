@@ -93,6 +93,8 @@
     m.setView(xl - 8, yb - 8, xe + 14, Ys + rs + 11);
     const cyc = D.reduce((a, b) => a + b, 0);
     m.analysis = {
+      force: false, // no force block: the input is the cycle of Brown’s two uses in turn (the screw drives the wheel, then the wheel drives the slide), not one driving part
+
       input: { label: 'Cycle', unit: '°', fn: mm => mm.phase() / cyc * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => wa(tt(mm)) * 180 / PI }, { label: 'Slide', unit: 'mm', fn: sx }, { label: 'Screw', unit: '°', fn: mm => th(tt(mm)) * 180 / PI }],
       keys: ['travel', 'dwell'],

@@ -55,7 +55,7 @@
     m.setView(-a - 2 * rs - 8, -stroke / 2 - half - 28, a + 2 * rs + 8, stroke / 2 + half + 20);
     m.analysis = {
       input: { label: 'Double rack', unit: 'mm', fn: mm2 => Y(mm2.phase()) },
-      outputs: [{ label: 'Centre gear', unit: '°', fn: () => gc.body.getAngle() * 180 / PI }, { label: 'Left sector', unit: '°', fn: () => sl.body.getAngle() * 180 / PI }],
+      outputs: [{ label: 'Centre gear', unit: '°', fn: () => gc.body.getAngle() * 180 / PI }, { label: 'Left sector', unit: '°', fn: () => sl.body.getAngle() * 180 / PI, force: false /* no force block: the sector carries the rack’s drive to the centre gear; the load is on the centre gear */ }],
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Rack stroke (half the sector’s pitch circumference)', unit: 'mm', reduce: 'value', fn: () => stroke }],
       notes: ['At each end of the stroke one sector runs out of teeth as the other comes in; the stops on the rack and the curved piece on the centre gear carry it over that moment.']

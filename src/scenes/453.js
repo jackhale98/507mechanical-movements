@@ -73,10 +73,10 @@
     m.touch('the rods keep their length', mm => { const t = mm.phase(); let e = 0; for (const sg of [-1, 1]) { const p = pin(t, sg); e += Math.abs(Math.hypot(p[0] - sg * xb, p[1] - top(t, sg)) - Lr); } return e; }, 1e-9);
     m.setView(-d - wb / 2 - 10, -36, d + 42, Y + 4 + (d + 36) * Math.sin(A));
     m.analysis = {
-      input: { label: 'Beam cycle', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
+      input: { label: 'Beam', unit: '°', fn: mm => th(mm.phase()) * 180 / PI, effort: { value: 200 * (d + 36) / 1000, label: 'Hand on the beam’s end, 200 N at ' + (d + 36) + ' mm' } }, cycle: TAU, // the beam's own angle (was the cycle's phase, which is no effort)
       outputs: [{ label: 'Left bellows, height', unit: 'mm', fn: mm => h(mm.phase(), -1) }, { label: 'Right bellows, height', unit: 'mm', fn: mm => h(mm.phase(), 1) }],
       keys: ['travel'],
-      notes: ['Each stroke of the beam fills one bellows and empties the other, so the discharge is fed on both strokes, as with a double-acting pump.']
+      notes: ['Each bellows’ figure takes the whole effort as going to it; worked together (one drawing, one forcing) they share it. The force ÷ the bellows’ effective area is the pressure.', 'Each stroke of the beam fills one bellows and empties the other, so the discharge is fed on both strokes, as with a double-acting pump.']
     };
   };
   S[453].params = [

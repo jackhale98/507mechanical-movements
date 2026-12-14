@@ -64,7 +64,7 @@
     m.measure('Water per stroke (section)', () => Vb.toFixed(0) + ' mm²');
     m.setView(-70, floor - 16, 70, 50);
     m.analysis = {
-      input: { label: 'Engine stroke', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
+      input: { label: 'Engine beam’s lever', unit: '°', fn: mm => gam(mm.phase()) * 180 / PI }, cycle: TAU, // the lever's own angle (was the cycle's phase, which is no effort)
       outputs: [{ label: 'Scoop angle', unit: '°', fn: mm => al(mm.phase()) * 180 / PI }, { label: 'Water in the scoop (section)', unit: 'mm²', fn: mm => V(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Lift (lower level to the hinge)', unit: 'mm', reduce: 'value', fn: () => H[1] - wlow }],

@@ -68,12 +68,18 @@
     m.rel('the pad goes down as the screw goes up, about ' + Math.abs(k).toFixed(2) + ' times as far (the holder\'s arms)', mm => collar(mm.phase()), mm => padPin(mm.phase())[1], k, 0.05, mm => stages(mm.phase(), T)[0] === 0);
     m.measure('Handle turns', () => (handle(m.phase()) / TAU).toFixed(2) + ' of ' + turns);
     m.setView(-31, -17.5, 34, 13);
+    // the screw's efficiency: thread of mean radius 1 (as drawn) and pitch p, and the collar rubbing under the holder's tail at radius 1.8, μ ≈ 0.1
+    const mu = 0.1, lam = Math.atan(p / TAU), eff = (p / TAU) / (Math.tan(lam + Math.atan(mu)) + mu * 1.8);
     m.analysis = {
-      input: { label: 'Handle', unit: 'turns', fn: mm => handle(mm.phase()) / TAU },
-      outputs: [{ label: 'Pad, height above the work', unit: 'mm', fn: mm => padPin(mm.phase())[1] - hp - yW }, { label: 'Screw collar', unit: 'mm', fn: mm => collar(mm.phase()) }],
+      // the handle in degrees (it was in turns) so that the force block can read its torque
+      input: { label: 'Handle', unit: '°', fn: mm => handle(mm.phase()) * 180 / PI, effort: { force: 200, radius: Lc, label: 'Hand on the handle' } },
+      outputs: [{ label: 'Pad, height above the work', unit: 'mm', fn: mm => padPin(mm.phase())[1] - hp - yW },
+        { force: false /* no force block: the collar only passes the screw's thrust to the holder; the pad is the output */, label: 'Screw collar', unit: 'mm', fn: mm => collar(mm.phase()) }],
+      eff,
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Opening of the pad', unit: 'mm', reduce: 'value', fn: () => padPin(0)[1] - hp - yW }],
-      cycle: T.reduce((a, b) => a + b, 0), notes: ['A cycle: three turns in, held clamped, three turns out, rest.']
+      cycle: T.reduce((a, b) => a + b, 0), notes: ['A cycle: three turns in, held clamped, three turns out, rest.',
+        'Efficiency allowed for: the thread (lead angle ' + (lam * 180 / PI).toFixed(1) + '°) and the collar under the tail, μ ≈ 0.1 on both: ' + (100 * eff).toFixed(0) + '%. The screw holds the work by its own friction.']
     };
   };
   S[190] = m => screwClamp(m.params)(m);

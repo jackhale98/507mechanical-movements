@@ -189,7 +189,7 @@
     m.touch('the lever moves only on the swing to the left, the click only on the swing to the right', mm => { const t = mm.phase(), left = Math.cos(TAU * t) < 0; return left ? B.psi(t) : Math.abs(B.lev(t)); }, 1e-9);
     m.touch('the pendulum is free (no part touching it but the wheel at I and the lever at C) at the ends of its swing', () => Math.abs(B.lev(0.75)) + B.psi(0.25) + B.psi(0.75) + Math.abs(B.lev(0.25)), 1e-9);
     m.measure('Wheel turned while driving I (impulse)', () => (B.imp / D).toFixed(1) + '° of the 45° per swing');
-    m.analysis = { input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => E.aAt(mm.phase()) / D }, { label: 'Lever Q', unit: '°', fn: mm => -B.lev(mm.phase()) / D }, { label: 'Click C', unit: '°', fn: mm => B.psi(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The pendulum is touched only while the click lifts the lever and while I takes the impulse, both on the swing to the left; for the rest of its swing it is free.'] };

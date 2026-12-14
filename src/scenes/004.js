@@ -26,7 +26,7 @@
     m.setView(...grow([-36, -34, 36, 42], [-24 - rg - 6, Dy - 17, 24 + rg + 6, T[1] + rT + 3]));
     m.analysis = {
       input: { label: 'Driving pulley', unit: '°', fn: mm => angT(P(mm)) * deg },
-      outputs: [{ label: 'Drum on the upright shaft', unit: '°', fn: mm => drumAng(P(mm)) * deg }, { label: 'Guide pulleys', unit: '°', fn: mm => angG(P(mm)) * deg }],
+      outputs: [{ label: 'Drum on the upright shaft', unit: '°', fn: mm => drumAng(P(mm)) * deg }, { label: 'Guide pulleys', unit: '°', fn: mm => angG(P(mm)) * deg, force: false /* no force block: idlers that only lead the belt; they carry no load */ }],
       keys: ['ratio'],
       extra: [{ label: 'Belt length', unit: 'mm', reduce: 'value', fn: () => loop.len }]
     };

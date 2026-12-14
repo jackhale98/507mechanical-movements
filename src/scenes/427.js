@@ -63,10 +63,11 @@
     m.measure('Piston’s slide in its packing, each turn', () => (2 * e).toFixed(1) + ' mm');
     m.setView(-Rc - 13, -Rc - 8, Rc + 13, Rc + 13);
     m.analysis = {
+      force: false, // no force block: the steam presses straight on pistons that turn with the shaft (no linkage between them to analyse), and the outputs here are the parts it does not drive; its turning effort is in the notes
       input: { label: 'Shaft (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Piston’s lean on the hub (piston angle − packing angle)', unit: '°', fn: mm => K.wrap(psi(mm.phase(), 0) - th(mm.phase(), 0)) * 180 / PI }, { label: 'Steam space', unit: 'mm²', fn: mm => steamA(mm.phase()) }],
       keys: ['travel'],
-      notes: ['Being kept radial to the cylinder, the pistons meet its wall square all round and need no spring to follow it; the rolling packings take up the lean between piston and hub, which is greatest at the sides.']
+      notes: ['The pistons turn with the shaft and the steam presses straight on them: the turning moment is p × the cylinder’s depth × the growth of the steam space per radian of the shaft (ideal), so there is no linkage between steam and shaft for a force block to work through.', 'Being kept radial to the cylinder, the pistons meet its wall square all round and need no spring to follow it; the rolling packings take up the lean between piston and hub, which is greatest at the sides.']
     };
   };
   S[427].params = [

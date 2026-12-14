@@ -59,6 +59,8 @@
     const grow = (u, v) => [Math.min(u[0], v[0]), Math.min(u[1], v[1]), Math.max(u[2], v[2]), Math.max(u[3], v[3])], deg = 180 / PI;
     m.setView(...grow([-36, -30, 36, 28], [xb - Rb - 6, yBot - 18, xF + Math.max(14, rEnd) + 4, yTop + 16]));
     m.analysis = {
+      force: false, // no force block: the spring in the box is the prime mover and drives the fusee; the fusee only winds it, and the chain’s radius carries no load
+
       input: { label: 'Fusee turned', unit: '°', fn: mm => thf(mm.phase()) * deg },
       outputs: [{ label: 'Chain leaves the fusee at radius', unit: 'mm', fn: mm => rfAt(thf(mm.phase())) }, { label: 'Spring box (barrel)', unit: '°', fn: mm => -tbAt(thf(mm.phase())) * deg }],
       keys: ['travel', 'ratio'], cycle: Tc,

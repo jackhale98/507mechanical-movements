@@ -109,6 +109,8 @@
     m.setView(xL - 12, yG - 12, xB + 12, yT + 11);
     const cyc = D.reduce((a, b) => a + b, 0);
     m.analysis = {
+      force: false, // no force block: the input is the cycle of the cut and the return, not one driving part
+
       input: { label: 'Cycle', unit: '°', fn: mm2 => tt(mm2) / cyc * 360 },
       outputs: [{ label: 'Cutter (cross-head)', unit: 'mm', fn: cy }, { label: 'Blank', unit: '°', fn: mm2 => thB(tt(mm2)) * 180 / PI }, { label: 'Leading screw', unit: '°', fn: mm2 => th(tt(mm2)) * 180 / PI }],
       keys: ['travel', 'dwell'],

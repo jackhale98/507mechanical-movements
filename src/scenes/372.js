@@ -77,6 +77,7 @@
     m.rel('the planets turn on their spindles as fast as B turns relative to the hoop (equal bevels)', mm => thB(mm.phase()) - thC(mm.phase()), mm => -(thB(mm.phase()) - thC(mm.phase())), -1, 1e-9);
     m.measure('Holding the hoop', () => 'W × ' + rd + ' mm = 2 × the torque passed through');
     m.analysis = { cycle: Tc, input: { label: 'Loose bevel B (driven)', unit: '°', fn: mm => thB(mm.phase()) * 180 / PI },
+      force: false, // no force block: the cycle alternates the hoop held (power passes 1 : 1 to the fast bevel, reversed, and the hoop needs twice the torque to hold it) and let go (the hoop runs free and the shaft stands); a single ratio over it would mislead
       outputs: [{ label: 'Fast bevel A and the shaft', unit: '°', fn: mm => thA(mm.phase()) * 180 / PI }, { label: 'Hoop', unit: '°', fn: mm => thC(mm.phase()) * 180 / PI }],
       keys: ['ratio', 'dwell'], extra: [{ label: 'Torque passed per unit of weight on the band', unit: 'N·mm/N', reduce: 'value', fn: () => rd / 2 }],
       notes: ['Power passed = W·rd·ω/2, with ω the shaft’s speed. The gears’ own friction is counted in, which is the point of the instrument.'] };

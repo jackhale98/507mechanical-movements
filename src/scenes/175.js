@@ -51,11 +51,11 @@
     const up = (qTop - qBot) / TAU;
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
-      outputs: [{ label: 'Piston-rod pin', unit: 'mm', fn: () => pin.body.getPosition().y }],
+      outputs: [{ label: 'Piston-rod pin', unit: 'mm', fn: () => pin.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],
       keys: ['travel', 'accel'], cycle: 2 * TAU,
       extra: [{ label: 'Stroke', unit: 'mm', reduce: 'value', fn: () => 2 * h }, { label: 'Rod length (slot offset + crank radius)', unit: 'mm', reduce: 'value', fn: () => L },
         { label: 'Turns of the crank, up stroke', unit: '', reduce: 'value', fn: () => up, digits: 2 }, { label: 'Turns of the crank, down stroke', unit: '', reduce: 'value', fn: () => 2 - up, digits: 2 }],
-      notes: ['Two strokes in two turns. Because the slot is off the shaft the strokes are not equal in time: the up stroke takes ' + up.toFixed(2) + ' of a turn and the down stroke ' + (2 - up).toFixed(2) + '.'],
+      notes: ['In the engine the piston drives the crank: the force block takes the thrust on the piston rod and gives the torque on the crank, the steam taken as pushing on both strokes (double-acting). Near mid-stroke the rod lies almost square to the slot, so the force in the rod and the side load on the slot grow without limit as the change point is reached; the torque shown there is the limiting value, which the momentum of the parts must carry through.', 'Two strokes in two turns. Because the slot is off the shaft the strokes are not equal in time: the up stroke takes ' + up.toFixed(2) + ' of a turn and the down stroke ' + (2 - up).toFixed(2) + '.'],
       warns: ['At mid-stroke the rod lies across the shaft (a change point): there the piston could go either way, and only its momentum and the flywheel’s carry it on in the same direction.']
     };
   };

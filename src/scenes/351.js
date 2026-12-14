@@ -77,9 +77,10 @@
     m.setView(xc - 22, yDie - 12, B.ra + 8, B.yRest + rodTop + B.lift + 4);
     m.analysis = {
       input: { label: 'Pinion (turned)', unit: '°', fn: () => m.phase() * 180 / PI },
-      outputs: [{ label: 'Stamp rod (height)', unit: 'mm', fn: () => rod.body.getPosition().y - B.yRest }],
+      outputs: [{ label: 'Stamp rod (height)', unit: 'mm', fn: () => rod.body.getPosition().y - B.yRest, driven: mm => !!pushAt(mm.phase()) }],   // driven only while the teeth have the rack
       keys: ['travel', 'dwell'],
-      notes: ['Lift ' + B.lift.toFixed(1) + ' mm per turn from ' + nT + ' teeth: about the teeth’s pitch × their number, a little more for the rise the rod carries on after the last tooth leaves.']
+      notes: ['Lift ' + B.lift.toFixed(1) + ' mm per turn from ' + nT + ' teeth: about the teeth’s pitch × their number, a little more for the rise the rod carries on after the last tooth leaves.',
+        'While a tooth is in the rack the rod rises at the pinion’s pitch radius, ' + (mm * z / 2).toFixed(1) + ' mm: the lifting force is the torque on the shaft ÷ that radius (ideal). The force figures are for the lift alone: the rod’s fall and its rest on the die are its own weight’s doing.']
     };
   };
   S[351].params = [

@@ -34,7 +34,7 @@
       let a = Math.atan2(t2[1] - Dp[1], t2[0] - Dp[0]) - Math.atan2(t1[1] - Dp[1], t1[0] - Dp[0]); while (a < 0) a += TAU; return a; })();
     m.analysis = {
       input: { label: 'Upper pulley', unit: '°', fn: mm => angA(ph(mm)) * deg },
-      outputs: [{ label: 'Lower pulley', unit: '°', fn: mm => angD(ph(mm)) * deg }, { label: 'Tightening pulley B', unit: '°', fn: mm => angB(ph(mm)) * deg }],
+      outputs: [{ label: 'Lower pulley', unit: '°', fn: mm => angD(ph(mm)) * deg }, { label: 'Tightening pulley B', unit: '°', fn: mm => angB(ph(mm)) * deg, force: false /* no force block: an idler pressed on the slack side; it carries no load */ }],
       keys: ['ratio'],
       extra: [{ label: 'Arc of contact on the lower pulley', unit: '°', reduce: 'value', fn: () => wrapD * deg, digits: 0 },
         { label: 'Belt length', unit: 'mm', reduce: 'value', fn: () => loop.len }]

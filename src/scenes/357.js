@@ -61,6 +61,7 @@
     m.touch('the rods C and P and the levers keep their lengths; the valve rod keeps to the axis', () => { const q = pose(t()); return Math.abs(dist(q.E, q.D) - Lc) + Math.abs(dist(q.Nr, q.D) - Lp) + Math.abs(q.D[0]); }, 1e-6);
     m.setView(-RG - 12, -58, RG + 10, 68);
     m.analysis = {
+      force: false, // no force block: a governor: the engine's steam does the work and the gyroscope only regulates the valve; the input is time, not an effort
       input: { label: 'Time', unit: '°', fn: () => t() * 180 / PI }, cycle: TAU * Tm,
       outputs: [{ label: 'Valve rod (rise)', unit: 'mm', fn: () => pose(t()).D[1] - pose(0).D[1] }, { label: 'Axle B (tilt)', unit: '°', fn: () => tilt(t()) * 180 / PI }, { label: 'Speed (of the mean)', unit: '%', fn: () => Om(t()) / O0 * 100 }],
       keys: ['travel'],

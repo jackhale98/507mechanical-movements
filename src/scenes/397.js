@@ -65,7 +65,7 @@
     m.setView(Math.min(-14, xl - 14), -6, Math.max(C[0] + r + 8, xh + 6), H + 8);
     m.analysis = {
       input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Bar', unit: 'mm', fn: mm => barX(th(mm.phase())) }, { label: 'Lever', unit: '°', fn: mm => (psi(th(mm.phase())) - PI / 2) * 180 / PI }],
+      outputs: [{ label: 'Bar', unit: 'mm', fn: mm => barX(th(mm.phase())) }, { label: 'Lever', force: false /* an intermediate part: the load is on the bar (the shuttle) */, unit: '°', fn: mm => (psi(th(mm.phase())) - PI / 2) * 180 / PI }],
       keys: ['travel', 'dwell', 'accel'],
       notes: ['Whatever the slot\u2019s shape, the lever must swing at least twice asin(r/d) (here ' + (2 * Math.asin(r / d) * 180 / PI).toFixed(0) + '°): at any distance from the pivot the pin passes once going out and once coming back, at angles that differ by up to that much. The rests come from the parts of the slot that lie, at the lever’s end positions, on the circle of the crank pin; the longer those parts, the longer the rests and the quicker the moves between.']
     };

@@ -261,11 +261,12 @@
     m.measure('Hollow shaft', () => mod(beta(m.phase()), TAU) < PI + opt.eps ? 'pushed round by the pin' : 'thrown ahead; waits for the pin');
     m.analysis = {
       input: { label: 'Worm', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Hollow shaft (' + (kind === 'spring' ? 'cam A' : kind === 'weight' ? 'weight D' : 'tumbler E') + ')', unit: '°', fn: mm2 => gam(mm2.phase()) * 180 / PI }, { label: 'Worm-wheel B', unit: '°', fn: mm2 => beta(mm2.phase()) * 180 / PI }],
+      outputs: [{ label: 'Hollow shaft (' + (kind === 'spring' ? 'cam A' : kind === 'weight' ? 'weight D' : 'tumbler E') + ')', unit: '°', fn: mm2 => gam(mm2.phase()) * 180 / PI, force: false /* no force block: the pin drives it at the wheel’s pace (the worm-wheel’s figures), but the jump is thrown by the spring or weight, not by the worm */ }, { label: 'Worm-wheel B', unit: '°', fn: mm2 => beta(mm2.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'],
       cycle: z * TAU,
+      eff: Math.tan(Math.atan(pitch / (TAU * Rw))) / Math.tan(Math.atan(pitch / (TAU * Rw)) + Math.atan(0.1)), // the worm, μ ≈ 0.1 (see notes)
       extra: [{ label: 'Turns of the worm per jump', unit: '', reduce: 'value', fn: () => z, digits: 0 }, { label: 'Jump of the hollow shaft', unit: '°', reduce: 'value', fn: () => (D - opt.eps) * 180 / PI, digits: 0 }],
-      notes: ['The fall is drawn quick but not instant: in the machine it lasts as long as the ' + (kind === 'spring' ? 'spring' : 'weight') + ' takes to throw the shaft over.']
+      notes: [`Efficiency allowed for: ${Math.round(100 * Math.tan(Math.atan(pitch / (TAU * Rw))) / Math.tan(Math.atan(pitch / (TAU * Rw)) + Math.atan(0.1)))}%, the worm’s from its lead angle (${(Math.atan(pitch / (TAU * Rw)) * 180 / PI).toFixed(1)}°) with a friction coefficient of about 0.1 on the thread, tan λ ÷ tan(λ + φ).`, 'The fall is drawn quick but not instant: in the machine it lasts as long as the ' + (kind === 'spring' ? 'spring' : 'weight') + ' takes to throw the shaft over.']
     };
   }
   function studLever(m, o = {}) {

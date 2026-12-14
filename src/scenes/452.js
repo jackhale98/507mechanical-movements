@@ -62,7 +62,7 @@
       outputs: [{ label: 'Piston', unit: 'mm', fn: mm => yP(mm.phase()) }, { label: 'Delivered, per stroke cycle', unit: 'mm·mm²', fn: mm => PI / 4 * (delivered(mm.phase()) - delivered(0)) }],
       keys: ['travel'],
       extra: [{ label: 'Up-stroke delivery ÷ down-stroke', unit: '', reduce: 'value', fn: () => 1 - (dr / D) ** 2 }],
-      notes: ['Both strokes deliver, so the flow is twice a single-acting pump’s of the same size and far steadier; the up-stroke gives a little less, by the rod’s area.']
+      notes: ['The force on the piston ÷ its area is the pressure it works against: on a 75 mm (3 in) barrel each kN is 2.3 bar, a head of about 23 m of water.', 'Both strokes deliver, so the flow is twice a single-acting pump’s of the same size and far steadier; the up-stroke gives a little less, by the rod’s area.']
     };
   };
   S[452].params = [

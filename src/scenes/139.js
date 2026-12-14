@@ -71,7 +71,7 @@
     m.setView(-FW - 46, Yr - rw - 8, FW + 46, FH + 32);
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
-      outputs: [{ label: 'Frame', unit: 'mm', fn: mm2 => st(mm2).x }, { label: 'Rack, in the frame', unit: 'mm', fn: mm2 => st(mm2).y }],
+      outputs: [{ label: 'Frame', unit: 'mm', fn: mm2 => st(mm2).x }, { label: 'Rack, in the frame', unit: 'mm', fn: mm2 => st(mm2).y, force: false /* no force block: the rack is shifted up and down in the frame to change sides; it carries no load that way */ }],
       keys: ['travel', 'quickReturn', 'ratio', 'accel'],
       cycle: per,
       extra: [{ label: 'Pinion turns per double stroke', unit: '', reduce: 'value', fn: () => per / TAU, digits: 2 }]

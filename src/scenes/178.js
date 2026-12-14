@@ -47,7 +47,7 @@
     const dBot = rho - e, dTop = rho + e;
     m.touch('the effective crank is shortest at the bottom', () => Math.max(0, dBot - dTop), 1e-9);
     m.measure('Effective crank', () => dist(m.phase()).toFixed(1) + ' (from ' + dBot + ' at the bottom to ' + dTop + ' at the top)');
-    m.analysis = { input: { label: 'Driving shaft', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Tool-slide', unit: 'mm', fn: mm => xT(mm.phase()) }, { label: 'Effective crank', unit: 'mm', fn: mm => dist(mm.phase()) }], keys: ['travel', 'quickReturn', 'accel'] };
+    m.analysis = { input: { label: 'Driving shaft', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Tool-slide', unit: 'mm', fn: mm => xT(mm.phase()) }, { force: false /* no force block: a dimension of the motion, not a load */, label: 'Effective crank', unit: 'mm', fn: mm => dist(mm.phase()) }], keys: ['travel', 'quickReturn', 'accel'] };
     m.setView(xa - 18, -Rd + e - 14, Rd + 6, Rd + e + 12);
   };
   S[178] = m => eccentricSlot(m.params)(m);

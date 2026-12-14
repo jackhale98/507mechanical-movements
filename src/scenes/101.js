@@ -31,7 +31,7 @@
     m.setView(-xm, Math.min(-36, h - Ll - 6), xm, h + 6);
     m.analysis = {
       input: { label: 'Lever angle', unit: '°', fn: mm => la(mm) * 180 / PI },
-      outputs: [{ label: 'Bar', unit: 'mm', fn: bx }, { label: 'Pin along the slot', unit: 'mm', fn: mm => Math.hypot(bx(mm) - Q[0], Q[1]) }],
+      outputs: [{ label: 'Bar', unit: 'mm', fn: bx }, { label: 'Pin along the slot', unit: 'mm', fn: mm => Math.hypot(bx(mm) - Q[0], Q[1]), force: false /* no force block: the pin slides along the slot as the lever swings; it carries no load */ }],
       keys: ['travel', 'ratio', 'accel'],
       extra: [{ label: 'Bar travel ÷ lever’s angle of swing at mid-stroke', unit: 'mm/rad', reduce: 'value', fn: () => h }]
     };

@@ -27,12 +27,12 @@
     m.setView(Math.min(-40, C[0] - tipR - 2), Math.min(-52, C[1] - tipR - 2), 24, Math.max(34, 20 + H));
     m.analysis = {
       input: { label: 'Wiper shaft', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Stamp lift', unit: 'mm', fn: () => stamp.body.getPosition().y }],
+      outputs: [{ label: 'Stamp lift', unit: 'mm', fn: () => stamp.body.getPosition().y, driven: mm => mod(mm.phase() - th0, per) < dth /* a wiper lifting it; it drops by its own weight */ }],
       keys: ['travel', 'dwell', 'ratio'],
       cycle: per,
       extra: [{ label: 'Blows per turn of the shaft', unit: '', reduce: 'value', fn: () => n, digits: 0 },
         { label: 'Shaft turn spent lifting', unit: '°', reduce: 'value', fn: () => dth * 180 / PI }],
-      notes: ['The drop is timed for the shaft turning at 1.1 rad/s; a faster shaft leaves less time for the stamp to fall.']
+      notes: ['The drop is timed for the shaft turning at 1.1 rad/s; a faster shaft leaves less time for the stamp to fall. The force figures are for the lift alone: while a wiper lifts, the stamp rises at the base circle’s radius (' + rb + ' mm) per radian of the shaft.']
     };
   };
   S[85].params = [

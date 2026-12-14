@@ -115,7 +115,7 @@
       R.arrowArc(0, 0, Rt + 1.1, 1.75, 2.75); });
     escChecks(m, E, wheel, 1, 'pallets');
     m.measure('Wheel per swing', () => E.nT + ' point (60°)'); m.measure('Largest free run (drop)', () => { let d = 0; for (let i = 0; i < E.N; i++) d = Math.max(d, E.tab[i + 1] - E.tab[i]); return (d / D).toFixed(1) + '°'; });
-    m.analysis = {
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Swing', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Star wheel', unit: '°', fn: mm => E.aAt(mm.phase()) / D }, { label: 'Pallets', unit: '°', fn: mm => th(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,

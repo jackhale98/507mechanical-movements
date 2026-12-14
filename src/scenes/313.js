@@ -132,7 +132,7 @@
     m.touch('the impulse is given while the detent is lifted or just after (the wheel turns only then)', mm => { const t = mm.phase(), w0 = E.aAt(t), w1 = E.aAt(t + 1e-3); return w1 - w0 > 1e-7 && dth(t) <= 0 ? 1 : 0; }, 1e-9);
     m.measure('Wheel per full swing', () => E.nT + ' tooth (one impulse)');
     m.measure('Balance free of the escapement', () => (E.still * 100).toFixed(0) + '% of the time');
-    m.analysis = { input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) / D }, { label: 'Balance angle', unit: '°', fn: mm => th(mm.phase()) / D }, { label: 'Detent', unit: '°', fn: mm => det(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['A detached escapement: the balance meets the detent and the wheel only near the middle of its swing, and gets impulse only one way; P is the only pallet.'] };

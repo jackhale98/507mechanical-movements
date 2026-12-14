@@ -47,6 +47,7 @@
     m.rel('the width is l sin(theta) - 8: it grows l per unit of sin(theta) (opening)', () => Math.sin(lk[0].body.getAngle()), () => width(), l, 1e-6, mm => Math.sin(TAU * mm.phase() / Tc) > 0.05);
     m.measure('Width between the blades', () => width().toFixed(2) + ' mm');
     m.analysis = { cycle: Tc, input: { label: 'Links (from the lower blade)', unit: '°', fn: () => lk[0].body.getAngle() * 180 / PI },
+      force: false, // no force block: a drawing instrument: the blades are set by hand and carry no load
       outputs: [{ label: 'Width between the blades', unit: 'mm', fn: () => width() },
         { label: 'Upper blade (a pivot)', kind: 'path', unit: 'mm', x: () => upper.body.getPosition().x, y: () => upper.body.getPosition().y, origin: [0, 0], originLabel: 'x, y in mm from the closed position’s middle' }],
       keys: ['travel'], notes: ['The scale is not evenly divided: the divisions follow from the links’ length, the arc’s radius and where it is riveted.'] };

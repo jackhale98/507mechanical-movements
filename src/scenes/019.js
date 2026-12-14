@@ -20,6 +20,11 @@
   // each cord passes round a small pulley on the weight, so pulley i (from the top) gives 2 x 3^(i-1): the advantage is 3^k - 1
   S[19] = m => { const k = m.params.k, n = 3 ** k - 1; thirdSystem(k, true)(m);
     ropeCheck(m, 22, n, 'each small pulley on the weight takes twice its cord: ' + [...Array(k)].map((_, i) => 2 * 3 ** i).join(' + '));
-    ropeAnalysis(m, 22); };
+    ropeAnalysis(m, 22);
+    // force: each cord's two bends (its small pulley on the weight, its own pulley) pass on about 95% each; working down from the
+    // hand, the weight gets pull × (s^k − 1) with s = 1 + e + e² (s = 3 without friction)
+    { const e = 0.95, s = 1 + e + e * e, eff = (s ** k - 1) / n;
+      m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' }; m.analysis.eff = eff;
+      m.analysis.notes.push(`Efficiency allowed for: about 95% at each pulley, so the weight is the pull × ${(s ** k - 1).toFixed(1)} rather than ${n}: ${Math.round(eff * 100)}%.`); } };
   S[19].params = [{ key: 'k', label: 'Pulleys (cords)', min: 1, max: 3, step: 1, value: 3, unit: '' }];
 })();

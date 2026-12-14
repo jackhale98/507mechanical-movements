@@ -37,8 +37,10 @@
     m.measure('Sun turns per orbit of planet', () => (1 + k).toFixed(k === 1 ? 0 : 2));
     m.analysis = {
       input: { label: 'Sun (flywheel shaft)', unit: '°', fn: () => sun.body.getAngle() * deg },
-      outputs: [{ label: 'Beam', unit: '°', fn: () => beam.body.getAngle() * deg }, { label: 'Planet’s centre, height', unit: 'mm', fn: () => pl.body.getPosition().y }],
+      outputs: [{ label: 'Beam', unit: '°', fn: () => beam.body.getAngle() * deg, reverse: true, effort: { force: 1000, radius: Lb, label: 'Force on the beam at the rod’s joint, square to it' } },
+        { label: 'Planet’s centre, height', force: false /* the same drive seen at the planet: its force block is on the beam */, unit: 'mm', fn: () => pl.body.getPosition().y }],
       keys: ['travel', 'ratio', 'quickReturn'],
+      notes: ['In Watt’s engine the beam drives the sun and its fly-wheel, on both strokes (double-acting): the force block takes a force on the beam at the rod’s joint and gives the torque on the sun’s shaft. The sun turns ' + (1 + k).toFixed(2) + ' times for each double stroke, so for the same thrust its torque is that many times less than a plain crank of the same throw would give.'],
       extra: [{ label: 'Turns of the flywheel per double stroke', unit: '', reduce: 'value', fn: () => 1 + k, digits: 2 }]
     };
   };

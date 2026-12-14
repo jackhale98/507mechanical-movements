@@ -57,6 +57,7 @@
     m.touch('each full swing lifts the water two stages', () => prog(TAU + 0.3) - prog(0.3) - 2, 1e-9);
     m.setView(-62, wl - 24, 62, P[1] + 8);
     m.analysis = {
+      force: false, // no force block: the frame's swing is the input itself; the load, the water lifted stage by stage, is not a motion of a part
       input: { label: 'Swing', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }, cycle: TAU,
       outputs: [{ label: 'Frame angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }, { label: 'Water’s progress (stages)', unit: '', fn: mm => p(mm.phase()) }],
       keys: ['travel'],

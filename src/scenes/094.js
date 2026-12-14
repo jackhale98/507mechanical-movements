@@ -68,6 +68,8 @@
     m.measure('Throw of the crank', () => Math.hypot(...bolt()).toFixed(1));
     m.setView(-Rp - 8, -Rp - 4, Rp + 8, Rp + 4);
     m.analysis = {
+      force: false, // no force block: turning the spiral plate sets the crank’s throw: an adjustment, not a drive
+
       input: { label: 'Spiral plate', unit: '°', fn: () => back.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Throw of the crank (bolt from the centre)', unit: 'mm', fn: () => Math.hypot(...bolt()) }],
       keys: ['travel', 'ratio'],
