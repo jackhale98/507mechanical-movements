@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const VERSION = 'mm507-v58';
+  const VERSION = 'mm507-v59';
   const REPO = 'https://github.com/jackhale98/507mechanical-movements';
   const MV = window.MOVEMENTS, FAM = window.FAMILIES, TAGS = window.TAGS, SC = window.SCENES || {};
   const S3N = new Set(window.SCENES3D || []);
@@ -26,6 +26,7 @@
 
   /* ---------- icons ---------- */
   const I = {
+    pin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.5h6M10 3.5v6l-3 3.5h10l-3-3.5v-6M12 13v7.5"/></svg>',
     flag: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>',
     star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l1.5 2.4 2.8-.6.6 2.8 2.4 1.5-1.3 2.6 1.3 2.6-2.4 1.5-.6 2.8-2.8-.6L12 21.2l-1.5-2.4-2.8.6-.6-2.8-2.4-1.5L6 12.5 4.7 9.9l2.4-1.5.6-2.8 2.8.6z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -201,7 +202,7 @@
   /* ---------- detail ---------- */
   let current = 0, player = null;
   const detail = $('#detail');
-  function stopPlayer() { tunedQuery = ''; params3 = null; if (tune3) { tune3.destroy(); tune3 = null; } if (tune) { tune.destroy(); tune = null; } if (player) { player.destroy(); player = null; } if (view3) { view3.destroy(); view3 = null; } }
+  function stopPlayer() { detail.style.scrollPaddingTop = ''; document.documentElement.style.scrollPaddingTop = ''; tunedQuery = ''; params3 = null; if (tune3) { tune3.destroy(); tune3 = null; } if (tune) { tune.destroy(); tune = null; } if (player) { player.destroy(); player = null; } if (view3) { view3.destroy(); view3 = null; } }
   function speedsHTML(cur) { return [0.25, 0.5, 1, 2].map(s => `<button type="button" data-speed="${s}" aria-pressed="${s === cur}" aria-label="Speed ${s} times">${s === 0.25 ? '¼' : s === 0.5 ? '½' : s}×</button>`).join(''); }
   let prefs = Object.assign({ speed: 1 }, store.get('prefs', {}));
   function near(m) {
@@ -226,13 +227,16 @@
         <button class="b" type="button" id="randB" aria-label="Random movement">${I.dice}</button>
       </div>
       ${has3 ? `<div class="vtabs" role="tablist" aria-label="View"><button role="tab" type="button" data-v="2d" aria-selected="true">${anim ? 'Drawing' : 'Engraving'}</button><button role="tab" type="button" data-v="3d" aria-selected="false">3D</button></div>` : ''}
+      <div class="pinbox" id="pinbox"><div class="stagewrap">${anim || has3 ? `<button class="pinb" type="button" id="pinB" aria-pressed="false" aria-label="Pin the drawing to the top while you scroll" title="Pin while scrolling">${I.pin}</button>` : ''}
       <div id="v2">${anim ? '<div class="stage" id="stage"><canvas class="mech" id="cv" aria-label="Animated drawing of the movement. Drag a part to turn it."></canvas></div>' : plateHTML(m, true)}</div>
-      ${has3 ? '<div class="stage s3d" id="stage3d" hidden></div>' : ''}
+      ${has3 ? '<div class="stage s3d" id="stage3d" hidden></div>' : ''}</div>
       ${anim || has3 ? `<div class="controls" id="ctl" ${anim ? '' : 'hidden'}>
         <button class="play" type="button" id="playB" aria-label="Pause">${I.pause}</button>
         <button class="sec" type="button" id="revB" aria-pressed="false" aria-label="Run backwards">${I.rev}</button>
         <button class="sec" type="button" id="resetB" aria-label="Back to start">${I.reset}</button>
         <div class="speeds" role="group" aria-label="Speed">${speedsHTML(prefs.speed)}</div>
+      </div>
+      <div class="pinrow" id="pinrow" hidden><label class="pinpick"><span>Curve</span><select id="pinSel"></select></label><div class="pinplot" id="pinPlot"></div></div>
       </div>
       <p class="hint" id="hint" ${anim ? '' : 'hidden'}>${anim ? 'Drag a part to turn it by hand.' : 'Drag to turn the view; pinch to zoom.'}</p>` : ''}
       <article class="body" id="body">
@@ -258,6 +262,8 @@
     });
     if (anim) mountPlayer(n, q);
     if (anim || has3) bindControls();
+    const pinB = $('#pinB'); if (pinB) pinB.onclick = () => { prefs.pin = !prefs.pin; store.set('prefs', prefs); applyPin(); };
+    if (!anim) applyPin();
     if (has3) detail.querySelector('.vtabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setView3(b.dataset.v === '3d', n, anim); });
     detailQuery = q || '';
     // a link with dimensions for a movement whose 2D drawing has none is for its 3D view: open that
@@ -308,13 +314,40 @@
   function mountTune(n, init) {
     tunedQuery = init && !init.error ? window.Tune.query(SC[n], init.params) : '';
     if (init && init.error) history.replaceState(null, '', '#no-' + n);
-    const host = $('#hint') || $('#ctl'); if (!host) return;
+    const host = $('#hint') || $('#pinbox'); if (!host) return;
     tune = window.Tune.mount({ host, n, build: SC[n], player: () => player, params: init ? init.params : {}, notes: init ? init.notes : [], error: init && init.error,
       open: !!(init && (tunedQuery || init.error || init.notes.length)),
       onParams: (p, qs) => { tunedQuery = qs; history.replaceState(null, '', '#no-' + n + (qs ? '?' + qs : '')); buildReads(); },
       onPause: () => { ctl.playing = false; syncCtl(); }, share: () => shareLink(n, byN(n).t),
       extra: p => view3 && view3.rebuild ? view3.rebuild(p) : null }); // the 3D view, when it shows, must work with them too
     if (tune) player.onframe = m => tune.frame(m);
+    applyPin();
+  }
+  // pinning: the drawing (and a chosen curve) stays at the top while the page scrolls under it, so it can be watched while tuning
+  function applyPin() {
+    const box = $('#pinbox'), btn = $('#pinB'), row = $('#pinrow'), sel = $('#pinSel'), host = $('#pinPlot'); if (!box || !btn) return;
+    const bar = detail.querySelector('.bar'); if (bar) detail.style.setProperty('--barh', bar.offsetHeight + 'px');
+    const on = !!prefs.pin; box.classList.toggle('pinned', on); btn.setAttribute('aria-pressed', on);
+    // what scrolls into view (a focused slider) lands below the pinned box, not under it
+    const pad = () => { const v = on ? ((bar ? bar.offsetHeight : 0) + box.offsetHeight + 8) + 'px' : ''; detail.style.scrollPaddingTop = v; document.documentElement.style.scrollPaddingTop = v; };
+    pad(); if (!box._ro) { box._ro = new ResizeObserver(() => { if (box.classList.contains('pinned')) pad(); }); box._ro.observe(box); }
+    btn.setAttribute('aria-label', on ? 'Unpin the drawing' : 'Pin the drawing to the top while you scroll');
+    const T = tune && tune.figList ? tune : null;
+    const list = on && T ? T.figList() : [];
+    row.hidden = !on || !list.length;
+    if (!on || !list.length) { if (T) T.pin(null, null); box.classList.remove('curve'); return; }
+    const outs = [...new Set(list.map(x => x.k))], val = x => `${x.k}|${x.title}`;
+    sel.innerHTML = '<option value="">None: drawing only</option>' + (outs.length > 1
+      ? outs.map(k => `<optgroup label="${esc(list.find(x => x.k === k).out)}">${list.filter(x => x.k === k).map(x => `<option value="${esc(val(x))}">${esc(x.title)}</option>`).join('')}</optgroup>`).join('')
+      : list.map(x => `<option value="${esc(val(x))}">${esc(x.title)}</option>`).join(''));
+    // the curve chosen last time, by output and title, or by title on any output
+    const want = prefs.pinCurve || '', hit = list.find(x => val(x) === want) || list.find(x => x.title === want.split('|').slice(1).join('|'));
+    sel.value = hit ? val(hit) : '';
+    const pick = () => { const v = sel.value; box.classList.toggle('curve', !!v);
+      if (!v) { T.pin(host, null); host.innerHTML = ''; return; }
+      const [k, ...t] = v.split('|'); T.pin(host, { k: +k, title: t.join('|') }); };
+    sel.onchange = () => { prefs.pinCurve = sel.value; store.set('prefs', prefs); pick(); };
+    pick();
   }
   // play, reverse, restart and speed act on whichever view is showing
   function bindControls() {
@@ -370,7 +403,7 @@
   function swipe(el) {
     if (swipeBound) return; swipeBound = true;
     let x0 = 0, y0 = 0, t0 = 0, dx = 0, on = false, dead = false;
-    const ok = e => !e.target.closest('#stage, #stage3d, .plate.whole, .controls, .vtabs, .tplot, input, button, a'); // Brown's figure swipes like the page; the whole-page view may scroll
+    const ok = e => !e.target.closest('#stage, #stage3d, .plate.whole, .controls, .vtabs, .tplot, .pinrow, input, button, select, a'); // Brown's figure swipes like the page; the whole-page view may scroll
     el.addEventListener('touchstart', e => { if (!current || e.touches.length > 1 || !ok(e)) { dead = true; return; } dead = false; on = false; const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); dx = 0; }, { passive: true });
     // once a gesture is read as sideways it owns the touch: the page stops scrolling up and down until the finger lifts
     el.addEventListener('touchmove', e => { if (dead) return; const t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;

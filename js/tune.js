@@ -345,11 +345,11 @@
 
   // draw a traced point's path to equal scales, with a square grid measured from its middle (or from o.origin), the best straight line
   // over the useful stroke for a straight-line motion, and an arrow for the way round; returns the cursor (a dot on the path) and a picker
-  function pathPlot(svg, O) {
+  function pathPlot(svg, O, mh) {
     const W = Math.max(200, Math.round(svg.parentNode.clientWidth || 320)), L = 46, Rm = 10, T = 10, B = 22, pad = 12, pw = W - L - Rm;
     const P = O.P, [x0, y0, x1, y1] = O.box, w = x1 - x0, h = y1 - y0, big = Math.max(w, h, 1e-9);
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, org = O.o.origin || [cx, cy];
-    const maxH = Math.max(150, Math.min(300, W * 0.7)), minH = 64;
+    const maxH = mh || Math.max(150, Math.min(300, W * 0.7)), minH = Math.min(64, maxH);
     let s = (pw - 2 * pad) / Math.max(w, big * 1e-3); if (h * s > maxH - 2 * pad) s = (maxH - 2 * pad) / Math.max(h, 1e-9);
     const ph = Math.max(minH, h * s + 2 * pad), H = T + ph + B;
     const sx = x => L + pw / 2 + (x - cx) * s, sy = y => T + ph / 2 - (y - cy) * s;
@@ -429,16 +429,13 @@
       el.classList.toggle('bad', !!error);
     };
     // the panel's analysis: from a trial of the current (valid) dimensions
-    function render(t) {
-      last = t; const A = t.an; if (!A) { $('#tuneKeys').innerHTML = ''; $('#tunePlots').innerHTML = '<p class="tune-none">This movement has no analysis yet.</p>'; return; }
-      if (outIx >= t.outs.length) outIx = 0;
-      $('#tuneOut').innerHTML = t.outs.length > 1 ? `<div class="tune-seg" role="group" aria-label="Output to analyse">${t.outs.map((x, k) => `<button type="button" data-o="${k}" aria-pressed="${k === outIx}">${esc(x.o.label)}</button>`).join('')}</div>` : '';
-      const O = t.outs[outIx], K = keyNumbers(t, outIx);
-      $('#tuneKeys').innerHTML = K.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+    // the figures for output k: [title, subtitle, unit of its readout, aria label, kind ('path' or a curve's samples), plot options, axis label]
+    const effMap = new Map(); // the effort typed in, per output
+    function buildFigs(t, k) {
+      const A = t.an, O = t.outs[k], K = keyNumbers(t, k);
       const xu = t.byCycle ? '°' : A.input.unit, il = t.byCycle ? 'the cycle' : A.input.label.toLowerCase(),
         xl = t.byCycle ? 'Through the cycle, degrees' : `${esc(A.input.label)}${xu ? `, ${xu === '°' ? 'degrees' : esc(xu)}` : ''}`;
-      const ang = isAng(O.o.unit), lo = esc(O.o.label.toLowerCase()), box = $('#tunePlots');
-      // each figure: [title, subtitle, unit of its readout, aria label, kind ('path' or a curve's samples), plot options, axis label]
+      const ang = isAng(O.o.unit), lo = esc(O.o.label.toLowerCase());
       const figs = O.path ? [['Path', `${O.o.label}, equal scales${O.o.unit ? ', ' + O.o.unit : ''}`, O.o.unit, `The path of the ${lo}, drawn to equal scales`, 'path', {}, esc(O.o.originLabel || `x, y${O.o.unit ? ' in ' + O.o.unit : ''} from the middle of the path`)],
           ['Speed along the path', O.vu, O.vu, `Speed of the ${lo} along its path against ${esc(il)} over one cycle`, O.V, { flatTol: 2e-3 }, xl]].concat(O.fit ? [
           ['Off the line', `${O.o.unit ? O.o.unit + ', ' : ''}over the stroke`, O.o.unit, `Deviation of the ${lo} from the best straight line against ${esc(il)}`, O.fit.D, { mask: O.on }, xl]] : [])
@@ -446,38 +443,67 @@
           [ang && !t.byCycle ? 'Velocity ratio' : 'Velocity', ang ? (t.byCycle ? '° per ° of the cycle' : 'output ÷ input') : O.vu, O.vu, `${ang ? 'Velocity ratio' : 'Velocity'} of the ${lo} against ${esc(il)} over one cycle`, O.V, { breakAt: true }, xl],
           ['Acceleration', ang ? (t.byCycle ? 'per radian of the cycle' : 'per radian of input') : O.au, O.au, `Acceleration of the ${lo} against ${esc(il)} over one cycle`, O.A, { markShock: true }, xl]];
       // force and torque: the effort at the input (typed in, or the scene's own), and what it gives at the output
-      const FB = $('#tuneForce'), Oo = O.o, revO = !!(Oo.reverse ?? A.reverse), kIn = effortKind(revO ? Oo.unit : A.input.unit);
+      const Oo = O.o, revO = !!(Oo.reverse ?? A.reverse), kIn = effortKind(revO ? Oo.unit : A.input.unit);
       const eDef = (revO ? Oo.effort : A.input.effort) || (kIn === 'ang' ? { value: 10 } : { value: 100 });
       const atR = kIn === 'ang' && eDef.radius > 0; // typed as a force at a radius (drawing mm)
-      if (effIn == null || effFor !== O) { effIn = atR ? eDef.force : eDef.value; effFor = O; }
-      const F = forceOf(t, outIx, atR ? effIn * eDef.radius / 1000 : effIn);
+      if (!effMap.has(Oo)) effMap.set(Oo, atR ? eDef.force : eDef.value);
+      const eIn = effMap.get(Oo), F = forceOf(t, k, atR ? eIn * eDef.radius / 1000 : eIn);
+      if (F) {
+        const deadSet = F.E.map((e, i) => F.mask[i] && F.over[i] && !isFinite(F.hi));
+        if (revO) figs.push([F.ki === 'ang' ? 'Torque on the input' : 'Force on the input', `${A.input.label}, ${F.uin}, for ${fmtE(F.Ein, F.uout)} on the ${O.o.label.toLowerCase()}`, F.uin, `${F.ki === 'ang' ? 'Torque' : 'Force'} on the ${esc(A.input.label.toLowerCase())} against ${esc(il)} over one cycle, for a steady effort on the ${lo}`, F.E, { mask: F.mask }, xl]);
+        else figs.push([F.ko === 'ang' ? 'Output torque' : 'Output force', `${O.o.label}, ${F.uout}, for ${fmtE(F.Ein, F.uin)} in`, F.uout, `${F.ko === 'ang' ? 'Torque' : 'Force'} on the ${lo} against ${esc(il)} over one cycle, for a steady effort at the input`, F.E, { mask: F.mask, over: F.over, deadSet, ymax: F.cap }, xl]);
+      }
+      return { A, O, K, xu, xl, figs, F, eDef, atR, revO, eIn };
+    }
+    // draw one figure into a host; returns the plot (cursor, scrub) or null
+    function drawFig(host, B, f, k, cls) {
+      const [t1, t2, u, aria, Y, opt, x] = f;
+      host.insertAdjacentHTML('beforeend', `<figure class="tplot${Y === 'path' ? ' tpath' : ''}${cls ? ' ' + cls : ''}"><figcaption><b>${t1}</b> <span>${esc(t2)}</span><output data-v="${k}"></output></figcaption><svg role="img" aria-label="${aria}"></svg><span class="xl">${x}</span></figure>`);
+      const fig = host.lastElementChild, svg = fig.querySelector('svg');
+      const p = Y === 'path' ? pathPlot(svg, B.O, opt.h) : plot(svg, last.X, Y, Object.assign({ xu: B.xu, still: B.K.still, shocks: opt.mask ? [] : B.K.shocks }, opt));
+      p.out = fig.querySelector('output'); p.u = u; p.svg = svg; return p;
+    }
+    // a figure pinned above the page (with the drawing), chosen by output and title
+    let pinHost = null, pinSel = null, pinPlot = null;
+    function drawPin() {
+      if (pinPlot) { plots = plots.filter(p => p !== pinPlot); pinPlot = null; }
+      if (!pinHost) return; pinHost.innerHTML = '';
+      if (!pinSel || !last || !last.an || !last.outs[pinSel.k]) return;
+      const B = pinSel.k === outIx && last._b ? last._b : buildFigs(last, pinSel.k), f = B.figs.find(x => x[0] === pinSel.title);
+      if (!f) { pinHost.innerHTML = '<p class="pin-none">Not available for this output.</p>'; return; }
+      const f2 = f.slice(); f2[5] = Object.assign({}, f[5], { h: pinHost.clientWidth > 600 ? 130 : 96 }); if (last.outs.length > 1 && !f[1].startsWith(B.O.o.label)) f2[1] = `${B.O.o.label}: ${f[1]}`;
+      pinPlot = drawFig(pinHost, B, f2, 'pin'); bindScrub(pinPlot); plots.push(pinPlot);
+    }
+    function render(t) {
+      last = t; const A = t.an; if (!A) { $('#tuneKeys').innerHTML = ''; $('#tunePlots').innerHTML = '<p class="tune-none">This movement has no analysis yet.</p>'; drawPin(); return; }
+      if (outIx >= t.outs.length) outIx = 0;
+      $('#tuneOut').innerHTML = t.outs.length > 1 ? `<div class="tune-seg" role="group" aria-label="Output to analyse">${t.outs.map((x, k) => `<button type="button" data-o="${k}" aria-pressed="${k === outIx}">${esc(x.o.label)}</button>`).join('')}</div>` : '';
+      const B = buildFigs(t, outIx), { O, K, xu, figs, F, eDef, atR, revO } = B; t._b = B;
+      $('#tuneKeys').innerHTML = K.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+      const box = $('#tunePlots'), FB = $('#tuneForce'), Oo = O.o;
       if (F) {
         const R = forceRows(F, O, A), lab = eDef.label || (revO ? `${F.ko === 'ang' ? 'Torque' : 'Force'} on the ${Oo.label.toLowerCase()}` : `Input ${F.ki === 'ang' ? 'torque' : 'force'}, ${A.input.label.toLowerCase()}`);
         FB.hidden = false;
         FB.innerHTML = `<h3>Force and torque <span>ideal: no friction${F.eff < 1 ? ` beyond the ${num(100 * F.eff, 0)}% efficiency allowed for` : ''}</span></h3>
-          <label class="tf-in">${esc(lab)} <input type="number" id="tfIn" inputmode="decimal" min="0" step="any" value="${effIn}"> <span class="tf-u">${atR ? `N at ${sig(eDef.radius)} mm <small>(${fmtE(F.Ein, 'N·m')})</small>` : revO ? F.uout : F.uin}</span></label>
+          <label class="tf-in">${esc(lab)} <input type="number" id="tfIn" inputmode="decimal" min="0" step="any" value="${B.eIn}"> <span class="tf-u">${atR ? `N at ${sig(eDef.radius)} mm <small>(${fmtE(F.Ein, 'N·m')})</small>` : revO ? F.uout : F.uin}</span></label>
           <dl class="tune-keys">${R.rows.map(([k2, v]) => `<dt>${esc(k2)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${R.notes.map(w => `<p class="note">${esc(w)}</p>`).join('')}`;
-        const inp = $('#tfIn'); inp.addEventListener('change', () => { const v = +inp.value; if (v > 0 && isFinite(v)) { effIn = v; render(last); } else inp.value = effIn; });
-        const deadSet = F.E.map((e, i) => F.mask[i] && F.over[i] && !isFinite(F.hi));
-        if (revO) figs.push([F.ki === 'ang' ? 'Torque on the input' : 'Force on the input', `${A.input.label}, ${F.uin}, for ${fmtE(F.Ein, F.uout)} on the ${O.o.label.toLowerCase()}`, F.uin, `${F.ki === 'ang' ? 'Torque' : 'Force'} on the ${esc(A.input.label.toLowerCase())} against ${esc(il)} over one cycle, for a steady effort on the ${lo}`, F.E, { mask: F.mask }, xl]);
-        else figs.push([F.ko === 'ang' ? 'Output torque' : 'Output force', `${O.o.label}, ${F.uout}, for ${fmtE(F.Ein, F.uin)} in`, F.uout, `${F.ko === 'ang' ? 'Torque' : 'Force'} on the ${lo} against ${esc(il)} over one cycle, for a steady effort at the input`, F.E, { mask: F.mask, over: F.over, deadSet, ymax: F.cap }, xl]);
+        const inp = $('#tfIn'); inp.addEventListener('change', () => { const v = +inp.value; if (v > 0 && isFinite(v)) { effMap.set(Oo, v); render(last); } else inp.value = B.eIn; });
       } else { FB.hidden = true; FB.innerHTML = ''; }
-      box.innerHTML = figs.map(([t1, t2, , aria, Y, , x], k) => `<figure class="tplot${Y === 'path' ? ' tpath' : ''}"><figcaption><b>${t1}</b> <span>${esc(t2)}</span><output data-v="${k}"></output></figcaption><svg role="img" aria-label="${aria}"></svg><span class="xl">${x}</span></figure>`).join('');
-      plots = figs.map(([, , u, , Y, f], k) => { const svg = box.querySelectorAll('svg')[k];
-        const p = Y === 'path' ? pathPlot(svg, O) : plot(svg, t.X, Y, Object.assign({ xu, still: K.still, shocks: f.mask ? [] : K.shocks }, f));
-        p.out = box.querySelector(`output[data-v="${k}"]`); p.u = u; p.svg = svg; return p; });
+      box.innerHTML = '';
+      plots = figs.map((f, k) => drawFig(box, B, f, k));
       $('.tune-foot').textContent = O.path ? 'The path is drawn to equal scales; the red dot follows the drawing, and you can drag along a figure to move it. ' + (isAng(xu) ? 'Speed along the path is distance moved per radian of input: multiply by ω for an input turning at ω rad/s.' : `Speed along the path is distance moved per ${xu || 'unit'} of ${il}.`) +
         (O.fit ? ' For a straight-line motion the dash-dot line is the best straight line over the useful stroke (drawn heavy), placed to make the greatest deviation least.' : '') + ' Hatching marks where the point stands still.' : FOOT;
       plots.forEach(p => bindScrub(p));
       const byc = t.byCycle ? [`The ${A.input.label.toLowerCase()} doesn’t move steadily one way, so the curves are drawn against the cycle (one whole cycle = 360°), and rates are per radian of the cycle.`] : [];
       say(sticky.error, (A.warns || []).concat(K.warns), sticky.notes.concat(A.notes || [], byc));
-      frame(o.player().m, true);
+      drawPin();
+      if (o.player) frame(o.player().m, true);
     }
     let sticky = { error: o.error || null, notes: (o.notes || []).slice() }; // about the address: shown until the next change
     // the cursor: where the drawing is in the cycle
     let lastU = -1;
     function frame(m, force) {
-      if (!last || !last.an || !plots.length || !el.open) return;
+      if (!last || !last.an || !plots.length || (!el.open && !pinPlot)) return;
       const A = m.analysis; if (!A) return;
       const x = last.byCycle ? mod(m.phase() - last.ph0, A.cycle || TAU) / (A.cycle || TAU) * 360 : mod(A.input.fn(m) - last.x0, last.span);
       const X = last.X; let i = Math.min(N - 1, Math.floor(x / last.span * N)); while (i > 0 && X[i] > x) i--; while (i < N - 1 && X[i + 1] < x) i++;
@@ -526,7 +552,16 @@
     let rw = 0; const ro = new ResizeObserver(() => { const w = el.clientWidth; if (w && Math.abs(w - rw) > 2) { rw = w; if (el.open && last) render(last); } }); ro.observe(el);
     if (o.open) el.open = true;
     if (sticky.notes.length || sticky.error) say(sticky.error, [], sticky.notes);
-    return { frame, el, params: () => Object.assign({}, params), destroy() { el.remove(); ro.disconnect(); if (pending) cancelAnimationFrame(pending); } };
+    // the figures that can be pinned: [{ k, out, title }] for every output; runs the analysis if it hasn't run
+    function figList() {
+      if (only3) return [];
+      if (!last) { const t = trial(build, params); if (!t.ok) return []; last = t; if (el.open || pinSel) render(t); }
+      if (!last.an) return [];
+      return last.outs.flatMap((O, k) => buildFigs(last, k).figs.map(f => ({ k, out: O.o.label, title: f[0] })));
+    }
+    let pw = 0; const pro = new ResizeObserver(() => { const w = pinHost ? pinHost.clientWidth : 0; if (w && Math.abs(w - pw) > 2) { pw = w; if (pinSel && last) drawPin(); } });
+    function pin(host, sel) { if (host !== pinHost) { pro.disconnect(); if (host) pro.observe(host); } pinHost = host; pinSel = sel; if (sel && !last) figList(); if (last) render(last); else drawPin(); }
+    return { frame, el, figList, pin, params: () => Object.assign({}, params), destroy() { el.remove(); ro.disconnect(); pro.disconnect(); if (pinHost) pinHost.innerHTML = ''; if (pending) cancelAnimationFrame(pending); } };
   }
 
   // the dimensions to start a movement with, from its address: { params, notes, error } (an unworkable linked setting falls back to Brown's)

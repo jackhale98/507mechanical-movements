@@ -159,6 +159,32 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .speeds{display:flex;margin-left:auto;border:1px solid var(--rule);border-radius:22px;overflow:hidden;height:44px}
 .speeds button{min-width:44px;padding:0 8px;font:500 17px var(--cond);color:var(--ink2);font-variant-numeric:tabular-nums}
 .speeds button[aria-pressed=true]{background:var(--ink);color:var(--film)}
+/* pinning: the drawing, its controls and a chosen curve stay at the top while the page scrolls */
+.pinbox{position:relative}
+.stagewrap{position:relative;max-width:calc(880px + 2 * var(--pad))}
+.pinb{position:absolute;z-index:2;top:20px;right:calc(var(--pad) + 8px);width:36px;height:36px;border-radius:18px;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--sheet) 88%,transparent);border:1px solid var(--rule);color:var(--ink2)}
+.vtabs + .pinbox .pinb{top:16px}
+.pinb svg{width:19px;height:19px}
+.pinb[aria-pressed=true]{background:var(--brass-soft);border-color:var(--brass);color:var(--ink)}
+.pinb[aria-pressed=true] svg{transform:rotate(-30deg)}
+.pinbox.pinned{position:sticky;top:var(--barh,56px);z-index:5;background:var(--film);padding-bottom:8px;border-bottom:1px solid var(--rule2);box-shadow:0 8px 14px -12px rgba(0,0,0,.35)}
+.pinbox.pinned .stage{aspect-ratio:auto;height:36dvh;max-height:none;margin-top:8px}
+.pinbox.pinned.curve .stage{height:27dvh}
+.pinbox.pinned .pinb{top:16px}
+.pinbox.pinned .controls{margin-top:6px}
+.pinbox.pinned .controls .play{width:40px;height:40px}
+.pinbox.pinned .controls .sec,.pinbox.pinned .speeds{height:38px}
+.pinbox.pinned .controls .sec{width:38px}
+.pinrow[hidden]{display:none}
+.pinrow{margin:6px var(--pad) 0;max-width:880px}
+.pinpick{display:flex;align-items:center;gap:8px;font:400 14px var(--sans);color:var(--ink2)}
+.pinpick select{flex:1;min-width:0;max-width:320px;height:34px;padding:0 8px;border:1px solid var(--rule);border-radius:6px;background:var(--sheet);color:var(--ink);font:500 15px var(--sans)}
+.pinplot:empty{display:none}
+.pinplot{margin-top:4px}
+.pinplot .xl{display:none}
+.pin-none{margin:4px 0 0;font:italic 400 13px var(--serif);color:var(--ink2)}
+@media (min-width:920px){.pinbox.pinned .stage{height:42dvh}.pinbox.pinned.curve .stage{height:34dvh}}
 .hint{margin:8px var(--pad) 0;font:italic 400 14px var(--serif);color:var(--ink2)}
 .body{padding:14px var(--pad) 40px;max-width:44rem}
 .head{display:grid;grid-template-columns:auto 1fr auto auto;gap:0 10px;align-items:end}
