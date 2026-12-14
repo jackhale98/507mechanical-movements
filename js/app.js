@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const VERSION = 'mm507-v61';
+  const VERSION = 'mm507-v62';
   const REPO = 'https://github.com/jackhale98/507mechanical-movements';
   const MV = window.MOVEMENTS, FAM = window.FAMILIES, TAGS = window.TAGS, SC = window.SCENES || {};
   const S3N = new Set(window.SCENES3D || []);
@@ -501,12 +501,27 @@
   }
   // the refresh button: look for a new version now, install it and reload; with nothing new, just reload
   // light or dark: follows the device until the reader picks one; the choice is kept on this device
-  const themeBtn = $('#theme'), darkMQ = matchMedia('(prefers-color-scheme: dark)');
-  const isDark = () => (document.documentElement.dataset.theme || (darkMQ.matches ? 'dark' : 'light')) === 'dark';
-  const syncTheme = () => { const d = isDark(); themeBtn.classList.toggle('dark', d); themeBtn.setAttribute('aria-label', d ? 'Switch to light theme' : 'Switch to dark theme');
-    document.querySelectorAll('meta[name=theme-color]').forEach(mt => mt.setAttribute('content', d ? '#151c1f' : '#e6ebe6')); };
-  themeBtn.onclick = () => { const t = isDark() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('mm507.theme', t); } catch (e) {} syncTheme(); };
-  darkMQ.addEventListener('change', syncTheme); syncTheme();
+  // display: theme (auto, light, dark) and text size, in a small pop-up from the masthead
+  const dispBtn = $('#display'), dpop = $('#dpop'), darkMQ = matchMedia('(prefers-color-scheme: dark)'), root = document.documentElement;
+  const isDark = () => (root.dataset.theme || (darkMQ.matches ? 'dark' : 'light')) === 'dark';
+  const textSize = () => +(getComputedStyle(root).getPropertyValue('--ts') || 1) || 1;
+  const syncDisplay = () => {
+    const d = isDark(), th = root.dataset.theme || 'auto', ts = textSize();
+    document.querySelectorAll('meta[name=theme-color]').forEach(mt => mt.setAttribute('content', d ? '#151c1f' : '#e6ebe6'));
+    dpop.querySelectorAll('[data-k=theme] button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === th));
+    dpop.querySelectorAll('[data-k=text] button').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.v - ts) < 0.01));
+  };
+  const openDisp = on => { dpop.hidden = !on; dispBtn.setAttribute('aria-expanded', on); if (on) { syncDisplay(); (dpop.querySelector('[aria-pressed=true]') || dpop.querySelector('button')).focus(); } };
+  dispBtn.onclick = e => { e.stopPropagation(); openDisp(dpop.hidden); };
+  dpop.addEventListener('click', e => {
+    const b = e.target.closest('.seg button'); if (!b) return; const k = b.closest('.seg').dataset.k, v = b.dataset.v;
+    if (k === 'theme') { if (v === 'auto') delete root.dataset.theme; else root.dataset.theme = v; try { v === 'auto' ? localStorage.removeItem('mm507.theme') : localStorage.setItem('mm507.theme', v); } catch (err) {} }
+    else { root.style.setProperty('--ts', v); try { localStorage.setItem('mm507.text', v); } catch (err) {} window.dispatchEvent(new Event('resize')); }
+    syncDisplay();
+  });
+  document.addEventListener('click', e => { if (!dpop.hidden && !dpop.contains(e.target) && e.target !== dispBtn) openDisp(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dpop.hidden) { openDisp(false); dispBtn.focus(); } });
+  darkMQ.addEventListener('change', syncDisplay); syncDisplay();
   $('#refresh').onclick = async () => {
     const b = $('#refresh'); b.classList.add('spin');
     if (!reg) { reloadNow(); return; }
