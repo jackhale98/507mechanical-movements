@@ -86,20 +86,20 @@
     const driving = (t, code) => { const s = sOf(t), u = (Xof(t) - Xa) / (Xb - Xa) * NS, i = Math.round(u), Dd = s < 0.5 ? R.dF : R.dB;
       for (let j = i - 3; j <= i + 3; j++) if (j < 0 || j > NS || Dd[j] !== code) return false; return true; };
     const yIn = rg + ded, bar = 2.2, fL = D.fLo - 2.2 * p, fR = D.fHi + 2.2 * p;
+    // the rod's guide, fixed, at the right of the frame's farthest travel; the rod long enough to stay in it all the way
+    const gx = fR + Xb + bar + 6, rodL = gx + 6 - (fR + Xa + bar + 0.6);
     const frame = m.kin(0, 0, 0, 1); frame.label = 'frame';
     const rackShape = top => { const s = top ? 1 : -1, pts = [[fL, s * (yIn + bar)], [fL, s * yIn]];
       for (const t of D.teeth.filter(t => t.top === top).sort((a, b) => a.f - b.f)) for (const q of D.toothPts(top)) pts.push([q[0] + t.f, q[1]]);
       pts.push([fR, s * yIn], [fR, s * (yIn + bar)]); return pts; };
     const topR = rackShape(true), botR = rackShape(false);
     m.draw(frame, R2 => { R2.poly(topR, 'iron', 1.1); R2.poly(botR, 'iron', 1.1); R2.rect(fR, -yIn - bar, bar + 0.6, 2 * (yIn + bar), 'iron', 1.1);
-      R2.rect(fR + bar + 0.6, -1.4, 12, 2.8, 'steel', 1); });
+      R2.rect(fR + bar + 0.6, -1.4, rodL, 2.8, 'steel', 1); });
     m.script(frame, t => ({ x: Xof(t), y: 0, a: 0 }));
     const gear = m.kin(0, 0, 0, 2); gear.label = 'spur gear';
     m.draw(gear, R2 => { R2.gearBody(D.gOut, rg, D.m, 'brass', 'spokes', Math.max(0.5, rg * 0.09)); });
     m.script(gear, t => ({ x: 0, y: 0, a: gearAng(t) }));
     m.addPin(gear, m.ground, 0, 0);
-    // the rod's guide, fixed, at the right of the frame's farthest travel
-    const gx = fR + Xb + bar + 6;
     m.drawUnder(R2 => { R2.rect(gx, -3.2, 2.2, 6.4, 'iron', 1); R2.hatchRect(gx + 2.2, -3.2, 1.4, 6.4, 1.1); });
     m.drawOver(R2 => { const t = m.phase(), right = sOf(t) < 0.5, st = driving(t, 1) ? 'top rack drives: the gear turns ' + (right ? 'clockwise' : 'anticlockwise') :
         driving(t, -1) ? 'bottom rack drives: the gear turns ' + (right ? 'anticlockwise' : 'clockwise') : 'plain gap: the gear stands';
@@ -115,7 +115,10 @@
     m.analysis = { cycle: T, input: { label: 'Frame (to the right)', unit: 'mm', fn: mm => Xof(mm.phase()) - Xa },
       outputs: [{ label: 'Gear (anticlockwise)', unit: '°', fn: mm => gearAng(mm.phase()) * 180 / PI }], keys: ['travel', 'dwell'],
       notes: ['While a stretch drives, the gear’s pitch circle rolls on the rack: ' + (180 / PI / rg).toFixed(1) + '° of gear for each mm of frame. In the plain gaps the gear stands, but nothing holds it there: in a working machine a light spring or friction brake would keep it from being knocked out of step.'] };
-    m.setView(fL + Xa - 2, -yIn - bar - 7, gx + 5, yIn + bar + 3);
+    // the view: the gear and the racks about it, large; the frame's ends and the rod's guide pass out of it at the ends of the travel
+    // (the whole travel is several times the gear's size: shown entire, the mechanism would be too small to read)
+    const vy0 = -yIn - bar - 6, vy1 = yIn + bar + 2.5, vw = 2.1 * (vy1 - vy0);
+    m.setView(-0.42 * vw, vy0, 0.58 * vw, vy1);
   };
   S[269].params = [
     { key: 'z', label: 'Teeth on the gear (even)', min: 18, max: 26, step: 2, value: 18, unit: '' },

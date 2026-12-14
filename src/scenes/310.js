@@ -112,24 +112,42 @@
       liftMax: lam + 2 * D, N: 300, ds: 0.06, eps: p / 1200, dMax: 5 * lam / dRun * p / 1200, a0: 0, vmax: 2000 * D }));
     m.baseSpeed = 1 / 2.6;
     const wheel = m.kin(0, 0, 0, 1); wheel.label = 'three-legged wheel';
-    m.draw(wheel, R2 => { for (let k = 0; k < 3; k++) { const g = R2.g; g.save(); g.rotate(k * p); R2.poly(leg, 'brass', 1); R2.circle(pinPts[0][0] - pr0, pinPts[0][1], pr0, 'steel', 0.8); g.restore(); }
-      R2.circle(0, 0, 0.6, 'brass', 1); R2.circle(0, 0, 0.25, 'paper', 0.8); });
+    const drawWheel = R2 => { for (let k = 0; k < 3; k++) { const g = R2.g; g.save(); g.rotate(k * p); R2.poly(leg, 'brass', 1); R2.circle(pinPts[0][0] - pr0, pinPts[0][1], pr0, 'steel', 0.8); g.restore(); }
+      R2.circle(0, 0, 0.6, 'brass', 1); R2.circle(0, 0, 0.25, 'paper', 0.8); };
+    m.draw(wheel, drawWheel);
     m.script(wheel, t => ({ x: 0, y: 0, a: G.aAt(t) }));
     m.addPin(wheel, m.ground, 0, 0);
+    const armDraws = [];
     const mkArm = (j, A, st, pal, label, sx) => { const part = m.kin(A.C[0], A.C[1], 0, 3); part.label = label;
       const loc = q => [q[0] - A.C[0], q[1] - A.C[1]], ps = st.map(loc), pp = pal.map(loc), pin = loc(A.pin);
       const body = [[0, 0], [sx * 6.0, 8 - A.C[1]], [sx * 6.4, -6 - A.C[1]], [sx * 2.2, -11 - A.C[1]], pin].map(q => q);
-      m.draw(part, R2 => { R2.polyline(body, 'ink', 3.0); R2.polyline(body, 'steel', 2.0);
+      const dr = R2 => { R2.polyline(body, 'ink', 3.0); R2.polyline(body, 'steel', 2.0);
         const sm = ps.reduce((a, b) => [a[0] + b[0] / ps.length, a[1] + b[1] / ps.length], [0, 0]), pm = pp[12];
         R2.line(sx * 6.1, sm[1], sm[0], sm[1], 1.6); R2.poly(ps, 'iron', 1);
         R2.line(sx * 6.1, pm[1] + 0.2, pm[0], pm[1] + 0.2, 1.4); R2.poly(pp, 'steel', 0.9);
-        R2.circle(pin[0], pin[1], pr, 'iron', 0.9); R2.circle(0, 0, 0.45, 'steel', 1); R2.circle(0, 0, 0.2, 'paper', 0.8); });
+        R2.circle(pin[0], pin[1], pr, 'iron', 0.9); R2.circle(0, 0, 0.45, 'steel', 1); R2.circle(0, 0, 0.2, 'paper', 0.8); };
+      m.draw(part, dr); armDraws.push({ A, j, dr });
       m.script(part, t => ({ x: A.C[0], y: A.C[1], a: A.sig * G.alAt(j, t) }));
       m.addPin(part, m.ground, A.C[0], A.C[1]); return part; };
     mkArm(0, arms[0], stopE, palA, 'right pallet (E, A)', 1); mkArm(1, arms[1], stopD, palB, 'left pallet (D, B)', -1);
     const pend = m.kin(Sp[0], Sp[1], 0, 2); pend.label = 'pendulum';
-    m.draw(pend, R2 => { R2.rect(-hw, -Lp - 4, 2 * hw, Lp + 4, 'iron', 0.9); });
+    const drawPend = R2 => { R2.rect(-hw, -Lp - 4, 2 * hw, Lp + 4, 'iron', 0.9); };
+    m.draw(pend, drawPend);
     m.script(pend, t => ({ x: Sp[0], y: Sp[1], a: th(t) }));
+    /* an enlarged view of the wheel's centre (the legs' roots, the lifting pins and the pallets' faces A and B), drawn beside the
+       pendulum: the same parts at the same instant, about three and a half times as large */
+    const INS = { c: [22.6, 1.5], r: 10.6, k: 3.4 };
+    m.drawOver(R2 => { const t = m.phase(), g = R2.g, k = INS.k, [cx, cy] = INS.c, rf = INS.r / k;
+      const at = (x, y, a, fn) => { g.save(); g.translate(x, y); g.rotate(a); fn(R2); g.restore(); };
+      R2.circle(0, 0, rf, null, 0.7);
+      const d = Math.hypot(cx, cy), u = [cx / d, cy / d]; R2.dash(u[0] * rf, u[1] * rf, cx - u[0] * INS.r, cy - u[1] * INS.r, 0.8);
+      g.save(); g.beginPath(); g.arc(cx, cy, INS.r, 0, TAU); g.fillStyle = R2.col('paper'); g.fill(); g.clip();
+      g.translate(cx, cy); g.scale(k, k); const px = R2.px; R2.px = px / k;
+      at(0, 0, G.aAt(t), drawWheel); g.globalAlpha = 0.3; at(Sp[0], Sp[1], th(t), drawPend); g.globalAlpha = 1;   // the rod drawn faint, to show the pins behind it
+      for (const o of armDraws) at(o.A.C[0], o.A.C[1], o.A.sig * G.alAt(o.j, t), o.dr);
+      R2.px = px; g.restore(); R2.circle(cx, cy, INS.r, null, 1.1);
+      for (const [l, q, dx, dy] of [['A', palA[12], 1.0, -0.6], ['B', palB[12], -1.0, 0.6]]) R2.text(l, cx + k * q[0] + dx, cy + k * q[1] + dy, { size: 10 });
+      R2.text('the wheel’s centre, enlarged', cx, cy - INS.r - 1.4, { size: 9 }); });
     m.drawUnder(R2 => { R2.rect(Sp[0] - 3, Sp[1] + 0.4, 6, 1.2, 'iron', 1); R2.hatchRect(Sp[0] - 3, Sp[1] + 1.6, 6, 1, 1); });
     m.drawOver(R2 => { R2.text('D', stopD[1][0] - 1.6, stopD[1][1] - 0.4, { size: 10 }); R2.text('E', stopE[1][0] + 1.6, stopE[1][1] + 0.6, { size: 10 }); R2.text('B', palB[12][0] - 1.2, palB[12][1] + 1.2, { size: 9 }); R2.text('A', palA[12][0] + 1.2, palA[12][1] - 1.2, { size: 9 }); });
     m.touch('contact run: the wheel goes on one leg (120°) per full swing of the pendulum (anticlockwise), the same every swing', () => G.repErr / G.p + G.trouble + Math.abs(G.nT - 1), 1e-4);
@@ -141,7 +159,7 @@
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => G.aAt(mm.phase()) / D }, { label: 'Right pallet out', unit: '°', fn: mm => G.alAt(0, mm.phase()) / D }, { label: 'Left pallet out', unit: '°', fn: mm => G.alAt(1, mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The legs only lock and the pins only lift: the impulse is a pallet’s weight falling through the lift its pin gave it, whatever the force on the wheel.'] };
-    m.setView(-11, -15, 11, 19);
+    m.setView(-11, -15, 34.3, 19);
   };
   S[310].params = [
     { key: 'amp', label: 'Swing of the pendulum (each way)', min: 3.75, max: 6, step: 0.25, value: 4.5, unit: '°' },
