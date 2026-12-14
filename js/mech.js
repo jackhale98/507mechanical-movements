@@ -7,6 +7,14 @@
   'use strict';
   const pl = window.planck;
   const TAU = Math.PI * 2, PI = Math.PI;
+  // tones of a material for successive parts (0: as it is; then a little darker, a little lighter), and the materials they apply to
+  const TONES = [0, -0.11, 0.13], SOLID = new Set(['steel', 'iron', 'brass', 'wood']);
+  function shade(c, t) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(c.trim()); if (!m) return c;
+    const n = parseInt(m[1], 16), to = t > 0 ? 255 : 0, a = Math.abs(t);
+    const ch = v => Math.round(v + (to - v) * a).toString(16).padStart(2, '0');
+    return '#' + ch(n >> 16) + ch((n >> 8) & 255) + ch(n & 255);
+  }
   const V = (x, y) => ({ x, y });
   const mod = (a, n) => ((a % n) + n) % n;
   const NOCOLLIDE = { filterGroupIndex: -1 };
@@ -323,8 +331,10 @@
   class Renderer {
     constructor(canvas) { this.cv = canvas; this.g = canvas.getContext('2d'); this.colors = {}; this.readColors(); }
     readColors() {
+      this.toned = {};
       const s = getComputedStyle(this.cv);
       for (const k of ['ink', 'paper', 'faint', 'steel', 'brass', 'iron', 'wood', 'water', 'accent', 'hatch', 'band']) this.colors[k] = s.getPropertyValue('--m-' + k).trim() || '#888';
+      this.colors.shadow = s.getPropertyValue('--m-shadow').trim() || 'rgba(20,30,36,.32)';
     }
     fit(view) {
       const cv = this.cv, dpr = Math.min(2.5, window.devicePixelRatio || 1);
@@ -347,22 +357,31 @@
       for (const fn of mech.under) { g.save(); fn(this, mech); g.restore(); }
       for (const tr of mech.trails) this.polyline(tr.pts, tr.color || c.accent, 1.1, false, 0.85);
       const parts = mech.parts.slice().sort((a, b) => a.z - b.z);
+      // telling layered parts apart: each moving part gets one of three tones of its material, in turn, and a part lying in front of
+      // another (a higher layer) casts a soft shadow on what is behind it (a shadow, not a gap, so contacts still read as contacts)
+      let tone = 0, zMin = Infinity;
       for (const part of parts) {
-        const b = part.body, p = b.getPosition();
+        const b = part.body, p = b.getPosition(), moving = b.getType() !== 'static';
         g.save(); g.translate(p.x, p.y); g.rotate(b.getAngle());
-        this.cur = part;
+        this.cur = part; this.tone = moving ? TONES[tone++ % TONES.length] : 0; this.halo = moving && part.z > zMin; this.haloDone = false;
+        if (moving) zMin = Math.min(zMin, part.z);
         for (const d of part.draws) { g.save(); d(this, mech, part); g.restore(); }
         g.restore();
       }
+      this.cur = null; this.tone = 0; this.halo = false;
       // pins drawn last so joints read clearly
       for (const part of parts) if (part.pinsLocal) { const b = part.body, p = b.getPosition(); g.save(); g.translate(p.x, p.y); g.rotate(b.getAngle()); for (const [x, y] of part.pinsLocal) { g.save(); g.translate(x, y); this.pinDot(0); g.restore(); } g.restore(); }
       if (mech.groundPins) for (const [x, y] of mech.groundPins) this.pinAt(x, y);
       for (const fn of mech.over) { g.save(); fn(this, mech); g.restore(); }
     }
-    col(k) { return this.colors[k] || k; }
+    col(k) {
+      const c = this.colors[k] || k;
+      if (!this.tone || !SOLID.has(k)) return c;
+      const key = k + this.tone; return this.toned[key] || (this.toned[key] = shade(c, this.tone));
+    }
     lw(px) { return px * this.px; }
     path(pts, close = true) { const g = this.g; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); if (close) g.closePath(); }
-    fillStroke(fill, w = 1.25) { const g = this.g; if (fill) { g.fillStyle = this.col(fill); g.fill('evenodd'); } g.strokeStyle = this.colors.ink; g.lineWidth = this.lw(w); g.stroke(); }
+    fillStroke(fill, w = 1.25) { const g = this.g; if (fill && this.halo && !this.haloDone && fill !== 'paper') { this.haloDone = true; g.save(); g.shadowColor = this.colors.shadow; g.shadowBlur = 7 * this.dpr; g.shadowOffsetY = 1.5 * this.dpr; g.fillStyle = this.col(fill); g.fill('evenodd'); g.restore(); } if (fill) { g.fillStyle = this.col(fill); g.fill('evenodd'); } g.strokeStyle = this.colors.ink; g.lineWidth = this.lw(w); g.stroke(); }
     poly(pts, fill, w) { this.path(pts); this.fillStroke(fill, w); }
     polyline(pts, color, w = 1.2, close = false, alpha = 1) { if (pts.length < 2) return; const g = this.g; g.save(); g.globalAlpha = alpha; this.path(pts, close); g.strokeStyle = this.col(color); g.lineWidth = this.lw(w); g.stroke(); g.restore(); }
     circle(x, y, r, fill, w) { const g = this.g; g.beginPath(); g.arc(x, y, r, 0, TAU); this.fillStroke(fill, w); }

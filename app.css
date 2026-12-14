@@ -18,12 +18,12 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --film:#151c1f; --sheet:#1b2427; --ink:#dbe4e1; --ink2:#93a3a5; --rule:#304045; --rule2:#26343a; --brass:#dcb45a; --brass-soft:#4a3d1c; --press:#223035;
   --m-ink:#d7e1de; --m-paper:#1b2427; --m-faint:#5d6d70; --m-steel:#4f6067; --m-brass:#9c7f34; --m-iron:#3d4b50; --m-wood:#7a6142;
-  --m-water:#3d6c82; --m-accent:#e0795f; --m-hatch:#5f7076; --m-band:#0f1416;
+  --m-water:#3d6c82; --m-accent:#e0795f; --m-hatch:#5f7076; --m-band:#0f1416; --m-shadow:rgba(0,0,0,.6);
 }}
 :root[data-theme=dark]{color-scheme:dark;
   --film:#151c1f; --sheet:#1b2427; --ink:#dbe4e1; --ink2:#93a3a5; --rule:#304045; --rule2:#26343a; --brass:#dcb45a; --brass-soft:#4a3d1c; --press:#223035;
   --m-ink:#d7e1de; --m-paper:#1b2427; --m-faint:#5d6d70; --m-steel:#4f6067; --m-brass:#9c7f34; --m-iron:#3d4b50; --m-wood:#7a6142;
-  --m-water:#3d6c82; --m-accent:#e0795f; --m-hatch:#5f7076; --m-band:#0f1416;
+  --m-water:#3d6c82; --m-accent:#e0795f; --m-hatch:#5f7076; --m-band:#0f1416; --m-shadow:rgba(0,0,0,.6);
 }
 :root[data-theme=light]{color-scheme:light}
 
