@@ -349,4 +349,8 @@ html,body{overflow-x:clip}
 .tune-none{font:italic 400 15px var(--serif);color:var(--ink2)}
 @media (prefers-reduced-motion:reduce){.tune .chev{transition:none}}
 /* narrow phones: the masthead buttons shrink to icons so the title keeps its room */
-@media (max-width:440px){#random span{display:none}#random{width:40px;padding:0;justify-content:center}.brand-text{overflow:hidden}}
+/* the masthead's width is the list column's, not the window's: on a wide screen the list is a narrow sidebar */
+.index{container-type:inline-size}
+@container (max-width:460px){#random span{display:none}#random{width:40px;padding:0;justify-content:center}}
+.brand-text{overflow:hidden}
+.brand-text{min-width:0}
