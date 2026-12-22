@@ -52,7 +52,7 @@
     m.rel('the spindle moves one lead per turn of the wheel (toward the work as the wheel turns to the right)', mm => phi(mm.phase()), mm => sp.body.getPosition().x, -lead / TAU, 1e-4, mm => { const f = ((mm.phase() % 1) + 1) % 1; return f > 0.02 && f < 0.48; });   // while the wheel turns forward
     m.touch('the screw’s nut stays in step with the thread (spindle position and thread phase agree)', mm => { const d = sp.body.getPosition().x - xS0 + lead * phi(mm.phase()) / TAU; return (mod(d / lead + 0.5, 1) - 0.5) * lead; }, 1e-6);
     m.touch('the spindle stays in the barrel (its end past the front, the nut on the screw)', mm => { const x = sp.body.getPosition().x; return Math.max(0, -26 - x + 2, x - (xBack - 4)); }, 1e-9);
-    m.measure('Centre run out', () => (xS0 - xSp(m.phase())).toFixed(1) + ' mm');
+    m.measure('Centre run out', () => window.SceneKit.num(xS0 - xSp(m.phase()), 1) + ' mm');
     m.setView(Math.min(-64, -55 - lead * turns), -30, 40, 42);
     const lam = Math.atan(lead / (TAU * rsc)), eta = Math.tan(lam) / Math.tan(lam + Math.atan(0.1)); // the thread's lead angle and efficiency, μ ≈ 0.1
     m.analysis = {

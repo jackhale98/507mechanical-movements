@@ -43,7 +43,7 @@
     m.touch('C is turned without slipping', mm => { const f = phi(mm.phase()); if (f < 0.01 || f > fMax - 0.01) return 0; return (rollA(f + 0.004) - rollA(f - 0.004)) / 0.008 - rate(f); }, 0.01);
     m.touch('C stays on the cone', mm => { const u = xC - adv(phi(mm.phase())); return Math.max(0, -u + 1, u - Lc + 1); }, 1e-9);
     let up = 0, dn = 0; { let prev = hOf(0); for (let i = 1; i <= 720; i++) { const h = hOf(i / 720 * TAU); if (h > prev) up += h - prev; else dn += prev - h; prev = h; } }
-    m.measure('C in the first turn', () => 'rises ' + up.toFixed(2) + ', falls ' + dn.toFixed(2));
+    m.measure('C in the first turn', () => 'rises ' + up.toFixed(2) + ' mm, falls ' + dn.toFixed(2) + ' mm');
     m.analysis = { cycle: T, input: { label: 'Screw D', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ force: false /* no force block: C rises and falls on the cone against its spring; its turning is the output */, label: 'Roller C, height', unit: 'mm', fn: mm => hOf(phi(mm.phase())) }, { label: 'Roller C, turned', unit: '°', fn: mm => rollA(phi(mm.phase())) * 180 / PI }], keys: ['travel', 'ratio'],
       notes: ['C is turned by friction alone: the torque it can pass is at most μ × the pressure holding it on the cone × its radius (about a tenth of the pressure × radius, dry); beyond that it slips, whatever the figures here say.'] };
   };

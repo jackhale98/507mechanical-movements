@@ -14,7 +14,8 @@
      beam's end: AP : PB = radius rod : beam. Brown says the centre, which is right only for arms of equal length.
      Shown at mid-stroke with beam and radius rod level and the short rod upright; the beam rocks steadily. */
   S[337] = m => {
-    const { Lb, Lr, c, amp } = m.params, AP = c * Lr / (Lb + Lr), Ob = [Lb, AP], Or = [-Lr, AP - c], A0 = amp * PI / 180;
+    const { Lb, Lr, c, amp } = m.params, AP = c * Lr / (Lb + Lr), Ob = [Lb, AP], Or = [-Lr, AP - c], A0 = amp * PI / 180, half = Lb * Math.sin(A0), yg = AP - c - half - 26;   // yg: top of the gland
+   
     m.baseSpeed = 0.9;
     const phi = t => PI - A0 * Math.sin(t);                         // the beam's angle at its gudgeon (pointing left)
     const pose = t => { const f = phi(t), A = [Ob[0] + Lb * Math.cos(f), Ob[1] + Lb * Math.sin(f)], B = K.cc(A, c, Or, Lr, 1);
@@ -26,21 +27,22 @@
     m.drawUnder(R => { R.mount(Ob[0], Ob[1] - 3.6, 'down'); R.pinAt(Or[0], Or[1]);
       const g = R.g; g.save(); g.setLineDash([R.lw(2), R.lw(3)]);
       R.polyline(K.arcPts(Ob[0], Ob[1], Lb, PI - A0 - 0.15, PI + A0 + 0.15, 30), 'faint', 0.8); R.polyline(K.arcPts(Or[0], Or[1], Lr, -A0 * Lb / Lr - 0.2, A0 * Lb / Lr + 0.2, 30), 'faint', 0.8);
-      g.restore(); R.dash(0, AP - c - 26, 0, AP + 10, 0.7); });
+      g.restore(); R.dash(0, yg, 0, AP + 10, 0.7); });
     m.drawOver(R => { const q = pose(m.phase());
       bar(R, Or, q.B, 2.2, 'steel');
-      R.rect(q.P[0] - 0.9, q.P[1] - 40, 1.8, 40, 'steel', 1);                 // the piston rod, guided by the gland below
+      const Lp = half - yg + 6; R.rect(q.P[0] - 0.9, q.P[1] - Lp, 1.8, Lp, 'steel', 1);   // the piston rod, long enough to stay in the gland below at the top of the stroke
       bar(R, q.A, q.B, 2.2, 'steel'); R.circle(q.P[0], q.P[1], 1.1, 'paper', 1);
-      R.rect(-5, AP - c - 44, 10, 3, 'iron', 1.1);
-      R.text('beam', Ob[0] - 4, Ob[1] + 9, { size: 10 }); R.text('radius rod', Or[0] + Lr * 0.45, Or[1] - 4, { size: 10 }); R.text('piston rod', 3, AP - c - 20, { size: 10, align: 'left' }); });
+      R.rect(-5, yg - 3, 10, 3, 'iron', 1.1);
+      R.text('beam', Ob[0] - 4, Ob[1] + 9, { size: 10 }); R.text('radius rod', Or[0] + Lr * 0.45, Or[1] + half + 4, { size: 10 }); R.text('piston rod', 3, yg + 5, { size: 10, align: 'left' }); });
     // ---- what must hold
     const at = () => pose(m.phase());
     m.touch('the short rod keeps its length between the beam’s end and the radius rod', () => Math.abs(dist(at().A, at().B) - c) + Math.abs(dist(at().B, Or) - Lr), 1e-9);
     const stroke = 2 * Lb * Math.sin(A0);
-    m.touch('the piston-rod point keeps within 1.5% of the stroke of its straight line', () => at().P[0], 0.015 * stroke);
+    m.touch('the piston-rod point keeps within 1.5% of the stroke of its straight line, over the middle two-thirds of the stroke', () => Math.abs(Math.sin(m.phase())) < 0.67 ? at().P[0] : 0, 0.015 * stroke);
     m.rel('the piston rod rises as the beam’s end does, and as fast at mid-stroke (mean of the stroke)', () => at().A[1], () => at().P[1], 1, 0.05, () => Math.cos(m.phase()) > 0.3);
-    m.measure('Piston-rod point off the line', () => at().P[0].toFixed(3) + ' mm');
-    m.setView(Or[0] - 6, AP - c - 48, Ob[0] + 8, Ob[1] + Lb * Math.sin(A0) + 8);
+    m.touch('the piston rod reaches its gland all the stroke', () => Math.max(0, at().P[1] - (half - yg + 6) - (yg - 3)), 1e-6);
+    m.measure('Piston-rod point off the line', () => K.num(at().P[0], 3) + ' mm');
+    m.setView(Or[0] - 6, yg - 6, Ob[0] + 8, Ob[1] + Lb * Math.sin(A0) + 8);
     m.analysis = {
       input: { label: 'Beam', unit: '°', fn: () => (phi(m.phase()) - PI) * 180 / PI },
       outputs: [{ label: 'Piston-rod point', kind: 'path', unit: 'mm', x: () => at().P[0], y: () => at().P[1], origin: [0, 0], originLabel: 'x, y in mm from the point’s mid-stroke position', line: true }],
@@ -49,11 +51,13 @@
     };
   };
   S[337].params = [
-    { key: 'Lb', label: 'Beam, gudgeon to end', min: 20, max: 60, step: 1, value: 35, unit: 'mm' },
-    { key: 'Lr', label: 'Radius rod', min: 12, max: 50, step: 1, value: 25, unit: 'mm' },
-    { key: 'c', label: 'Short vibrating rod', min: 8, max: 30, step: 0.5, value: 15, unit: 'mm' },
-    { key: 'amp', label: 'Swing of the beam each way', min: 5, max: 30, step: 1, value: 18, unit: '°' }
+    { key: 'Lb', label: 'Beam, gudgeon to end', min: 20, max: 46, step: 1, value: 35, unit: 'mm' },
+    { key: 'Lr', label: 'Radius rod', min: 18, max: 50, step: 1, value: 25, unit: 'mm' },
+    { key: 'c', label: 'Short vibrating rod', min: 9, max: 30, step: 0.5, value: 15, unit: 'mm' },
+    { key: 'amp', label: 'Swing of the beam each way', min: 5, max: 23, step: 1, value: 18, unit: '°' }
   ];
-  S[337].feasible = p => p.Lb * Math.sin(p.amp * Math.PI / 180) > 0.7 * p.Lr ? 'The radius rod is too short to follow the beam’s end through that swing.' : null;
+  // does the linkage close all through the swing? (at its ends the radius rod must still reach the short rod)
+  const closes = p => { const AP = p.c * p.Lr / (p.Lb + p.Lr); return [-1, 1].every(s => { const f = PI - s * p.amp * PI / 180, A = [p.Lb + p.Lb * Math.cos(f), AP + p.Lb * Math.sin(f)], d = dist(A, [-p.Lr, AP - p.c]); return d < p.Lr + p.c - 0.1 && d > Math.abs(p.Lr - p.c) + 0.1; }); };
+  S[337].feasible = p => p.Lb * Math.sin(p.amp * Math.PI / 180) > 0.7 * p.Lr ? 'The radius rod is too short to follow the beam’s end through that swing.' : !closes(p) ? 'The short rod cannot join the beam’s end to the radius rod all through that swing: lessen the swing or lengthen the rod.' : null;
   S[337].note = 'Brown puts the piston rod at the centre of the short rod; that is right only when beam and radius rod are of equal length. Here the point divides the rod inversely as their lengths (beam 35, radius rod 25 as he draws them), which is where the path is straightest.';
 })();

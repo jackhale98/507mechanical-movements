@@ -45,7 +45,7 @@
     m.touch('the right roller bears on the cam', mm => gap(mm, 1), 0.005);
     m.touch('the left roller bears on the cam at the same time (constant breadth: no spring needed)', mm => gap(mm, -1), 0.005);
     m.rel('passing mid stroke (cam at 30°, 150°, 270°) the rod moves 3a per radian, to the left', mm => m.angleOf(cam), mm => rod.body.getPosition().x, -3 * a, 0.03, mm => { const f = (m.angleOf(cam) % (TAU / 3) + TAU / 3) % (TAU / 3); return Math.abs(f - PI / 6) < 0.05; });
-    m.measure('Rod position', () => xRod(cam.body.getAngle()).toFixed(2) + ' mm from mid stroke');
+    m.measure('Rod position', () => window.SceneKit.num(xRod(cam.body.getAngle()), 2) + ' mm from mid stroke');
     m.setView(-c - 40, -c - a - 10, c + 26, c + a + 10);
     m.analysis = {
       input: { label: 'Cam angle', unit: '°', fn: () => m.angleOf(cam) * 180 / PI },

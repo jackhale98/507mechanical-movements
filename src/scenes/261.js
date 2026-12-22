@@ -64,7 +64,7 @@
     m.touch('the turn shown starts with W at its lowest, so the whole up-stroke is seen', () => { const y = state(b0).yW, d = 0.03; return Math.max(0, y - state(b0 + d).yW, y - state(b0 - d).yW); }, 1e-9);
     // over one turn, how far W rises and how far it falls
     let up = 0, dn = 0; { let prev = state(b0).yW; for (let i = 1; i <= 720; i++) { const y = state(b0 + i / 720 * TAU).yW; if (y > prev) up += y - prev; else dn += prev - y; prev = y; } }
-    m.measure('Per turn of B', () => 'W rises ' + up.toFixed(1) + ', sinks ' + dn.toFixed(1));
+    m.measure('Per turn of B', () => 'W rises ' + up.toFixed(1) + ' mm, sinks ' + dn.toFixed(1) + ' mm');
     m.analysis = { cycle: T, input: { label: 'Disk B', unit: '°', fn: mm => beta(mm.phase()) * deg }, outputs: [{ label: 'W, height', unit: 'mm', fn: mm => state(beta(mm.phase())).yW }, { force: false /* no force block: an intermediate part: W is the output */, label: 'Pulley E, height', unit: 'mm', fn: mm => state(beta(mm.phase())).E[1] }], keys: ['travel'],
       extra: [{ label: 'Up-stroke of W per turn of B', unit: 'mm', reduce: 'value', fn: () => up }, { label: 'Down-stroke of W per turn of B', unit: 'mm', reduce: 'value', fn: () => dn }] };
     m.setView(...(o.view || [-27, floor - 1, 24, 52]));

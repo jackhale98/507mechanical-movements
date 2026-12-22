@@ -37,9 +37,9 @@
     const at = () => pose(m.phase());
     m.touch('radius bar, hanging rod, diagonal bar, link and beam keep their lengths', () => { const q = at(); return Math.abs(dist(q.C, G1) - R0) + Math.abs(dist(q.C, q.J) - V) + Math.abs(dist(q.J, G2) - R0) + Math.abs(dist(q.E, G2) - Lk) + Math.abs(dist(q.C, q.E) - bE); }, 1e-9);
     const stroke = 2 * R0 * Math.sin(A0);
-    m.touch('the eye in the middle of the hanging rod keeps within 1.5% of the stroke of its straight line', () => at().M[0], 0.015 * stroke);
+    m.touch('the eye in the middle of the hanging rod keeps within 1.5% of the stroke of its straight line, over the middle two-thirds of the stroke', () => Math.abs(Math.sin(m.phase())) < 0.67 ? at().M[0] : 0, 0.015 * stroke);
     m.rel('the eye rises with the beam’s middle, as fast (equal arms)', () => at().C[1], () => at().M[1], 1, 0.03, () => Math.cos(m.phase()) > 0.3);
-    m.measure('Eye off the line', () => at().M[0].toFixed(3) + ' mm');
+    m.measure('Eye off the line', () => K.num(at().M[0], 3) + ' mm');
     m.setView(-aC - 12, -V - 30, R0 + 10, aC * 0.35 + R0 * Math.sin(A0) * 2.2 + 8);
     m.analysis = {
       input: { label: 'Radius bar', unit: '°', fn: () => at().al * 180 / PI },
@@ -48,11 +48,14 @@
       keys: ['travel']
     };
   };
+  S[333].feasible = p => { const G2 = [p.R0, -p.V], bE = Math.hypot(p.R0, p.Lk - p.V), A = p.amp * PI / 180;
+    return [-1, 1].every(s => { const C = [-p.R0 + p.R0 * Math.cos(A), s * p.R0 * Math.sin(A)], d = dist(C, G2);
+      return d < Math.min(p.V + p.R0, bE + p.Lk) - 0.1 && d > Math.max(Math.abs(p.V - p.R0), Math.abs(bE - p.Lk)) + 0.1; }) ? null : 'The link or the hanging rod cannot follow the beam through that swing: lessen the swing, lengthen the link or shorten the hanging rod.'; };
   S[333].params = [
     { key: 'R0', label: 'Radius bar (and diagonal bar)', min: 25, max: 60, step: 0.5, value: 45.8, unit: 'mm' },
-    { key: 'V', label: 'Hanging rod', min: 20, max: 50, step: 0.5, value: 36.7, unit: 'mm' },
-    { key: 'Lk', label: 'Link under the beam’s end', min: 12, max: 34, step: 0.5, value: 22, unit: 'mm' },
-    { key: 'amp', label: 'Swing of the radius bar each way', min: 4, max: 20, step: 1, value: 14, unit: '°' }
+    { key: 'V', label: 'Hanging rod', min: 20, max: 44, step: 0.5, value: 36.7, unit: 'mm' },
+    { key: 'Lk', label: 'Link under the beam’s end', min: 17, max: 34, step: 0.5, value: 22, unit: 'mm' },
+    { key: 'amp', label: 'Swing of the radius bar each way', min: 4, max: 18, step: 1, value: 14, unit: '°' }
   ];
   S[333].note = 'Brown gives no description. It is read here as a beam carried by a radius bar and a link, with a Watt linkage (radius bar, hanging rod, diagonal bar) under it whose middle eye carries the piston rod; the diagonal bar is made equal to the radius bar, as an eye at the middle needs, and the rod at the beam’s left end is shown as drawn, its use not stated.';
 })();

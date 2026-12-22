@@ -53,7 +53,7 @@
     m.touch('the rod’s top end stays in the guide A all the stroke', mm => { const y = yOf(mm.phase()); return Math.max(0, gA[1] - (y + ext), y - gA[0]); }, 1e-9);
     m.touch('the rod keeps its length: seen height² + (crank’s reach towards us)² = rod²', mm => { const a = mm.phase(); return Math.hypot(pinY(a) - pr.body.getPosition().y, r * Math.cos(a)) - L; }, 1e-9);
     m.touch('the piston rod stays upright, in line with the cylinder', () => Math.abs(pr.body.getPosition().x) + Math.abs(pr.body.getAngle()), 1e-12);
-    m.measure('Least clearance inside the fork', () => least.toFixed(2));
+    m.measure('Least clearance inside the fork', () => least.toFixed(2) + ' mm');
     m.analysis = { notes: ['In the engine the piston drives the crank: the force block takes the thrust on the piston rod and gives the torque on the crank, the steam taken as pushing on both strokes (double-acting).'],
       input: { label: 'Crank angle', unit: '°', fn: mm => (mm.phase() % (2 * PI)) * deg },
       outputs: [{ label: 'Cross-head', unit: 'mm', fn: () => pr.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],

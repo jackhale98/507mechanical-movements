@@ -49,7 +49,7 @@
     m.touch('the wrist B stays in the slot (on its centre line, within its ends)', () => { const p = pin(th()), y = xh.body.getPosition().y; return Math.abs(p[1] - y) + Math.max(0, Math.abs(p[0]) + rw - wHalf - 1e-9); }, 1e-6);
     m.touch('the cross-head keeps between the pillar guides', () => Math.abs(xh.body.getPosition().x) + Math.max(0, hx + 0.4 - xp), 1e-9);
     m.rel('the cross-head rises r × d(sin of the crank angle) (harmonic motion)', () => Math.sin(th()), () => xh.body.getPosition().y, r, 1e-3, () => Math.cos(th()) > 0.2);
-    m.measure('Cross-head', () => xh.body.getPosition().y.toFixed(1) + ' mm');
+    m.measure('Cross-head', () => K.num(xh.body.getPosition().y, 1) + ' mm');
     m.touch('the piston stays inside the cylinder', () => { const y = xh.body.getPosition().y - hh - Lr; return Math.max(0, y - (yCyl - 3.5), yCyl - 0.5 - 2 * r - 9 - (y - 3)); }, 0.01);
     m.setView(-Rf - 6, yCyl - 2 * r - 14, Rf + 6, Math.max(Rf, yTop + 10) + 6);
     m.analysis = {

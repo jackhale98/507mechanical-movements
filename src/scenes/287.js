@@ -39,7 +39,7 @@
     let last = null;
     m.touch('faster raises the sleeve', mm => { const t = mm.phase(), y = yt - hOf(wOf(t)), o = om(t), L = last; last = [o, y]; return L ? Math.max(0, -(o - L[0]) * (y - L[1])) * 1e3 : 0; }, 1e-9);
     m.measure('Speed', () => (om(m.phase()) * 100).toFixed(1) + '% of the mean');
-    m.measure('Sleeve', () => (yt - hOf(wOf(m.phase())) - (yt - hOf(w0))).toFixed(2) + ' mm from its mean place');
+    m.measure('Sleeve', () => window.SceneKit.num(hOf(w0) - hOf(wOf(m.phase())), 2) + ' mm from its mean place');
     m.setView(-30, -50, 30, 40);
     m.analysis = {
       input: { label: 'Time', unit: 's', fn: mm => mm.phase() },

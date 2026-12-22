@@ -58,7 +58,7 @@
     m.touch('the box stays in the slot: its sides on the slot’s sides (box and cross-head in line across)', () => box.body.getPosition().x - xh.body.getPosition().x, 1e-9);
     m.touch('the box and its screws stay within the slot’s length', () => Math.max(0, box.body.getPosition().y + top - hs, -box.body.getPosition().y + Hb / 2 - hs), 1e-9);
     m.touch('the cross-head keeps to its line, at x = r cos(crank angle)', () => Math.abs(xh.body.getPosition().y) + Math.abs(xh.body.getPosition().x - r * Math.cos(crank.body.getAngle())), 1e-9);
-    m.measure('Cross-head', () => xh.body.getPosition().x.toFixed(1) + ' mm');
+    m.measure('Cross-head', () => window.SceneKit.num(xh.body.getPosition().x, 1) + ' mm');
     m.setView(-fx - r - 32, -fy - 12, fx + r + 32, fy + 12);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },

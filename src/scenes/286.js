@@ -39,7 +39,7 @@
     m.touch('the toe never passes into the lifter', mm => Math.max(0, -gapNow(mm)), 1e-9);
     m.touch('while the valve is off its seat the lifter rests on the toe (they touch)', mm => lifter.body.getPosition().y > yRest + 1e-9 ? gapNow(mm) : 0, 1e-9);
     m.touch('the lifter only moves up and down along the rod’s line', mm => Math.abs(lifter.body.getPosition().x), 1e-12);
-    m.measure('Valve lift', () => (yLift(m.phase()) - yRest).toFixed(2) + ' mm');
+    m.measure('Valve lift', () => window.SceneKit.num(yLift(m.phase()) - yRest, 2) + ' mm');
     m.setView(-L - 10, -26, 22, 30);
     // the lift per radian of the shaft just as the toe takes the lifter (and lets it down): it does not start from nothing
     let vSeat = 0; { let lo = Am / 2, hi = -Am / 2; if (H(lo) > yRest) hi = lo; else for (let i = 0; i < 40; i++) { const md = (lo + hi) / 2; if (H(md) > yRest) hi = md; else lo = md; } vSeat = Math.max(0, (H(hi - 0.01) - H(hi)) / 0.01); }

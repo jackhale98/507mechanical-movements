@@ -17,6 +17,8 @@
     const mx = c1[0] + a * dx / d, my = c1[1] + a * dy / d;
     return [mx - side * h * dy / d, my + side * h * dx / d];
   }
+  // a changing number for a readout: true minus sign, and never “-0.0”
+  const num = (v, d) => (+v.toFixed(d) || 0).toFixed(d).replace('-', '−');
   // four-bar: ground pivots A (crank) and D (rocker), lengths crank a, coupler b, rocker c. returns rocker angle at crank angle phi
   function fourBar(A, D, a, b, c, phi, side = 1) {
     const B = [A[0] + a * Math.cos(phi), A[1] + a * Math.sin(phi)];

@@ -28,7 +28,7 @@
     m.touch('the rod hangs on the crank pin', () => { const a = disc.body.getAngle(), q = rod.body.getPosition(); return Math.hypot(q.x - rc * Math.cos(a), q.y - rc * Math.sin(a)); }, 1e-6);
     m.analysis = { cycle: TAU / w, input: { label: 'Crank', unit: '°', fn: () => mod(disc.body.getAngle(), TAU) * 180 / PI }, outputs: [{ label: 'Rod end, along', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[0] }, { force: false /* no force block: the rod's rocking as it slides over the roller: not a load */, label: 'Rod end, height', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[1] }], keys: ['travel', 'quickReturn'] };
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let i = 0; i < 360; i++) { const E = rodAt(i / 360 * TAU).E; x0 = Math.min(x0, E[0]); x1 = Math.max(x1, E[0]); y0 = Math.min(y0, E[1]); y1 = Math.max(y1, E[1]); }
-    m.measure('Rod end', () => 'goes to and fro ' + (x1 - x0).toFixed(1) + ' and rises and falls ' + (y1 - y0).toFixed(1));
+    m.measure('Rod end', () => 'goes to and fro ' + (x1 - x0).toFixed(1) + ' mm and rises and falls ' + (y1 - y0).toFixed(1) + ' mm');
     m.setView(...(o.view || [-L - rc - 4, -Rd - 8, Rd + 4, Rd + 12]));
   };
   S[268] = fn();

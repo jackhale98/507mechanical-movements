@@ -43,7 +43,7 @@
     m.rel('the screw travels one pitch per turn it gains on the nut', mm2 => (aD(mm2.phase()) - aE(mm2.phase())) / TAU, mm2 => s(mm2.phase()), p, 1e-6, fwd);
     m.touch('the pitch circles touch (F on D, B on E: one centre distance)', () => Math.abs(rF + rD - c) + Math.abs(rB + rE - c), 1e-9);
     m.touch('D stays in mesh along the long pinion F', mm2 => { const xD = xD0 + s(mm2.phase()); return Math.max(0, xF0 - (xD - wD / 2), xD + wD / 2 - xF1); }, 1e-9);
-    m.measure('Screw', () => 'travels ' + (p * Math.abs(zB / zE - zF / zD)).toFixed(3) + ' per turn of A');
+    m.measure('Screw', () => 'travels ' + (p * Math.abs(zB / zE - zF / zD)).toFixed(3) + ' mm per turn of A');
     const lam = Math.atan(p / (TAU * rs)), eta = Math.tan(lam) / Math.tan(lam + Math.atan(0.1)); // the screw's lead angle and efficiency, μ ≈ 0.1
     m.analysis = { cycle: T, input: { label: 'Shaft A', unit: '°', fn: mm2 => aA(mm2.phase()) * 180 / PI }, outputs: [{ label: 'Screw C, travel', unit: 'mm', fn: mm2 => s(mm2.phase()) }], keys: ['ratio', 'travel'],
       eff: eta,

@@ -33,7 +33,7 @@
     m.rel('the shaft goes along one coarse pitch per turn', mm => th(mm.phase()) / TAU, mm => sh(mm.phase()), p1, 1e-6, fwd);
     m.rel('the movable bearing goes along the difference of the pitches per turn', mm => th(mm.phase()) / TAU, mm => nut(mm.phase()), p1 - p2, 1e-6, fwd);
     m.touch('both screws stay in their nuts', mm => { const t = mm.phase(), s = sh(t), d = nut(t); return Math.max(0, cA[0] + s - xU0, xU1 - (cA[1] + s), cB[0] + s - (xN0 + d), xN1 + d - (cB[1] + s)); }, 1e-9);
-    m.measure('Movable bearing', () => 'goes ' + (p1 - p2).toFixed(2) + ' per turn (' + nut(m.phase()).toFixed(2) + ' so far)');
+    m.measure('Movable bearing', () => 'goes ' + window.SceneKit.num(p1 - p2, 2) + ' mm per turn (' + window.SceneKit.num(nut(m.phase()), 2) + ' mm so far)');
     // efficiency of the differential screw, both threads at radius rs as drawn, μ ≈ 0.1: for a thrust F on the movable bearing the torque is
     // F·rs·(tan(λ1 ± φ) − tan(λ2 ∓ φ)) (the coarse thread driving, the fine one driven back), against F·(p1 − p2)/2π without friction
     const fr = Math.atan(0.1), l1 = Math.atan(p1 / (TAU * rs)), l2 = Math.atan(p2 / (TAU * rs)), sg = Math.sign(p1 - p2) || 1;
