@@ -107,7 +107,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .row{display:grid;grid-template-columns:3.2rem 64px 1fr 44px;align-items:start;border-bottom:1px solid var(--rule2)}
 .row .th{grid-column:2;display:block;width:56px;height:56px;margin:10px 0 0 4px;background-repeat:no-repeat;mix-blend-mode:multiply;opacity:.92}
 .row .th[style]{justify-self:center;margin-left:0}
-.row a{display:contents;text-decoration:none}
+.row a{grid-column:1/4;display:grid;grid-template-columns:3.2rem 64px 1fr;align-items:start;min-width:0;text-decoration:none}
+.row a:focus-visible{outline-offset:-3px}
 .row .no{grid-column:1;padding:12px 0 0 var(--pad);font:600 calc(22px * var(--ts))/1 var(--cond);text-align:left;font-variant-numeric:tabular-nums;color:var(--ink2);letter-spacing:-.01em}
 .row .tx{grid-column:3;padding:11px 0 12px 8px;min-width:0}
 .row .tt{display:block;font:500 calc(17px * var(--ts))/1.25 var(--sans)}
@@ -115,7 +116,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .row.moving .no{color:var(--ink)}
 .row .mv{display:inline-block;width:15px;height:15px;margin-left:6px;vertical-align:-2px;color:var(--brass)}
 .row .star{grid-column:4;width:44px;height:48px;display:grid;place-items:center;color:var(--ink2)}
-.row a:active ~ .tx, .row:active{background:var(--press)}
+.row a:active,.row:active{background:var(--press)}
 .star svg{width:21px;height:21px}
 .star[aria-pressed=true]{color:var(--brass)}
 .star[aria-pressed=true] svg{fill:currentColor}
@@ -165,7 +166,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .stage.s3d{margin-top:8px}
 .stage.s3d canvas.gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .controls[hidden],.hint[hidden]{display:none}
-.controls{display:flex;align-items:center;gap:8px;margin:10px var(--pad) 0}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px var(--pad) 0}
 .controls .play{width:48px;height:48px;border-radius:24px;background:var(--ink);color:var(--film);display:grid;place-items:center;flex:none}
 .controls .play svg{width:22px;height:22px;fill:currentColor;stroke:none}
 .controls .sec{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;border:1px solid var(--rule);flex:none}
@@ -176,7 +177,10 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .speeds button[aria-pressed=true]{background:var(--ink);color:var(--film)}
 /* pinning: the drawing, its controls and a chosen curve stay at the top while the page scrolls */
 .pinbox{position:relative}
-.stagewrap{position:relative;max-width:calc(880px + 2 * var(--pad))}
+.stagewrap{position:relative;max-width:calc(min(880px,var(--stageh,62dvh) * 4 / 3) + 2 * var(--pad))}
+.stagewrap:has(#v2:not([hidden]) .plate){max-width:calc(880px + 2 * var(--pad))}
+.pinbox:not(.pinned) .controls{max-width:min(880px,var(--stageh,62dvh) * 4 / 3)}
+.pinbox.pinned .stagewrap{max-width:calc(880px + 2 * var(--pad))}
 .pinb{position:absolute;z-index:2;top:20px;right:calc(var(--pad) + 8px);width:36px;height:36px;border-radius:18px;display:grid;place-items:center;
   background:color-mix(in srgb,var(--sheet) 88%,transparent);border:1px solid var(--rule);color:var(--ink2)}
 .vtabs + .pinbox .pinb{top:16px}
@@ -263,6 +267,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
   .detail .bar .back{visibility:hidden}
   .index .feature{display:none}
   .stage{max-height:58dvh;margin-top:18px}
+  .pinbox{--stageh:58dvh}
   .welcome{display:flex;flex-direction:column;justify-content:center;height:100%;padding:8vh 8vw;color:var(--ink2);font:400 calc(19px * var(--ts))/1.5 var(--serif)}
   .welcome big{font:600 220px/.78 var(--cond);color:var(--rule);letter-spacing:-.04em}
   .welcome p{max-width:34ch}
@@ -347,7 +352,7 @@ html,body{overflow-x:clip}
 .tune-seg{display:inline-flex;margin-top:16px;border:1px solid var(--rule);border-radius:20px;overflow:hidden}
 .tune-seg button{height:38px;padding:0 14px;font:500 calc(16px * var(--ts)) var(--cond);color:var(--ink2)}
 .tune-seg button[aria-pressed=true]{background:var(--ink);color:var(--film)}
-.tune-keys{margin:16px 0 0;display:grid;grid-template-columns:minmax(8.5em,1fr) auto;border-top:1px solid var(--rule)}
+.tune-keys{margin:16px 0 0;display:grid;grid-template-columns:minmax(0,1fr) fit-content(60%);border-top:1px solid var(--rule)}
 .tune-keys dt,.tune-keys dd{margin:0;padding:8px 0;border-bottom:1px solid var(--rule2)}
 .tune-keys dt{color:var(--ink2);font-size:calc(15px * var(--ts));padding-right:12px}
 .tune-keys dd{font:500 calc(17px * var(--ts)) var(--cond);text-align:right;font-variant-numeric:tabular-nums;max-width:13em;text-wrap:balance}
@@ -362,7 +367,7 @@ html,body{overflow-x:clip}
 .tune-force .note{margin:6px 0 0;font:400 calc(13.5px * var(--ts))/1.45 var(--sans);color:var(--ink2)}
 .tplot{margin:0;min-width:0}
 .tplot figcaption{display:flex;align-items:baseline;gap:6px;margin-bottom:2px}
-.tplot figcaption b{font:500 calc(17px * var(--ts)) var(--cond)}
+.tplot figcaption b{white-space:nowrap;font:500 calc(17px * var(--ts)) var(--cond)}
 .tplot figcaption span{font:400 calc(13px * var(--ts)) var(--sans);color:var(--ink2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tplot figcaption output{margin-left:auto;font:500 calc(16px * var(--ts)) var(--cond);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tplot svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:ew-resize;stroke:none;fill:none;overflow:visible}

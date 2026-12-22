@@ -1,6 +1,7 @@
 # Mutation test of the 3D checker: every case must pass clean and fail when its part is disturbed.
 import asyncio, subprocess, time, sys, json, socket
 from playwright.async_api import async_playwright
+from browser import chrome
 import os, pathlib
 HERE = pathlib.Path(__file__).resolve().parent; ROOT = HERE.parents[1]  # the repo root (the site)
 def free_port():
@@ -11,10 +12,10 @@ async def main():
     bad = 0
     try:
         async with async_playwright() as p:
-            b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--disable-background-networking', '--no-first-run', '--disable-component-update'])
+            b = await p.chromium.launch(executable_path=chrome(), args=['--disable-background-networking', '--no-first-run', '--disable-component-update'])
             pg = await b.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(f'http://localhost:{PORT}/tools/test/s3check.html'); await pg.wait_for_function('window.ready', timeout=60000)
-            await pg.add_script_tag(url=f'http://localhost:{PORT}/test/s3selftest.js', type='module'); await pg.wait_for_function('window.SELFTEST', timeout=60000)
+            await pg.add_script_tag(url=f'http://localhost:{PORT}/tools/test/s3selftest.js', type='module'); await pg.wait_for_function('window.SELFTEST', timeout=60000)
             tol = await pg.evaluate('S3CHECK.TOL')
             res = await pg.evaluate('SELFTEST.runAll().map(r => ({...r}))')
             kinds = await pg.evaluate('SELFTEST.cases.map(([n, a, l]) => { const B = S3CHECK.build(n, document.body); const c = B.checks.find(c => c.label === l); return c.tol ?? S3CHECK.TOL[c.kind]; })')

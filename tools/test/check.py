@@ -1,10 +1,11 @@
 import sys, asyncio, json
 from playwright.async_api import async_playwright
+from browser import chrome
 import os, pathlib
 HERE = pathlib.Path(__file__).resolve().parent; ROOT = HERE.parents[1]  # the repo root (the site)
 async def main():
     async with async_playwright() as p:
-        b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--allow-file-access-from-files'])
+        b=await p.chromium.launch(executable_path=chrome(),args=['--allow-file-access-from-files'])
         pg=await b.new_page(); errs=[]
         pg.on('pageerror',lambda e: errs.append(str(e)))
         await pg.goto('file://'+str(HERE)+'/check.html')
@@ -20,4 +21,5 @@ async def main():
         print('failing',bad,'of',len(ids),'| no declared expectations:',','.join(map(str,none)))
         if errs: print('page errors',errs[:5])
         await b.close()
+        sys.exit(1 if bad or errs else 0)
 asyncio.run(main())

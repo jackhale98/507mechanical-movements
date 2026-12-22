@@ -2,6 +2,7 @@
 #   ids "26,31"  angs "0,0.4,1.3"  cams "0.75,1.05;-0.9,1.35;2.4,0.6,2.5,12,3,0" (th,ph[,zoom[,cx,cy,cz]] separated by ;)
 import asyncio, subprocess, time, sys, json, socket
 from playwright.async_api import async_playwright
+from browser import chrome
 import os, pathlib
 HERE = pathlib.Path(__file__).resolve().parent; ROOT = HERE.parents[1]  # the repo root (the site)
 def free_port():
@@ -14,7 +15,7 @@ async def main():
     srv = subprocess.Popen(['python3', '-m', 'http.server', str(PORT), '--bind', '127.0.0.1'], cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(.8)
     try:
         async with async_playwright() as p:
-            b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-networking', '--disable-sync', '--no-first-run', '--disable-component-update'])
+            b = await p.chromium.launch(executable_path=chrome(), args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-networking', '--disable-sync', '--no-first-run', '--disable-component-update'])
             pg = await b.new_page(viewport={'width': 2400, 'height': 2400}); errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(f'http://localhost:{PORT}/tools/test/s3views.html'); await pg.wait_for_function('window.ready')

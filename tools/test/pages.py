@@ -1,6 +1,7 @@
 # Open every animated movement's page in a phone-sized browser and report page errors (regression test for the app itself)
 import asyncio, subprocess, time, sys, json
 from playwright.async_api import async_playwright
+from browser import chrome
 import os, pathlib
 HERE = pathlib.Path(__file__).resolve().parent; ROOT = HERE.parents[1]  # the repo root (the site)
 root=str(ROOT)
@@ -8,7 +9,7 @@ async def main():
     srv=subprocess.Popen(['python3','-m','http.server','8785','--bind','127.0.0.1'],cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(.8)
     try:
       async with async_playwright() as p:
-        b=await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        b=await p.chromium.launch(executable_path=chrome())
         ctx=await b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
         pg=await ctx.new_page(); errs=[]; cur=[0]
         pg.on('pageerror',lambda e: errs.append((cur[0],str(e)[:120])))

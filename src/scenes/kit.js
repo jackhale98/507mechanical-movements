@@ -405,7 +405,7 @@
   // a toothed outline drawn as a thick dashed stroke, so any pitch curve becomes a gear
   function toothed(R, pts, fill, pitch = 2.6) {
     const g = R.g; R.poly(pts, fill, 1.1);
-    g.save(); R.path(pts); g.setLineDash([pitch * 0.5, pitch * 0.5]); g.strokeStyle = R.colors.ink; g.lineWidth = 2.4; g.stroke();
+    g.save(); g.lineCap = 'butt'; R.path(pts); g.setLineDash([pitch * 0.5, pitch * 0.5]); // square ends: round caps would close the spaces g.strokeStyle = R.colors.ink; g.lineWidth = 2.4; g.stroke();
     g.setLineDash([pitch * 0.5 - R.lw(2), pitch * 0.5 + R.lw(2)]); g.lineDashOffset = -R.lw(1); g.strokeStyle = R.colors[fill] || fill; g.lineWidth = 2.4 - R.lw(2.2); g.stroke(); g.restore();
   }
   function bevelElev(R, ax, half, Li, Lo, z, rot, fill) {

@@ -104,11 +104,13 @@
     measure(label, fn) { this.measures.push([label, fn]); }
     /* declared behaviour, checked by test/check.html: every scene says what must hold, the harness measures it */
     // b must turn (or move) k times as much as a; a and b are parts (angle) or functions of the mech returning a number
-    rel(label, a, b, k, tol = 0.03, when) { (this.expects = this.expects || []).push({ kind: 'rel', label, a, b, k, tol, when }); }
+    rel(label, a, b, k, tol = 0.03, when) { return this.expect({ kind: 'rel', label, a, b, k, tol, when }); }
     // fn(m) must stay within tol of zero: a gap between pitch circles, a pin off its slot, a rope off its tangent
-    touch(label, fn, tol = 0.15) { (this.expects = this.expects || []).push({ kind: 'touch', label, fn, tol }); }
+    touch(label, fn, tol = 0.15) { return this.expect({ kind: 'touch', label, fn, tol }); }
     // the part must not move at all
-    still(label, part) { (this.expects = this.expects || []).push({ kind: 'still', label, part }); }
+    still(label, part) { return this.expect({ kind: 'still', label, part }); }
+    // each returns its entry: m.touch(...).why = 'The rod is too short to reach the crank.' is what the Tune panel says when it fails
+    expect(e) { (this.expects = this.expects || []).push(e); return e; }
 
     /* drawing registration */
     draw(part, fn) { part.draws.push(fn); return part; }
@@ -203,7 +205,7 @@
       const sj = this.slide(part, part.body.getPosition().x, y, 1, 0, this.ground, { lower: o.lower, upper: o.upper });
       // pinion turning +dθ moves the contact point toward +x when rack is below
       this.gearJoint(p, p.pivotJ, part, sj, up ? -1 / p.r : 1 / p.r);
-      if (o.guides !== false) this.drawUnder(R => R.guide(part.body.getPosition().x - (o.travel ?? len), y - s * th, part.body.getPosition().x + (o.travel ?? len), y - s * th, s));
+      if (o.guides !== false) { const x0 = part.body.getPosition().x, tr = o.travel ?? len; this.drawUnder(R => R.guide(x0 - tr, y - s * th, x0 + tr, y - s * th, s)); } // the bed stays where it is
       return part;
     }
     pulley(o) {
@@ -262,7 +264,7 @@
       this.slide(part, o.x, o.y, ax, ay, this.ground, { lower: o.lower, upper: o.upper });
       if (o.guides !== false) {
         const g = o.travel ?? 30, nx = -ay, ny = ax;
-        this.drawUnder(R => { for (const s of [-1, 1]) R.guide(o.x - ax * g + nx * s * (h / 2 + 0.6), o.y - ay * g + ny * s * (h / 2 + 0.6), o.x + ax * g + nx * s * (h / 2 + 0.6), o.y + ay * g + ny * s * (h / 2 + 0.6), s); });
+        this.drawUnder(R => { for (const s of [-1, 1]) R.guide(o.x - ax * g + nx * s * (h / 2 + 0.6), o.y - ay * g + ny * s * (h / 2 + 0.6), o.x + ax * g + nx * s * (h / 2 + 0.6), o.y + ay * g + ny * s * (h / 2 + 0.6), -s); }); // the solid lies outside the channel
       }
       return part;
     }
@@ -384,7 +386,7 @@
     fillStroke(fill, w = 1.25) { const g = this.g; if (fill && this.halo && !this.haloDone && fill !== 'paper') { this.haloDone = true; g.save(); g.shadowColor = this.colors.shadow; g.shadowBlur = 7 * this.dpr; g.shadowOffsetY = 1.5 * this.dpr; g.fillStyle = this.col(fill); g.fill('evenodd'); g.restore(); } if (fill) { g.fillStyle = this.col(fill); g.fill('evenodd'); } g.strokeStyle = this.colors.ink; g.lineWidth = this.lw(w); g.stroke(); }
     poly(pts, fill, w) { this.path(pts); this.fillStroke(fill, w); }
     polyline(pts, color, w = 1.2, close = false, alpha = 1) { if (pts.length < 2) return; const g = this.g; g.save(); g.globalAlpha = alpha; this.path(pts, close); g.strokeStyle = this.col(color); g.lineWidth = this.lw(w); g.stroke(); g.restore(); }
-    circle(x, y, r, fill, w) { const g = this.g; g.beginPath(); g.arc(x, y, r, 0, TAU); this.fillStroke(fill, w); }
+    circle(x, y, r, fill, w) { if (!(r > 0)) return; const g = this.g; g.beginPath(); g.arc(x, y, r, 0, TAU); this.fillStroke(fill, w); }
     rect(x, y, w, h, fill, lw) { const g = this.g; g.beginPath(); g.rect(x, y, w, h); this.fillStroke(fill, lw); }
     line(x1, y1, x2, y2, w = 1.2, color) { const g = this.g; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.strokeStyle = this.col(color || 'ink'); g.lineWidth = this.lw(w); g.stroke(); }
     dash(x1, y1, x2, y2, w = 0.8) { const g = this.g; g.save(); g.setLineDash([this.lw(6), this.lw(3), this.lw(1.5), this.lw(3)]); this.line(x1, y1, x2, y2, w, 'faint'); g.restore(); }

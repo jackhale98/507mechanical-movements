@@ -6,6 +6,7 @@
   const MV = window.MOVEMENTS, FAM = window.FAMILIES, TAGS = window.TAGS, SC = window.SCENES || {};
   const S3N = new Set(window.SCENES3D || []);
   const MOVES = n => !!SC[n] || S3N.has(n); // animated in 2D, or shown moving in its 3D view
+  const ALLMOVE = MV.every(m => MOVES(m.n)); // every movement is animated: there is nothing to tell apart, so no 'Animated' tab, count or badge
   const famName = Object.fromEntries(FAM.map(f => [f.k, f.name]));
   const tagName = Object.fromEntries(TAGS.map(t => [t.k, t.name]));
   const byN = n => MV[n - 1];
@@ -21,7 +22,7 @@
   const stars = new Set(store.get('stars', []));
   const saveStars = () => { store.set('stars', [...stars]); $('#nStarred').textContent = stars.size || ''; };
   const st = Object.assign({ q: '', view: 'all', fam: null, tags: [] }, store.get('filters', {}));
-  st.q = '';
+  st.q = ''; if (ALLMOVE && st.view === 'moving') st.view = 'all';
   const saveFilters = () => store.set('filters', { view: st.view, fam: st.fam, tags: st.tags });
 
   /* ---------- icons ---------- */
@@ -77,7 +78,7 @@
   function rowHTML(m) {
     const on = stars.has(m.n);
     const th = m.q ? `<span class="th" data-fig="${m.n}"></span>` : '<span class="th"></span>';
-    return `<li class="row${MOVES(m.n) ? ' moving' : ''}" data-n="${m.n}"><a href="#no-${m.n}"><span class="no">${m.n}</span>${th}<span class="tx"><span class="tt">${esc(m.t)}${MOVES(m.n) ? `<span class="mv" title="${SC[m.n] ? 'Animated' : 'Animated in 3D'}">${I.gear}</span>` : ''}</span><span class="ss">${esc(m.s)}</span></span></a><button class="star" type="button" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${m.n}" data-star="${m.n}">${I.star}</button></li>`;
+    return `<li class="row${MOVES(m.n) ? ' moving' : ''}" data-n="${m.n}"><a href="#no-${m.n}"><span class="no">${m.n}</span>${th}<span class="tx"><span class="tt">${esc(m.t)}${MOVES(m.n) && !ALLMOVE ? `<span class="mv" title="${SC[m.n] ? 'Animated' : 'Animated in 3D'}">${I.gear}</span>` : ''}</span><span class="ss">${esc(m.s)}</span></span></a><button class="star" type="button" aria-pressed="${on}" aria-label="${on ? 'Unstar' : 'Star'} No. ${m.n}" data-star="${m.n}">${I.star}</button></li>`;
   }
   let lastRows = MV;
   function renderList() {
@@ -92,7 +93,7 @@
     } else {
       list.innerHTML = rows.map(rowHTML).join(''); watchThumbs();
       const nm = rows.filter(m => MOVES(m.n)).length;
-      $('#count').textContent = rows.length === 507 ? `507 movements, ${nm} animated` : `${rows.length} of 507${nm && st.view !== 'moving' ? `, ${nm} animated` : ''}`;
+      $('#count').textContent = rows.length === 507 ? (ALLMOVE ? '507 movements, all animated' : `507 movements, ${nm} animated`) : `${rows.length} of 507${nm && !ALLMOVE && st.view !== 'moving' ? `, ${nm} animated` : ''}`;
     }
     markCurrent();
   }
@@ -154,10 +155,12 @@
     syncControls(); renderList();
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !sheet.hidden) closeSheet();
-    if (e.target.matches('input,textarea')) return;
+    if (e.key === 'Escape' && !sheet.hidden) { closeSheet(); return; }
+    // the browser's own shortcuts (Alt+Left is Back), typing, a menu, and an open dialog keep their keys
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || (e.shiftKey && e.key !== '/') || !sheet.hidden || !dpop.hidden || e.target.matches('input,textarea,select,[contenteditable]')) return;
     if (current && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const d = e.key === 'ArrowRight' ? 1 : -1; slideTo(current + d, d); }
-    if (current && e.key === ' ' && (player || view3)) { e.preventDefault(); togglePlay(); }
+    if (current && e.key === ' ' && (player || view3) && !e.target.closest('button,a,summary')) { // on a button, Space presses it
+      e.preventDefault(); togglePlay(); }
     if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
   });
 
@@ -187,14 +190,16 @@
   const go = (n, hint) => { navHint = hint || null; location.hash = '#no-' + n; };
 
   /* ---------- today's movement (one animated scene per day) ---------- */
-  let featurePlayer = null;
+  let featurePlayer = null, featureSeen = false;
+  // it runs only while it is on the screen, the page is in front, and no movement is open
+  function runFeature() { if (!featurePlayer) return; if (featureSeen && !current && !document.hidden) featurePlayer.start(); else featurePlayer.stop(); }
   function feature() {
     const ns = Object.keys(SC).map(Number).sort((a, b) => a - b);
     const day = Math.floor(Date.now() / 864e5), n = ns[(day * 37) % ns.length], m = byN(n);
     $('#feature').href = '#no-' + n;
     $('#featureTitle').innerHTML = `<b>${n}</b>${esc(m.t)}`;
     try { featurePlayer = new MechKit.Player($('#featureCanvas'), SC[n], { reduced }); featurePlayer.cv.style.pointerEvents = 'none'; } catch (e) { console.error(e); $('#feature').hidden = true; return; }
-    const io = new IntersectionObserver(es => { for (const en of es) { if (en.isIntersecting && !location.hash.match(/^#(no-|\/)\d/)) featurePlayer.start(); else featurePlayer.stop(); } });
+    const io = new IntersectionObserver(es => { for (const en of es) featureSeen = en.isIntersecting; runFeature(); });
     io.observe($('#feature'));
     if (reduced) featurePlayer.renderOnce();
   }
@@ -202,14 +207,13 @@
   /* ---------- detail ---------- */
   let current = 0, player = null;
   const detail = $('#detail');
-  function stopPlayer() { detail.style.scrollPaddingTop = ''; document.documentElement.style.scrollPaddingTop = ''; tunedQuery = ''; params3 = null; if (tune3) { tune3.destroy(); tune3 = null; } if (tune) { tune.destroy(); tune = null; } if (player) { player.destroy(); player = null; } if (view3) { view3.destroy(); view3 = null; } }
+  function stopPlayer() { show3 = false; detail.style.scrollPaddingTop = ''; document.documentElement.style.scrollPaddingTop = ''; tunedQuery = ''; params3 = null; if (tune3) { tune3.destroy(); tune3 = null; } if (tune) { tune.destroy(); tune = null; } if (player) { player.destroy(); player = null; } if (view3) { view3.destroy(); view3 = null; } }
   function speedsHTML(cur) { return [0.25, 0.5, 1, 2].map(s => `<button type="button" data-speed="${s}" aria-pressed="${s === cur}" aria-label="Speed ${s} times">${s === 0.25 ? '¼' : s === 0.5 ? '½' : s}×</button>`).join(''); }
   let prefs = Object.assign({ speed: 1 }, store.get('prefs', {}));
   function near(m) {
     const same = MV.filter(x => x.n !== m.n && x.f === m.f);
-    const moving = same.filter(x => MOVES(x.n)), rest = same.filter(x => !MOVES(x.n));
-    const close = rest.sort((a, b) => Math.abs(a.n - m.n) - Math.abs(b.n - m.n)).slice(0, 4);
-    return moving.slice(0, 5).concat(close).slice(0, 8).sort((a, b) => a.n - b.n);
+    // the nearest of its family by number: Brown put like next to like
+    return same.sort((a, b) => Math.abs(a.n - m.n) - Math.abs(b.n - m.n)).slice(0, 8).sort((a, b) => a.n - b.n);
   }
   function showDetail(n, q) {
     const m = byN(n); if (!m) return;
@@ -247,7 +251,7 @@
         ${anim ? `<section class="fig"><h2>Brown’s figure</h2>${plateHTML(m, false)}</section>` : ''}
         ${(() => { const nt = (window.NOTES && window.NOTES[n]) || (SC[n] && SC[n].note); return nt ? `<aside class="eng-note"><h2>Note</h2><p>${esc(nt)}</p></aside>` : ''; })()}
         <section class="brown"><h2>In Brown’s words, 1868</h2>${m.b ? `<blockquote>${esc(m.b)}</blockquote><p class="note">Machine-read from a scan of the book, so expect the odd misread word.</p>` : '<p class="note">The scan’s text for this number couldn’t be read cleanly. The summary above is based on it, and the plate shows his figure.</p>'}</section>
-        <section class="near"><h2>Related</h2><ol>${near(m).map(x => `<li><a href="#no-${x.n}"><b>${x.n}</b><span>${esc(x.t)}</span>${MOVES(x.n) ? '<i>animated</i>' : ''}</a></li>`).join('')}</ol></section>
+        <section class="near"><h2>Related</h2><ol>${near(m).map(x => `<li><a href="#no-${x.n}"><b>${x.n}</b><span>${esc(x.t)}</span>${MOVES(x.n) && !ALLMOVE ? '<i>animated</i>' : ''}</a></li>`).join('')}</ol></section>
         <section class="report"><h2>Something wrong, or missing?</h2><p>A part that moves the wrong way, a misread word, a movement you’d like explained or tuned: tell us on GitHub so it can be tracked. You’ll need a free GitHub account.</p><a class="reportbtn" href="${issueURL(n)}" target="_blank" rel="noopener" data-report="${n}">${I.flag}Report an issue or request a change</a></section>
       </article>`;
     detail.querySelectorAll('.plate').forEach(bindPlate);
@@ -285,7 +289,7 @@
     const one = !!m.q;
     return `<figure class="plate${lead ? ' lead' : ''}${one ? '' : ' whole'}" data-n="${m.n}">
       <div class="pl">${one ? `<div class="figimg" role="img" aria-label="Brown’s engraving for No. ${m.n}" style="${figStyle(m)}"></div>` : ''}<img class="pageimg" src="${one ? '' : pageURL(m.p)}" alt="The plate page with No. ${m.n}" ${one ? 'hidden' : ''} decoding="async"></div>
-      <figcaption>${lead ? '<span>Not animated yet. This is Brown’s original engraving.</span>' : '<span>From the 1908 printing of the book.</span>'}${one ? '<button type="button" class="textbtn pagebtn" aria-pressed="false">Whole page</button>' : ''}</figcaption></figure>`;
+      <figcaption>${lead ? `<span>${S3N.has(m.n) ? 'Brown’s original engraving. The 3D view shows it moving.' : 'Not animated yet. This is Brown’s original engraving.'}</span>` : '<span>From the 1908 printing of the book.</span>'}${one ? '<button type="button" class="textbtn pagebtn" aria-pressed="false">Whole page</button>' : ''}</figcaption></figure>`;
   }
   function bindPlate(f) {
     const b = f.querySelector('.pagebtn'); if (!b) return;
@@ -306,6 +310,7 @@
     Object.assign(player.m, { speed: ctl.speed, dir: ctl.dir, playing: ctl.playing });
     buildReads();
     if (T) mountTune(n, init);
+    let shown = 0; player.onframe = m => { if (tune) tune.frame(m); const now = performance.now(); if (now - shown > 150) { shown = now; refreshReads(); } };
     player.start();
     if (reduced) { player.renderOnce(); if (tune) tune.frame(player.m, true); }
   }
@@ -319,8 +324,8 @@
       open: !!(init && (tunedQuery || init.error || init.notes.length)),
       onParams: (p, qs) => { tunedQuery = qs; history.replaceState(null, '', '#no-' + n + (qs ? '?' + qs : '')); buildReads(); },
       onPause: () => { ctl.playing = false; syncCtl(); }, share: () => shareLink(n, byN(n).t),
+      onSeek: m => { if (view3) view3.setAngle((m.phase() - ph3) * dir3(m)); refreshReads(); },
       extra: p => view3 && view3.rebuild ? view3.rebuild(p) : null }); // the 3D view, when it shows, must work with them too
-    if (tune) player.onframe = m => tune.frame(m);
     applyPin();
   }
   // pinning: the drawing (and a chosen curve) stays at the top while the page scrolls under it, so it can be watched while tuning
@@ -360,10 +365,20 @@
     detail.querySelector('.speeds').addEventListener('click', e => { const b = e.target.closest('[data-speed]'); if (!b) return; ctl.speed = prefs.speed = +b.dataset.speed; store.set('prefs', prefs); apply(); detail.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   }
   let syncCtl = () => {};
+  // while the 3D view shows, the drawing behind it is stopped but kept at the same place, so the curves' cursor and the readouts follow the
+  // model, and the drawing carries on from there. show3: the 3D view is the one showing; ph3: the drawing's phase at the model's start
+  let show3 = false, ph3 = 0;
+  const dir3 = m => (m.baseSpeed < 0 ? -1 : 1);
+  function follow3(ang) {
+    if (!player || !player.m.exact()) return; const m = player.m; let ph = ph3 + ang * dir3(m);
+    if (m.swing) { const [a, b] = m.swing, w = b - a, u = MechKit.mod(ph - a, 2 * w); ph = a + (u > w ? 2 * w - u : u); }
+    m.seek(ph); player.onframe && player.onframe(m);
+  }
   async function setView3(on, n, anim) {
     detail.querySelectorAll('.vtabs [data-v]').forEach(b => b.setAttribute('aria-selected', (b.dataset.v === '3d') === on));
     const s3 = $('#stage3d'), v2 = $('#v2');
-    v2.hidden = on; s3.hidden = !on;
+    v2.hidden = on; s3.hidden = !on; show3 = on;
+    if (on && !view3 && player) { player.m.seek(player.m.swing ? Math.max(player.m.swing[0], Math.min(player.m.swing[1], 0)) : 0); ph3 = player.m.phase(); } // the model starts from its own start
     $('#ctl').hidden = !(on || anim); const hint = $('#hint'); hint.hidden = !(on || anim); hint.textContent = on ? 'Drag to turn the view; pinch to zoom.' : 'Drag a part to turn it by hand.';
     if (on) {
       if (player) player.stop();
@@ -384,7 +399,7 @@
       else { init = T.parse({ params: decl }, detailQuery); p = init.params;
         if (detailQuery) { const t = mod.trial(n, s3, p); if (!t.ok) { init.error = 'The linked setting can’t work, so this shows Brown’s proportions. ' + t.error; p = T.defaults({ params: decl }); history.replaceState(null, '', '#no-' + n); } } }
     }
-    view3 = mod.mount(s3, n, () => ctl, { params: p });
+    view3 = mod.mount(s3, n, () => ctl, { params: p, onframe: follow3 });
     if (!own || !T) return;
     params3 = { n, p }; tunedQuery = T.query({ params: decl }, p);
     tune3 = T.mount({ host: $('#hint'), n, build: { params: decl }, params: p, notes: init ? init.notes : [], error: init && init.error,
@@ -395,7 +410,13 @@
   function buildReads() {
     const dl = $('#reads'); if (!dl || !player) return;
     const ms = player.m.measures; dl.hidden = !ms.length;
-    dl.innerHTML = ms.map(([k, f]) => { let v = ''; try { v = f(player.m); } catch (e) { v = ''; } return `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`; }).join(''); // measures may read the mech
+    dl.innerHTML = ms.map(([k, f]) => `<dt>${esc(k)}</dt><dd>${esc(readOf(f))}</dd>`).join('');
+  }
+  const readOf = f => { try { return String(f(player.m) ?? ''); } catch (e) { return ''; } }; // measures may read the mech
+  // readouts that depend on the position (which way it turns, held or driven) follow the drawing
+  function refreshReads() {
+    const dds = document.querySelectorAll('#reads dd'), ms = player ? player.m.measures : [];
+    if (dds.length !== ms.length) return; ms.forEach(([, f], i) => { const v = readOf(f); if (dds[i].textContent !== v) dds[i].textContent = v; });
   }
   function togglePlay() { ctl.playing = !ctl.playing; syncCtl(); }
   // swipe between movements: the page follows the finger, and a long enough or quick enough swipe carries on to the next one
@@ -436,7 +457,8 @@
         stopPlayer(); current = 0; document.title = '507 Mechanical Movements';
         $('#index').hidden = false;
         if (wide.matches) { detail.hidden = false; detail.innerHTML = `<div class="welcome"><big>507</big><p>Pick a movement from the list, search by name or number, or press Random. Star the ones you use; they stay on this device.</p></div>`; }
-        else { detail.hidden = true; detail.innerHTML = ''; window.scrollTo(0, listScroll); if (featurePlayer && !reduced) featurePlayer.start(); }
+        else { detail.hidden = true; detail.innerHTML = ''; window.scrollTo(0, listScroll); }
+        runFeature();
         markCurrent();
       }
     };
@@ -457,12 +479,13 @@
   let routed = false;
   window.addEventListener('hashchange', () => { if (!sheet.hidden && /^#no-/.test(location.hash)) { sheet.hidden = true; $('#filterBtn').setAttribute('aria-expanded', 'false'); } route(); });
   wide.addEventListener('change', route);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { player && player.stop(); featurePlayer && featurePlayer.stop(); } else if (player) player.start(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) player && player.stop(); else if (player && !show3) player.start(); runFeature(); }); // behind the 3D view the drawing stays stopped
   const recolor = () => { player && player.R.readColors(); featurePlayer && featurePlayer.R.readColors(); if (reduced) { player && player.renderOnce(); featurePlayer && featurePlayer.renderOnce(); } };
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolor);
   new MutationObserver(recolor).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   /* ---------- start ---------- */
+  if (ALLMOVE) { const b = document.querySelector('.views [data-view=moving]'); if (b) b.hidden = true; }
   $('#nMoving').textContent = MV.filter(m => MOVES(m.n)).length;
   saveStars(); syncControls(); renderList(); feature(); route();
 

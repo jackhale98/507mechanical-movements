@@ -11,16 +11,30 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: pip install playwright && python3 -m playwright install --with-deps chromium
+      - run: python3 tools/test/version.py
+      - run: python3 tools/test/check.py all
+      - run: python3 tools/test/s3check.py all
   deploy:
+    needs: check
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # only the site itself: the sources, tools and tests stay in the repository
+      - run: mkdir _site && cp -r index.html app.css sw.js manifest.webmanifest js fonts icons plates _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

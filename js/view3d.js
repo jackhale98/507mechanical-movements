@@ -1327,7 +1327,7 @@ export function mount(el, n, getState, opts = {}) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const s = getState(); if (s.playing) { ang += dt * 1.2 * s.speed * s.dir; t += dt * s.speed; }
     const w = el.clientWidth, h = el.clientHeight; if (cv.width !== Math.round(w * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-    update(ang, t); place(); renderer.render(scene, camera);
+    update(ang, t); place(); renderer.render(scene, camera); if (opts.onframe) opts.onframe(ang);
     if (fr++ % 6 === 0) reads();
   };
   raf = requestAnimationFrame(loop);
@@ -1342,5 +1342,5 @@ export function mount(el, n, getState, opts = {}) {
     if (s2 > 0 && isFinite(s2)) { rad *= s2 / size; size = s2; ctr = b2.getCenter(new THREE.Vector3()); }
     return null;
   }
-  return { destroy() { cancelAnimationFrame(raf); renderer.dispose(); cv.remove(); rd.remove(); note.remove(); }, rebuild, reset() { ang = 0; t = 0; } };
+  return { destroy() { cancelAnimationFrame(raf); renderer.dispose(); cv.remove(); rd.remove(); note.remove(); }, rebuild, reset() { ang = 0; t = 0; }, setAngle(a) { t += (a - ang) / 1.2; ang = a; } };
 }
