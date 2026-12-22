@@ -68,7 +68,7 @@
     };
   };
   S[473].params = [
-    { key: 'Hb', label: 'Inverted tub, height', min: 32, max: 40, step: 1, value: 34, unit: 'mm' },
+    { key: 'Hb', label: 'Inverted tub, height', min: 33, max: 40, step: 1, value: 34, unit: 'mm' },
     { key: 'A', label: 'Stroke', min: 8, max: 18, step: 1, value: 12, unit: 'mm' },
     { key: 'dp', label: 'Valves’ opening pressure (height of water)', min: 0.5, max: 3, step: 0.25, value: 1.5, unit: 'mm' }
   ];

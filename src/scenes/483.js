@@ -51,21 +51,21 @@
       R.line(O[0], O[1], P1[0], P1[1], 2, 'ink'); R.circle(P1[0], P1[1], 0.9, 'steel', 0.8); R.line(O[0], O[1], P2[0], P2[1], 1.4, 'ink'); R.circle(P2[0], P2[1], 0.8, 'brass', 0.8);
       // the dial-work
       const dx = -14, dy = O[1], r = 6, a = PI / 2 - vol(t) / 400 * TAU; R.circle(dx, dy, r, 'paper', 1.1); for (let k = 0; k < 10; k++) R.line(dx + (r - 1) * Math.cos(k * TAU / 10), dy + (r - 1) * Math.sin(k * TAU / 10), dx + r * Math.cos(k * TAU / 10), dy + r * Math.sin(k * TAU / 10), 0.6);
-      R.line(dx, dy, dx + (r - 1.5) * Math.cos(a), dy + (r - 1.5) * Math.sin(a), 1.2); R.text('dial: ' + Math.floor(vol(t)) + ' mm³-units', dx, dy - r - 3, { size: 8 });
+      R.line(dx, dy, dx + (r - 1.5) * Math.cos(a), dy + (r - 1.5) * Math.sin(a), 1.2); R.text('dial: ' + Math.floor(vol(t)) + ' mm² (section)', dx, dy - r - 3, { size: 8 });
       R.text(o.inL > 0 ? 'A filling from the chest, A′ emptying to the outlet' : o.inR > 0 ? 'A′ filling, A emptying' : 'valve in mid-place: both ports shut', 0, yc + 18, { size: 9 }); });
     // ---- what must hold
     m.touch('the chamber that grows is open to the gas coming in, the one that shrinks to the outlet (never the wrong way)', mm => { const t = mm.phase(), v = vp(t), o = open(t);
       if (Math.abs(v) < 1e-9) return 0; return v > 0 ? (o.inR + o.exL) + (o.inL > 0 ? 0 : 1) * (Math.abs(v) > 0.05 * s ? 1 : 0) : (o.inL + o.exR) + (o.inR > 0 ? 0 : 1) * (Math.abs(v) > 0.05 * s ? 1 : 0); }, 1e-9);
     m.touch('the valve never lets the incoming gas through to the outlet: the cavity never reaches the chest', mm => { const uu = u(mm.phase()); return Math.max(0, Math.abs(uu) - (pL[1] - pL[0]) - 1e-9 + 0); }, 1e-9);
     m.rel('the dial counts both chambers’ volume, 4·s·area, each turn of the shaft', shaft, mm => vol(mm.phase()), -4 * s * Hc / TAU, 1e-6);
-    m.measure('Per turn of the shaft', () => (4 * s * Hc).toFixed(0) + ' mm³-units of gas');
+    m.measure('Per turn of the shaft', () => (4 * s * Hc).toFixed(0) + ' mm² of gas (section)');
     m.setView(xL - 4, O[1] - s - 6, xR + 22, yT + tw + 21);
     m.analysis = {
       force: false, // no force block: the gas drives the bellows and they the crank-shaft; the valve, worked by the crank, carries only its own friction
       input: { label: 'Crank-shaft', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Plate', unit: 'mm', fn: mm => xp(mm.phase()) }, { label: 'Valve', unit: 'mm', fn: mm => u(mm.phase()) }],
       keys: ['travel'],
-      extra: [{ label: 'Gas per turn (2 chambers × stroke × area)', unit: 'mm³-units', reduce: 'value', fn: () => 4 * s * Hc }],
+      extra: [{ label: 'Gas per turn (section: two chambers, each filled twice)', unit: 'mm²', reduce: 'value', fn: () => 4 * s * Hc }],
       notes: ['The valve must be a quarter-turn ahead of the plate, as a steam engine’s slide-valve is of its piston (with no lap): it opens each port just as its chamber begins to grow.', 'With one pair of chambers the plate stops dead at each end; practical meters have two pairs working a quarter-turn apart, so the shaft is always being driven and never sticks on a dead point.']
     };
   };

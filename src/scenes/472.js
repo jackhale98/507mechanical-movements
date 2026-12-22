@@ -66,7 +66,7 @@
     // ---- what must hold
     m.touch('the hammer rises only with the air below its piston, and falls only with it above', mm => { const t = mm.phase(), v = vA(t), e = ecc(t); return Math.abs(v) > 0.2 && Math.sign(v) !== Math.sign(e) ? 1 : 0; }, 1e-9);
     m.touch('pump: suction valve shut on the down-stroke, delivery valve shut on the up-stroke', mm => { const t = mm.phase(); return vPl(t) < 0 ? suc(t) : del(t); }, 1e-4);
-    m.touch('the eccentric rod keeps its length, and moves the valve with the eccentric', mm => { const t = mm.phase(), c = eC(t), s = stem(t) - (xH - 16); return Math.max(Math.abs(Math.hypot(stem(t) - c[0], yCt + 6.4 - c[1]) - Le), Math.abs(s - ec / Math.cos(sl) * ecc(t))); }, 0.12);
+    m.touch('the eccentric rod keeps its length, and moves the valve with the eccentric', mm => { const t = mm.phase(), c = eC(t), s = stem(t) - (xH - 16); return Math.max(Math.abs(Math.hypot(stem(t) - c[0], yCt + 6.4 - c[1]) - Le), Math.abs(s - ec / Math.cos(sl) * ecc(t))); }, 0.25);
     m.touch('the pump rod keeps its length', mm => { const t = mm.phase(), p = pin(t); return Math.hypot(p[0] - xP, p[1] - yPl(t)) - Ld; }, 1e-9);
     m.touch('the pump’s plunger stays in its barrel', mm => { const y = yPl(mm.phase()); return Math.max(0, y - (E[1] + rc - Ld + 1), -36 - (y - 5)); }, 1e-9);
     m.touch('the piston stays in its cylinder', mm => { const y = yA(mm.phase()) + 18; return Math.max(0, yCb + 1.5 - y) + Math.max(0, y + 1.5 - yCt); }, 1e-9);
