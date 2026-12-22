@@ -185,7 +185,7 @@
     sliding = true; slideAt = performance.now(); const W = innerWidth;
     const out = detail.animate([{ transform: `translateX(${fromDx}px)`, opacity: 1 }, { transform: `translateX(${-dir * W}px)`, opacity: 0.4 }],
       { duration: Math.max(90, 200 * (1 - Math.abs(fromDx) / W)), easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
-    out.finished.then(() => { navHint = dir > 0 ? 'slide-next' : 'slide-prev'; location.hash = '#no-' + k; });
+    out.finished.then(() => { navHint = dir > 0 ? 'slide-next' : 'slide-prev'; location.hash = '#no-' + k; }).catch(() => {});
   }
   const go = (n, hint) => { navHint = hint || null; location.hash = '#no-' + n; };
 
@@ -467,16 +467,17 @@
       detail.getAnimations().forEach(a => a.cancel()); update();
       const dir = kind === 'slide-next' ? 1 : -1;
       detail.animate([{ transform: `translateX(${dir * innerWidth}px)`, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0,0,.2,1)' })
-        .finished.finally(() => { sliding = false; });
+        .finished.catch(() => {}).finally(() => { sliding = false; });
       return;
     }
     settlePage();
     if (!document.startViewTransition || reduced || !routed) { update(); routed = true; root.style.removeProperty('--swipe-dx'); return; }
     root.dataset.nav = wide.matches ? 'wide' : kind;
-    const vt = document.startViewTransition(update);
-    vt.finished.finally(() => { delete root.dataset.nav; root.style.removeProperty('--swipe-dx'); });
+    const vt = lastVT = document.startViewTransition(update);
+    vt.ready.catch(() => {}); // skipped when the next movement is opened before this one has settled: nothing is wrong
+    vt.finished.catch(() => {}).finally(() => { if (vt === lastVT) { delete root.dataset.nav; root.style.removeProperty('--swipe-dx'); } });
   }
-  let routed = false;
+  let routed = false, lastVT = null;
   window.addEventListener('hashchange', () => { if (!sheet.hidden && /^#no-/.test(location.hash)) { sheet.hidden = true; $('#filterBtn').setAttribute('aria-expanded', 'false'); } route(); });
   wide.addEventListener('change', route);
   document.addEventListener('visibilitychange', () => { if (document.hidden) player && player.stop(); else if (player && !show3) player.start(); runFeature(); }); // behind the 3D view the drawing stays stopped
