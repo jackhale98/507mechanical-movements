@@ -15,10 +15,10 @@
     const tip = psiP => { let d = 0.25; for (let k = 0; k < 30; k++) { const dz = yp - (y0 + h(psiP + d)), c = Math.sqrt(Math.max(1e-9, Lp * Lp - dz * dz)); d = 2 * Math.asin(Math.min(1, c / (2 * Rr))); } return { psi: psiP + d, y: y0 + h(psiP + d) }; };
     const d0 = (() => { let d = 0.25; for (let k = 0; k < 30; k++) { const dz = yp - y0, c = Math.sqrt(Lp * Lp - dz * dz); d = 2 * Math.asin(c / (2 * Rr)); } return d; })();   // the tip's lead at the foot of a face
     const haul = 1.7, Th = 1.0, Tr = 0.35, Tc = Th + Tr;                                         // per stroke: radians hauled; time hauling, resting
-    const starts = [0];                                                                            // capstan angle at the start of each stroke (angles fall as it hauls)
+    const starts = [0], NB = 2;                                                                            // capstan angle at the start of each stroke (angles fall as it hauls)
     const backOff = th => { let best = 1e9; for (let k = 0; k < np; k++) { const pp = th + k * TAU / np, tgt = Math.ceil((pp + d0) / P - 1e-9) * P - d0; best = Math.min(best, tgt - pp); } return best; };
     const startOf = c => { while (starts.length <= c) { const s = starts[starts.length - 1] - haul; starts.push(s + backOff(s)); } return starts[c]; };
-    const st = t => { const tt = t / 1.0, c = Math.floor(tt / Tc), u = tt - c * Tc, s0 = startOf(Math.max(0, c));
+    const st = t => { const tt = t / 1.0, c = Math.floor(tt / Tc), u = tt - c * Tc, s0 = startOf(Math.max(0, c + NB));   // NB strokes are taken as done before t = 0
       if (u < Th) { const f = u / Th, w = f < 0.15 ? f * f / 0.3 : f > 0.85 ? 0.85 - (1 - f) * (1 - f) / 0.3 : f - 0.075; return { th: s0 - haul * w / 0.85, haul: true, back: false }; }
       const e = s0 - haul, b = backOff(e); return { th: e + b * K.smooth((u - Th) / (Tr * 0.6)), haul: false, back: u - Th < Tr * 0.6 }; };
     const th = t => st(t).th;
@@ -54,8 +54,8 @@
       R.arrowArc(0, yh + 3.7, 6, s.haul ? -0.2 : 0.2, s.haul ? -1.2 : 1.2);
       R.text(s.haul ? 'hauling: the rope comes in, the pawls click over the teeth' : s.back ? 'the crew rest: the rope pulls it back…' : '…till a pawl drops against a tooth: held', 0, -5, { size: 9.5 }); });
     // ---- what must hold
-    const ropeIn = t => -th(t) * rb;
-    m.rel('the rope comes in rb for each radian the capstan turns (front of the barrel moving left)', mm => -th(mm.phase()), mm => ropeIn(mm.phase()), rb, 1e-6, mm => st(mm.phase()).haul && Math.abs(th(mm.phase() + 0.01) - th(mm.phase())) > 1e-5);
+    const ropeIn = t => (th(0) - th(t)) * rb;
+    m.rel('the rope comes in rb for each radian the capstan turns (front of the barrel moving left)', mm => th(0) - th(mm.phase()), mm => ropeIn(mm.phase()), rb, 1e-6, mm => st(mm.phase()).haul && Math.abs(th(mm.phase() + 0.01) - th(mm.phase())) > 1e-5);
     m.touch('every pawl’s tip rests on the ratchet: on a tooth’s surface, its length from the pivot exact', mm => { const a = th(mm.phase()); let e = 0;
       for (let k = 0; k < np; k++) { const pp = a + k * TAU / np, T = tip(pp), ch = 2 * Rr * Math.sin((T.psi - pp) / 2); e = Math.max(e, Math.abs(Math.hypot(ch, yp - T.y) - Lp)); } return e; }, 1e-6);
     m.touch('it never turns back past a tooth’s face: at rest a pawl stands against one', mm => { const s = st(mm.phase()); if (s.haul || s.back) return 0; const a = s.th; let best = 1e9;
@@ -64,8 +64,8 @@
     m.setView(-Lb - 6, -8, Lb + 8, yh + 10);
     m.analysis = {
       // the input is the capstan's turn (was time, which is no effort); four men on the bars
-      input: { label: 'Capstan (hauling)', unit: '°', fn: mm => -th(mm.phase()) * 180 / PI, effort: { value: 4 * 200 * Lb / 1000, label: 'Four men on the bars, 200 N each at ' + Lb + ' mm' } }, cycle: Tc * 4,
-      outputs: [{ label: 'Rope hauled in', unit: 'mm', fn: mm => ropeIn(mm.phase()) }],
+      input: { label: 'Capstan (hauling)', unit: '°', fn: mm => (th(0) - th(mm.phase())) * 180 / PI, effort: { value: 4 * 200 * Lb / 1000, label: 'Four men on the bars, 200 N each at ' + Lb + ' mm' } }, cycle: Tc * 4,
+      outputs: [{ label: 'Rope hauled in', unit: 'mm', fn: mm => ropeIn(mm.phase()), driven: mm => st(mm.phase()).haul }],
       keys: ['travel'],
       extra: [{ label: 'Purchase: pull on the rope ÷ push at the bars’ ends (no friction)', unit: '', reduce: 'value', fn: () => Lb / rb }, { label: 'Most it can run back before a pawl catches', unit: '°', reduce: 'value', fn: () => { let a = np, b = nt; while (b) [a, b] = [b, a % b]; return P * a / np * 180 / PI; } }],
       notes: ['With the four pawls a quarter-turn apart and an odd number of teeth, one pawl or another catches within a quarter of a tooth (an even number not divisible by four: half a tooth), so the capstan never runs back far.', 'The purchase is the bars’ length over the barrel’s radius; the waist keeps the rope’s turns from riding up or down the barrel.']

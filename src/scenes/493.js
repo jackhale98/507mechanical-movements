@@ -10,7 +10,7 @@
      grip: with pull T on the pin and friction mu on its faces, each piece presses the stone with N = T·cos(alpha) / (2(sin(alpha) +
      mu·cos(alpha))); friction mu_s at the stone holds it if 2·mu_s·N ≥ T, that is mu_s ≥ tan(alpha) + mu. */
   S[493] = m => {
-    const { alpha, gap, mu } = m.params, ta = Math.tan(alpha * PI / 180), D = 24, wh = 15, wb = 8, yb0 = -D + 0.6, lift = 10;
+    const { alpha, gap, mu } = m.params, ta = Math.tan(alpha * PI / 180), D = 24, wh = 15, yb0 = -D + 0.6, wb = 2 * (1.6 - yb0 * ta), lift = 8;                               // the pin tapers up to a neck 3.2 wide at the stone's top
     const uc = gap / ta;                                                                          // the pin's rise that closes the gaps
     const lens = [0.7, 1.0, 1.5, 0.7, 1.5, 1.0];
     const st = t => { const [i, f] = K.stages(t, lens), s = K.smooth(f); const u = i === 0 ? 0 : i === 1 ? uc * s : i === 5 ? uc * (1 - s) : uc, L = i === 2 ? lift * s : i === 3 ? lift : i === 4 ? lift * (1 - s) : 0; return { i, u, L }; };
@@ -33,9 +33,9 @@
       // the pin, its head and the shackle
       const yt = top + 4, nk = half(u, u); R.poly([[-half(yb0 + u, u), yb0 + u + L], [half(yb0 + u, u), yb0 + u + L], [nk, u + L], [nk, yt + u + L], [-nk, yt + u + L], [-nk, u + L]], 'iron', 1.1);
       const hy = yt + u + L; R.circle(0, hy + 1.2, 1.3, 'steel', 1);
-      g.beginPath(); g.arc(0, hy + 1.2, 4.2, PI * 1.1, -PI * 0.1); g.strokeStyle = R.col('ink'); g.lineWidth = R.lw(4); g.stroke(); g.strokeStyle = R.col('steel'); g.lineWidth = R.lw(2.6); g.stroke();
-      R.line(-4.2, hy + 0.3, 4.2, hy + 0.3, 1.3); R.rope([[0, hy + 5.4], [0, 32]], 1.6);
-      if (s.i === 1 || s.i === 2) R.poly([[0, 30], [-1.2, 27.6], [1.2, 27.6]], 'accent', 0.2);
+      g.beginPath(); g.arc(0, hy + 1.2, 4.2, -PI * 0.08, PI * 1.08); g.strokeStyle = R.col('ink'); g.lineWidth = R.lw(4); g.stroke(); g.strokeStyle = R.col('steel'); g.lineWidth = R.lw(2.6); g.stroke();
+      R.line(-5, hy + 0.3, 5, hy + 0.3, 2.2); R.rope([[0, hy + 5.6], [0, 33]], 1.8); R.circle(0, hy + 5.6, 1, 'ink', 0.5);
+      if (s.i === 1 || s.i === 2) { R.line(4, 25, 4, 30, 1.2, 'accent'); R.poly([[4, 32.4], [2.8, 30], [5.2, 30]], 'accent', 0.2); }
       R.text(['slack', 'the pin drawn up: the pieces are driven out', 'gripped: the stone comes up', 'hanging', 'set down', 'the pin let back: the pieces fall in'][s.i], 0, -49, { size: 9.5 }); });
     // ---- what must hold
     m.touch('each packing-piece’s sloping face lies on the pin’s (no gap, no overlap)', mm => { const s = st(mm.phase()), o = out(s.u); let e = 0;
@@ -45,6 +45,7 @@
     m.rel('once gripped, the stone rises with the pin', mm => st(mm.phase()).L + st(mm.phase()).u, mm => st(mm.phase()).L, 1, 1e-6, mm => st(mm.phase()).i === 2);
     const N = 1 / (2 * (Math.sin(alpha * PI / 180) + mu * Math.cos(alpha * PI / 180))) * Math.cos(alpha * PI / 180);
     m.measure('Each piece presses the stone with', () => N.toFixed(2) + ' × the pull');
+    m.touch('the shackle stays below the rope’s top (the rope ends on it)', mm => { const s = st(mm.phase()); return Math.max(0, 9 + s.u + s.L + 5.6 - 32); }, 1e-9);
     m.setView(-46, -52, 46, 34);
     m.analysis = {
       input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, cycle: lens.reduce((a, b) => a + b, 0),
@@ -55,9 +56,9 @@
     };
   };
   S[493].params = [
-    { key: 'alpha', label: 'Taper of the pin, each side', min: 2, max: 9, step: 0.5, value: 5, unit: '°' },
-    { key: 'gap', label: 'Clearance of each piece in the hole', min: 0.2, max: 1.2, step: 0.1, value: 0.5, unit: 'mm' },
+    { key: 'alpha', label: 'Taper of the pin, each side', min: 4, max: 9, step: 0.5, value: 5, unit: '°' },
+    { key: 'gap', label: 'Clearance of each piece in the hole', min: 0.2, max: 0.7, step: 0.1, value: 0.5, unit: 'mm' },
     { key: 'mu', label: 'Friction on the pin’s faces', min: 0, max: 0.3, step: 0.02, value: 0.1, unit: '' }
   ];
-  S[493].feasible = p => p.gap / Math.tan(p.alpha * PI / 180) > 6 ? 'The pin would have to rise out of its pieces before they bore on the stone: less clearance or more taper.' : null;
+  S[493].feasible = p => p.gap / Math.tan(p.alpha * PI / 180) > 8 ? 'The pin would have to rise out of its pieces before they bore on the stone: less clearance or more taper.' : null;
 })();

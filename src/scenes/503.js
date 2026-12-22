@@ -55,11 +55,18 @@
     m.drawOver(R => { const t = m.phase(), ps = thA(t), Gb = GB(ps), list = [];
       const mid = G => v3.add(G.A, v3.sc(G.a, (L0 + L1) / 2 * Math.cos(G.g)))[2];   // nearer the viewer drawn later
       list.push({ d: mid(GC), f: () => drawBevel(R, C3, GC, L0, L1, zs, rotC(t), 'brass', 0) });
-      list.push({ d: mid(GD), f: () => drawBevel(R, C3, GD, L0, L1, zs, rotD(t), 'brass', 0) });
-      list.push({ d: mid(Gb), f: () => { const e = C3.P(v3.sc(Gb.a, xB + 6)); R.line(0, 0, e[0], e[1], 3.4, 'ink'); R.line(0, 0, e[0], e[1], 2.2, 'steel'); drawBevel(R, C3, Gb, L0, L1, zB, rotB(t), 'iron', 1.6);
-        const g = C3.P(v3.sc(Gb.a, xB + 7)); R.circle(g[0], g[1], 2.2, 'iron', 1); R.text('G', g[0] + 3.5, g[1] + 2.5, { size: 9 }); const pb = C3.P(v3.sc(Gb.a, xB * 0.75)); R.text('B', pb[0], pb[1] + Rs * 0.25 + 3, { size: 9 }); } });
+      list.push({ d: mid(GD), f: () => { drawBevel(R, C3, GD, L0, L1, zs, rotD(t), 'brass', 0); const y = C3.P([0, yC, 0])[1]; R.rect(-1.8, y, 3.6, yC + 16 - y, 'steel', 1); } });   // the shaft stands up out of D's back
+      // the arm: inside B, and its end G that stands out of B's back with a collar, whichever is farther drawn first
+      const at = r => C3.P(v3.sc(Gb.a, r)), bar = (r0, r1, w) => { const p = at(r0), q = at(r1); R.line(p[0], p[1], q[0], q[1], w + 1.2, 'ink'); R.line(p[0], p[1], q[0], q[1], w, 'steel'); }, near = v3.dot(Gb.a, C3.v) > -1e-9;
+      const outer = () => { bar(xB, xB + 8, 4); bar(xB + 1.2, xB + 2.4, 8); const e = at(xB + 8); R.circle(e[0], e[1], 0.9, 'steel', 0.9); };
+      list.push({ d: mid(Gb), f: () => { if (!near) outer(); bar(0, xB, 3); drawBevel(R, C3, Gb, L0, L1, zB, rotB(t), 'iron', 1.6); if (near) outer(); } });
+      // the arm's boss F on the shaft: at the middle, so over B when B is behind and under it when B is in front
+      list.push({ d: 1e-6, f: () => { const y0 = C3.P([0, -L0 * Math.cos(gs), 0])[1], y1 = Math.max(3.5, C3.P([0, L0 * Math.cos(gs), 0])[1] - L0 * Math.sin(gs) * Math.sin(0.36) - 1.4); R.rect(-1.8, y0, 3.6, y1 - y0, 'steel', 1); R.rect(-3.5, -3.5, 7, 7, 'iron', 1.1); } });
       list.sort((a, b) => a.d - b.d).forEach(q => q.f());
-      R.rect(-3.5, -3.5, 7, 7, 'iron', 1.1); R.text('F', -6, 0, { size: 9 });
+      const pc = at(xB * 0.86), pg = at(xB + 8), side = pc[0] < 0 ? 1 : -1; // letters left out while what they name is hidden
+      if (!near || Math.abs(6 * side - pc[0]) > L1 * Math.sin(gB) * Math.abs(Gb.a[2]) + 3) R.text('F', 6 * side, 0, { size: 9 });
+      if (Gb.a[2] > -0.3) R.text('B', pc[0], pc[1] + L1 * Math.sin(gB) * 0.5, { size: 9 }); else R.text('B', pc[0] - side * L1 * Math.sin(gB) * 0.55, 1, { size: 9 });
+      if (near || Math.abs(Gb.a[0]) > 0.9) R.text('G', pg[0] - 3.5 * side, pg[1] + 2.5, { size: 9 });
       R.text('D', -Rs - 5, yC + 2, { size: 10 }); R.text('C', -Rs - 5, -yC - 2, { size: 10 });
       R.text(['D held, C turned: the arm goes at half C’s speed', 'C and D turned opposite ways: the arm stands', 'C and D turned together: all goes round as one'][stage(t)], 0, -yC - 24, { size: 9 }); });
     // ---- what must hold

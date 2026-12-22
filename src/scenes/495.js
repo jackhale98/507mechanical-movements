@@ -57,19 +57,22 @@
       const mid = G => v3.add(G.A, v3.sc(G.a, (L0 + L1) / 2 * Math.cos(G.g)))[2];   // nearer the viewer drawn later
       list.push({ d: mid(GA), f: () => drawBevel(R, C3, GA, L0, L1, zs, rotA, 'iron', 0) });
       list.push({ d: mid(GC), f: () => drawBevel(R, C3, GC, L0, L1, zs, rotC(t), 'brass', 0) });
-      list.push({ d: mid(Gb), f: () => { const tip = C3.P(v3.sc(Gb.a, L1 * Math.cos(gB) + 3)); R.line(0, 0, tip[0], tip[1], 3.4, 'ink'); R.line(0, 0, tip[0], tip[1], 2.2, 'steel'); drawBevel(R, C3, Gb, L0, L1, zB, rotB(t), 'brass', 1.6); } });
+      // B on its stud E: the part of the stud inside B and the end that stands out of its back, whichever is farther drawn first
+      const hB = L1 * Math.cos(gB), at = r => C3.P(v3.sc(Gb.a, r)), bar = (r0, r1, w) => { const p = at(r0), q = at(r1); R.line(p[0], p[1], q[0], q[1], w + 1.2, 'ink'); R.line(p[0], p[1], q[0], q[1], w, 'steel'); };
+      const outer = () => { bar(hB, hB + 5, 3.2); bar(hB + 3, hB + 3.8, 6); }, near = v3.dot(Gb.a, C3.v) > 0;
+      list.push({ d: mid(Gb), f: () => { if (!near) outer(); bar(0, hB, 2.2); drawBevel(R, C3, Gb, L0, L1, zB, rotB(t), 'brass', 1.6); if (near) outer(); } });
+      // the shaft between A and C with the stud's boss on it: at the middle, so over B when B is behind and under it when B is in front
+      list.push({ d: 1e-6, f: () => { const xi = L0 * Math.cos(gs) * 0.96; R.rect(-xi, -1.6, 2 * xi, 3.2, 'steel', 1); R.rect(-3, -3.2, 6, 6.4, 'steel', 1); } });
       list.sort((a, b) => a.d - b.d).forEach(q => q.f());
-      // the stud's boss on the shaft
-      R.rect(-3, -3.2, 6, 6.4, 'steel', 1);
       for (const [l, p] of [['A', [xA + 3.5, Rs + 2]], ['C', [-xA - 3.5, Rs + 2]], ["D", [xA + 9, -4]]]) R.text(l, p[0], p[1], { size: 10 });
-      const pb = C3.P(v3.sc(Gb.a, L1 * Math.cos(gB) + 5)); R.text('B', pb[0], pb[1], { size: 10 });
+      const pc = at(hB), pe = at(hB + 5), k = Math.cos(phi(t)); R.text('B', L1 * Math.sin(gB) * 0.38, pc[1], { size: 10 }); if (near || k < -0.5) R.text('E', pe[0] - 4, pe[1] + (k < 0 ? -2 : 2), { size: 10 });   // E is out of sight behind B
       R.text('D ' + (phi(t) / TAU).toFixed(2) + ' turns, C ' + (thC(t) / TAU).toFixed(2), 0, -Rs - 19, { size: 9 }); });
     // ---- what must hold
     m.rel('C makes two turns to one of the shaft D (A held)', shaft, cp, 2, 1e-6);
     m.touch('B’s teeth interleave with A’s and with C’s as it goes round', mm => { const t = mm.phase(), Gb = GB(t); return Math.max(meshErr(GA, zs, rotA, Gb, zB, rotB(t)), meshErr(Gb, zB, rotB(t), GC, zs, rotC(t))); }, 1e-6);
     m.touch('all three cones share one apex on the shaft’s axis: B’s pitch angle + A’s = 90°', () => Math.abs(gB + gs - PI / 2), 1e-12);
     m.measure('C ÷ D', () => kC.toFixed(3));
-    m.setView(-xA - 28, -Rs - 22, xA + 34, Rs + 8 + L1 * 0.55);
+    m.setView(-xA - 28, -Rs - 22, xA + 34, Rs + 12 + L1 * 0.55);
     m.analysis = {
       input: { label: 'Shaft D', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
       outputs: [{ label: 'C (with its drum)', unit: '°', fn: mm => thC(mm.phase()) * 180 / PI }],

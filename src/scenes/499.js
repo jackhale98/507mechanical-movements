@@ -30,16 +30,16 @@
     const pinion = m.kin(0, 0, 0, 3); pinion.label = 'pinion (on the pointer’s spindle)';
     m.draw(pinion, R => R.gearBody(outline(zp, rp, md), rp, md, 'steel', 'solid', 0.5));
     m.script(pinion, t => ({ x: 0, y: 0, a: pinA(p(t)) }));
-    const Rd = 31, aZero = PI * 1.25;                                                               // the pointer at 0 points down-left
+    const Rd = 34, aZero = PI * 1.25;                                                               // the pointer at 0 points down-left
     m.drawUnder(R => { const t = m.phase(), pr = p(t), g = R.g;
       R.circle(0, 0, Rd + 3, 'iron', 1.2); R.circle(0, 0, Rd, 'paper', 1);
       // the dial, graduated where the pointer stands
       for (let k = 0; k <= 50; k++) { const a = aZero + ptr(k * pmax / 50); const r0 = k % 5 === 0 ? Rd - 4 : Rd - 2.2; R.line(r0 * Math.cos(a), r0 * Math.sin(a), (Rd - 0.6) * Math.cos(a), (Rd - 0.6) * Math.sin(a), k % 5 === 0 ? 0.9 : 0.5);
-        if (k % 10 === 0) R.text(String(k * 2), (Rd - 7) * Math.cos(a), (Rd - 7) * Math.sin(a), { size: 7.5, italic: false }); }
+        if (k % 10 === 0) R.text(String(k * 2), (Rd - 6.6) * Math.cos(a), (Rd - 6.6) * Math.sin(a), { size: 7.5, italic: false }); }
       // the tube: fixed in its socket at C, both halves bending round; tinted by the pressure in it
       for (const sg of [-1, 1]) { const pts = []; for (let i = 0; i <= 40; i++) pts.push(arc(pr, sg, Sl * i / 40)); R.polyline(pts, 'ink', 4.4); R.polyline(pts, 'steel', 3.2); g.save(); g.globalAlpha = 0.15 + 0.5 * pr / pmax; R.polyline(pts, 'accent', 1.2); g.restore();
         const E = end(pr, sg); R.circle(E[0], E[1], 1.3, 'steel', 1); }
-      R.rect(-3, Rt - 2.5, 6, 6, 'brass', 1.1); R.text('C', 0, Rt + 6, { size: 9 }); R.text('B', 19, 8, { size: 10 });
+      R.rect(-3, Rt - 2.5, 6, 6, 'brass', 1.1); R.text('C', 0, Rt + 0.5, { size: 10 }); R.text('B', 19, 8, { size: 10 });
       g.save(); g.setLineDash([R.lw(3), R.lw(2)]); R.line(-3.6, Rt, -3.6, -Rd - 6, 0.7); R.line(3.6, Rt, 3.6, -Rd - 6, 0.7); g.restore();
       R.rect(-3, -Rd - 14, 6, 11, 'brass', 1.1); R.rect(-1.6, -Rd - 26, 3.2, 12, 'steel', 1); R.text('from the boiler', 4, -Rd - 22, { size: 8, align: 'left' });
       // the upright guide for the links' pin
@@ -49,7 +49,7 @@
       for (const sg of [-1, 1]) { const E = end(pr, sg); R.line(E[0], E[1], P[0], P[1], 2.4, 'ink'); R.line(E[0], E[1], P[0], P[1], 1.4, 'steel'); }
       R.circle(P[0], P[1], 0.9, 'paper', 0.8);
       g.save(); g.rotate(aZero + ptr(pr)); R.line(-5, 0, Rd - 5, 0, 1.6); R.poly([[Rd - 3, 0], [Rd - 6.5, 1.1], [Rd - 6.5, -1.1]], 'ink', 0.2); g.restore(); R.circle(0, 0, 1.4, 'iron', 1);
-      R.text(pr.toFixed(0) + ' lb/in²', 0, -12, { size: 9 }); });
+      R.text(pr.toFixed(0) + ' lb/in²', -6, -Rd - 14, { size: 10, align: 'right' }); });
     // ---- what must hold
     m.touch('the links stay their length and meet on the upright line (the pin in its guide)', mm => { const pr = p(mm.phase()), P = pin(pr); return Math.max(Math.abs(Math.hypot(end(pr, 1)[0] - P[0], end(pr, 1)[1] - P[1]) - ll), Math.abs(Math.hypot(end(pr, -1)[0] - P[0], end(pr, -1)[1] - P[1]) - ll), Math.abs(P[0])); }, 1e-9);
     m.touch('the pin stays in the sector’s slot', mm => { const pr = p(mm.phase()), P = pin(pr), a = sect(pr) + tailA, v = [P[0] - Q[0], P[1] - Q[1]], al = v[0] * Math.cos(a) + v[1] * Math.sin(a);
@@ -71,8 +71,8 @@
   };
   S[499].params = [
     { key: 'c', label: 'Tube’s straightening at full pressure (fall in curvature)', min: 0.01, max: 0.045, step: 0.005, value: 0.04, unit: '' },
-    { key: 'll', label: 'Links, tube end to the pin', min: 14, max: 22, step: 0.5, value: 15.5, unit: 'mm' },
-    { key: 'Rs', label: 'Sector, pitch radius', min: 6, max: 12, step: 0.5, value: 11, unit: 'mm' }
+    { key: 'll', label: 'Links, tube end to the pin', min: 15.5, max: 22, step: 0.5, value: 15.5, unit: 'mm' },
+    { key: 'Rs', label: 'Sector, pitch radius', min: 7.5, max: 12, step: 0.5, value: 11, unit: 'mm' }
   ];
-  S[499].feasible = p => { const Rt = 22, k = (1 - p.c) / Rt, x = Math.sin(k * Rt * 145 * PI / 180) / k; return x >= p.ll - 0.3 ? 'The links are too short to reach across from the tube’s ends to the middle.' : null; };
+  S[499].feasible = p => { const Rt = 22, k = (1 - p.c) / Rt, x = Math.sin(k * Rt * 145 * PI / 180) / k; return x >= p.ll - 0.2 ? 'The links are too short to reach across from the tube’s ends to the middle.' : null; };
 })();

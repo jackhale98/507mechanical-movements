@@ -20,20 +20,23 @@
     const cF = t => [d1 * Math.cos(ang0 + phi(t)), d1 * Math.sin(ang0 + phi(t))], cB = t => [La * Math.cos(ang0 + phi(t)), La * Math.sin(ang0 + phi(t))];
     m.baseSpeed = 0.35;
     const gear = (name, z, fill, back) => { const p = m.kin(0, 0, 0, back ? 1 : 3); p.label = name; p.zt = z; p.back = back;
-      m.draw(p, R => { if (back) { R.g.globalAlpha = 0.9; } R.gearBody(outline(z, r(z), md), r(z), md, fill, z > 18 ? 'holes' : 'solid', 1.2); R.text(name[0], 0, -r(z) * 0.55, { size: 10 }); }); return p; };
+      m.draw(p, R => { if (back) { R.g.globalAlpha = 0.9; } R.gearBody(outline(z, r(z), md), r(z), md, fill, z > 18 ? 'holes' : 'solid', 1.2); }); return p; };
     const D = gear('D (on A’s centre, behind it)', zD, 'iron', true), E = gear('E (with F, behind it)', zE, 'brass', true), B = gear('B', zB, 'steel', true);
     const A = gear('A (fixed)', zA, 'iron', false), F = gear('F', zF, 'brass', false);
     m.script(A, t => ({ x: 0, y: 0, a: 0 })); m.script(D, t => ({ x: 0, y: 0, a: th.D(t) }));
     m.script(F, t => { const c = cF(t); return { x: c[0], y: c[1], a: th.F(t) }; }); m.script(E, t => { const c = cF(t); return { x: c[0], y: c[1], a: th.E(t) }; });
     m.script(B, t => { const c = cB(t); return { x: c[0], y: c[1], a: th.B(t) }; });
     const arm = m.kin(0, 0, 0, 5); arm.label = 'arm C';
-    m.draw(arm, R => { R.link(La, 3.4, 'steel', [0, d1, La], null, []); R.text('C', d1 * 0.5, 3.2, { size: 10 }); });
+    m.draw(arm, R => { R.link(La, 3.4, 'steel', [0, d1, La], null, []); });
     m.script(arm, t => ({ x: 0, y: 0, a: ang0 + phi(t) }));
     m.drawOver(R => { const t = m.phase(), g = R.g;
       // hidden outlines of the wheels behind (dotted, as Brown)
       g.save(); g.setLineDash([R.lw(2), R.lw(2.5)]);
       for (const [p, z, c] of [[D, zD, [0, 0]], [E, zE, cF(t)]]) { g.save(); g.translate(c[0], c[1]); g.rotate(p.body.getAngle()); R.path(outline(z, r(z), md)); g.strokeStyle = R.col('ink'); g.lineWidth = R.lw(0.7); g.stroke(); g.restore(); }
       g.restore(); R.pinAt(0, 0);
+      // the letters, upright, set to the arm's two sides: those of the wheels behind on the left of it
+      const a = ang0 + phi(t), c = Math.cos(a), s = Math.sin(a), at = (l, x, y) => R.text(l, x * c - y * s, x * s + y * c, { size: 10 });
+      at('A', -r(zA) - 4.5, 0); at('D', -r(zD) * 0.3, r(zD) * 0.6); at('C', d1 * 0.5, -3.8); at('F', d1, -r(zF) * 0.55); at('E', d1, Math.max(r(zE), r(zF)) + 4.6); at('B', La, -r(zB) * 0.55);
       R.arrowArc(0, 0, La + r(zB) + 3, ang0 + phi(t) - 0.35, ang0 + phi(t) - 0.05);
       R.text('A held; the arm driven', 0, -La - r(zB) - 8, { size: 9.5 }); });
     // ---- what must hold
@@ -59,7 +62,7 @@
     };
   };
   S[502].params = [
-    { key: 'zA', label: 'Teeth on A (fixed)', min: 12, max: 36, step: 1, value: 24, unit: '' },
+    { key: 'zA', label: 'Teeth on A (fixed)', min: 14, max: 36, step: 1, value: 24, unit: '' },
     { key: 'zF', label: 'Teeth on F', min: 10, max: 30, step: 1, value: 16, unit: '' },
     { key: 'zE', label: 'Teeth on E', min: 10, max: 30, step: 1, value: 20, unit: '' },
     { key: 'zB', label: 'Teeth on B', min: 10, max: 30, step: 1, value: 16, unit: '' }

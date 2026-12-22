@@ -31,7 +31,7 @@
       const yT = Y(Htop); R.line(xl - rl, yb1, xl - rl, yT, 1.2); R.line(xl + rl, yb1, xl + rl, yT, 1.2);
       g.beginPath(); g.arc(xl, yT, rl, 0, PI); g.strokeStyle = R.col('ink'); g.lineWidth = R.lw(1.2); g.stroke();
       for (const y of [yb0, yb1]) R.polyline([[xl - rl - 1.5, y - 0.5], [xl - 0.6, y + 0.6], [xl + 0.6, y - 0.6], [xl + rl + 1.5, y + 0.5]], 'ink', 0.9);
-      R.text('broken: 0 to 27 in left out', xl - rl - 2, (yb0 + yb1) / 2, { size: 7, align: 'right' });
+      R.text('broken: 0 to 27 in left out', xl + rl + 2.5, yb1 + 1.8, { size: 7, align: 'left' });
       // the scale of inches by the long leg: the mark k is where the column stands when the air holds up k inches
       const xsc = xl - rl - 10; R.rect(xsc, Y(p0 + fL * (27.5 - p0)) - 1, 8, Y(p0 + fL * (32 - p0)) - Y(p0 + fL * (27.5 - p0)) + 2, 'paper', 0.9);
       for (let k = 28; k <= 32; k++) { const y = Y(p0 + fL * (k - p0)); R.line(xsc + 8, y, xsc + 4.5, y, 0.9); R.text(String(k), xsc + 2.2, y, { size: 8, italic: false });

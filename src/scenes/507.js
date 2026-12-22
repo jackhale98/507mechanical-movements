@@ -27,7 +27,7 @@
       R2.poly([[rA + 12, yD - 7], [rA + 20, yD - 7], [rA + 20, yC + 4], [rA + 12, yC + 4]], 'iron', 1.1); R2.text('a', rA + 22, yC, { size: 10 });
       R2.text('m', -4, yArm + 4, { size: 10 }); R2.text('p', -3.5, yD - 5, { size: 9 }); });
     m.drawOver(R2 => { const t = m.phase(), g = R2.g, ph = phi(t), xn = d * Math.cos(ph), zn = d * Math.sin(ph);
-      const planets = () => { R2.rect(xn - 0.8, yH - 2, 1.6, yArm - yH + 2, 'steel', 0.9); edge(R2, xn, yE, rF, thF(t), 2.4, 'brass'); edge(R2, xn, yH, rG, thG(t), 2.4, 'brass'); R2.text('F', xn + rF + 2.5, yE, { size: 9 }); R2.text('G', xn + rG + 2.5, yH, { size: 9 }); };
+      const planets = () => { R2.rect(xn - 0.8, yH - 2, 1.6, yArm - yH + 2, 'steel', 0.9); edge(R2, xn, yE, rF, thF(t), 2.4, 'brass'); edge(R2, xn, yH, rG, thG(t), 2.4, 'brass'); };
       if (zn < 0) planets();
       // sleeves: the long one (D to E) shows below A and above H; the short one (A to H) over it
       R2.rect(-1.8, yD, 3.6, yE - yD, 'brass', 0.9); R2.rect(-2.8, yA, 5.6, yH - yA, 'brass', 1);
@@ -38,9 +38,11 @@
       if (zn >= 0) planets();
       // the arm on the shaft's top
       R2.rect(Math.min(0, xn), yArm - 1.2, Math.abs(xn), 2.4, 'iron', 1); R2.circle(0, yArm, 2, 'iron', 1); R2.circle(xn, yArm, 1.4, 'iron', 1); R2.text('n', xn + 2.5, yArm + 2.5, { size: 10 });
-      for (const [lbl, x, y] of [['E', -rE - 3, yE], ['H', -rH - 3, yH], ['A', -rA - 3.5, yA], ['D', -rA - 3.5, yD], ['C', rA + 7, yC + rC * 0.6]]) R2.text(lbl, x, y, { size: 10 });
+      // the wheels' letters: F and G beyond the arm's end, E and H on the other side of the shaft
+      const sd = xn < 0 ? -1 : 1, fx = (r, r0) => sd * Math.max(r0 + 3, Math.abs(xn) + r + 2.5);
+      for (const [lbl, x, y] of [['E', -sd * (rE + 3), yE], ['H', -sd * (rH + 3), yH], ['F', fx(rF, rE), yE], ['G', fx(rG, rH), yH], ['A', -rA - 3.5, yA], ['D', -rA - 3.5, yD], ['C', rA + 7, yC + rC * 0.6]]) R2.text(lbl, x, y, { size: 10 });
       const deg = a => (a * 180 / PI);
-      R2.text('arm ' + (ph / TAU).toFixed(2) + ' turns;  E ' + deg(thE(t)).toFixed(3) + '°, H ' + deg(thH(t)).toFixed(3) + '°;  C ' + (deg(thC(t)) * 3600).toFixed(1) + '″', 8, yD - 15, { size: 8.5 }); });
+      R2.text('arm ' + (ph / TAU).toFixed(2) + ' turns;  E ' + deg(thE(t)).toFixed(3) + '°, H ' + deg(thH(t)).toFixed(3).replace('-', '−') + '°;  C ' + (deg(thC(t)) * 3600).toFixed(1) + '″', 8, yD - 15, { size: 8.5 }); });
     // ---- what must hold
     m.rel('C turns once for ' + Math.round(R) + ' turns of the arm (scaled ×' + Math.round(R) + ')', arm, mm => thC(mm.phase()) * R, 1, 1e-6);
     m.rel('E (with D) turns forward 1/' + Math.round(R / 10) + ' of the arm (scaled)', arm, mm => thE(mm.phase()) * R / 10, 1, 1e-6);
