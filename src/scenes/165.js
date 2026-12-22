@@ -30,7 +30,8 @@
 
     m.drawUnder(R2 => { // the upright shaft above and its lower end below, and the step it stands in
       R2.rect(-8, yTop + 5, 16, 26, 'steel', 1.2); R2.rect(-12, yTop, 24, 5, 'iron', 1.1);
-      R2.rect(-5, -46, 10, 36, 'steel', 1.2); });
+      R2.rect(-5, -46, 10, yTop + 46, 'steel', 1.2); R2.rect(-9, -50, 18, 6, 'iron', 1.1); R2.ground(-16, -50, 16, -50); // it runs down behind the roller
+      R2.mount(F[0], F[1]); R2.mount(G[0], G[1]); });
     m.drawOver(R2 => { const ph = m.phase(), q = roller(ph), g = R2.g;
       // the waved wheel, side on: flat top, the visible half of the wave as its lower edge
       const pts = [[-R, yTop]]; for (let i = 0; i <= 120; i++) { const a = -PI / 2 + PI * i / 120; pts.push([R * Math.sin(a), h(a - ph)]); } pts.push([R, yTop]);
@@ -52,7 +53,7 @@
     m.analysis = {
  input: { label: 'Waved wheel', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Upright bar', unit: 'mm', fn: mm => barTop(mm.phase())[1], driven: mm => barTop(mm.phase() + 1e-4)[1] > barTop(mm.phase() - 1e-4)[1] /* lifted by a trough; it falls by its weight */ }], keys: ['travel', 'accel'],
       notes: ['A trough of the wave presses the roller down and lifts the bar; a crest lets the bar fall by its own weight. The force figures are for the lifts alone.'] };
-    m.setView(F[0] - Ll - 8, -50, R + 4, yTop + 34);
+    m.setView(F[0] - Ll - 8, G[1] - 13, R + 4, yTop + 34);
   };
   S[165] = m => wavedWheel(m.params)(m);
   S[165].params = [

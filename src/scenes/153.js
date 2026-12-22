@@ -75,9 +75,9 @@
     m.touch('in the return the long arm bears on the bar’s stud', mm => { const ph = mm.phase(); if (!flag(tabLift, ph)) return 0; return xsAt(B(ph) + del) - sOff - Xb(ph); }, 0.05);
     m.touch('in the return the bar only goes left', mm => { const ph = mm.phase(); return flag(tabLift, ph) ? Math.max(0, Xb(ph + 0.01) - Xb(ph)) : 0; }, 1e-6);
     let lo = Infinity, hi = -Infinity; for (let i = 0; i <= N; i++) { lo = Math.min(lo, tabX[i]); hi = Math.max(hi, tabX[i]); }
-    m.measure('Bar stroke', () => (hi - lo).toFixed(1) + ' units, ' + n + ' strokes each way per turn');
+    m.measure('Bar stroke', () => (hi - lo).toFixed(1) + ' mm, ' + n + ' strokes each way per turn');
     m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Bar', unit: 'mm', fn: mm => Xb(mm.phase()) }, { label: 'Elbow lever', unit: '°', fn: mm => B(mm.phase()) * 180 / PI, force: false /* no force block: the lever passes the next stud’s push on to the bar; the load is on the bar */ }], keys: ['travel', 'dwell', 'accel'], cycle: per,
-      notes: ['One stud period: the bar goes over and back once for each stud.'] };
+      notes: ['One stud period: the bar goes over and back once for each stud.', 'The least force given is for the steady push. For an instant as a stud or the lever takes hold the bar is moved faster, and the curve dips a little below that figure.'] };
     m.setView(bar[0] + lo - 2, -Rd - 10, bar[1] + hi + 2, yu + bh + 4);
   };
   S[153] = m => studLever(m.params)(m);

@@ -47,7 +47,8 @@
   S[164].params = [
     { key: 'r', label: 'Pin to pin in the head', min: 12, max: 26, step: 0.5, value: 19, unit: 'mm' },
     { key: 'L', label: 'Strut', min: 60, max: 100, step: 0.5, value: 83.5, unit: 'mm' },
-    { key: 'b0', label: 'Knee at the start (from the beam, measured round)', min: -150, max: -110, step: 1, value: -132, unit: '°' }
+    { key: 'b0', label: 'Knee at the start (from the beam, measured round)', min: -150, max: -110, step: 1, value: -132, unit: '°' },
+    { key: 'H', label: 'Handle, pivot to hand', min: 45, max: 100, step: 1, value: 72, unit: 'mm' }
   ];
   S[164].feasible = p => p.b0 > -100 ? 'The knee would start too nearly straight.' : null;
 })();

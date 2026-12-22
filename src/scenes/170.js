@@ -45,15 +45,21 @@
     m.touch('the balls ride where the speed puts them: ω²·r = g·tanθ', mm => { const t = mm.phase(), th = theta(t); return om(t) ** 2 * L * Math.sin(th) / (g * Math.tan(th)) - 1; }, 0.005);
     m.touch('each link keeps its length from the arm’s upper end to the rod’s head', mm => { const th = theta(mm.phase()), u = U(th); return Math.hypot(u[0], V(th) - u[1]) - l; }, 1e-6);
     m.touch('faster lowers the valve-rod', mm => { const t = mm.phase(); return Math.max(0, (om(t + 0.05) - om(t)) * (V(theta(t + 0.05)) - V(theta(t)))); }, 1e-9);
-    m.measure('Speed', () => (om(m.phase()) / w0 * 100).toFixed(0) + '% of the mean');
-    m.analysis = { input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, outputs: [{ label: 'Valve-rod', unit: 'mm', fn: mm => V(theta(mm.phase())) }, { label: 'Speed', unit: '%', fn: mm => om(mm.phase()) / w0 * 100 }], keys: ['travel'], cycle: 2 * PI / nu };
+    // the height of the cone fixes the speed (h = g/ω²): with lengths in millimetres, 9.81 m/s²
+    const rpm = Math.sqrt(9810 / (L * Math.cos(th0))) * 30 / PI;
+    m.measure('Speed', () => (om(m.phase()) / w0 * 100).toFixed(0) + '% of the mean, ' + (om(m.phase()) / w0 * rpm).toFixed(0) + ' rev/min');
+    m.analysis = { input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, outputs: [{ label: 'Valve-rod', unit: 'mm', fn: mm => V(theta(mm.phase())) }, { label: 'Speed', unit: '%', fn: mm => om(mm.phase()) / w0 * 100 }], keys: ['travel'], cycle: 2 * PI / nu,
+      extra: [{ label: 'Mean speed that holds the arms at ' + (th0 * 180 / PI).toFixed(0) + '°', unit: 'rev/min', reduce: 'value', fn: () => rpm, digits: 0 },
+        { label: 'Valve-rod’s travel for 1% more speed, at the mean', unit: 'mm', reduce: 'value', fn: () => { const V1 = s => V(Math.acos(Math.min(1, Math.cos(th0) / (s * s)))); return Math.abs(V1(1.005) - V1(0.995)); }, digits: 3 }],
+      notes: ['The speed in rev/min is for the drawing read in millimetres: it depends only on the height from the pin to the balls (h = g ÷ ω²), so longer ball arms run slower. The picture is shown much slowed down.', 'The engine’s speed is made to wander ' + (eps * 100).toFixed(0) + '% either way of its mean, so that the governor can be seen to answer.'] };
     m.setView(-46, yB - 24, 46, V(theta(0)) + 40);
   };
-  S[170] = m => crossedGovernor(m.params)(m);
+  S[170] = m => crossedGovernor(Object.assign({}, m.params, { eps: m.params.eps / 100 }))(m);
   S[170].params = [
     { key: 'L', label: 'Ball arm', min: 36, max: 56, step: 1, value: 47, unit: 'mm' },
-    { key: 'a', label: 'Arm above the pin', min: 10, max: 22, step: 0.5, value: 15.5, unit: 'mm' },
-    { key: 'l', label: 'Links', min: 10, max: 24, step: 0.5, value: 15.5, unit: 'mm' }
+    { key: 'a', label: 'Arm above the pin', min: 10, max: 19, step: 0.5, value: 15.5, unit: 'mm' },
+    { key: 'l', label: 'Links', min: 12.5, max: 24, step: 0.5, value: 15.5, unit: 'mm' },
+    { key: 'eps', label: 'Swing of the engine’s speed, each way', min: 1, max: 6, step: 0.5, value: 5, unit: '%' }
   ];
   S[170].feasible = p => p.l < p.a * 0.8 ? 'The links are too short to reach the rod when the arms spread.' : null;
 })();

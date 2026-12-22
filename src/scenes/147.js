@@ -14,8 +14,9 @@
      fans (k w^2), so d grows with the square of the speed. The engine's speed is made to rise and fall slowly to show this.
      Parameters: plane radius rho, greatest lift H, greatest lag dMax (at speed wMax), fan radii. */
   const fanGovernor = (o = {}) => m => {
-    const rho = o.rho ?? 10, H = o.H ?? 9, dMax = o.dMax ?? 2.5, w0 = o.w0 ?? 2.2, A = o.A ?? 0.45, nu = o.nu ?? 0.35, rr = 2;
-    const wMax = w0 * (1 + A), c = 2 * H / (rho * dMax * dMax);
+    const rho = o.rho ?? 10, H = o.H ?? 9, w0 = o.w0 ?? 2.2, A = o.A ?? 0.45, nu = o.nu ?? 0.35, rr = 2;
+    const lag0 = o.lag0 ?? 1.19, dMax = lag0 * (1 + A) ** 2; // the lag at the mean speed, and at the greatest
+    const wMax = w0 * (1 + A), c = 2 * H / (rho * 2.5 * 2.5); // the planes stand H high 2.5 rad from the foot
     const w = t => w0 * (1 + A * Math.sin(nu * t)); // engine (spindle) speed
     const phiS = t => w0 * (t + A * (1 - Math.cos(nu * t)) / nu); // its angle: the integral of w
     const lag = t => dMax * (w(t) / wMax) ** 2; // where W rho tan(a) = k w^2, with tan a = c d
@@ -73,7 +74,22 @@
     m.touch('the rollers stand on the inclined planes', mm => { const t = mm.phase(), d = mod(spindle.body.getAngle() - head.body.getAngle(), TAU); return head.body.getPosition().y - (y0 + hOf(Math.min(d, dMax))); }, 0.01);
     m.touch('the planes\' push balances the air\'s drag on the fans: c d proportional to w^2', mm => { const t = mm.phase(); return c * lag(t) - c * dMax * (w(t) / wMax) ** 2; }, 1e-9);
     m.rel('the cross-head is carried round with the spindle', spindle, head, 1, 0.12);
-    m.setView(-40, y0 - 4 - 34, 72, 36);
+    const lift = t => hOf(lag(t));
+    m.measure('Speed', () => (w(m.phase()) / w0 * 100).toFixed(0) + '% of the mean');
+    m.measure('Cross-head lifted', () => lift(m.phase()).toFixed(1) + ' mm');
+    m.analysis = {
+      input: { label: 'Time', unit: 's', fn: mm => mm.phase() },
+      outputs: [{ label: 'Cross-head, above the foot of the planes', unit: 'mm', force: false, fn: mm => lift(mm.phase()) }, { label: 'Cross-head behind the spindle', unit: '°', force: false, fn: mm => lag(mm.phase()) * 180 / PI }, { label: 'Speed', unit: '%', force: false, fn: mm => w(mm.phase()) / w0 * 100 }],
+      keys: ['travel'], cycle: TAU / nu,
+      extra: [{ label: 'Lift at the mean speed', unit: 'mm', reduce: 'value', fn: () => hOf(lag0), digits: 2 },
+        { label: 'Lift for 1% more speed, at the mean', unit: 'mm', reduce: 'value', fn: () => hOf(lag0 * 1.005 ** 2) - hOf(lag0 * 0.995 ** 2), digits: 3 }],
+      notes: ['The engine’s speed is made to wander slowly, ' + (A * 100).toFixed(0) + '% either way. The air’s drag on the fans grows as the square of the speed; the planes are curved so that their push on the rollers grows evenly with the lag. So the lag grows as the square of the speed, and the lift as its fourth power.'] };
+    m.setView(-40, y0 - 4 - 34, 72, Math.max(36, y0 + hOf(dMax) + 6.5 + 23));
   };
-  S[147] = fanGovernor();
+  S[147] = m => fanGovernor({ H: m.params.H, lag0: m.params.lag * PI / 180, A: m.params.A / 100 })(m);
+  S[147].params = [
+    { key: 'H', label: 'Height of the inclined planes', min: 5, max: 12, step: 0.5, value: 9, unit: 'mm' },
+    { key: 'lag', label: 'Lag of the cross-head at the mean speed (larger fans, more lag)', min: 30, max: 75, step: 1, value: 68, unit: '°' },
+    { key: 'A', label: 'Swing of the engine’s speed, each way', min: 5, max: 50, step: 1, value: 45, unit: '%' }
+  ];
 })();

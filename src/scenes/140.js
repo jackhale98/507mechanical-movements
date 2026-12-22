@@ -1,4 +1,4 @@
-/* No. 140. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): toggle links, lever arm to the link. */
+/* No. 140. Shared helpers come from src/scenes/kit.js through window.SceneKit. Parametric (Tune panel): toggle links, lever arm to the link, handle. */
 (function () {
   'use strict';
   const { S, PI, cc } = window.SceneKit;

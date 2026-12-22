@@ -11,7 +11,7 @@
      down through a guide. The levers fall onto the cams by their weight. Each lever's angle is found from contact: brought down from
      above until its roller meets its cam. Parameters: lever length Lv, cam shaft C, roller radius rr, rods' joints along the levers. */
   const camLevers = (o = {}) => m => {
-    const P0 = m.params, Lv = o.Lv ?? 59, C = o.C ?? [55, -12.5], rr = o.rr ?? 2.2, N = 360, hA = P0.hA ?? 4.5, eB = P0.eB ?? 3.2;
+    const P0 = m.params, Lv = o.Lv ?? 59, C = o.C ?? [55, -12.5], rr = o.rr ?? 2.2, N = 240, hA = P0.hA ?? 4.5, eB = P0.eB ?? 3.2;
     const camA = [], camB = []; // wheel frame outlines: the egg (front lever) and the eccentric (lever behind)
     for (let i = 0; i < N; i++) { const f = i / N * TAU, rA = 7 + hA * ((1 + Math.cos(f)) / 2) ** 2; camA.push([rA * Math.cos(f), rA * Math.sin(f)]); camB.push([eB + 10.5 * Math.cos(f), 10.5 * Math.sin(f)]); }
     const th = t => -t; // the cam shaft turns clockwise
@@ -50,8 +50,9 @@
     m.touch('front lever\'s roller rests on the egg cam', mm => gap(levA.body.getAngle(), world(camA, front.body.getAngle())), 0.02);
     m.touch('the other roller rests on the eccentric', mm => gap(levB.body.getAngle(), world(camB, front.body.getAngle() + offB)), 0.02);
     m.rel('both cams turn with the shaft', front, shaft, 1, 0.001);
-    m.measure('Rod strokes', () => { let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let i = 0; i < 72; i++) { const P = pose(i / 72 * TAU); a0 = Math.min(a0, LA * Math.sin(P.bA)); a1 = Math.max(a1, LA * Math.sin(P.bA)); b0 = Math.min(b0, LB * Math.sin(P.bB)); b1 = Math.max(b1, LB * Math.sin(P.bB)); } cache.t = null; return (a1 - a0).toFixed(1) + ' and ' + (b1 - b0).toFixed(1); });
-    m.setView(-8, -40, 72, 14);
+    const strokes = (() => { let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let i = 0; i < 72; i++) { const P = pose(i / 72 * TAU); a0 = Math.min(a0, LA * Math.sin(P.bA)); a1 = Math.max(a1, LA * Math.sin(P.bA)); b0 = Math.min(b0, LB * Math.sin(P.bB)); b1 = Math.max(b1, LB * Math.sin(P.bB)); } cache.t = null; return (a1 - a0).toFixed(1) + ' mm and ' + (b1 - b0).toFixed(1) + ' mm'; })();
+    m.measure('Rod strokes, front and behind', () => strokes);
+    m.setView(-8, -46, 72, 14);
     m.analysis = {
       input: { label: 'Cam shaft (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Front rod', unit: 'mm', fn: () => LA * Math.sin(levA.body.getAngle()) }, { label: 'Rod behind', unit: 'mm', fn: () => LB * Math.sin(levB.body.getAngle()) }],

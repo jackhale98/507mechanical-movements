@@ -1,4 +1,4 @@
-/* No. 133: a simple press: a hand-crank turns a pinion, the pinion a toothed sector, and a rod from the sector pushes the platen. Parametric (Tune panel): teeth on sector and pinion, module, crank on the sector, rod length. */
+/* No. 133: a simple press: a hand-crank turns a pinion, the pinion a toothed sector, and a rod from the sector pushes the platen. Parametric (Tune panel): teeth on sector and pinion, module, crank on the sector, rod length, hand-crank. */
 (function () {
   'use strict';
   const K = window.SceneKit, S = K.S;

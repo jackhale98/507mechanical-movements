@@ -12,16 +12,17 @@
      is drawn (found on true tangents), and the pole bends as a cantilever loaded there. Parameters: pulley radius rq, treadle pivot T,
      band eye at Lt along it, treadle length Le, treadle swing. */
   const treadleSpring = (o = {}) => m => {
-    const rq = o.rq ?? 11, T = o.T ?? [-41, -42], Lt = o.Lt ?? 53, Le = o.Le ?? 76, yG = o.yG ?? -54, up = o.up ?? 7 * PI / 180, sw = o.sw ?? 14 * PI / 180;
+    const rq = o.rq ?? 11, T = o.T ?? [-41, -42], Lt = o.Lt ?? 53, Le = o.Le ?? 76, up = o.up ?? 7 * PI / 180, sw = o.sw ?? 14 * PI / 180;
     const xS = o.xS ?? 11.5, yS0 = o.yS0 ?? 38, clampX = o.clampX ?? -86, clampY = o.clampY ?? 4, tipX = o.tipX ?? 27;
+    const yG = Math.min(-54, T[1] + Le * Math.sin(up - sw) - 3.5); // the floor lies below the treadle's end at its lowest
     m.baseSpeed = o.speed ?? 1.1;
     const lam = t => up - sw * (1 - Math.cos(t)) / 2;
     const E = t => { const a = lam(t); return [T[0] + Lt * Math.cos(a), T[1] + Lt * Math.sin(a) + 1.8]; };
     const O = [0, 0];
     // the band: from the eye up to the pulley's right side, one turn and a bit round it (anticlockwise seen going up), up to the spring's end
     const band = (e, s) => { const [, Qb] = tangentLine(e, 0, O, rq), [Qt] = tangentLine(O, rq, s, 0);
-      const ab = Math.atan2(Qb[1], Qb[0]), at = Math.atan2(Qt[1], Qt[0]); let wrap = at - ab; while (wrap < 0) wrap += TAU;
-      return { Qb, Qt, ab, at, len: Math.hypot(Qb[0] - e[0], Qb[1] - e[1]) + rq * (wrap + TAU) + Math.hypot(s[0] - Qt[0], s[1] - Qt[1]), sE: Math.hypot(Qb[0] - e[0], Qb[1] - e[1]) - rq * ab }; };
+      const ab = Math.atan2(Qb[1], Qb[0]), at = Math.atan2(Qt[1], Qt[0]); const wrap = Math.atan2(Math.sin(at - ab), Math.cos(at - ab));
+      return { Qb, Qt, ab, at: ab + wrap, len: Math.hypot(Qb[0] - e[0], Qb[1] - e[1]) + rq * (wrap + TAU) + Math.hypot(s[0] - Qt[0], s[1] - Qt[1]), sE: Math.hypot(Qb[0] - e[0], Qb[1] - e[1]) - rq * ab }; };
     const L0 = band(E(0), [xS, yS0]).len;
     const dS = t => { const e = E(t); let lo = -2, hi = 40; for (let k = 0; k < 50; k++) { const mid = (lo + hi) / 2; if (band(e, [xS, yS0 - mid]).len > L0) lo = mid; else hi = mid; } return (lo + hi) / 2; };
     const geo = t => { const e = E(t), d = dS(t), s = [xS, yS0 - d]; return { e, d, s, b: band(e, s) }; };

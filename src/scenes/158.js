@@ -11,13 +11,14 @@
      treadle that would throw the treadle's end through more than its height above the floor, so the pin is set at 10 here (rod 42, treadle
      pivot to rod 62), which gives a 20° treadle swing. Parameters: r crank radius, Lc rod, T treadle pivot, Lt pivot to rod, Le treadle length. */
   const treadleRod = (o = {}) => m => {
-    const Rd = o.Rd ?? 29, r = o.r ?? 10, Lc = o.Lc ?? 42, T = o.T ?? [37, -44], Lt = o.Lt ?? 62, Le = o.Le ?? 88, yG = o.yG ?? -58, a0 = o.a0 ?? 3.8;
+    const Rd = o.Rd ?? 29, r = o.r ?? 10, Lc = o.Lc ?? 42, T = o.T ?? [37, -44], Lt = o.Lt ?? 62, Le = o.Le ?? 88, a0 = o.a0 ?? 3.8;
     m.baseSpeed = o.speed ?? 1;
     const B = ph => [r * Math.cos(a0 - ph), r * Math.sin(a0 - ph)]; // the disk turns clockwise
     const C = ph => cc(B(ph), Lc, T, Lt, -1);
     const tre = ph => { const c = C(ph); return Math.atan2(c[1] - T[1], c[0] - T[0]); };
     let t0 = Infinity, t1 = -Infinity; for (let i = 0; i < 720; i++) { let v = tre(i / 720 * TAU); if (v < 0) v += TAU; t0 = Math.min(t0, v); t1 = Math.max(t1, v); }
 
+    const yG = Math.min(-58, T[1] + Le * Math.sin(t1) - 4); // the floor lies below the treadle's end at its lowest
     m.drawUnder(R => { R.ground(T[0] - Le - 6, yG, T[0] + 14, yG);
       const g = R.g; g.beginPath(); g.moveTo(-15, yG + 2.5); g.bezierCurveTo(-10, yG + 6, -9, -6, -9, 0); g.arc(0, 0, 9, PI, 0, true); g.bezierCurveTo(9, -6, 10, yG + 6, 15, yG + 2.5); g.closePath(); R.fillStroke('paper', 1.2);
       R.rect(-22, yG, 44, 2.5, 'paper', 1.1);
@@ -34,7 +35,7 @@
     const rod = m.kin(0, 0, 0, 3); rod.label = 'connecting-rod';
     m.draw(rod, R => R.link(Lc, 2.6, 'steel', [0, Lc], null, []));
     m.script(rod, ph => { const b = B(ph), c = C(ph); return { x: c[0], y: c[1], a: Math.atan2(b[1] - c[1], b[0] - c[0]) }; });
-    m.drawOver(R => { const ph = m.phase(), d = tre(ph + 0.01) - tre(ph); R.text(Math.abs(d) < 1e-4 ? '' : d < 0 ? 'treadle up' : 'treadle trodden down', T[0] - Le / 2, yG - 7, { size: 11 }); });
+    m.drawOver(R => { const ph = m.phase(), d = tre(ph + 0.01) - tre(ph); R.text(Math.abs(d) < 1e-4 ? '' : d < 0 ? 'treadle rising' : 'treadle trodden down', T[0] - Le / 2, yG - 7, { size: 11 }); });
 
     // checks, from the parts' own poses
     const at = (part, L) => { const q = part.body.getPosition(), a = part.body.getAngle(); return [q.x + L * Math.cos(a), q.y + L * Math.sin(a)]; };
