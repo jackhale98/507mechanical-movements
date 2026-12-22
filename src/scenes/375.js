@@ -66,7 +66,7 @@
     m.analysis = { input: { label: 'Pinion', unit: '°', fn: mm => thP(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Upright shaft', unit: '°', fn: mm => Om(mm.phase()) * 180 / PI }, { label: 'Runner on its axle', unit: '°', force: false /* it rolls on the pan; the work is done dragging it round, through the upright shaft */, fn: mm => spin(mm.phase()) * 180 / PI }],
       keys: ['ratio'], extra: [{ label: 'Scrub across the breadth (inner edge to outer, per turn)', unit: 'mm', reduce: 'value', fn: () => TAU * wR }],
-      notes: ['Only the runner’s mid-breadth rolls truly: its inner edge is dragged forward and its outer edge back, which is what grinds.'] };
+      notes: ['Only the runner’s mid-breadth rolls truly: nearer the shaft the ground it covers is shorter, further out longer, so its inner edge slips back as it goes and its outer edge is dragged forward, which is what grinds.'] };
     m.setView(-48, yF - 8, 48, yA + 12);
   };
   S[375].params = [

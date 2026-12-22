@@ -51,7 +51,7 @@
     m.touch('the two hanging links stay equal and parallel: the frame swings without turning', mm => { const t = mm.phase(), b1 = Bp(A1, ell(t), phi(t)), b2 = Bp(A2, ell(t), phi(t)); return Math.abs(Math.hypot(b2[0] - b1[0], b2[1] - b1[1]) - (A2[0] - A1[0])) + Math.abs(b2[1] - b1[1]) + Math.abs(frame.body.getAngle()); }, 1e-9);
     m.touch('the pendulum swinging right drives the saw right (and back)', mm => { const t = mm.phase(), a = Bp(A1, ell(t), phi(t))[0], b = Bp(A1, ell(t + 0.01), phi(t + 0.01))[0]; const d = th(t + 0.01) - th(t); return Math.abs(d) < 2e-3 ? 0 : Math.max(0, -d * (b - a)); }, 1e-9);
     m.touch('the cut never goes deeper than the tree is thick (the saw does not reach the ground)', mm => Math.max(0, Lg[1] - rl - 1.5 - blade(ell(mm.phase()), 0).y), 1e-9);
-    m.measure('Stroke of the saw', () => (frame.body.getPosition().x - A1[0]).toFixed(1) + ' mm from the middle');
+    m.measure('Saw', () => { const x = frame.body.getPosition().x - A1[0]; return Math.abs(x).toFixed(1) + ' mm ' + (x < 0 ? 'left' : 'right') + ' of the middle of its stroke'; });
     m.analysis = { cycle: T, input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Saw teeth (middle of the blade)', kind: 'path', unit: 'mm', x: () => frame.body.getPosition().x + (fx0 + fx1) / 2, y: () => frame.body.getPosition().y - hf, origin: [A1[0] + (fx0 + fx1) / 2, A1[1] - l0 - hf] },
         { label: 'Saw, to and fro', unit: 'mm', fn: () => frame.body.getPosition().x - A1[0] }], keys: ['travel', 'ratio'],

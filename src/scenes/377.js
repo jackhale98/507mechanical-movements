@@ -80,14 +80,13 @@
     m.measure('Climb', () => 'one board (' + (dl * rf).toFixed(1) + ' mm of rise) each ' + (dl / Om).toFixed(1) + ' s');
     m.analysis = { input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, cycle: TAU / Om,
       outputs: [{ label: 'Tread-wheel (clockwise)', unit: '°', fn: mm => -Phi(mm.phase()) * 180 / PI }, { label: 'Pinion', unit: '°', fn: () => pin.body.getAngle() * 180 / PI }],
-      keys: ['ratio'], extra: [{ label: 'Lever arm of the man’s weight', unit: 'mm', reduce: 'value', fn: () => H[0] }],
-      notes: ['The man does work at the rate W × (his height gained per second) = W × R × wheel speed, as if climbing a stair that never ends.'] };
+      keys: ['ratio'], extra: [{ label: 'Lever arm of the man’s weight (at his feet)', unit: 'mm', reduce: 'value', fn: () => rf }],
+      notes: ['The man does work at the rate W × (his height gained per second) = W × ' + rf.toFixed(1) + ' mm × wheel speed, the radius at which his feet bear on the boards, as if climbing a stair that never ends.'] };
     m.setView(-R - 8, -R - 8, R + 22, Math.max(R + 8, hand[1] + 3));
   };
   S[377].params = [
     { key: 'R', label: 'Wheel radius (to the board edges)', min: 22, max: 30, step: 0.5, value: 26, unit: 'mm' },
-    { key: 'n', label: 'Number of tread-boards', min: 12, max: 24, step: 1, value: 16, unit: '' }
+    { key: 'n', label: 'Number of tread-boards', min: 14, max: 24, step: 1, value: 16, unit: '' }
   ];
-  S[377].feasible = p => Math.round(p.n) < 14 ? 'The boards are too far apart for a man’s step.' : null;
   S[377].note = 'Shown in end view (Brown draws the wheel’s end and its length together); the spur wheel and pinion that take the power to the mill are added.';
 })();
