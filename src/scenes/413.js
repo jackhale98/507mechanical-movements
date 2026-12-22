@@ -40,13 +40,14 @@
     m.rel('A turns the other way, rL/rA as fast (rolling at the middle of the flanks)', tL_, tA_, -rL / rA, 1e-6);
     m.touch('the rolling circles touch: centre distance = rA + rL', () => Math.abs(C - rA - rL), 1e-9);
     m.touch('A’s edge never bottoms in the groove (it must bear on the flanks only)', () => Math.max(0, hv + 0.2 - hg), 1e-9);
-    m.measure('Rubber spread by the nut', () => (sq * 0.5).toFixed(2) + ' mm');
+    m.measure('Rubber spread by the nut', () => (sq * 0.5).toFixed(2) + ' mm: ' + (hv / Math.cos(ga)).toFixed(2) + ' mm of it bears on each flank of the groove');
     m.setView(-tA / 2 - 20, yL - RL - 6, 48 + RL + 6, yA + RA + 9);
     m.analysis = {
       input: { label: 'Grooved wheel', unit: '°', fn: mm => thL(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Wheel A', unit: '°', fn: mm => thA(mm.phase()) * 180 / PI }],
       keys: ['ratio'],
-      notes: ['A V-edge in a V-groove of half-angle ' + (ga * 180 / PI).toFixed(0) + '° multiplies the grip by 1/sin(' + (ga * 180 / PI).toFixed(0) + '°) = ' + (1 / Math.sin(ga)).toFixed(1) + ' for the same pressure between the shafts. Screwing up B adds pressure without moving the shafts; the speed ratio barely changes.']
+      extra: [{ label: 'Rubber’s edge into the groove', unit: 'mm', reduce: 'value', fn: () => hv }, { label: 'Rubber bearing on each flank, breadth', unit: 'mm', reduce: 'value', fn: () => hv / Math.cos(ga) }],
+      notes: ['A V-edge in a V-groove of half-angle ' + (ga * 180 / PI).toFixed(0) + '° multiplies the grip by 1/sin(' + (ga * 180 / PI).toFixed(0) + '°) = ' + (1 / Math.sin(ga)).toFixed(1) + ' for the same pressure between the shafts. Screwing up B adds pressure without moving the shafts, and brings more of the edge to bear; the speed ratio barely changes.']
     };
   };
   S[413].params = [

@@ -28,7 +28,7 @@
       const t = m.phase(), s0 = psi(t); R.polyline(arcPts.filter(q => true), 'faint', 0.7);
       const done = []; for (let i = 0; i <= 40; i++) { const s = -psiM + (s0 + psiM) * i / 40; done.push([Rc * Math.sin(s), k + Rc * Math.cos(s)]); } R.polyline(done, 'accent', 1.4); });
     m.drawOver(R => { for (const q of [A, B]) R.circle(q[0], q[1], 1.1, 'steel', 1); const p = P(m.phase()); R.circle(p[0], p[1], 0.8, 'accent', 0.8);
-      R.text('pin', A[0], -4, { size: 9 }); R.text('pin', B[0], -4, { size: 9 }); R.text('versed sine', 2, v * 0.45, { size: 9, align: 'left' }); });
+      R.text('pin', A[0] - 7, 5, { size: 9 }); R.text('pin', B[0] + 7, 5, { size: 9 }); R.text('versed sine', 2, v * 0.45, { size: 9, align: 'left' }); });
     // ---- what must hold, measured from the frame's actual pose
     const edgeOff = (s, q) => { const b = fr.body, p = b.getPosition(), a = b.getAngle(), d = dir(s), dw = [d[0] * Math.cos(a) - d[1] * Math.sin(a), d[0] * Math.sin(a) + d[1] * Math.cos(a)];
       return (q[0] - p.x) * dw[1] - (q[1] - p.y) * dw[0]; };

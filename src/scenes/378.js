@@ -52,10 +52,11 @@
     m.touch('the pendulum swinging right drives the saw right (and back)', mm => { const t = mm.phase(), a = Bp(A1, ell(t), phi(t))[0], b = Bp(A1, ell(t + 0.01), phi(t + 0.01))[0]; const d = th(t + 0.01) - th(t); return Math.abs(d) < 2e-3 ? 0 : Math.max(0, -d * (b - a)); }, 1e-9);
     m.touch('the cut never goes deeper than the tree is thick (the saw does not reach the ground)', mm => Math.max(0, Lg[1] - rl - 1.5 - blade(ell(mm.phase()), 0).y), 1e-9);
     m.measure('Saw', () => { const x = frame.body.getPosition().x - A1[0]; return Math.abs(x).toFixed(1) + ' mm ' + (x < 0 ? 'left' : 'right') + ' of the middle of its stroke'; });
+    const lH = l0 + D / 2, sawAt = t => Bp(A1, lH, phi(t));   // one swing with the links at one length, so that only the pendulum moves the saw
     m.analysis = { cycle: T, input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
-      outputs: [{ label: 'Saw teeth (middle of the blade)', kind: 'path', unit: 'mm', x: () => frame.body.getPosition().x + (fx0 + fx1) / 2, y: () => frame.body.getPosition().y - hf, origin: [A1[0] + (fx0 + fx1) / 2, A1[1] - l0 - hf] },
-        { label: 'Saw, to and fro', unit: 'mm', fn: () => frame.body.getPosition().x - A1[0] }], keys: ['travel', 'ratio'],
-      notes: ['The pendulum stores the work of each stroke and gives it back, so a man keeps it swinging with small pushes; the hanging frame lets the saw ride up out of the cut a little at the ends of its stroke.'] };
+      outputs: [{ label: 'Saw teeth (middle of the blade)', kind: 'path', unit: 'mm', x: mm => sawAt(mm.phase())[0] + (fx0 + fx1) / 2, y: mm => sawAt(mm.phase())[1] - hf, origin: [A1[0] + (fx0 + fx1) / 2, A1[1] - lH - hf] },
+        { label: 'Saw, to and fro', unit: 'mm', fn: mm => sawAt(mm.phase())[0] - A1[0] }], keys: ['travel', 'ratio'],
+      notes: ['The figures are for the links let down half-way through the cut; the stroke grows a little as they are let down further.', 'The pendulum stores the work of each stroke and gives it back, so a man keeps it swinging with small pushes; the hanging frame lets the saw ride up out of the cut a little at the ends of its stroke.'] };
     m.setView(-50, -36, 54, 34);
   };
   S[378].params = [

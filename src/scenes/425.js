@@ -59,11 +59,13 @@
     m.touch('the steam side (abutment to the line of contact) grows as the piston turns clockwise', mm => { const t = mm.phase(); return steamA(t + 0.01) + 1e-6 < steamA(t) && cut(t) < TAU - 2 * dp - 0.1 && cut(t) > 2 * dp ? 1 : 0; }, 0.5);
     m.rel('the piston turns with the shaft, clockwise', mm => -mm.phase(), disc, 1, 1e-6);
     m.measure('Abutment’s travel', () => (2 * e).toFixed(1) + ' mm');
-    m.setView(-Rc - 18, -Rc - 9, Rc + 18, Rc + H + 7);
+    m.setView(-Rc - 18, -Rc - 9, Rc + 18, Rc + H + 11);
+    // the space taking steam is let go to the exhaust once a turn; what has been taken in altogether only grows
+    const full = steamA(-0.9 - 1e-6), taken = t => -Math.ceil((-0.9 - t) / TAU) * full + steamA(t);
     m.analysis = {
       force: false, // no force block: the steam presses straight on pistons that turn with the shaft (no linkage between them to analyse), and the outputs here are the parts it does not drive; its turning effort is in the notes
       input: { label: 'Shaft (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Abutment D (height)', unit: 'mm', fn: () => ab.body.getPosition().y }, { label: 'Space taking steam', unit: 'mm²', fn: mm => steamA(mm.phase()) }],
+      outputs: [{ label: 'Abutment D (height)', unit: 'mm', fn: () => ab.body.getPosition().y }, { label: 'Steam taken in (area swept)', unit: 'mm²', fn: mm => taken(mm.phase()) }],
       keys: ['travel', 'accel'],
       notes: ['The steam presses on the face of the eccentric piston between the line of contact and the abutment, and that piston is the shaft’s own: the turning moment is p × the cylinder’s depth × the growth of the steam space per radian of the shaft (ideal), so there is no linkage between steam and shaft for a force block to work through.', 'The abutment rises and falls 2 × the throw each turn and must follow the piston closely, against its own inertia, at speed: the weak point of all engines of this kind.', 'While the line of contact passes under the abutment the steam side is closed (a dead point): a fly-wheel carries it through.']
     };

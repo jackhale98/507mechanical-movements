@@ -9,7 +9,7 @@
      round the shaft's axis while its foot stays in the slide's line, so it must turn freely both ends). The view adds a small end
      view (looking along the shaft from the left) to show the bent end going round. */
   S[417] = m => {
-    const { Lb, bend, Lr } = m.params, be = bend * PI / 180, yS = 18, xb = -6, rho = Lb * Math.sin(be), Px = xb - Lb * Math.cos(be), yE = 4;
+    const { Lb, bend, Lr } = m.params, be = bend * PI / 180, xb = -6, rho = Lb * Math.sin(be), Px = xb - Lb * Math.cos(be), yE = 4, yS = Math.min(18, Lr - rho + 2);   // the shaft's height: Brown's, or as low as a short rod needs
     const P = t => [Px, yS + rho * Math.cos(t), rho * Math.sin(t)];                       // the rod's top (x along the shaft, y up, z toward us)
     const xs = t => { const p = P(t); return Px + Math.sqrt(Lr * Lr - (yE - p[1]) ** 2 - p[2] ** 2); };
     m.baseSpeed = 1.0;
@@ -48,14 +48,14 @@
       input: { label: 'Shaft A', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Slide C', unit: 'mm', fn: mm => xs(mm.phase()) }],
       keys: ['travel', 'quickReturn', 'accel'],
-      notes: ['The bent end is a crank whose throw is its length × sin(bend), working square to the shaft; the slide’s stroke is a little less than twice that because the rod also swings sideways.']
+      notes: ['The bent end is a crank whose throw is its length × sin(bend), working square to the shaft; at the top and bottom of its circle the rod’s top stands ' + (yS + rho - yE).toFixed(1) + ' and ' + (yS - rho - yE).toFixed(1) + ' mm above the slide’s joint. It is the change in the rod’s slope between the two that moves the slide: √(' + Lr.toFixed(1) + '² − ' + (yS - rho - yE).toFixed(1) + '²) − √(' + Lr.toFixed(1) + '² − ' + (yS + rho - yE).toFixed(1) + '²) = ' + (xHi - xLo).toFixed(1) + ' mm. The longer the rod, the more upright it would have to stand to do as much, so the shorter the stroke.']
     };
   };
   S[417].params = [
     { key: 'Lb', label: 'Bent end, length', min: 6, max: 16, step: 0.5, value: 12, unit: 'mm' },
-    { key: 'bend', label: 'Bend', min: 10, max: 45, step: 1, value: 28, unit: '°' },
-    { key: 'Lr', label: 'Rod B, length', min: 16, max: 34, step: 0.5, value: 22, unit: 'mm' }
+    { key: 'bend', label: 'Bend', min: 10, max: 41, step: 1, value: 28, unit: '°' },
+    { key: 'Lr', label: 'Rod B, length', min: 17.5, max: 34, step: 0.5, value: 22, unit: 'mm' }
   ];
-  S[417].feasible = p => { const rho = p.Lb * Math.sin(p.bend * PI / 180); return p.Lr < 14 + rho + 2 ? 'The rod is too short to reach the slide from the top of its circle.' : null; };
+  S[417].feasible = p => { const rho = p.Lb * Math.sin(p.bend * PI / 180); return p.Lr < 2 * rho + 6 ? 'The rod is too short: the shaft would have to stand so low that the bent end struck the bed.' : null; };
   S[417].note = 'Both of the rod’s sockets are taken as ball-and-socket joints: the rod’s top goes round the shaft’s axis while its foot keeps to the slide’s line, which a plain journal at either end would not allow.';
 })();

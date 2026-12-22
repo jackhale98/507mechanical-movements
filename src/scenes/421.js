@@ -9,8 +9,10 @@
      Steam, as Brown describes: on the down-stroke fresh steam acts on the upper side (the annulus round the trunk, area A - a)
      while the space below exhausts to the condenser; on the up-stroke the steam above is passed to the space below and expands
      into it, the total volume growing from (A - a)s to A s. The valve changes over at the dead centres. */
+  // the trunk's outside: room for the pitman at its mouth, with the crank square to it, its own walls, and dc over
+  const trunk = p => 2 * (2.6 + p.r * (2 * p.r + 12.5) / Math.sqrt(p.L * p.L - p.r * p.r)) + p.dc;
   S[421] = m => {
-    const { r, L, D, d } = m.params, Yc = 40, R0 = D / 2, rt = d / 2, wt = 1.4, tp = 5, rodW = 2.4;
+    const { r, L, D, dc } = m.params, Yc = 40, R0 = D / 2, d = trunk(m.params), rt = d / 2, wt = 1.4, tp = 5, rodW = 2.4;
     const A = PI * R0 * R0, a = PI * rt * rt;
     const C = t => [r * Math.cos(t), Yc + r * Math.sin(t)];
     const yq = t => { const c = C(t); return c[1] - Math.sqrt(L * L - c[0] * c[0]); };
@@ -59,7 +61,7 @@
     });
     m.drawOver(R2 => { const t = m.phase(), dn = down(t);
       R2.arrowArc(0, Yc, r + 4, 0.15 * PI, 0.45 * PI);
-      R2.text(dn ? 'down-stroke: fresh steam above (round the trunk), below to the condenser' : 'up-stroke: the steam above passes below and expands', 0, yBot - 13, { size: 9 }); });
+      const [s1, s2] = dn ? ['down-stroke: fresh steam above, round the trunk;', 'the space below open to the condenser'] : ['up-stroke: the steam above', 'passes below and expands']; R2.text(s1, 0, yBot - 11, { size: 9 }); R2.text(s2, 0, yBot - 11 - 11 * R2.px, { size: 9 }); });
     // ---- what must hold
     m.touch('the pitman keeps its length (piston pin to crank-pin)', mm => { const t = mm.phase(), c = C(t), p = piston.body.getPosition(); return Math.hypot(c[0] - p.x, c[1] - p.y) - L; }, 1e-9);
     m.touch('the piston stays in the cylinder', mm => { const y = yq(mm.phase()); return Math.max(0, yBot - (y - tp / 2), y + tp / 2 - yHead); }, 1e-9);
@@ -68,8 +70,9 @@
     m.touch('the pitman swings clear of the trunk’s inside (at the mouth, where it swings farthest)', mm => Math.max(0, clear(mm.phase())), 1e-9);
     m.touch('the crank-pin never comes down into the trunk', mm => { const t = mm.phase(), c = C(t); return Math.max(0, yq(t) + tp / 2 + Lt + 1.6 - c[1]); }, 1e-9);
     m.rel('on the up-stroke the space below grows A per unit of rise while the annulus above shrinks (A − a): expansion', () => yq(m.phase()), () => A * (yq(m.phase()) - yBot) - (A - a) * (yHead - yq(m.phase())), A + A - a, 1e-6, mm => !down(mm.phase()));
+    m.measure('Trunk', () => d.toFixed(1) + ' mm across, to let the pitman swing');
     m.measure('Expansion below (A ÷ (A − a))', () => (A / (A - a)).toFixed(2));
-    m.setView(-R0 - 14, yBot - 17, R0 + 14, Yc + r + 12);
+    m.setView(-R0 - 14, yBot - 18, R0 + 14, Yc + r + 12);
     const wUp = Math.log(A / (A - a));   // work of the up-stroke ÷ that of the down-stroke (same steam, no back pressure)
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: mm => mm.phase() * 180 / PI },
@@ -81,11 +84,11 @@
     };
   };
   S[421].params = [
-    { key: 'r', label: 'Crank radius', min: 6, max: 12, step: 0.5, value: 9, unit: 'mm' },
-    { key: 'L', label: 'Pitman length', min: 32, max: 56, step: 1, value: 42, unit: 'mm' },
+    { key: 'r', label: 'Crank radius', min: 6, max: 10.5, step: 0.5, value: 9, unit: 'mm' },
+    { key: 'L', label: 'Pitman length', min: 35, max: 56, step: 1, value: 42, unit: 'mm' },
     { key: 'D', label: 'Cylinder bore', min: 26, max: 40, step: 1, value: 30, unit: 'mm' },
-    { key: 'd', label: 'Trunk, outside diameter', min: 14, max: 28, step: 0.5, value: 20, unit: 'mm' }
+    { key: 'dc', label: 'Trunk wider than the pitman needs, by', min: 0, max: 5, step: 0.25, value: 1.5, unit: 'mm' }
   ];
-  S[421].feasible = p => p.d > p.D - 6 ? 'The trunk is as wide as the cylinder: no annulus is left for the steam.' : null;
+  S[421].feasible = p => trunk(p) > p.D - 5 ? 'The trunk, wide enough for the pitman to swing in, leaves too little of the cylinder round it for the steam.' : Math.sqrt(p.L * p.L - p.r * p.r) < 2 * p.r + 14.2 ? 'The pitman is too short: the crank-pin would come down into the trunk.' : null;
   S[421].note = 'Brown shows no valve gear; the valve’s state at each stroke (fresh steam above on the down-stroke, the steam above passed below on the up-stroke) is shown by the shading of the spaces and passages.';
 })();

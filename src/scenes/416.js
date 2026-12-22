@@ -8,9 +8,10 @@
      where the rod's line passes through the shaft) and draws the crank round toward the side facing A, so a treadle left alone
      stops with the crank across the dead centres, ready to start. The crank is shown turning steadily, worked by the treadle. */
   S[416] = m => {
-    const { r, L, k } = m.params, O = [0, 0], Cd = [-26, 2], rd = 4.5, T = [-13, -L], a = 12;   // shaft, spring barrel, treadle pivot, treadle's short arm
+    const { r, L, k } = m.params, O = [0, 0], Cd = [-26, 2], rd = 4.5, T = [-13, -L], a = 12, lf = 26;   // shaft, spring barrel, treadle pivot, treadle's short arm and its foot arm
     const B = t => [r * Math.cos(t), r * Math.sin(t)];
     const J = t => K.cc(B(t), L, T, a, 1);                                                // the treadle's end (rod joint)
+    let gy = 0; for (let i = 0; i < 120; i++) { const j = J(i / 120 * TAU), s = (j[1] - T[1]) / a; gy = Math.max(gy, lf * s, -a * s); } gy = T[1] - gy - 2.5;   // the floor, clear of either end of the treadle at its lowest
     const tan = t => K.tangentLine(Cd, rd, B(t), 0);                                       // the cord: off the barrel's top, to the pin
     const free = t => { const [p, q] = tan(t); return Math.hypot(q[0] - p[0], q[1] - p[1]); };
     const aT = t => { const p = tan(t)[0]; return Math.atan2(p[1] - Cd[1], p[0] - Cd[0]); };
@@ -32,14 +33,14 @@
     m.draw(rod, R => R.link(L, 1.8, 'wood', [0, L], null, []));
     m.script(rod, t => { const b = B(t), j = J(t); return { x: b[0], y: b[1], a: Math.atan2(j[1] - b[1], j[0] - b[0]) }; });
     const tr = m.kin(T[0], T[1], 0, 3); tr.label = 'treadle';
-    m.draw(tr, R => { R.poly([[a, -1], [a, 1], [-44, 1.2], [-44, -1.2]], 'wood', 1.1); R.circle(0, 0, 1.3, 'paper', 0.9); R.circle(a, 0, 1, 'paper', 0.8); });
+    m.draw(tr, R => { R.poly([[a, -1], [a, 1], [-lf, 1.2], [-lf, -1.2]], 'wood', 1.1); R.circle(0, 0, 1.3, 'paper', 0.9); R.circle(a, 0, 1, 'paper', 0.8); });
     m.script(tr, t => { const j = J(t); return { x: T[0], y: T[1], a: Math.atan2(j[1] - T[1], j[0] - T[0]) }; });
     m.addPin(tr, m.ground, T[0], T[1]);
     const bar = m.kin(Cd[0], Cd[1], 0, 2); bar.label = 'spring barrel A';
     m.draw(bar, R => { R.circle(0, 0, rd, 'brass', 1.1); const sp = []; for (let i = 0; i <= 60; i++) { const u = i / 60, a2 = u * 3 * TAU; sp.push([(1 + 2.6 * u) * Math.cos(a2), (1 + 2.6 * u) * Math.sin(a2)]); } R.polyline(sp, 'ink', 0.6); R.circle(0, 0, 1, 'iron', 0.8); });
     m.script(bar, t => ({ x: Cd[0], y: Cd[1], a: psi(t) }));
     m.addPin(bar, m.ground, Cd[0], Cd[1]);
-    m.drawUnder(R => { R.ground(-62, T[1] - 4, 20, T[1] - 4); R.poly([[T[0] - 2, T[1]], [T[0] + 2, T[1]], [T[0] + 3, T[1] - 4], [T[0] - 3, T[1] - 4]], 'iron', 1);
+    m.drawUnder(R => { R.ground(-46, gy, 20, gy); R.poly([[T[0] - 1.6, T[1]], [T[0] + 1.6, T[1]], [T[0] + 3.5, gy], [T[0] - 3.5, gy]], 'iron', 1);
       R.text('dead centres', (r + 13) * Math.cos(dcs[0] || 0), (r + 13) * Math.sin(dcs[0] || 0) + 3, { size: 8.5 }); });
     m.drawOver(R => { for (const d of dcs) R.dash(0, 0, (r + 12) * Math.cos(d), (r + 12) * Math.sin(d)); const t = m.phase(), [p, q] = tan(t); R.line(p[0], p[1], q[0], q[1], 1.1, 'accent'); R.text('A', Cd[0] - rd - 3, Cd[1] + 3, { size: 11 }); const b = B(t); R.text('B', b[0] - 3, b[1] + 3, { size: 11 }); });
     // ---- what must hold
@@ -49,8 +50,9 @@
     m.touch('the spring is always pulling (cord never slack)', mm => Math.max(0, -pull(mm.phase())), 1e-9);
     m.touch('the spring turns the crank at each dead centre (its turning moment is not zero there)', () => Math.max(0, 0.3 * k * r - Math.min(...dcs.map(d => Math.abs(torque(d))))), 1e-9);
     m.measure('Rests with the crank at', () => (rest * 180 / PI).toFixed(0) + '° (dead centres at ' + dcs.map(d => (K.mod(d, TAU) * 180 / PI).toFixed(0)).join('° and ') + '°)');
-    m.setView(-64, T[1] - 7, r + 14, r + 14);
-    const foot = t => { const j = J(t); return T[1] - 40 * Math.sin(Math.atan2(j[1] - T[1], j[0] - T[0])); };   // the foot, near the treadle's long end
+    m.setView(-46, gy - 3, r + 14, r + 18);
+    m.touch('neither end of the treadle meets the floor', mm => { const j = J(mm.phase()), s = (j[1] - T[1]) / a; return Math.max(0, gy + 1.2 - Math.min(j[1] - 1, T[1] - lf * s)); }, 1e-9);
+    const foot = t => { const j = J(t); return T[1] - (lf - 3) * Math.sin(Math.atan2(j[1] - T[1], j[0] - T[0])); };   // the foot, near the treadle's long end
     m.analysis = {
       input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Spring’s turning moment on the crank', unit: 'N·mm', fn: mm => torque(mm.phase()) },

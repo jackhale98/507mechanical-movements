@@ -51,7 +51,8 @@
     m.touch('the slack band is never more than 0.4 mm slack', mm => { const t = mm.phase(), e = eps(t), be = beta(t); return Math.max(LC - lenC(e, be), LD - lenD(e, be)); }, 0.4);
     m.touch('the rod keeps its length (A’s crank pin to B’s pin)', mm => { const q = fb(mm.phase()); return Math.hypot(q.C[0] - q.B[0], q.C[1] - q.B[1]) - l; }, 1e-9);
     m.rel('the cradle rolls on its rocker without slipping (the rocker’s centre moves Rk × tilt)', cr, () => cr.body.getPosition().x - Rk * Math.sin(cr.body.getAngle()), -Rk, 1e-6, mm => eps(mm.phase() + 0.01) > eps(mm.phase() - 0.01) + 1e-6);
-    m.measure('Cradle rocks', () => '±' + (Math.max(Math.abs(eps(0)), ...[1, 2, 3, 4, 5, 6].map(i => Math.abs(eps(i)))) * 180 / PI).toFixed(1) + '°');
+    let eLo = 0, eHi = 0; for (let i = 0; i < 120; i++) { const e = eps(i / 120 * TAU); eLo = Math.min(eLo, e); eHi = Math.max(eHi, e); }
+    m.measure('Cradle rocks', () => (-eLo * 180 / PI).toFixed(1) + '° one way, ' + (eHi * 180 / PI).toFixed(1) + '° the other');
     m.setView(-W - 14, yF - 4, W + 14, H + 34);
     m.analysis = {
       input: { label: 'Wheel A', unit: '°', fn: mm => mm.phase() * 180 / PI },
