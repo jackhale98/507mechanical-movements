@@ -52,10 +52,10 @@
     };
   };
   S[231].params = [
-    { key: 'g', label: 'Distance between the shafts', min: 2, max: 40, step: 0.5, value: 10, unit: 'mm' },
-    { key: 'r1', label: 'Driving crank', min: 4, max: 40, step: 0.5, value: 24, unit: 'mm' },
-    { key: 'l', label: 'Link', min: 4, max: 50, step: 0.5, value: 27, unit: 'mm' },
-    { key: 'r2', label: 'Driven crank', min: 4, max: 40, step: 0.5, value: 24, unit: 'mm' }
+    { key: 'g', label: 'Distance between the shafts', min: 2, max: 30, step: 0.5, value: 10, unit: 'mm' },
+    { key: 'r1', label: 'Driving crank', min: 6, max: 40, step: 0.5, value: 24, unit: 'mm' },
+    { key: 'l', label: 'Link', min: 10.5, max: 44, step: 0.5, value: 27, unit: 'mm' },
+    { key: 'r2', label: 'Driven crank', min: 8, max: 40, step: 0.5, value: 24, unit: 'mm' }
   ];
   S[231].feasible = p => ({
     locks: 'These lengths can’t make a full turn: the longest bar is too long for the others (shortest + longest must not exceed the other two), so the linkage locks part way round.',

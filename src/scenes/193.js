@@ -65,6 +65,8 @@
     const p = TAU * rp / zp, len = g => { const rho = (Ao - Ai) / 2; return (TAU - 2 * g) * (Ao + Ai) + TAU * rho + TAU * rp; };
     const Nt = Math.round(len(gam0) / p); let lo = 0.05, hi = 1.4; for (let i = 0; i < 60; i++) { const md = (lo + hi) / 2; if (len(md) > Nt * p) lo = md; else hi = md; } return (lo + hi) / 2;
   }
+  // the gap angle to aim at: 0.5, or more where the channel is so wide that its two ends would run into each other (they turn on circles of radius rho + rp + the teeth’s depth; 0.8 of metal is left between)
+  const gapWant = (Ao, Ai, rp, zp) => Math.max(0.5, Math.asin(Math.min(0.95, ((Ao - Ai) / 2 + rp * (1 + 2.5 / zp) + 0.8) / ((Ao + Ai) / 2))) + PI * rp / zp / 2 / (Ao + Ai));
   function mangleScene(m, M, o) {
     const Rw = o.Rw, hub = o.hub ?? 5.5, chan = channel(M);
     m.baseSpeed = o.speed ?? 3;
@@ -103,7 +105,7 @@
 
   const mangle193 = (o = {}) => m => {
     const rp = o.rp ?? 4.6, zp = o.zp ?? 10, Ro = o.Ro ?? 27.8, Ri = o.Ri ?? 11.8, E = [0, 0];
-    const Ao = Ro - rp, Ai = Ri + rp, gam = gapFor(E, Ao, Ai, rp, zp, 0.5);
+    const Ao = Ro - rp, Ai = Ri + rp, gam = gapFor(E, Ao, Ai, rp, zp, gapWant(Ao, Ai, rp, zp));
     const M = mangle(m, { G: loop2(E, Ao, Ai, gam), rp, zp, side: 1, alpha0: -PI / 2 });
     const onOuter = q => q.i < 900, onInner = q => q.i >= 1060 && q.i < 1960;
     const { wheel, pin } = mangleScene(m, M, { Rw: Ro + 6.2, caption: q => onOuter(q) ? 'on the outer teeth: slow, same way as the pinion' : onInner(q) ? 'on the inner teeth: faster, the other way' : 'the pinion goes round the end' });
@@ -115,13 +117,13 @@
   };
   S[193] = m => mangle193(m.params)(m);
   S[193].params = [
-    { key: 'Ro', label: 'Outer circle of teeth', min: 18, max: 40, step: 0.2, value: 27.8, unit: 'mm' },
-    { key: 'Ri', label: 'Inner circle of teeth', min: 7, max: 30, step: 0.2, value: 11.8, unit: 'mm' },
-    { key: 'rp', label: 'Pinion pitch radius', min: 2.5, max: 8, step: 0.1, value: 4.6, unit: 'mm' },
+    { key: 'Ro', label: 'Outer circle of teeth', min: 23.6, max: 40, step: 0.2, value: 27.8, unit: 'mm' },
+    { key: 'Ri', label: 'Inner circle of teeth', min: 7, max: 16, step: 0.2, value: 11.8, unit: 'mm' },
+    { key: 'rp', label: 'Pinion pitch radius', min: 2.5, max: 6.7, step: 0.1, value: 4.6, unit: 'mm' },
     { key: 'zp', label: 'Pinion teeth', min: 7, max: 16, step: 1, value: 10, unit: '' }
   ];
   // the two ends of the channel must not run into each other across the top (they turn on circles of radius rho + rp + addendum)
-  const endsClear = p => { const Ao = p.Ro - p.rp, Ai = p.Ri + p.rp, rho = (Ao - Ai) / 2, mid = (Ao + Ai) / 2, mo = 2 * p.rp / (p.zp ?? 10), gam = gapFor([0, 0], Ao, Ai, p.rp, (p.zp ?? 10), 0.5);
+  const endsClear = p => { const Ao = p.Ro - p.rp, Ai = p.Ri + p.rp, rho = (Ao - Ai) / 2, mid = (Ao + Ai) / 2, mo = 2 * p.rp / (p.zp ?? 10), gam = gapFor([0, 0], Ao, Ai, p.rp, (p.zp ?? 10), gapWant(Ao, Ai, p.rp, p.zp ?? 10));
     return mid * Math.sin(gam) > rho + p.rp + 1.25 * mo; };
   S[193].feasible = p => p.Ro - p.Ri < 2 * p.rp + 2.5 ? 'The two circles of teeth are too close for the pinion to pass between them.' : !endsClear(p) ? 'The ends of the channel would run into each other at the top: the circles of teeth are too far apart for this size of wheel.' : p.Ri - p.rp * 1.4 / p.zp * Math.PI * 0.4 < 6.5 ? 'The inner circle of teeth would run into the hub.' : null;
 })();

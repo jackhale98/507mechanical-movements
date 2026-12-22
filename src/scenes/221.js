@@ -101,7 +101,7 @@
   S[221] = ellipticIdler();
   S[221].params = [
     { key: 'a', label: 'Elliptical wheel, half the long axis', min: 12, max: 34, step: 0.5, value: 22, unit: 'mm' },
-    { key: 'b', label: 'Elliptical wheel, half the short axis', min: 8, max: 34, step: 0.5, value: 16, unit: 'mm' },
+    { key: 'b', label: 'Elliptical wheel, half the short axis', min: 9, max: 28, step: 0.5, value: 16, unit: 'mm' },
     { key: 'off', label: 'Centre D, off the middle along the long axis', min: 0, max: 14, step: 0.5, value: 6.6, unit: 'mm' },
     { key: 'zB', label: 'Teeth, pinion B', min: 8, max: 18, step: 1, value: 12, unit: '' }
   ];

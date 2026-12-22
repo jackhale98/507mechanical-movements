@@ -12,7 +12,7 @@
      radially, without shock); Brown's star is drawn rather smaller than that. The crescent in the locking disc is cut, here, as the space
      the star's lobes sweep through while the pin indexes it, so the lobes just clear it. The arbor is wound to and fro between the stops. */
   const genevaStop = (o = {}) => m => {
-    const q = Object.assign({}, o, m.params), n = q.n ?? 6, a = q.a ?? 16, d = a / Math.sin(PI / n), Rw = Math.sqrt(d * d - a * a), Rl = q.lock ?? 12, sw = 2.2, rp = 1.8;
+    const q = Object.assign({}, o, m.params), n = q.n ?? 6, a = q.a ?? 16, d = a / Math.sin(PI / n), Rw = Math.sqrt(d * d - a * a), Rl = (q.lk ?? 75) / 100 * a, sw = 2.2, rp = 1.8;
     const al = PI / 2 - PI / n, O = [-d / 2, 0], W = [d / 2, 0], Rb = q.disc ?? a + 4.5;
     // star outline (polar about W): rim Rw, hollowed by the locking circle (Rl + 0.6 about the driver's centre) between the slots
     const star = lobes => { const pts = []; for (let i = 0; i <= 720; i++) { const t = i / 720 * TAU; let r = Rw;
@@ -85,12 +85,12 @@
   S[215] = genevaStop();
   S[215].params = [
     { key: 'n', label: 'Slots in the star', min: 4, max: 10, step: 1, value: 6, unit: '' },
-    { key: 'a', label: 'Pin radius', min: 8, max: 24, step: 0.5, value: 16, unit: 'mm' },
-    { key: 'lock', label: 'Locking disc radius', min: 5, max: 20, step: 0.5, value: 12, unit: 'mm' }
+    { key: 'a', label: 'Pin radius', min: 12, max: 24, step: 0.5, value: 16, unit: 'mm' },
+    { key: 'lk', label: 'Locking disc, of the pin’s radius', min: 46, max: 81, step: 1, value: 75, unit: '%' }
   ];
-  S[215].feasible = p => { const d = p.a / Math.sin(Math.PI / p.n);
+  S[215].feasible = p => { const d = p.a / Math.sin(Math.PI / p.n), lock = p.lk / 100 * p.a;
     if (d - p.a - 2.2 < 3.5) return `With ${p.n} slots the pin runs in to within ${(d - p.a).toFixed(1)} mm of the star’s centre, so the slots would cut through its boss. Use more slots or a longer pin radius.`;
-    if (p.lock > p.a - 3) return 'The locking disc reaches out past the pin, so the pin could not enter the slots. Make it smaller than the pin radius less the pin.';
-    if (p.lock < 0.45 * p.a) return 'The locking disc is too small: the star’s hollows would not hold it between steps. Make it at least about half the pin radius.';
+    if (lock > p.a - 3) return 'The locking disc reaches out past the pin, so the pin could not enter the slots. Make it smaller than the pin radius less the pin.';
+    if (lock < 0.45 * p.a) return 'The locking disc is too small: the star’s hollows would not hold it between steps. Make it at least about half the pin radius.';
     return null; };
 })();
