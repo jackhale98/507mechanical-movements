@@ -50,8 +50,8 @@
   S[262] = fn();
   S[262].params = [
     { key: 'R0', label: 'Cone, large end radius', min: 10, max: 20, step: 0.5, value: 15, unit: 'mm' },
-    { key: 'R1', label: 'Cone, small end radius', min: 4, max: 12, step: 0.5, value: 7, unit: 'mm' },
-    { key: 'e', label: 'Eccentricity (screw off the cone’s centre)', min: 0, max: 7, step: 0.1, value: 4.5, unit: 'mm' },
+    { key: 'R1', label: 'Cone, small end radius', min: 6, max: 12, step: 0.5, value: 7, unit: 'mm' },
+    { key: 'e', label: 'Eccentricity (screw off the cone’s centre)', min: 0, max: 5.2, step: 0.1, value: 4.5, unit: 'mm' },
     { key: 'rr', label: 'Roller C radius', min: 2, max: 8, step: 0.1, value: 5, unit: 'mm' },
     { key: 'pitch', label: 'Pitch of the screw', min: 0.5, max: 3, step: 0.1, value: 1.9, unit: 'mm' }
   ];

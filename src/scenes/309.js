@@ -49,7 +49,8 @@
     // at a time); a tooth that could only be cleared by a sudden large lift is on a dead stop, and the wheel stops there.
     const eps = cfg.eps || p / 240, dMax = cfg.dMax || liftMax / 6;   // dMax: the most an arm may be lifted for one step eps of the wheel (a steeper face is a stop)
     let trouble = 0;
-    const fall = (A, al, b, a) => { if (b >= al) return b; if (meets(A, b, a)) { let lo = b, hi = al; if (meets(A, al, a)) return al; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; } return b; };
+    const fall = (A, al, b, a) => { if (b >= al) return b; if (al - b > 1e-5 && meets(A, al - 1e-5, a) && !meets(A, al, a)) return al;   // (still resting where it was)
+      if (meets(A, b, a)) { let lo = b, hi = al; if (meets(A, al, a)) return al; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; } return b; };
     const liftOff = (A, al, a, cap) => { if (!meets(A, al, a)) return al; if (meets(A, al + cap, a)) return null; let lo = al, hi = al + cap; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; };
     function step(st, t) { const al = st.al.map((v, j) => fall(arms[j], v, base(arms[j], t), st.a));
       let a = st.a, n = 0; const aMax = st.a + (cfg.vmax ? cfg.vmax / N : 1e9);   // a fly may limit the wheel's speed

@@ -35,7 +35,7 @@
   S[268].params = [
     { key: 'rc', label: 'Crank radius', min: 2, max: 8, step: 0.1, value: 6.5, unit: 'mm' },
     { key: 'dist', label: 'Roller from the crank shaft', min: 20, max: 52, step: 0.5, value: 42.7, unit: 'mm' },
-    { key: 'L', label: 'Rod length', min: 40, max: 75, step: 0.5, value: 58.5, unit: 'mm' }
+    { key: 'L', label: 'Rod length', min: 52, max: 75, step: 0.5, value: 58.5, unit: 'mm' }
   ];
   S[268].feasible = p => p.L < p.dist + p.rc + 4 ? 'The rod is too short: it would slide off the roller.' : null;
 })();

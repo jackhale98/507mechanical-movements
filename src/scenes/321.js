@@ -103,7 +103,7 @@
   S[321].params = [
     { key: 'RG', label: 'Great wheel radius', min: 20, max: 45, step: 0.5, value: 30, unit: 'mm' },
     { key: 'zG', label: 'Teeth on the great wheel', min: 40, max: 120, step: 1, value: 72, unit: '' },
-    { key: 'd0', label: 'Spring’s bend while going (ratchet ahead of G)', min: 6, max: 30, step: 0.5, value: 20, unit: '°' }
+    { key: 'd0', label: 'Spring’s bend while going (ratchet ahead of G)', min: 15.5, max: 30, step: 0.5, value: 20, unit: '°' }
   ];
   S[321].feasible = p => p.d0 * PI / 180 < (TAU / 6) * 0.25 + 1e-9 ? 'The spring is bent too little: while winding it must carry G a quarter of a cycle’s run and still be bent.' : null;
 })();

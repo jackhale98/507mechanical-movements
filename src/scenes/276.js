@@ -57,7 +57,7 @@
     };
   };
   S[276].params = [
-    { key: 'c', label: 'Mean radius to the roller centres', min: 8, max: 20, step: 0.5, value: 13, unit: 'mm' },
+    { key: 'c', label: 'Mean radius to the roller centres', min: 10, max: 20, step: 0.5, value: 13, unit: 'mm' },
     { key: 'a', label: 'Stroke each way (lobe height)', min: 0.5, max: 4.5, step: 0.1, value: 3, unit: 'mm' },
     { key: 'rr', label: 'Roller radius', min: 1.5, max: 5, step: 0.1, value: 3, unit: 'mm' }
   ];

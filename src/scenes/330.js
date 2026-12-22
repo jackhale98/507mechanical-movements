@@ -10,7 +10,7 @@
      the piston rod upright, so the cross-head needs no slides of its own. (The heavy hanging piece at the right of Brown's figure,
      beyond the shaft's far bearing, is left out.) */
   S[330] = m => {
-    const { r, L, w, ext } = m.params, C = [0, 46], yoke = L - 9;          // yoke: where the cheeks meet, measured from the cross-head pin
+    const { r, L, w } = m.params, ext = 2 * r + 6 + m.params.up * (L - 15 - 4 * r), C = [0, 46], yoke = L - 9;          // yoke: where the cheeks meet, measured from the cross-head pin
     const yOf = a => C[1] + r * Math.sin(a) - Math.sqrt(L * L - (r * Math.cos(a)) ** 2);
     const yMin = C[1] - L - r, yMax = C[1] - L + r, gA = [yMax + 3, yMin + ext - 3];   // the sleeve A: the rod's top end passes right through it
     const cyl = yMin - 16;
@@ -53,6 +53,7 @@
     m.touch('the rod’s top end stays in the guide A all the stroke', mm => { const y = yOf(mm.phase()); return Math.max(0, gA[1] - (y + ext), y - gA[0]); }, 1e-9);
     m.touch('the rod keeps its length: seen height² + (crank’s reach towards us)² = rod²', mm => { const a = mm.phase(); return Math.hypot(pinY(a) - pr.body.getPosition().y, r * Math.cos(a)) - L; }, 1e-9);
     m.touch('the piston rod stays upright, in line with the cylinder', () => Math.abs(pr.body.getPosition().x) + Math.abs(pr.body.getAngle()), 1e-12);
+    m.measure('Piston rod prolonged by', () => ext.toFixed(1) + ' mm above the cross-head');
     m.measure('Least clearance inside the fork', () => least.toFixed(2) + ' mm');
     m.analysis = { notes: ['In the engine the piston drives the crank: the force block takes the thrust on the piston rod and gives the torque on the crank, the steam taken as pushing on both strokes (double-acting).'],
       input: { label: 'Crank angle', unit: '°', fn: mm => (mm.phase() % (2 * PI)) * deg },
@@ -63,11 +64,11 @@
     m.setView(-22, cyl - 14, 38, C[1] + 10);
   };
   S[330].params = [
-    { key: 'r', label: 'Crank radius', min: 2, max: 9, step: 0.25, value: 5, unit: 'mm' },
-    { key: 'L', label: 'Connecting rod (cross-head to crank pin)', min: 25, max: 70, step: 0.5, value: 44, unit: 'mm' },
-    { key: 'w', label: 'Half the width of the fork', min: 2, max: 10, step: 0.1, value: 4.2, unit: 'mm' },
-    { key: 'ext', label: 'Prolongation of the piston rod above the cross-head', min: 12, max: 40, step: 0.5, value: 24, unit: 'mm' }
+    { key: 'r', label: 'Crank radius', min: 2, max: 7, step: 0.25, value: 5, unit: 'mm' },
+    { key: 'L', label: 'Connecting rod (cross-head to crank pin)', min: 35, max: 70, step: 0.5, value: 44, unit: 'mm' },
+    { key: 'w', label: 'Half the width of the fork', min: 2.6, max: 10, step: 0.1, value: 4.2, unit: 'mm' },
+    { key: 'up', label: 'Prolongation (0: just enough for the guide A; 1: all the fork has room for)', min: 0, max: 1, step: 0.05, value: 0.9, unit: '' }
   ];
-  S[330].feasible = p => p.ext < 2 * p.r + 6 ? 'The prolongation is shorter than the stroke: its end would leave the guide.' : p.ext > p.L - 9 - 2 * p.r ? 'The prolongation is too long: at the top of the stroke it would strike the yoke of the fork.' : null;
+  S[330].feasible = p => p.L < 15 + 4 * p.r ? 'The fork is too short for the stroke: the prolonged piston rod would strike its yoke. Lengthen the connecting rod or shorten the crank.' : null;
   S[330].note = 'Brown’s view looks along the plane in which the crank turns (the shaft runs across the page), so the crank is seen edge-on and the forked rod swings towards and away from the viewer: it only looks shorter as it leans. The heavy hanging piece at the right of his figure is left out.';
 })();

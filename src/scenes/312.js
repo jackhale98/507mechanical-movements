@@ -49,7 +49,8 @@
     // at a time); a tooth that could only be cleared by a sudden large lift is on a dead stop, and the wheel stops there.
     const eps = cfg.eps || p / 240, dMax = cfg.dMax || liftMax / 6;   // dMax: the most an arm may be lifted for one step eps of the wheel (a steeper face is a stop)
     let trouble = 0;
-    const fall = (A, al, b, a) => { if (b >= al) return b; if (meets(A, b, a)) { let lo = b, hi = al; if (meets(A, al, a)) return al; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; } return b; };
+    const fall = (A, al, b, a) => { if (b >= al) return b; if (al - b > 1e-5 && meets(A, al - 1e-5, a) && !meets(A, al, a)) return al;   // (still resting where it was)
+      if (meets(A, b, a)) { let lo = b, hi = al; if (meets(A, al, a)) return al; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; } return b; };
     const liftOff = (A, al, a, cap) => { if (!meets(A, al, a)) return al; if (meets(A, al + cap, a)) return null; let lo = al, hi = al + cap; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; };
     function step(st, t) { const al = st.al.map((v, j) => fall(arms[j], v, base(arms[j], t), st.a));
       let a = st.a, n = 0; const aMax = st.a + (cfg.vmax ? cfg.vmax / N : 1e9);   // a fly may limit the wheel's speed
@@ -112,7 +113,7 @@
       { C: CL, sig: -1, side: -1, pin: pinQ, pr, pieces: [{ pts: stopD, layer: 'legs' }, { pts: palB, layer: 'pins' }] }];
     m._arms = arms;
     const G = m._G = gCached([amp, lift].join(), () => gravRun({ z, sgn: sgw, arms, pend: { S: Sp, hw, th }, layers: { legs: { tooth: leg, Rt: RL + 0.01, rr: 0.45 }, pins: { tooth: pinPts, Rt: rpin + pr0 + 0.01 } },
-      liftMax: lam + 1.2 * D, N: 240, ds: 0.06, eps: p / 300, dMax: 5 * lam / dRun * p / 300, a0: 12 * D, vmax: 600 * D }));
+      liftMax: lam + 1.2 * D, N: 200, ds: 0.06, eps: p / 180, dMax: 5 * lam / dRun * p / 180, a0: 12 * D, vmax: 600 * D }));
     m.baseSpeed = 1 / 2.6;
     const wheel = m.kin(0, 0, 0, 1); wheel.label = 'large and small wheels';
     m.draw(wheel, R2 => { const g = R2.g; g.beginPath(); g.arc(0, 0, RL - 0.7, 0, TAU); g.moveTo(RL - 1.1, 0); g.arc(0, 0, RL - 1.1, 0, TAU, true); R2.fillStroke('brass', 0.9);

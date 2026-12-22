@@ -49,7 +49,8 @@
     // at a time); a tooth that could only be cleared by a sudden large lift is on a dead stop, and the wheel stops there.
     const eps = cfg.eps || p / 240, dMax = cfg.dMax || liftMax / 6;   // dMax: the most an arm may be lifted for one step eps of the wheel (a steeper face is a stop)
     let trouble = 0;
-    const fall = (A, al, b, a) => { if (b >= al) return b; if (meets(A, b, a)) { let lo = b, hi = al; if (meets(A, al, a)) return al; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; } return b; };
+    const fall = (A, al, b, a) => { if (b >= al) return b; if (al - b > 1e-5 && meets(A, al - 1e-5, a) && !meets(A, al, a)) return al;   // (still resting where it was)
+      if (meets(A, b, a)) { let lo = b, hi = al; if (meets(A, al, a)) return al; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; } return b; };
     const liftOff = (A, al, a, cap) => { if (!meets(A, al, a)) return al; if (meets(A, al + cap, a)) return null; let lo = al, hi = al + cap; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; };
     function step(st, t) { const al = st.al.map((v, j) => fall(arms[j], v, base(arms[j], t), st.a));
       let a = st.a, n = 0; const aMax = st.a + (cfg.vmax ? cfg.vmax / N : 1e9);   // a fly may limit the wheel's speed
@@ -114,7 +115,7 @@
       { C: CL, sig: -1, side: -1, pin: pinQ, pr, pieces: [{ pts: stopE, layer: 'back' }, { pts: palB, layer: 'pins' }] }];
     m._arms = arms;
     const G = m._G = gCached([amp, lift].join(), () => gravRun({ z, sgn: 1, arms, pend: { S: Sp, hw, th }, layers: { front: { tooth: leg, Rt: RL + 0.01, rr: 0.45 }, back: { tooth: legB, Rt: RL + 0.01, rr: 0.45 }, pins: { tooth: pinPts, Rt: rpin + pr0 + 0.01 } },
-      liftMax: lam + 2 * D, N: 300, ds: 0.06, eps: p / 1200, dMax: 18 * lam / dRun * p / 1200, a0: 0, vmax: 2000 * D }));
+      liftMax: lam + 2 * D, N: 300, ds: 0.06, eps: p / 700, dMax: 18 * lam / dRun * p / 700, a0: 0, vmax: 2000 * D }));
     const beat = (G.aAt(0.8) - G.aAt(0.3)) / D, beats = beat.toFixed(0) + '° and ' + (G.nT * 120 - beat).toFixed(0) + '°';   // from lock to lock
     m.baseSpeed = 1 / 2.6;
     const wheel = m.kin(0, 0, 0, 1); wheel.label = 'locking wheels (front A B C, back a b c)';
