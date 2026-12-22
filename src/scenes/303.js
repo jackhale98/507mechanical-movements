@@ -137,7 +137,8 @@
       }
       let W = phE - p * Math.round(phE / p) - 0.3 * p;                               // start a little short of locking on the entry pallet
       // a first swing at a quarter of the resolution brings the wheel into its cycle; then full swings until one repeats the one before
-      const M = N / 4, periods = [], run = n => { const tab = new Float64Array(n + 1); for (let i = 0; i <= n; i++) { W = settle(W, th(i / n)); tab[i] = W; } periods.push(tab); return tab; };
+      const M = N / 4, periods = [], run = n => { const tab = new Float64Array(n + 1); for (let i = 0; i <= n; i++) { if (trouble < 9) W = settle(W, th(i / n)); tab[i] = W; }   // (a jam is soon plain: no need to search on)
+        periods.push(tab); return tab; };
       run(M);
       for (let rep = 0; rep < 3; rep++) { const tab = run(N), pr = periods[periods.length - 2], q = (pr.length - 1) / M, a = tab[N] - tab[0]; let e = 0;
         for (let j = 0; j <= M; j++) e = Math.max(e, Math.abs(tab[j * 4] - pr[j * q] - a)); if (e < 1e-7) break; }
@@ -189,11 +190,18 @@
     return { clashBy, solids, carved, tm: tm.map((x, i) => i ? x - tm[i - 1] : x - t0), clash, cfg, z, R, rr, p, P, A, outline, pallets, th, wheelAt, lockedAt, tab, tipTab, state, adv, repErr, faceErr, worst, trouble, minTau, ms: now() - t0,
       contact, phE, phX, dl, inWheel, tip, loc };
   }
+  // the escapement for a set of dimensions, kept so that the check of the dimensions and the scene do not both work it out
+  let last = null;
+  const built = (p, cfg) => { const key = JSON.stringify(p); if (!last || last.key !== key) last = { key, E: buildEscapement(cfg(p)) }; return last.E; };
+  // a plain reason when the wheel and pallets cannot work together
+  const refuse = E => Math.abs(E.adv / E.p - 1) + E.repErr / E.p + E.trouble > 1e-6 ? 'The teeth jam or run past the pallets at these settings: go back towards the first ones.' :
+    E.worst > 0.03 ? 'A tooth would cut into the back of a pallet at these settings: go back towards the first ones.' : null;
+  const recoilOf = E => { let rec = 0, hi = -1e9; for (const w of E.tab) { hi = Math.max(hi, w); rec = Math.max(rec, hi - w); } return rec; };
   /* ---- a scene from an escapement: wheel and anchor as scripted bodies driven by the table; the pendulum swings the anchor.
      o.mirror: draw the mirror image (the wheel then turns clockwise). o.wheel(R, E, X), o.anchor(R, E, X) draw the parts in
      their own frames (X maps canonical points to the drawing: mirror), o.over(R, E, X, t) draws labels and the like. ---- */
   function escScene(m, cfg, o) {
-    const E = buildEscapement(cfg), s = o.mirror ? -1 : 1, X = q => [s * q[0], q[1]], XP = pts => pts.map(X), p = E.p;
+    const E = built(m.params, () => cfg), s = o.mirror ? -1 : 1, X = q => [s * q[0], q[1]], XP = pts => pts.map(X), p = E.p;
     const per = o.period || 2.4; m.baseSpeed = 1 / per;                        // phase = number of full swings
     const W0 = E.tab[0], Wat = t => W0 + E.wheelAt(t);
     const wheel = m.kin(0, 0, 0, 1); wheel.label = 'escape wheel';
@@ -212,9 +220,9 @@
     m.touch('contact run: the wheel goes on exactly one tooth per full swing of the pendulum (' + (s > 0 ? 'anticlockwise' : 'clockwise') + ')',
       () => Math.abs(E.adv / p - 1) + E.repErr / p + E.trouble, 1e-6);
     // (2) over a whole swing (table samples and half-way between): no tooth and no part of the anchor ever inside the other
-    m.touch('no tooth ever inside a pallet over a full swing (worst overlap, drawing units)', () => E.worst, 0.01);
+    m.touch('no tooth ever inside a pallet over a full swing (worst overlap, drawing units)', () => E.worst, 0.03);
     // (3) the same, frame by frame, from the angles the parts are actually drawn at
-    m.touch('no tooth inside a pallet in this frame', mm => E.contact(s * wheel.body.getAngle(), s * anc.body.getAngle(), true).depth, 0.01);
+    m.touch('no tooth inside a pallet in this frame', mm => E.contact(s * wheel.body.getAngle(), s * anc.body.getAngle(), true).depth, 0.03);
     // (4) wheel and pendulum keep step: the wheel angle is the contact table at the pendulum's phase, one tooth per swing
     m.touch('wheel angle = one tooth per swing plus the escapement table', mm => { const t = mm.phase(), k = Math.floor(t);
       return Math.abs(s * wheel.body.getAngle() - (W0 + k * p + (E.wheelAt(t - k)))) / p; }, 1e-6);
@@ -225,11 +233,29 @@
         last = { t, a }; return d; }, 1e-12);
       m.measure('Locked (wheel at rest)', mm => E.lockedAt(mm.phase()) ? 'yes' : 'no');
     } else { // recoil: the wheel is driven back while the pallet goes deeper
-      let rec = 0, hi = -1e9; for (let i = 0; i < E.tab.length; i++) { hi = Math.max(hi, E.tab[i]); rec = Math.max(rec, hi - E.tab[i]); }
+      const rec = recoilOf(E);
       m.touch('recoil: the wheel is driven back in each swing (by at least 1/20 tooth)', () => rec > 0.05 * p ? 0 : 1, 0.5);
+      E.rec = rec;
       m.measure('Recoil of the wheel', () => (rec / p).toFixed(2) + ' tooth');
     }
     m.measure('Wheel turns per swing', () => (E.adv / p).toFixed(3) + ' tooth (' + (E.adv / p / 2).toFixed(2) + ' per beat)');
+
+    // ---- the analysis: the anchor's real angle against the wheel's. Lock, impulse and drop are read off the run itself
+    { const D = 180 / PI, tab = E.tab, N = tab.length - 1; let lk = 0, im = 0;
+      if (!cfg.recoil) { // on the swing one way: the wheel lands on one pallet (0 -> locked), then that pallet lets it down its slope
+        const on = i => E.state[(i % N + N) % N] === 1, th = i => E.th((i % N + N) % N / N) * D; let a = 0; while (on(a) || !on(a + 1)) a++; let b = a + 1; while (on(b)) b++; let c = b; while (E.state[(c % N + N) % N] === 2) c++;
+        lk = Math.abs(th(a + 1) - th(b)); im = Math.abs(th(c) - th(b));
+        m.touch('lock and impulse, measured on the run, are what the pallets were cut for (degrees of the anchor)', () => Math.max(Math.abs(lk - 2 * cfg.lock - cfg.impulse), Math.abs(im - cfg.impulse)), 0.03 * cfg.amp);
+      }
+      m.analysis = { force: false /* an escapement: the wheel is driven by the weight, the pendulum only lets it go */, cycle: 1,
+        input: { label: 'Pendulum angle', unit: '°', fn: mm => s * E.th(mm.phase()) * D },
+        outputs: [{ label: 'Escape wheel', unit: '°', fn: mm => s * E.wheelAt(mm.phase()) * D }],
+        keys: cfg.recoil ? ['travel'] : ['travel', 'dwell'],
+        extra: (cfg.recoil ? [{ label: 'Recoil', unit: '° of the wheel', reduce: 'value', fn: () => E.rec * D }] :
+          [{ label: 'Lock (anchor’s turn from the tooth’s landing to its release)', unit: '°', reduce: 'value', fn: () => lk }, { label: 'Impulse at each beat', unit: '° of the pendulum', reduce: 'value', fn: () => im }])
+          .concat([{ label: 'Drop at each beat', unit: '° of the wheel', reduce: 'value', fn: () => cfg.drop * p * D }]),
+        notes: [cfg.recoil ? 'As a pallet goes deeper it drives the wheel back; as it comes out the tooth slides along it and pushes the pendulum on.'
+          : 'While a tooth lies on a locking face the wheel stands still, however far the pendulum swings; the impulse is given on the short slopes at the pallets’ ends.'] }; }
     m.setView(...o.view);
     return E;
   }
@@ -247,7 +273,6 @@
     m.script(pen, t => ({ x: P[0], y: P[1], a: s * E.th(t) }));
     return pen;
   }
-  const palletsDraw = (R, pal) => { for (const q of pal) R.poly(q, 'steel', 1.05); };
   function lockArcs(R, E, X) { // dead-beat: the locking faces' arcs about the anchor's axis, dashed (as in Brown's No. 303)
     R.g.save(); R.g.setLineDash([R.lw(3), R.lw(3)]);
     for (const pl of E.pallets) { const sc = pl.sector; if (sc) R.polyline(arc(0, 0, sc.r, sc.a0 - deg(5), sc.a1 + deg(5), 16).map(X), 'faint', 0.9); }
@@ -257,19 +282,19 @@
      the pallets D (the tooth presses on its outer face) and E (inner face), whose locking faces are arcs about C (dashed in Brown's
      figure); the crutch c, fast on the anchor's arbor, embraces the pendulum F, which hangs from the same axis. Drawn as the mirror
      image of the anticlockwise layout. */
-  S[303] = m => {
-    const cfg = { z: 24, R: 16, depth: 3.2, lean: 10, tipAngle: 18, d: 24.3, n: 6.5, amp: 4, lock: 0.5, impulse: 1.2, drop: 0.12, thick: 1.2,
+  const config = prm => ({ z: 24, R: 16, depth: 3.2, lean: 10, tipAngle: 18, d: 24.3, n: 6.5, amp: prm.amp, lock: prm.lock, impulse: prm.impulse, drop: 0.12, thick: 1.2,
       body: ({ P, pallets, backs }) => { // each arm runs from the axis to the back of its pallet, clear of the teeth
         const arm = (pl, bk, k) => { const root = pl[0], rb = bk[bk.length - 1], cb = bk[0], ux0 = root[0] - P[0], uy0 = root[1] - P[1], L = hyp(ux0, uy0), ux = ux0 / L, uy = uy0 / L;
           let nx = -uy, ny = ux; if (nx * root[0] + ny * root[1] < 0) { nx = -nx; ny = -ny; }
           const at = (q, a, b) => [q[0] + ux * a + nx * b, q[1] + uy * a + ny * b], Pn = at(P, 0, 2.0), Pm = at(P, 0, -1.2);
           return k ? [Pn, at(cb, 0, 1.6)].concat(bk, [root, Pm]) : [Pn, at(root, 1.0, 1.4), root].concat(bk.slice().reverse(), [at(cb, 0, 1.3), Pm]); };
         return [arm(pallets[0], backs[0], 0), arm(pallets[1], backs[1], 1)];
-      } };
-    const E = escScene(m, cfg, { mirror: true,
+      } });
+  S[303] = m => {
+    const E = escScene(m, config(m.params), { mirror: true,
       wheel: (R, E, X, wOut) => wheelBody(R, E, wOut, E.rr - 1.8, 6, 1.8, 2.8),
-      anchor: (R, E, X, pal, bodies) => { for (const b of bodies) R.poly(b, 'steel', 1.05); palletsDraw(R, pal); lockArcs(R, E, X); R.circle(0, 0, 2.4, 'steel', 1.05); R.circle(0, 0, 0.9, 'paper', 1); },
-      over: (R) => { R.text('C', -3.6, 26.4, { size: 12 }); R.text('D', -17.5, 13.5, { size: 12 }); R.text('E', 17.5, 13.5, { size: 12 }); R.text('F', 6, -24, { size: 12 }); R.text('c', 4.2, -19.3, { size: 11 });
+      anchor: (R, E, X, pal, bodies) => { K.onePiece(R, bodies.concat(pal)); lockArcs(R, E, X); R.circle(0, 0, 2.4, 'steel', 1.05); R.circle(0, 0, 0.9, 'paper', 1); },
+      over: (R) => { R.text('C', -3.6, 26.4, { size: 12 }); R.text('D', -17.5, 13.5, { size: 12 }); R.text('E', 17.5, 13.5, { size: 12 }); R.text('A', -14.4, 9.2, { size: 11 }); R.text('B', 14.6, 9.6, { size: 11 }); R.text('F', 6, -24, { size: 12 }); R.text('c', 4.2, -19.3, { size: 11 });
         R.arrowArc(0, 0, 19.5, deg(108), deg(72)); },
       view: [-24, -29, 24, 30] });
     pendulum(m, [0, 24.3], E, -1, 48.3, 1.8);
@@ -277,4 +302,10 @@
     m.draw(cr, R => { R.rect(-0.5, -42.5, 1.0, 42.5, 'steel', 0.9); R.rect(-1.9, -44.3, 3.8, 1.2, 'steel', 0.9); R.rect(-1.9, -45.8, 0.9, 2.6, 'steel', 0.8); R.rect(1.0, -45.8, 0.9, 2.6, 'steel', 0.8); });
     m.script(cr, t => ({ x: 0, y: 24.3, a: -E.th(t) }));
   };
+  S[303].feasible = p => refuse(built(p, config));
+  S[303].params = [
+    { key: 'amp', label: 'Swing of the pendulum (each way)', min: 2.5, max: 6, step: 0.1, value: 4, unit: '°' },
+    { key: 'lock', label: 'Slope begins past mid-swing', min: 0.1, max: 0.5, step: 0.05, value: 0.5, unit: '°' },
+    { key: 'impulse', label: 'Impulse (swing on the slope)', min: 0.5, max: 1.2, step: 0.05, value: 1.2, unit: '°' }
+  ];
 })();

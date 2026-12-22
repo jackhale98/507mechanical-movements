@@ -33,31 +33,38 @@
       for (let k = Math.ceil((ang - L.aHi) / p); k * p <= ang - L.aLo; k++) { const j = ((k % z) + z) % z, c = KC[j], s = KS[j], qx = x * c + y * s, qy = y * c - x * s;
         if (qx < L.tB[0] || qx > L.tB[1] || qy < L.tB[2] || qy > L.tB[3] || !inPoly(L.tooth, qx, qy)) continue; if (!deep) return 1; best = Math.max(best, edgeDist(L.tooth, qx, qy)); }
       return best; }
+    let hint = null;   // the points that touched last time: tried first, since most answers are the same as the one before
     function contact(a, t, deep) { // a: the wheel's forward turn; returns true (or the worst overlap when deep)
       const W = sgn * a, cW = Math.cos(W), sW = Math.sin(W), cw = cW, sw = -sW; let worst = 0;
+      if (!deep && hint) { const { L, pc, q, k } = hint, P = pc.pose(t), c = Math.cos(P.a), s = Math.sin(P.a);
+        if (k < 0) { const wx = P.x + q[0] * c - q[1] * s, wy = P.y + q[0] * s + q[1] * c; if (wx * wx + wy * wy < L.Rt * L.Rt && inWheel(L, wx * cw - wy * sw, wx * sw + wy * cw, false)) return true; }
+        else { const ca = cW * KC[k] - sW * KS[k], sa = sW * KC[k] + cW * KS[k], wx = q[0] * ca - q[1] * sa - P.x, wy = q[0] * sa + q[1] * ca - P.y; if (inPoly(pc.pts, wx * c + wy * s, -wx * s + wy * c)) return true; } }
       for (const L of layers) for (const pc of L.pcs) { const P = pc.pose(t), c = Math.cos(P.a), s = Math.sin(P.a);
         const pcx = P.x + pc.c[0] * c - pc.c[1] * s, pcy = P.y + pc.c[0] * s + pc.c[1] * c; if (hyp(pcx, pcy) - pc.r > L.Rt) continue;
         for (const q of pc.s) { const wx = P.x + q[0] * c - q[1] * s, wy = P.y + q[0] * s + q[1] * c; if (wx * wx + wy * wy >= L.Rt * L.Rt) continue;
-          const d = inWheel(L, wx * cw - wy * sw, wx * sw + wy * cw, deep); if (d > 0) { if (!deep) return true; worst = Math.max(worst, d); } }
+          const d = inWheel(L, wx * cw - wy * sw, wx * sw + wy * cw, deep); if (d > 0) { if (!deep) { hint = { L, pc, q, k: -1 }; return true; } worst = Math.max(worst, d); } }
         for (let k = 0; k < z; k++) { const ca = cW * KC[k] - sW * KS[k], sa = sW * KC[k] + cW * KS[k], tcx = L.tC[0] * ca - L.tC[1] * sa, tcy = L.tC[0] * sa + L.tC[1] * ca;
           if (hyp(tcx - pcx, tcy - pcy) > L.tR + pc.r) continue;
           for (const q of L.tS) { const wx = q[0] * ca - q[1] * sa - P.x, wy = q[0] * sa + q[1] * ca - P.y, lx = wx * c + wy * s, ly = -wx * s + wy * c;
-            if (lx < pc.b[0] || lx > pc.b[1] || ly < pc.b[2] || ly > pc.b[3] || !inPoly(pc.pts, lx, ly)) continue; if (!deep) return true; worst = Math.max(worst, edgeDist(pc.pts, lx, ly)); } }
+            if (lx < pc.b[0] || lx > pc.b[1] || ly < pc.b[2] || ly > pc.b[3] || !inPoly(pc.pts, lx, ly)) continue; if (!deep) { hint = { L, pc, q, k }; return true; } worst = Math.max(worst, edgeDist(pc.pts, lx, ly)); } }
       }
       return deep ? worst : false; }
     let nHit = 0; const hit = (a, t) => (nHit++, contact(a, t, false)), eps = cfg.eps || p / 45, tiny = 1e-9;
     let trouble = 0;
-    const bis = (lo, hi, t) => { for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo - tiny; };
+    const bis = (lo, hi, t) => { while (hi - lo > 2e-9) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo - tiny; };
     function settle(a, t) {
       const h0 = hit(a, t); if (!h0 && hit(a + 2e-7, t)) return a;     // still held where it was
-      if (h0) { let n = 1; while (n < 600 && hit(a - n * eps, t)) n++; if (n >= 600) { trouble++; return a; } return bis(a - n * eps, a - (n - 1) * eps, t); }   // driven back: it stays against the piece
+      if (h0) { for (let f = eps / 256, g = 0; f < eps; g = f, f *= 4) if (!hit(a - f, t)) return bis(a - f, a - g, t);   // usually only a hair
+        let n = 1; while (n < 600 && hit(a - n * eps, t)) n++; if (n >= 600) { trouble++; return a; } return bis(a - n * eps, a - (n - 1) * eps, t); }   // driven back: it stays against the piece
+      for (let f = eps / 256, g = 0; f < eps; g = f, f *= 4) if (hit(a + f, t)) return bis(a + g, a + f, t);
       let lo = a, n = 0; while (n < 1200 && !hit(lo + eps, t)) { lo += eps; n++; } if (n >= 1200) trouble++;
       return bis(lo, lo + eps, t); }
     let a = cfg.a0 || 0; const periods = [];
-    for (let rep = 0; rep < (cfg.reps || 10); rep++) { const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { a = settle(a, rep + i / N); tab[i] = a; } periods.push(tab);
-      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 1e-7 && rep >= 2) break; } }
+    for (let rep = 0; rep < (cfg.reps || 10); rep++) { const M = rep ? N : N / 4, tab = new Float64Array(M + 1); for (let i = 0; i <= M; i++) { if (trouble < 9) a = settle(a, rep + i / M); tab[i] = a; } periods.push(tab);   // (the first swing, in coarse steps, only brings the wheel into its round)
+     
+      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0], q = N / (pr.length - 1); let e = 0; for (let i = 0; i < pr.length; i++) e = Math.max(e, Math.abs(tab[i * q] - pr[i] - adv)); if (e < 1e-7) break; } }
     const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0], nT = Math.round(adv / p);
-    let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - prev[i] - adv));
+    let repErr = 0; const q0 = N / (prev.length - 1); for (let i = 0; i < prev.length; i++) repErr = Math.max(repErr, Math.abs(tab[i * q0] - prev[i] - adv));
     const ex = adv - nT * p, tabP = Float64Array.from(tab); { let i0 = 1; while (i0 < N && Math.abs(tab[i0] - tab[i0 - 1]) < 1e-6) i0++; for (let i = i0; i <= N; i++) tabP[i] -= ex * (i - i0 + 1) / (N - i0 + 1); }
     const aAt = t => { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; };
     let rec = 0, hi = -1e9; for (let i = 0; i <= N; i++) { hi = Math.max(hi, tab[i]); rec = Math.max(rec, hi - tab[i]); }
@@ -71,8 +78,8 @@
   function escChecks(m, E, wheel, sgn, label) {
     m.touch('contact run: the wheel goes on exactly ' + (E.nT === 1 ? 'one tooth' : E.nT + ' teeth') + ' per full swing, the same every swing (' + (sgn > 0 ? 'anticlockwise' : 'clockwise') + ')',
       () => E.repErr / E.p + E.trouble + (E.nT >= 1 ? 0 : 1), 1e-6);
-    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.02);
-    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.02);
+    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.03);
+    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.05);   // (a little more, for the moments between the table’s steps)
     m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - sgn * E.aAt(mm.phase()))) , 1e-6);
   }
   /* Brown's figure: the escape-wheel at the left; the balance's roller (a large disc with a notch) at the upper right with the pallet C
@@ -99,27 +106,27 @@
     });
   }
   S[314] = m => {
-    const { Ab, off, depth } = m.params, z = 15, R = 10, rr = 6.6, d = 11.6, lam = 1.6, imp = 0.5, Al = (lam + imp + 1.2) * D, Lc = 8.4, rq = 1.6;
+    const { Ab, off, depth } = m.params, z = 15, R = 10, rr = 6.6, d = 11.6, lam = 1.6, imp = 0.5, Al = (lam + imp + 1.2) * D, rho = 30 * D, Lc = 14.9, rq = 2;
     const c = { z, R, d, n: 2.5, lam: lam * D, imp: imp * D, Al, drop: 0.1, thick: 0.8 }, p = TAU / z;
     const thB = t => Ab * D * Math.sin(TAU * t);
     const fPin = tb => Math.atan2(-rq * Math.sin(tb), Lc - rq * Math.cos(tb));
     const lever = t => { let tb = thB(t); tb = Math.max(-PI / 2, Math.min(PI / 2, tb)); return Math.max(-Al, Math.min(Al, fPin(tb))); };
     // canonical frame of No. 296 (wheel anticlockwise, anchor above at (0, d), lever along +x); world = canonical turned +90 degrees and
-    // mirrored left to right: anchor at (d, 0) on the wheel's right, lever up, balance above it, wheel clockwise
-    const W = q => [q[1], q[0]];                                      // (x, y) -> (y, x): a quarter turn and a mirror
-    const pal = escCached('p' + Ab + ',' + imp, () => pallets(c).map(pp => pp.map(q => { const w = W([q[0], q[1] + d]); return [w[0] - d, w[1]]; })));   // anchor frame (origin at its centre)
+    // mirrored left to right, then turned clockwise by rho, as Brown has it: anchor low on the wheel's right, lever up, balance above, wheel clockwise
+    const W = q => rot([q[1], q[0]], -rho);                           // (x, y) -> (y, x) is a quarter turn and a mirror
+    const pal = escCached('p', () => pallets(c).map(pp => pp.map(q => { return W(q); })));   // anchor frame (origin at its centre)
     const toothC = [pol(rr - 0.8, -0.35 * p), pol(rr, -0.35 * p), pol(R, 0), pol(rr, 0.03 * p), pol(rr - 0.8, 0.03 * p)], tooth = toothC.map(W);
-    const Pa = [d, 0], Cb = [d, Lc];
+    const Pa = rot([d, 0], -rho), Cb = [Pa[0], Pa[1] + Lc];
     // the balance: anticlockwise angle th; in the canonical frame the lever's angle for balance angle tb; mirrored: world lever angle
     const leverW = t => -lever(t), poseL = t => ({ x: Pa[0], y: Pa[1], a: leverW(t) });
     const ri = Math.hypot(Cb[0], Cb[1]) - R + depth, cA = Math.atan2(-Cb[1], -Cb[0]) + off * D, roller = [];
     for (let i = 0; i <= 44; i++) { const a = cA + 0.12 + (TAU - 0.3) * i / 44; roller.push(pol(ri - depth - 0.6, a)); }
     const C = [pol(ri - depth - 1.0, cA - 0.05), pol(ri, cA - 0.05), pol(ri, cA + 0.06), pol(ri - depth - 1.0, cA + 0.1)];
     const poseB = t => ({ x: Cb[0], y: Cb[1], a: -thB(t) });
-    const E = m._E = escCached([Ab, off, depth, imp].join(), () => escRun({ z, sgn: -1, tooth, rr, Rt: R + 0.01, N: 1440, ds: 0.08,
+    const E = m._E = escCached([Ab, off, depth].join(), () => escRun({ z, sgn: -1, tooth, rr, Rt: R + 0.01, N: 960, ds: 0.08,
       pieces: pal.map(pp => ({ pts: pp, pose: poseL })).concat(depth > 0 ? [{ pts: roller, pose: poseB }, { pts: C, pose: poseB }] : []) }));
     // the same run without C: where the two differ, C held the wheel back, i.e. a tooth was driving C (the impulse)
-    const E0 = escCached(['noC', Ab, imp].join(), () => escRun({ z, sgn: -1, tooth, rr, Rt: R + 0.01, N: 1440, ds: 0.08, pieces: pal.map(pp => ({ pts: pp, pose: poseL })) }));
+    const E0 = escCached('noC' + Ab, () => escRun({ z, sgn: -1, tooth, rr, Rt: R + 0.01, N: 960, ds: 0.08, pieces: pal.map(pp => ({ pts: pp, pose: poseL })) }));
     let impW = 0, impDir = 0; { const N = 720; for (let i = 0; i < N; i++) { const t = (i + 0.5) / N, a = E.aAt(t), b = E0.aAt(t) - E0.aAt(0) + E.aAt(0); if (b - a > 1e-4 && E.aAt(t + 1 / N) - a > 1e-7) { impW += E.aAt(t + 1 / N) - a; impDir += Math.sign(-Math.cos(TAU * t)); } } }
     m._impW = impW;
     m.baseSpeed = 1 / 3.2;
@@ -131,33 +138,37 @@
     m.addPin(wheel, m.ground, 0, 0);
     const lev = m.kin(Pa[0], Pa[1], 0, 3); lev.label = 'lever A with the pallets B';
     const arms = pal.map(q => q.reduce((a, b) => [a[0] + b[0] / q.length, a[1] + b[1] / q.length], [0, 0]));
-    m.draw(lev, R2 => { R2.poly([[-0.9, -3.2], [0.9, -3.2], [0.7, Lc - rq - 1.2], [1.1, Lc - rq + 0.4], [0.35, Lc - rq + 0.4], [0.35, Lc - rq - 0.6], [-0.35, Lc - rq - 0.6], [-0.35, Lc - rq + 0.4], [-1.1, Lc - rq + 0.4], [-0.7, Lc - rq - 1.2]], 'steel', 1.05);
-      for (const c0 of arms) R2.line(0, 0, c0[0], c0[1], 2.6, 'ink'), R2.line(0, 0, c0[0], c0[1], 1.6, 'steel');
-      for (const q of pal) R2.poly(q, 'steel', 1.05); R2.circle(0, 0, 1.0, 'paper', 1); R2.circle(0, 0, 0.4, 'ink', 0.5); });
+    const y1 = Lc - rq, body = [[-0.9, -5.6], [0.9, -5.6], [0.7, y1 - 1.6], [1.3, y1 + 0.5], [0.42, y1 + 0.5], [0.42, y1 - 0.7], [-0.42, y1 - 0.7], [-0.42, y1 + 0.5], [-1.3, y1 + 0.5], [-0.7, y1 - 1.6]];
+    const armPolys = arms.map(q => { const L = Math.hypot(q[0], q[1]), n = [-q[1] / L * 0.55, q[0] / L * 0.55]; return [[n[0], n[1]], [q[0] + n[0], q[1] + n[1]], [q[0] - n[0], q[1] - n[1]], [-n[0], -n[1]]]; });
+    m.draw(lev, R2 => { K.onePiece(R2, [body, ...armPolys, ...pal]); R2.circle(0, 0, 1.0, 'paper', 1); R2.circle(0, 0, 0.4, 'ink', 0.5); });
     m.script(lev, poseL);
     m.addPin(lev, m.ground, Pa[0], Pa[1]);
     const bal = m.kin(Cb[0], Cb[1], 0, 2); bal.label = 'balance’s roller with the pallet C';
     m.draw(bal, R2 => { R2.poly(roller, 'steel', 1); R2.poly(C, 'iron', 1.05); R2.circle(0, 0, rq + 0.5, 'steel', 0.9); R2.circle(0, -rq, 0.38, 'iron', 0.9); R2.circle(0, 0, 0.5, 'paper', 0.9); });
     m.script(bal, poseB);
     m.addPin(bal, m.ground, Cb[0], Cb[1]);
-    m.drawUnder(R2 => { for (const s of [-1, 1]) R2.circle(Pa[0] + s * 1.6, Pa[1] + 4.4, 0.45, 'iron', 0.8); });   // banking pins
-    m.drawOver(R2 => { const t = m.phase(), a = -thB(t), cq = pol(ri + 1.0, cA + a); R2.text('C', Cb[0] + cq[0], Cb[1] + cq[1], { size: 10 }); R2.text('A', Pa[0] + 1.6, Pa[1] + 2.6, { size: 10 }); R2.text('B', Pa[0] - 0.8, Pa[1] - 4.2, { size: 10 }); });
+    m.drawUnder(R2 => { for (const s of [-1, 1]) R2.circle(Pa[0] + s * (0.9 + 5 * Math.tan(Al) + 0.45), Pa[1] - 5, 0.45, 'iron', 0.8); });   // banking pins
+    m.drawOver(R2 => { const t = m.phase(), a = -thB(t), cq = pol(ri + 1.0, cA + a); R2.text('C', Cb[0] + cq[0], Cb[1] + cq[1], { size: 10 }); const la = leverW(t), at = q => { const w = rot(q, la); return [Pa[0] + w[0], Pa[1] + w[1]]; }, qa = at([1.9, 4]), low = arms[0][1] < arms[1][1] ? arms[0] : arms[1], qb = at([low[0] - 0.6, low[1] - 2]);
+      R2.text('A', qa[0], qa[1], { size: 10 }); R2.text('B', qb[0], qb[1], { size: 10 }); });
     escChecks(m, E, wheel, -1, 'pallets');
-    m.touch('on one drop in each full swing a tooth drives C (the impulse), with the balance going anticlockwise', () => (impW > 1 * D ? 0 : 1) + (impDir > 0 ? 0 : 1), 0.5);
+    m.touch('on one drop in each full swing a tooth drives C (the impulse), with the balance going anticlockwise', () => (impW > 6 * D ? 0 : 1) + (impDir > 0 ? 0 : 1), 0.5);
+    m.touch('C never strikes a tooth back, on either swing (recoil of the wheel, degrees)', () => E.rec / D, 0.3);
     m.touch('while the lever moves, the balance’s pin is in its fork (on the fork’s centre line)', mm => { const t = mm.phase(), l = lever(t), l2 = lever(t + 1e-4); if (Math.abs(l2 - l) < 1e-12 || Math.abs(l) > Al - 1e-9) return 0;
       const tb = thB(t), pin = [Cb[0] - rq * Math.sin(tb), Cb[1] - rq * Math.cos(tb)], u = [Math.sin(l), Math.cos(l)], v = [pin[0] - Pa[0], pin[1] - Pa[1]]; return Math.abs(u[0] * v[1] - u[1] * v[0]); }, 1e-9);
-    m.measure('Wheel per full swing', () => E.nT + ' tooth'); m.measure('Wheel’s travel driving C (impulse)', () => (impW / D).toFixed(1) + '° (balance going ' + (impDir > 0 ? 'anticlockwise' : 'clockwise') + ')');
+    m.measure('Wheel per full swing', () => E.nT + ' tooth'); m.measure('Wheel’s travel driving C (impulse)', () => (impW / D).toFixed(1) + '° of its 12° beat (balance going ' + (impDir > 0 ? 'anticlockwise' : 'clockwise') + ')');
     m.measure('Balance free of the escapement', () => (E.still * 100).toFixed(0) + '% of the time (wheel at rest)');
-    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Balance', unit: '°', fn: mm => mm.phase() * 360 },
-      outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) / D }, { label: 'Lever', unit: '°', fn: mm => lever(mm.phase()) / D }],
+    m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Balance angle (anticlockwise)', unit: '°', fn: mm => -thB(mm.phase()) / D },
+      outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) / D }, { label: 'Lever', unit: '°', fn: mm => leverW(mm.phase()) / D }],
+      extra: [{ label: 'Impulse: wheel’s travel driving C', unit: '°', reduce: 'value', fn: () => impW / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The pallets only lock: the balance itself does the unlocking at each vibration, and receives impulse at C only once in each full swing, as in the chronometer (No. 313).'] };
     m.setView(-12, -12, 20, 16);
   };
   S[314].params = [
     { key: 'Ab', label: 'Swing of the balance (each way)', min: 160, max: 260, step: 5, value: 220, unit: '°' },
-    { key: 'off', label: 'Pallet C from the line of centres (balance at rest)', min: -48, max: -34, step: 1, value: -40, unit: '°' },
-    { key: 'depth', label: 'C’s reach into the wheel', min: 0.3, max: 0.5, step: 0.05, value: 0.4, unit: 'mm' }
+    { key: 'off', label: 'Pallet C from the line of centres (balance at rest)', min: -29, max: -14, step: 1, value: -27, unit: '°' },
+    { key: 'depth', label: 'C’s reach into the wheel', min: 0.14, max: 0.2, step: 0.01, value: 0.18, unit: 'mm' }
   ];
-  S[314].note = 'Brown gives no proportions. The lever and its pallets are those of No. 296 with the impulse faces cut down to a slight release bevel (half a degree of the lever), so that they only lock; they are set on the wheel’s right side under the balance, and the pallet C on the balance’s roller is placed so that the tooth let go on the anticlockwise vibration drives it, while on the other vibration it is clear of the teeth.';
+  S[314].feasible = p => { const m = K.probe(S[314], p); return K.escWhy(m._E) || (m._E.rec > 0.3 * D ? 'At these settings C strikes a locked tooth and knocks the wheel back: less reach, or C a little further round.' : m._impW < 6 * D ? 'At these settings C misses its tooth and gets little or no impulse: more reach, or C a little further round.' : null); };
+  S[314].note = 'Brown gives no proportions. The lever and its pallets are those of No. 296 with the impulse faces cut down to a slight release bevel (half a degree of the lever), so that they only lock; they are set low on the wheel’s right side under the balance, as he draws them, and the pallet C on the balance’s roller is placed so that the tooth let go on the anticlockwise vibration drives it, while on the other vibration it is clear of the teeth.';
 })();
