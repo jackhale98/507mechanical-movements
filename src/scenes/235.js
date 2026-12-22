@@ -109,7 +109,7 @@
     m.touch('one point (' + (360 / G.z).toFixed(1) + '°) per stroke, anticlockwise', mm => { const k = Math.floor(mm.phase()); return starAng(k + 0.99) - starAng(k) - pitch; }, 1e-9);
     m.measure('Star per stroke', () => (360 / G.z).toFixed(1) + '°: ' + ((G.crest - rest) / D).toFixed(0) + '° by the tappet, ' + ((G.sN - G.crest) / D).toFixed(0) + '° by the click');
     m.analysis = { input: { label: 'Arm (up)', unit: '°', fn: mm => -G.armAng(mm.phase()) / D },
-      outputs: [{ label: 'Star wheel', unit: '°', fn: mm => starAng(mm.phase()) / D }, { force: false /* no force block: the tappet folds against its spring on the return: not a drive */, label: 'Tappet folded', unit: '°', fn: mm => -fold(mm.phase()) / D }], keys: ['travel', 'dwell'], cycle: T,
+      outputs: [{ label: 'Star wheel', unit: '°', fn: mm => starAng(mm.phase()) / D, driven: mm => pushing(mm.phase()) /* not while the click snaps it on */ }, { force: false /* no force block: the tappet folds against its spring on the return: not a drive */, label: 'Tappet folded', unit: '°', fn: mm => -fold(mm.phase()) / D }], keys: ['travel', 'dwell'], cycle: T,
       extra: [{ label: 'Largest fold of the tappet', unit: '°', reduce: 'value', fn: () => G.maxFold / D }],
       notes: ['The nose turns the star only while the point it drives lies across its path; the click’s spring must then carry the star on into its next rest, or the wheel would stand short of a full point.'] };
     m.setView(-7, -11, 21, 9);
