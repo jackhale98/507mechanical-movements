@@ -11,7 +11,7 @@
      down through a guide. The levers fall onto the cams by their weight. Each lever's angle is found from contact: brought down from
      above until its roller meets its cam. Parameters: lever length Lv, cam shaft C, roller radius rr, rods' joints along the levers. */
   const camLevers = (o = {}) => m => {
-    const P0 = m.params, Lv = o.Lv ?? 59, C = o.C ?? [55, -12.5], rr = o.rr ?? 2.2, N = 240, hA = P0.hA ?? 4.5, eB = P0.eB ?? 3.2;
+    const P0 = m.params, Lv = o.Lv ?? 59, C = o.C ?? [55, -12.5], rr = o.rr ?? 2.2, N = 360, hA = P0.hA ?? 4.5, eB = P0.eB ?? 3.2;
     const camA = [], camB = []; // wheel frame outlines: the egg (front lever) and the eccentric (lever behind)
     for (let i = 0; i < N; i++) { const f = i / N * TAU, rA = 7 + hA * ((1 + Math.cos(f)) / 2) ** 2; camA.push([rA * Math.cos(f), rA * Math.sin(f)]); camB.push([eB + 10.5 * Math.cos(f), 10.5 * Math.sin(f)]); }
     const th = t => -t; // the cam shaft turns clockwise

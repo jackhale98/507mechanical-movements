@@ -245,6 +245,7 @@
     const apart = Math.max(isAng(t.ui) ? 6 : t.span / 60, 1.5 * t.span / n), near = x => deadAt.some(d => Math.abs(d - x) < apart || Math.abs(Math.abs(d - x) - t.span) < apart);
     const deadAt = []; for (let i = 0; i < n; i++) { if (!moving[i] || edge[i]) continue;
       const crosses = Vs[i] * Vs[i + 1] < 0 && moving[i + 1];
+      if (dead[i] && dead[i + 1] && !crosses) { let j = i; while (j + 1 < n && dead[j + 1]) j++; const x = posAt((t.X[i] + t.X[j]) / 2, t); if (!near(x)) deadAt.push(x); i = j; continue; } // a slow one: its middle
       if (dead[i] || crosses) { const x = posAt(t.X[i] + (crosses ? (t.X[i + 1] - t.X[i]) * V[i] / (V[i] + V[i + 1]) : 0), t);
         if (!near(x)) deadAt.push(x); } }
     // a driven stretch (output.driven) that ends where the output stops and turns back (a single-acting piston at the end of its working
@@ -341,7 +342,7 @@
   function restsOf(V, eps) {
     const s = V.map(v => Math.abs(v) <= eps);
     for (let i = 0; i < s.length;) { if (!s[i]) { i++; continue; } let j = i; while (j < s.length && s[j]) j++; // a slow reversal runs straight through nought: it is never quite still, and turns back at the end of it
-      const mid = V.slice(i, j).map(Math.abs).sort((a, b) => a - b)[(j - i) >> 1], turns = i > 0 && j < V.length && V[i - 1] * V[j] < 0 && mid > eps * 0.1;
+      const a = V[i - 1], b = V[j], turns = i > 0 && j < V.length && j - i <= V.length / 45 && a * b < 0 && V.slice(i, j).every((v, k) => Math.abs(v - (a + (b - a) * (k + 1) / (j - i + 1))) < eps * 0.3);
       if (j - i < 3 || turns) for (let k = i; k < j; k++) s[k] = false; i = j; }
     return s;
   }
