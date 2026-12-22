@@ -13,7 +13,7 @@
     const P = t => [Px, yS + rho * Math.cos(t), rho * Math.sin(t)];                       // the rod's top (x along the shaft, y up, z toward us)
     const xs = t => { const p = P(t); return Px + Math.sqrt(Lr * Lr - (yE - p[1]) ** 2 - p[2] ** 2); };
     m.baseSpeed = 1.0;
-    const xLo = xs(0), xHi = xs(PI);
+    const xLo = xs(0), xHi = xs(PI), dD = Math.max(0, xHi);   // the standard D stands clear of the slide at the end of its stroke
     const slide = m.kin(xs(0), yE, 0, 3); slide.label = 'slide C';
     m.draw(slide, R => { R.rect(-4, -yE + 0.8, 8, 4.5, 'brass', 1.1); R.circle(0, 0, 1.3, 'steel', 1); });
     m.script(slide, t => ({ x: xs(t), y: yE, a: 0 }));
@@ -22,17 +22,17 @@
     m.script(rod, t => { const p = P(t), x2 = xs(t); return { x: p[0], y: p[1], a: Math.atan2(yE - p[1], x2 - p[0]) }; });   // drawn as its projection: shortened by its slope toward us
     // the rod's projected length changes; draw it instead over the part (the part carries it for picking and the jump check)
     rod.draws.length = 0; m.draw(rod, R => { const t = m.phase(), p = P(t), L = Math.hypot(xs(t) - p[0], yE - p[1]); R.link(L, 2.2, 'steel', [], null, []); });
-    m.drawUnder(R => { R.rect(-40, -1, 80, 1, 'iron', 0.9); R.rect(-40, -6, 80, 5, 'wood', 1.1); R.rect(xLo - 6, -1, xHi - xLo + 12, 1.8, 'iron', 0.9);
-      R.rect(8, -1, 6, yS - 1 - 2.5, 'iron', 1.1); R.rect(5, -1, 12, 2, 'iron', 1);                      // the standard D
-      R.rect(xb, yS - 2, 32 - xb, 4, 'steel', 1.1); R.rect(7, yS - 3.5, 8, 7, 'iron', 1.1);              // the shaft in its bearing
-      R.text('D', 18, 9, { size: 11 }); R.text('A', 2, yS + 6, { size: 11 });
+    m.drawUnder(R => { R.rect(-40, -1, 80 + dD, 1, 'iron', 0.9); R.rect(-40, -6, 80 + dD, 5, 'wood', 1.1); R.rect(xLo - 5, -1, xHi - xLo + 10, 1.8, 'iron', 0.9);
+      R.rect(8 + dD, -1, 6, yS - 1 - 2.5, 'iron', 1.1); R.rect(5 + dD, -1, 12, 2, 'iron', 1);                      // the standard D
+      R.rect(xb, yS - 2, 32 + dD - xb, 4, 'steel', 1.1); R.rect(7 + dD, yS - 3.5, 8, 7, 'iron', 1.1);              // the shaft in its bearing
+      R.text('D', 18 + dD, 9, { size: 11 }); R.text('A', 2, yS + 6, { size: 11 });
       // the dotted half-turn position
       const t2 = m.phase() + PI, p2 = P(t2); R.g.save(); R.g.setLineDash([R.lw(2), R.lw(2)]); R.line(xb, yS, p2[0], p2[1], 0.8, 'faint'); R.line(p2[0], p2[1], xs(t2), yE, 0.8, 'faint'); R.rect(xs(t2) - 4, 0.8, 8, 4.5, null, 0.6); R.g.restore(); });
     m.drawOver(R => { const t = m.phase(), p = P(t), front = p[2] >= 0;
       // the bent end (drawn over the rod when it is toward us), the handle
       const bent = () => { R.line(xb, yS, p[0], p[1], 3.4); R.line(xb, yS, p[0], p[1], 2, 'steel'); R.circle(p[0], p[1], 2.4, 'iron', 1.1); R.circle(p[0], p[1], 1.2, 'steel', 0.8); };
       bent(); if (!front) { R.circle(p[0], p[1], 2.4, 'iron', 1.1); }
-      const hx = 32, hy = yS + 6 * Math.cos(t); R.line(hx, yS, hx, hy, 2); R.circle(hx, hy, 1.2, 'wood', 1);
+      const hx = 32 + dD, hy = yS + 6 * Math.cos(t); R.line(hx, yS, hx, hy, 2); R.circle(hx, hy, 1.2, 'wood', 1);
       R.text('B', (p[0] + xs(t)) / 2 - 3, (p[1] + yE) / 2, { size: 11 }); R.text('C', xs(t) + 6.5, yE + 3, { size: 11 });
       // end view: looking along the shaft from the left
       const ex = -32, ey = yS + 2; R.circle(ex, ey, rho, null, 0.5); R.circle(ex, ey, 1.6, 'steel', 1); R.line(ex - rho - 4, ey - yS + yE, ex + rho + 4, ey - yS + yE, 0.6, 'faint');
@@ -42,8 +42,9 @@
     m.touch('the rod keeps its length (socket to socket, in three dimensions)', mm => { const t = mm.phase(), p = P(t); return Math.hypot(xs(t) - p[0], yE - p[1], p[2]) - Lr; }, 1e-9);
     m.touch('the rod’s top keeps to its circle square to the shaft (radius = bent length × sin(bend))', mm => { const p = P(mm.phase()); return Math.hypot(p[1] - yS, p[2]) - rho + (p[0] - Px); }, 1e-9);
     m.touch('the slide stays in its guide', () => slide.body.getPosition().y - yE, 1e-9);
+    m.touch('the slide stays clear of the standard D', mm => Math.max(0, xs(mm.phase()) + 4 - (5 + dD)), 1e-9);
     m.measure('Stroke of the slide', () => (xHi - xLo).toFixed(2) + ' mm');
-    m.setView(-40, -12, 36, yS + rho + 10);
+    m.setView(-40, -12, 36 + dD, yS + rho + 10);
     m.analysis = {
       input: { label: 'Shaft A', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Slide C', unit: 'mm', fn: mm => xs(mm.phase()) }],

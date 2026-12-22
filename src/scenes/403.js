@@ -24,11 +24,11 @@
       R.circle(0, 0, 0.9, 'ink', 0.5); });
     m.script(fr, t => { const q = pose(t); return { x: q.p[0], y: q.p[1], a: q.a }; });
     const arcPts = []; for (let i = 0; i <= 60; i++) { const s = -psiM + 2 * psiM * i / 60; arcPts.push([Rc * Math.sin(s), k + Rc * Math.cos(s)]); }
-    m.drawUnder(R => { R.line(-c - 14, 0, c + 14, 0, 0.6, 'faint'); R.dash(0, -4, 0, v + 6);
+    m.drawUnder(R => { R.line(-c - 14, 0, c + 14, 0, 0.6, 'faint'); R.dash(0, -4, 0, v + 7.5);
       const t = m.phase(), s0 = psi(t); R.polyline(arcPts.filter(q => true), 'faint', 0.7);
       const done = []; for (let i = 0; i <= 40; i++) { const s = -psiM + (s0 + psiM) * i / 40; done.push([Rc * Math.sin(s), k + Rc * Math.cos(s)]); } R.polyline(done, 'accent', 1.4); });
     m.drawOver(R => { for (const q of [A, B]) R.circle(q[0], q[1], 1.1, 'steel', 1); const p = P(m.phase()); R.circle(p[0], p[1], 0.8, 'accent', 0.8);
-      R.text('pin', A[0] - 7, 5, { size: 9 }); R.text('pin', B[0] + 7, 5, { size: 9 }); R.text('versed sine', 2, v * 0.45, { size: 9, align: 'left' }); });
+      R.text('pin', A[0] - 7, 5, { size: 9 }); R.text('pin', B[0] + 7, 5, { size: 9 }); R.text('versed sine', 0, v + 9, { size: 9 }); });
     // ---- what must hold, measured from the frame's actual pose
     const edgeOff = (s, q) => { const b = fr.body, p = b.getPosition(), a = b.getAngle(), d = dir(s), dw = [d[0] * Math.cos(a) - d[1] * Math.sin(a), d[0] * Math.sin(a) + d[1] * Math.cos(a)];
       return (q[0] - p.x) * dw[1] - (q[1] - p.y) * dw[0]; };
@@ -37,7 +37,7 @@
     m.touch('the crossing (pencil) stays on the arc through the pins and the top of the versed sine', () => { const p = fr.body.getPosition(); return Math.hypot(p.x, p.y - k) - Rc; }, 1e-9);
     m.touch('both pins stay within the rules’ length', () => { const p = fr.body.getPosition(); return Math.max(0, Math.max(Math.hypot(p.x - A[0], p.y - A[1]), Math.hypot(p.x - B[0], p.y - B[1])) + 2 - Lr); }, 1e-9);
     m.measure('Angle between the rules', () => (gam * 180 / PI).toFixed(1) + '°; radius of the arc ' + Rc.toFixed(1) + ' mm');
-    let vx0 = -c - 18, vx1 = c + 18, vy0 = -8, vy1 = v + 10;
+    let vx0 = -c - 18, vx1 = c + 18, vy0 = -8, vy1 = v + 13;
     for (let i = 0; i < 24; i++) { const q = pose(i / 24 * TAU); for (const s of [-1, 1]) for (const pt of rule(s).concat([[s * (braceX + 3), braceY - w]])) { const x = q.p[0] + pt[0] * Math.cos(q.a) - pt[1] * Math.sin(q.a), y = q.p[1] + pt[0] * Math.sin(q.a) + pt[1] * Math.cos(q.a);
       vx0 = Math.min(vx0, x - 3); vx1 = Math.max(vx1, x + 3); vy0 = Math.min(vy0, y - 3); vy1 = Math.max(vy1, y + 3); } }
     m.setView(vx0, vy0, vx1, vy1);
