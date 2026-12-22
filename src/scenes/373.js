@@ -49,7 +49,7 @@
       // the driving band from the left
       const tp = K.tangentLine([-60, 30], 0, O, rp), tq = K.tangentLine(O, rp, [-60, 22], 0); R.line(tp[0][0], tp[0][1], tp[1][0], tp[1][1], 1.4); R.line(tq[0][0], tq[0][1], tq[1][0], tq[1][1], 1.4);
       R.arrowArc(O[0], O[1], Rb + 2.5, PI * 0.65, PI * 0.85);
-      const s = stage(t); R.text((s % 2 ? 'fast' : 'slow') + (s < 2 ? ', one load' : ', two loads') + ': reading ' + (Wn).toFixed(2), 0, -40.5, { size: 10 });
+      const s = stage(t); R.text((s % 2 ? 'fast' : 'slow') + (Wn < 1.02 ? ', one load' : Wn > 1.98 ? ', two loads' : s === 1 ? ', second load going on' : ', second load coming off') + ': reading ' + (Wn).toFixed(2), 0, -40.5, { size: 10 });
     });
     // ---- what must hold
     for (const i of [0, 1]) m.touch('wagon wheel ' + (i + 1) + ' stands on the rim', mm => { const p = wheels[i].body.getPosition(); return Math.hypot(p.x - O[0], p.y - O[1]) - Rb - rw; }, 1e-9);

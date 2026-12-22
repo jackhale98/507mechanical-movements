@@ -10,9 +10,10 @@
      whatever s0: the swings are isochronous. Worked exactly: with the string wrapped on the cheek as far as the cycloid's parameter
      u, the wrapped length is 4a(1 - cos(u/2)), the free part 4a cos(u/2) leaves along the cheek's tangent, and s = 4a sin(u/2). */
   S[369] = m => {
-    const { a, amp } = m.params, L = 4 * a, O = [0, 26], th0 = amp * PI / 180, s0 = L * Math.sin(th0), T = 4;
+    const { a, amp } = m.params, L = 4 * a, O = [0, 26], th0 = amp * PI / 180, s0 = L * Math.sin(th0), T = TAU * Math.sqrt(L / 9810);   // the period, seconds, for lengths in mm
+    const SL = 10;                                                    // the drawing is slowed ten times: phase = SL × time
     m.baseSpeed = 1;
-    const sOf = t => s0 * Math.sin(TAU * t / T);
+    const sOf = t => s0 * Math.sin(TAU * t / (SL * T));
     const pose = t => { const s = sOf(t), sg = s < 0 ? -1 : 1, u = 2 * Math.asin(Math.min(1, Math.abs(s) / L));
       const C = [O[0] + sg * a * (u - Math.sin(u)), O[1] - a * (1 - Math.cos(u))], B = [O[0] + sg * a * (u + Math.sin(u)), O[1] - a * (3 + Math.cos(u))];
       return { s, sg, u, C, B }; };
@@ -42,15 +43,16 @@
     m.touch('the bob keeps to the cycloid x = a(u + sin u), y = -a(3 + cos u)', mm => { const q = pose(mm.phase()), b = bob.body.getPosition(); return Math.hypot(b.x - q.B[0], b.y - q.B[1]); }, 1e-9);
     m.touch('distance along the path from the bottom = 4a sin(u/2) (so the motion is simple harmonic in it)', mm => { const q = pose(mm.phase()); let d = 0, p = [O[0], O[1] - L];
       for (let i = 1; i <= 200; i++) { const u = q.u * i / 200, c = [O[0] + q.sg * a * (u + Math.sin(u)), O[1] - a * (3 + Math.cos(u))]; d += Math.hypot(c[0] - p[0], c[1] - p[1]); p = c; } return d - Math.abs(q.s); }, 1e-3);
+    m.touch('the bob goes as gravity drives it along the path: acceleration = −g s / 4a', mm => { const t = mm.phase() / SL, h = 1e-3 * T, sR = x => sOf(x * SL); return ((sR(t + h) - 2 * sR(t) + sR(t - h)) / (h * h) + 9810 * sR(t) / L) / 9810; }, 1e-3);
     // a circular pendulum of the same length, swung as far: its period grows with the swing (exact, by the arithmetic-geometric mean)
     const agm = (x, y) => { for (let i = 0; i < 30; i++) { const t2 = (x + y) / 2; y = Math.sqrt(x * y); x = t2; } return x; };
     const slow = 1 / agm(1, Math.cos(th0 / 2)) - 1;
     m.measure('A plain pendulum swung as far', () => (100 * slow).toFixed(2) + '% slower; the cycloidal one: no change');
-    m.analysis = { cycle: T, input: { label: 'Time', unit: 's', fn: mm => mm.phase() },
+    m.analysis = { cycle: SL * T, input: { label: 'Time', unit: 's', fn: mm => mm.phase() / SL },
       outputs: [{ label: 'Bob', kind: 'path', unit: 'mm', x: () => bob.body.getPosition().x, y: () => bob.body.getPosition().y, origin: [O[0], O[1] - L], originLabel: 'x, y in mm from the lowest point' },
         { label: 'Along the path from the bottom', unit: 'mm', fn: mm => sOf(mm.phase()) }],
-      keys: ['travel'], extra: [{ label: 'A circular pendulum of the same length, swung as far, is slower by', unit: '%', reduce: 'value', fn: () => 100 * slow }],
-      notes: ['The cycloidal pendulum’s period, 2π√(4a/g), does not depend on the swing. In practice the cheeks’ friction and the string’s stiffness spoil the gain, and clocks instead keep the swing small.'] };
+      keys: ['travel', 'ratio'], extra: [{ label: 'Period, to and fro', unit: 's', reduce: 'value', fn: () => T }, { label: 'A circular pendulum of the same length, swung as far, is slower by', unit: '%', reduce: 'value', fn: () => 100 * slow }],
+      notes: ['The cycloidal pendulum’s period, 2π√(4a/g) = ' + T.toFixed(2) + ' s for a string of ' + L.toFixed(0) + ' mm, does not depend on the swing (the drawing is slowed ten times). In practice the cheeks’ friction and the string’s stiffness spoil the gain, and clocks instead keep the swing small.'] };
     m.setView(-a * PI - 8, O[1] - L - 8, a * PI + 8, O[1] + 12);
   };
   S[369].params = [

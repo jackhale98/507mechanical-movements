@@ -66,7 +66,7 @@
       // the band and weight: hung on while the hoop is held, taken off while it runs
       const u = mod(t, Tc), on = 1 - clamp((u - Th + 0.6) / 0.6, 0, 1) + clamp((u - Tc + 0.8) / 0.8, 0, 1), yh = Math.min(-rd - 3, -17), wy = -24 + (yh + 24) * on;
       R.rope([[-22, -rd + 1], [-22, on > 0.98 ? wy : -rd - 3]], 1);
-      R.rect(-25.5, wy - 6, 7, 6, 'iron', 1.1); R.hatchRect(-25.5, wy - 6, 7, 6, 1.3); R.text('W', -29, wy - 3, { size: 10 });
+      R.rect(-25.5, wy - 6, 7, 6, 'iron', 1.1); R.hatchRect(-25.5, wy - 6, 7, 6, 1.3); R.text('W', -15.5, wy - 3, { size: 10 });
       R.text(held(t) ? 'hoop held: the loose bevel drives the shaft the other way' : 'hoop let go: it runs at half speed, the shaft stands', 0, 26, { size: 10 });
     });
     // ---- what must hold

@@ -65,7 +65,7 @@
     m.analysis = {
       input: { label: 'Wiper wheel', unit: '°', fn: () => m.phase() * 180 / PI },
       outputs: [{ label: 'Head (height above the anvil)', unit: 'mm', fn: () => Lh * (Math.sin(phiR) - Math.sin(helve.body.getAngle())),
-        driven: mm => { const i = Math.round(K.mod(mm.phase() - th0, per) / per * N) % N; return !!(C.Pu[i] && C.Pu[(i + 1) % N] && C.Pu[(i + N - 1) % N]); } }],   // driven only while a wiper presses the tail
+        driven: mm => { const i = Math.round(K.mod(mm.phase() - th0, per) / per * N) % N; return !!(C.Pu[i] && C.Pu[(i + 1) % N] && C.Pu[(i + N - 1) % N]) || (C.tab[i] === phiR && C.tab[(i + 1) % N] === phiR); } }],   // driven while a wiper presses the tail; at rest on the anvil it is held, not falling
       keys: ['travel', 'dwell'], cycle: per,
       notes: ['The head rises Lh/Lt = ' + (Lh / Lt).toFixed(1) + ' times as far as the wiper presses the tail down: a lever of the first order, the wipers working against a short arm. The force figures are for the lift alone: the head falls on the anvil by its own weight.']
     };

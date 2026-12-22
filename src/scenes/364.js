@@ -10,13 +10,16 @@
      to the right and each roller comes straight down.
      The contact is worked out in that flat view: a roller (a circle of radius rr there) going down past a ridge whose face slopes k
      (along the rim per unit of height) pushes it k for each unit it descends, and a further rr while it rounds the ridge's lower corner.
-     The ridges are spaced exactly that far apart (p = k h + rr), so each roller takes up its ridge with no knock, where the last one
-     left off, and the large wheel goes on one ridge per stud. The roller's slight tilt while it crosses the band (its stud is radial)
+     Coming down on a ridge's upper corner it would have to throw the rim aside in no time, so the ridges are set to stand dl further on,
+     where the roller lands on the sloping face itself: the rim then starts at the face's own rate, k. They are spaced exactly as far
+     apart as one roller pushes them (p = k h + rr - dl), so each roller finds its ridge where the last one left the wheel, and the
+     large wheel goes on one ridge per stud. The roller's slight tilt while it crosses the band (its stud is radial)
      is neglected in the flat view. */
   S[364] = m => {
-    const n = Math.round(m.params.n), { k, h } = m.params, rr = 1.4, Rs = 18, Z = 14, p = k * h + rr, Rl = Z * p / TAU, e = 2, bet = TAU / n;
+    const n = Math.round(m.params.n), { k, h } = m.params, q1 = Math.sqrt(1 + k * k), rr = Math.min(1.4, (k * h - 0.9) / (2 * q1 - 1 + 1 / q1)), dl = rr / q1, Rs = 18, Z = 14, p = k * h + rr - dl, Rl = Z * p / TAU, e = 2, bet = TAU / n;
     const O1 = [-30, 8], xl = O1[0] + Rs + 1.5 + Rl + e - 1.4;
     const wD = 0.55;                                              // small wheel, turning clockwise
+    const wR = Math.min(3.5, p - 2 * rr * q1 - 0.3);                 // the ridges' width along the rim: leaves the roller room behind the next ridge
     m.baseSpeed = 1;
     const phi = t => wD * t;
     // the push: f(y) for a roller centre at height y (band from -h/2 to h/2), the largest required position of the ridge face
@@ -24,7 +27,7 @@
       if (v >= -h / 2 && v <= h / 2) return -k * yy + rr * Math.sqrt(1 + k * k);
       v = clamp(v, -h / 2, h / 2); return -k * v + Math.sqrt(Math.max(0, rr * rr - (v - yy) * (v - yy))); };
     const state = t => { const q = (phi(t) - bet / 2) / bet, j = Math.round(q), th = (j - q) * bet, y = Rs * Math.sin(th);
-      return { j, th, y, s: j * p + f(y) - (-k * h / 2) }; };
+      return { j, th, y, s: j * p + Math.max(0, f(y) + k * h / 2 - dl) }; };
     const sAt = t => state(t).s;
     // ---- the parts
     const sm = m.kin(O1[0], O1[1], 0, 3); sm.label = 'small wheel';
@@ -33,12 +36,12 @@
     m.script(sm, t => ({ x: O1[0], y: O1[1], a: -phi(t) + bet / 2 }));
     m.addPin(sm, m.ground, O1[0], O1[1]);
     m.drawUnder(R => { R.rect(xl - 1.4, O1[1] - h / 2 - 5, 2.8, h / 2 + 27, 'steel', 1); });
-    const ridgeU = (j, v, s) => s - j * p - k * h / 2 + k * v;                   // ridge j's face, along the rim from the contact line
+    const ridgeU = (j, v, s) => s + dl - j * p - k * h / 2 + k * v;                  // ridge j's face, along the rim from the contact line
     m.drawUnder(R => {
       const t = m.phase(), s = sAt(t), y0 = O1[1];
       // the large wheel's rim seen edge on; the ridges on its near half
       R.rect(xl - Rl, y0 - h / 2, 2 * Rl, h, 'iron', 1.2);
-      const j0 = Math.floor(s / p) - Z, w = Math.min(3.5, k * h - rr) / 1;
+      const j0 = Math.floor(s / p) - Z, w = wR;
       for (let j = j0; j < j0 + Z + 2; j++) {
         const q = [[-h / 2, 0], [h / 2, 0], [h / 2, w], [-h / 2, w]].map(([v, d]) => { const be = (ridgeU(j, v, s) + d) / Rl; return [be, xl - (Rl + e / 2) * Math.cos(be), y0 + v]; });
         if (q.every(a => a[0] < 0.02) || q.every(a => a[0] > PI - 0.02)) continue;
@@ -53,7 +56,7 @@
       const t = m.phase(), st = state(t), s = st.s, g = R.g, x0 = fv[0], y0 = fv[1];
       g.save(); g.beginPath(); g.rect(x0 - hw, y0 - h / 2 - 9, 2 * hw, h + 18); g.clip();
       R.rect(x0 - hw, y0 - h / 2, 2 * hw, h, 'iron', 1.1);
-      const w = Math.min(3.5, k * h - rr), jl = Math.floor((s - hw - 2 * k * h) / p), jh = Math.ceil((s + hw + 2 * k * h) / p);
+      const w = wR, jl = Math.floor((s - hw - 2 * k * h) / p), jh = Math.ceil((s + hw + 2 * k * h) / p);
       for (let j = jl; j <= jh; j++) { const a = ridgeU(j, -h / 2, s), b = ridgeU(j, h / 2, s); R.poly([[x0 + a, y0 - h / 2], [x0 + b, y0 + h / 2], [x0 + b + w, y0 + h / 2], [x0 + a + w, y0 - h / 2]], 'brass', 1); }
       for (const d of [-1, 0, 1]) { const th = st.th + d * bet, y = Rs * Math.sin(th); if (Math.abs(th) < 0.9) R.circle(x0, y0 + y, rr, 'steel', 1.1); }
       g.restore();
@@ -67,6 +70,8 @@
     const clear = t => { const st = state(t), s = st.s; let d = 1e9; for (const dd of [-1, 0, 1]) { const y = Rs * Math.sin(st.th + dd * bet); if (Math.abs(st.th + dd * bet) > 0.9) continue;
       for (let j = Math.floor(s / p) - 3; j <= Math.floor(s / p) + 3; j++) d = Math.min(d, dSeg(0, y, ridgeU(j, -h / 2, s), -h / 2, ridgeU(j, h / 2, s), h / 2)); } return d; };
     m.touch('no roller ever cuts into a ridge (flat view: least distance from a roller centre to a ridge face, less the roller radius)', mm => Math.max(0, rr - clear(mm.phase()) - 1e-9), 1e-6);
+    m.touch('nor into the back of the next ridge', mm => { const st = state(mm.phase()), s = st.s; let d = 1e9; for (const dd of [-1, 0, 1]) { const th = st.th + dd * bet, y = Rs * Math.sin(th); if (Math.abs(th) > 0.9) continue;
+      for (let j = Math.floor(s / p) - 3; j <= Math.floor(s / p) + 3; j++) d = Math.min(d, dSeg(0, y, ridgeU(j, -h / 2, s) + wR, -h / 2, ridgeU(j, h / 2, s) + wR, h / 2)); } return Math.max(0, rr - d); }, 1e-6);
     m.touch('while the large wheel moves, a roller bears on a ridge', mm => { const t = mm.phase(); return sAt(t + 1e-3) - sAt(t) > 1e-7 ? Math.abs(clear(t) - rr) : 0; }, 1e-6);
     m.rel('the large wheel stands while no roller is in the band', mm => phi(mm.phase()), mm => sAt(mm.phase()), 0, 1e-9, mm => { const y = state(mm.phase()).y; return y > h / 2 + rr + 0.05 || y < -h / 2 - rr - 0.05; });
     m.rel('pushing on a ridge’s face, the rim goes k along for each unit the roller descends', mm => state(mm.phase()).y, mm => sAt(mm.phase()), -k, 1e-6,
@@ -75,7 +80,7 @@
     m.measure('Large wheel', () => 'one ridge (1/' + Z + ' turn) per stud; ' + n + '/' + Z + ' turn per turn of the small wheel');
     m.analysis = { cycle: TAU / wD, input: { label: 'Small wheel (clockwise)', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Large wheel', unit: '°', fn: mm => sAt(mm.phase()) / Rl * 180 / PI }], keys: ['ratio', 'dwell'],
-      notes: ['Each roller moves the large wheel one ridge pitch, p = k·h + rr: k·h on the ridge’s face and rr more rounding its lower corner. The large wheel is free between pushes, so its load or a brake must hold it.'] };
+      notes: ['Each roller moves the large wheel one ridge pitch, ' + p.toFixed(1) + ' mm along its rim, nearly all of it on the ridge’s sloping face and the last little as the roller rounds the lower corner. It lands on the face, clear of the corner, so the wheel starts at the face’s own rate; it is still a sudden start. The large wheel is free between pushes, so its load or a brake must hold it.'] };
     m.setView(O1[0] - Rs - 6, fv[1] - h / 2 - 16, xl + Rl + 4, O1[1] + 24);
   };
   S[364].params = [

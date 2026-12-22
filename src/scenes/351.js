@@ -37,7 +37,7 @@
     const N = 1440, tab = new Float64Array(N + 1), pushed = new Uint8Array(N + 1); for (let i = 0; i <= N; i++) { const ps = i / N * TAU; tab[i] = yOf(ps); const f = K.mod(ps - psS, TAU); pushed[i] = f > 0.02 && f < psE - psS - 0.02 ? 1 : 0; }
     let worst = 0; for (let i = 0; i < 720; i++) { const ps = (i + 0.5) / 720 * TAU; worst = Math.max(worst, depth(yOf(ps), -ps)); }
     let lift = -1e9; for (let i = 0; i <= N; i++) lift = Math.max(lift, tab[i]); lift -= yRest;
-    return { psE, r, ra, rf, p, P, mm, pin, tab, pushed, N, g, yRest, lift, worst, depth, yOf, nR, rhw, closeErr: Math.abs(tab[N] - tab[0]) };
+    return { Lr, psE, r, ra, rf, p, P, mm, pin, tab, pushed, N, g, yRest, lift, worst, depth, yOf, nR, rhw, closeErr: Math.abs(tab[N] - tab[0]) };
   }
   S[351] = m => {
     const z = Math.round(m.params.z), nT = Math.round(m.params.nT), mm = m.params.mm, key = [z, nT, mm].join();
@@ -79,13 +79,13 @@
       input: { label: 'Pinion (turned)', unit: '°', fn: () => m.phase() * 180 / PI },
       outputs: [{ label: 'Stamp rod (height)', unit: 'mm', fn: () => rod.body.getPosition().y - B.yRest, driven: mm => !!pushAt(mm.phase()) }],   // driven only while the teeth have the rack
       keys: ['travel', 'dwell'],
-      notes: ['Lift ' + B.lift.toFixed(1) + ' mm per turn from ' + nT + ' teeth: about the teeth’s pitch × their number, a little more for the rise the rod carries on after the last tooth leaves.',
+      notes: ['Lift ' + B.lift.toFixed(1) + ' mm per turn from ' + nT + ' teeth of ' + P.toFixed(1) + ' mm pitch: more than ' + nT + ' pitches, because the first tooth takes the rack before it is level with the shaft and the last lets go after it has passed it (' + (B.Lr / P).toFixed(1) + ' pitches, ' + B.Lr.toFixed(1) + ' mm, in gear), and the rod then rises ' + (B.lift - B.Lr).toFixed(1) + ' mm more with the speed it has.',
         'While a tooth is in the rack the rod rises at the pinion’s pitch radius, ' + (mm * z / 2).toFixed(1) + ' mm: the lifting force is the torque on the shaft ÷ that radius (ideal). The force figures are for the lift alone: the rod’s fall and its rest on the die are its own weight’s doing.']
     };
   };
   S[351].params = [
     { key: 'z', label: 'Pinion, teeth to the full circle', min: 12, max: 16, step: 1, value: 16, unit: '' },
-    { key: 'nT', label: 'Teeth actually cut', min: 3, max: 9, step: 1, value: 6, unit: '' },
+    { key: 'nT', label: 'Teeth actually cut', min: 3, max: 8, step: 1, value: 6, unit: '' },
     { key: 'mm', label: 'Module (tooth size)', min: 1.5, max: 3, step: 0.1, value: 2.2, unit: 'mm' }
   ];
   S[351].feasible = p => p.nT > p.z * 0.5 ? 'With teeth over more than half the rim there is not time for the rod to fall before they come round again.' : null;
