@@ -11,31 +11,40 @@
      it hangs; the rope breaks: the spring drives the pin down, the levers throw the pawls out, and the platform, falling freely,
      lands with both pawls on the next ledge of the ratchets and stops. A new rope is made fast, takes the weight off the pawls,
      draws the pin up (pawls in), and the platform is let down to the start. The fall and the catch are worked out from contact. */
+  // how far the teeth stand out: Brown's proportion, or less where the pawls are thrown less
+  function toothDepth(p) { const Q = [26, 3], aa = s => Math.atan2(5 - s - 3, -26), b = (-PI / 2 - 0.13) - aa(0), x = s => Q[0] + p.lv * Math.cos(aa(s) + b); return Math.min(2.2, x(p.s1) - x(0) - 1.2); }
   S[278] = m => {
-    const { p, s1, lv } = m.params, T = 12, td = 2.2, g = 2.2e4;   // tooth pitch, pin travel, lever's pawl arm; g in drawing units per (phase)^2
+    const { p, s1, lv } = m.params, T = 12, g = 2.2e4;             // tooth pitch, pin travel, lever's pawl arm; g in drawing units per (phase)^2
     m.baseSpeed = 1 / T;
     const Q = [26, 3], yPin0 = 5, beamY0 = 8, beamY1 = 14;           // lever pivot (right; left mirrored), pin's cross-pin height when up (platform frame)
     const armAng = s => Math.atan2(yPin0 - s - Q[1], -Q[0]);         // right lever's inner arm: pointing at the pin's cross-pin
     const beta = (-PI / 2 - 0.13) - armAng(0);                      // the elbow: pawl arm this far round from the inner arm
     const tipL = s => { const a = armAng(s) + beta; return [Q[0] + lv * Math.cos(a), Q[1] + lv * Math.sin(a)]; };   // right pawl tip, platform frame
+    const td = toothDepth(m.params);                                // the teeth stand out as far as the pawls can reach past, 2.2 at most
     const xu = tipL(s1)[0] + 0.5;                                   // upright's inner face: the thrown-out pawl reaches just short of it
     const xTeeth = xu - td;                                          // tooth tips
     const halfB = xTeeth - 0.8;                                      // the platform head clears the teeth
     // ---- the timetable (phase 0..1): hoist, hang, rope breaks, fall and catch, new rope, let down
-    const H = 4.35 * p, tA = 0.3, tB = 0.36, tau = 0.012, tR0 = 0.7, tR1 = 0.715, tR2 = 0.745, tL = 0.77;
-    const sAt = t => t < tB ? 0 : t < tR1 ? s1 * sm((t - tB) / tau) : s1 * (1 - sm((t - tR1) / (tR2 - tR1)));   // pin pushed down by the spring
+    const y0 = tipL(0)[1], H = (Math.floor(4 + y0 / p) + 0.37) * p - y0;  // hoisted until the pawls' tips hang 0.37 of a tooth above a ledge
+    const tA = 0.3, tB = 0.36, tau = 0.012, tR0 = 0.7, tR1 = 0.715, tR2 = 0.745, tL = 0.77;
+    const free = t => t < tB ? 0 : t < tR1 ? s1 * sm((t - tB) / tau) : s1 * (1 - sm((t - tR1) / (tR2 - tR1)));   // pin pushed down by the spring
+    // a pawl thrown against the sloping under-side of the tooth above goes no further out than the slope lets it (and the pin no further down)
+    const into = (s, Yp) => { const q = tipL(s), y = Yp + q[1], k = Math.ceil(y / p - 1e-12); return q[0] - (xu - td * (1 - (k * p - y) / p)); };
+    const held = (s, Yp) => { if (tipL(s)[0] <= xTeeth || into(s, Yp) <= 0) return s; let lo = 0, hi = s; for (let i = 0; i < 40; i++) { const md = (lo + hi) / 2; if (tipL(md)[0] <= xTeeth || into(md, Yp) <= 0) lo = md; else hi = md; } return lo; };
+    const sAt = t => t <= tB || t >= tR2 ? 0 : t >= tC && t < tR0 ? s1 : held(free(t), Y(t));
     // fall: free fall from H at tB until a pawl tip comes down on a ledge (ledges at world y = k p)
-    const tipW = (t, Y) => { const q = tipL(sAt(t)); return [q[0], Y + q[1]]; };
+    const tipW = (t, Yp) => { const q = tipL(held(free(t), Yp)); return [q[0], Yp + q[1]]; };
     const yTip0 = tipW(tB, H)[1], ledge = Math.floor(yTip0 / p - 1e-9) * p;
+    let tC = Infinity;
     const fallY = t => H - 0.5 * g * (t - tB) ** 2;
     let lo = tB, hi = tB + 0.2; for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (tipW(mid, fallY(mid))[1] > ledge) lo = mid; else hi = mid; }
-    const tC = lo, Yc = fallY(tC), outAtCatch = tipW(tC, Yc)[0] > xTeeth + 0.3;
-    const eps = 1;
+    tC = lo; const Yc = fallY(tC), outAtCatch = tipW(tC, Yc)[0] > xTeeth + 0.3;
+    const eps = Math.min(1, 0.18 * p);
     const Y = t => t < tA ? H * sm(t / tA) : t < tB ? H : t < tC ? fallY(t) : t < tR0 ? Yc : t < tL ? Yc + eps * sm((t - tR0) / (tR1 - tR0)) : (Yc + eps) * (1 - sm((t - tL) / (1 - tL)));
     const ropeOn = t => t < tB || t >= tR0;
     const ph = mm => ((mm.phase() % 1) + 1) % 1;
     // ---- drawing
-    const top = 4.9 * p + 28, bot = -22;
+    const top = H + 31, bot = -22;
     m.drawUnder(R => { // the uprights with their ratchets
       for (const sg of [-1, 1]) { R.rect(sg > 0 ? xu : -xu - 7, bot - 4, 7, top - bot + 8, 'wood', 1.1);
         const pts = []; for (let k = Math.floor((bot - 4) / p); k * p < top + 4; k++) { const y = k * p; pts.push([sg * xu, y - p + 0.001], [sg * xTeeth, y], [sg * xu, y]); }
@@ -82,12 +91,12 @@
     // ---- what must hold
     const pawlTips = mm => { const t = ph(mm), q = tipL(sAt(t)), yy = plat.body.getPosition().y; return [[q[0], yy + q[1]], [-q[0], yy + q[1]]]; };
     const inTooth = (x, y) => { const ax = Math.abs(x); if (ax <= xTeeth) return 0; const k = Math.ceil(y / p - 1e-12), yl = k * p, depthY = yl - y, wx = td * (1 - depthY / p); return ax > xu - wx ? Math.min(ax - (xu - wx), depthY) : 0; };
-    m.touch('no pawl ever inside a ratchet tooth', mm => Math.max(...pawlTips(mm).map(q => inTooth(q[0], q[1]))), 1e-6);
+    m.touch('no pawl ever inside a ratchet tooth', mm => Math.max(...pawlTips(mm).map(q => inTooth(q[0], q[1]))), 1e-6).why = 'With these dimensions a pawl would be driven into a tooth of the ratchet.';
     m.touch('while the pin is held up, both pawls are clear inside the tooth tips', mm => sAt(ph(mm)) > 1e-9 ? 0 : Math.max(0, ...pawlTips(mm).map(q => Math.abs(q[0]) - (xTeeth - 0.3))), 1e-9);
-    m.touch('the rope broken, the pawls come down on a ledge and the platform stops there', mm => { const t = ph(mm); if (t < tC || t >= tR0) return 0; return Math.max(...pawlTips(mm).map(q => Math.abs(q[1] - ledge))) + (outAtCatch ? 0 : 1); }, 1e-6);
+    m.touch('the rope broken, the pawls come down on a ledge and the platform stops there', mm => { const t = ph(mm); if (t < tC || t >= tR0) return 0; return Math.max(...pawlTips(mm).map(q => Math.abs(q[1] - ledge))) + (outAtCatch ? 0 : 1); }, 1e-6).why = 'The pawls are not out in time to come down on the next ledge: give them more throw or the ratchet a longer pitch.';
     m.touch('each lever’s inner arm keeps the pin in its slot (the arm points at the pin)', mm => { const pp = pin.body.getPosition(), cy = pp.y + yPin0; let w = 0;
       for (const lv2 of levers) { const o = lv2.body.getPosition(), a = lv2.body.getAngle(); w = Math.max(w, Math.abs(-Math.sin(a) * (pp.x - o.x) + Math.cos(a) * (cy - o.y))); } return w; }, 1e-6);
-    m.measure('Pin b', () => sAt(ph(m)) > 1e-6 ? 'down (spring): pawls out' : 'up (rope): pawls in');
+    m.measure('Pin b', () => sAt(ph(m)) > 1e-6 ? 'down, pushed by the spring: the pawls d are thrown out into the ratchets' : 'up, held by the rope: the pawls d are drawn clear of the ratchets');
     m.setView(-xu - 14, bot - 14, xu + 14, top + 6);
     m.analysis = {
       input: { label: 'Time through the cycle', unit: '%', fn: mm => ph(mm) * 100 },
@@ -98,11 +107,11 @@
     };
   };
   S[278].params = [
-    { key: 'p', label: 'Ratchet pitch', min: 4, max: 10, step: 0.5, value: 6, unit: 'mm' },
-    { key: 's1', label: 'Pin travel under the spring', min: 3, max: 9, step: 0.5, value: 6, unit: 'mm' },
+    { key: 'p', label: 'Ratchet pitch', min: 4.5, max: 10, step: 0.5, value: 6, unit: 'mm' },
+    { key: 's1', label: 'Pin travel under the spring', min: 4, max: 9, step: 0.5, value: 6, unit: 'mm' },
     { key: 'lv', label: 'Pawl arm of the levers', min: 10, max: 20, step: 0.5, value: 15, unit: 'mm' }
   ];
   S[278].note = 'Brown’s small figure does not show how the elbow levers take hold of the pin; here the pin passes through a slot in the inner arm of each lever. The ratchet teeth are shown along the whole of the uprights, and the cycle includes making fast a new rope and letting the platform down so that it repeats.';
-  S[278].feasible = p => { const Q = [26, 3], aa = s => Math.atan2(5 - s - 3, -26), b = (-PI / 2 - 0.13) - aa(0), x = s => Q[0] + p.lv * Math.cos(aa(s) + b);
-    return x(p.s1) - x(0) < 2.2 + 1.2 ? 'The pawls are not thrown out far enough to reach past the ratchet teeth: lengthen the pawl arms or the pin’s travel.' : null; };
+  S[278].feasible = p => {
+    return toothDepth(p) < 0.6 ? 'The pawls are not thrown out far enough to reach past the ratchet teeth: lengthen the pawl arms or the pin’s travel.' : null; };
 })();

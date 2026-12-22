@@ -52,7 +52,7 @@
       outputs: [{ label: 'Rod', unit: 'mm', fn: () => rod.body.getPosition().x }],
       keys: ['travel', 'quickReturn', 'dwell', 'accel'],
       extra: [{ label: 'Pressure angle, greatest', unit: '°', reduce: 'max', fn: () => { const th = cam.body.getAngle(), f = -th, r = rho(f), dr = -3 * a * Math.sin(3 * f); return Math.abs(Math.atan2(dr, r)) * 180 / PI; },
-        warn: v => v > 35 ? `The cam’s flank meets the rollers at up to ${v.toFixed(0)}° from the line of the rod: heavy side thrust and wear.` : null }],
+        warn: v => v > 40 ? `The cam’s flank meets the rollers at up to ${v.toFixed(0)}° from the line of the rod: heavy side thrust and wear.` : null }],
       notes: ['Three strokes each way per turn, simple harmonic in the cam angle (rho = c + a cos 3φ). The breadth across the rollers is the same in every position, so the rod is held both ways.']
     };
   };

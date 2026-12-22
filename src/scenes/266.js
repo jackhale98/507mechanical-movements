@@ -27,7 +27,7 @@
       R.rect(xU0, -2.8, xU1 - xU0, 8.3, 'wood', 1.1);
       R.rect(xN0 - 4.5 + d, -10, xN1 - xN0 + 9, 1.6, 'wood', 1); R.poly([[xN0 + d, -8.4], [xN1 + d, -8.4], [xN1 + d, 5.5], [xN0 + d, 5.5]], 'wood', 1.1); R.poly([[xN0 - 1.5 + d, -8.4], [xN0 + d, -6.5], [xN0 + d, -8.4]], 'wood', 0.8); R.poly([[xN1 + 1.5 + d, -8.4], [xN1 + d, -6.5], [xN1 + d, -8.4]], 'wood', 0.8);
       R.text('fixed bearing', (xU0 + xU1) / 2, 8, { size: 9 }); R.text('movable bearing', (xN0 + xN1) / 2 + d, 8, { size: 9 });
-      R.text('pitch ' + p1.toFixed(1), (cA[0] + cA[1]) / 2 + s + 4, -4.6, { size: 8 }); R.text('pitch ' + p2.toFixed(1), (cB[0] + cB[1]) / 2 + s + 5, -4.6, { size: 8 });
+      R.text('pitch ' + p1.toFixed(1), 10, -4.6, { size: 8 }); R.text('pitch ' + p2.toFixed(1), (cB[0] + cB[1]) / 2 + s + 7, -4.6, { size: 8 });
     });
     const fwd = mm => mod(mm.phase(), T) < T / 2; // the handle goes three turns and back: checked on the way out (over a whole cycle the turns sum to nothing)
     m.rel('the shaft goes along one coarse pitch per turn', mm => th(mm.phase()) / TAU, mm => sh(mm.phase()), p1, 1e-6, fwd);

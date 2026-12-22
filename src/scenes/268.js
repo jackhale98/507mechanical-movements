@@ -22,12 +22,13 @@
     m.script(rod, t => { const r = rodAt(ang(t)); return { x: r.Q[0], y: r.Q[1], a: Math.atan2(r.u[1], r.u[0]) }; });
     m.drawUnder(R => { R.circle(F[0], F[1], rf, 'iron', 1.1); R.circle(F[0], F[1], 1, 'paper', 1); });
     m.trail(rod, L, 0, { max: 600 });
-    m.drawOver(R => { R.arrowArc(0, 0, Rd + 2, -0.5, 0.5); R.text('rod end', rodAt(ang(m.phase())).E[0] + 1, -6.5, { size: 9 }); });
+    m.drawOver(R => { R.arrowArc(0, 0, Rd + 2, -0.5, 0.5); const E = rodAt(ang(m.phase())).E; R.text('rod end', E[0] + 4, E[1] + 2.4, { size: 9 }); });
     m.touch('the rod lies on the roller', mm => { const a = ang(mm.phase()), r = rodAt(a), v = [F[0] - r.Q[0], F[1] - r.Q[1]]; return (r.u[0] * v[1] - r.u[1] * v[0]) - d; }, 1e-9);
     m.touch('the roller stays under the rod (between its ends)', mm => { const r = rodAt(ang(mm.phase())), v = [F[0] - r.Q[0], F[1] - r.Q[1]], s = r.u[0] * v[0] + r.u[1] * v[1]; return Math.max(0, -s, s - L + 1); }, 1e-9);
     m.touch('the rod hangs on the crank pin', () => { const a = disc.body.getAngle(), q = rod.body.getPosition(); return Math.hypot(q.x - rc * Math.cos(a), q.y - rc * Math.sin(a)); }, 1e-6);
-    m.analysis = { input: { label: 'Crank', unit: '°', fn: () => mod(disc.body.getAngle(), TAU) * 180 / PI }, outputs: [{ label: 'Rod end, along', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[0] }, { force: false /* no force block: the rod's rocking as it slides over the roller: not a load */, label: 'Rod end, height', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[1] }], keys: ['travel', 'quickReturn'] };
-    m.measure('Rod end', () => 'goes to and fro ' + (2 * rc).toFixed(1) + ' (about) and rocks');
+    m.analysis = { cycle: TAU / w, input: { label: 'Crank', unit: '°', fn: () => mod(disc.body.getAngle(), TAU) * 180 / PI }, outputs: [{ label: 'Rod end, along', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[0] }, { force: false /* no force block: the rod's rocking as it slides over the roller: not a load */, label: 'Rod end, height', unit: 'mm', fn: mm => rodAt(ang(mm.phase())).E[1] }], keys: ['travel', 'quickReturn'] };
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let i = 0; i < 360; i++) { const E = rodAt(i / 360 * TAU).E; x0 = Math.min(x0, E[0]); x1 = Math.max(x1, E[0]); y0 = Math.min(y0, E[1]); y1 = Math.max(y1, E[1]); }
+    m.measure('Rod end', () => 'goes to and fro ' + (x1 - x0).toFixed(1) + ' and rises and falls ' + (y1 - y0).toFixed(1));
     m.setView(...(o.view || [-L - rc - 4, -Rd - 8, Rd + 4, Rd + 12]));
   };
   S[268] = fn();

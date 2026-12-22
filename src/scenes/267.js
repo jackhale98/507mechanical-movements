@@ -50,7 +50,7 @@
   S[267] = fn();
   S[267].params = [
     { key: 'rp', label: 'Pins on the boss, radius', min: 5, max: 12, step: 0.25, value: 7, unit: 'mm' },
-    { key: 'gamma', label: 'Wedge angle of the arms (to the radius)', min: 4, max: 11, step: 0.25, value: 9, unit: '°' }
+    { key: 'gamma', label: 'Wedge angle of the arms (to the radius)', min: 4, max: 11, step: 0.25, value: 8.5, unit: '°' }
   ];
   S[267].feasible = p => 26 - 1.2 > 0 && (25 - 1.2) * Math.sin(p.gamma * Math.PI / 180) / p.rp > 1 ? 'The pins are too near the centre for arms at that angle.' : null;
   S[267].note = 'Brown’s figure also shows straight spokes, which would cross the arms; the rim is drawn here without them (it runs on its own hub on the shaft, not shown).';

@@ -41,13 +41,13 @@
       pts.push([xr - 6.5, ya]); for (let i = 0; i <= n; i++) { const y = ya + (yb - ya) * i / n; pts.push([-prof(uAt(y, PI, 0), rc, ro) - cl, y]); } pts.push([xr - 6.5, yb]); return pts; })();
     m.draw(rack, R => { R.poly(rackPts, 'iron', 1.1); for (let y = -rackLen / 2 + 3; y < rackLen / 2; y += 4 * lead) R.circle(xr - 4.2, y, 0.6, 'paper', 0.7); });
     m.script(rack, t => ({ x: 0, y: yR(t), a: 0 }));
-    m.drawUnder(R => { for (const s of [-1, 1]) R.guide(xr - 6.5 - 0.6, s * (half + 8), xr - 6.5 - 0.6, s * (half + 8) - s * 10, -s); R.mount(0, -half - 16, 'down'); });
+    m.drawUnder(R => { for (const s of [-1, 1]) R.guide(xr - 6.5 - 0.6, s * (half + 8), xr - 6.5 - 0.6, s * (half + 8) - s * 10, -s); R.mount(0, -half - 14, 'down'); });
     m.drawOver(R => { const dy = yR(m.phase() + 0.01) - yR(m.phase()); R.text(dy < -1e-9 ? 'rack going down' : dy > 1e-9 ? 'rack going up' : '', ro + 9, -half - 4, { size: 10 }); });
     // ---- what must hold
     m.rel('the rack moves one lead per turn of the worm (down as the worm turns on)', mm => phi(mm.phase()), mm => rack.body.getPosition().y, -lead / TAU, 1e-4, mm => { const f = ((mm.phase() % 1) + 1) % 1; return f > 0.02 && f < 0.48; });   // one way only (to and fro would cancel)
     m.touch('the rack’s teeth stay in the worm’s thread at its left edge (rack and thread in the same axial phase)', mm => { const d = rack.body.getPosition().y + lead * phi(mm.phase()) / TAU;
       return (mod(d / lead + 0.5, 1) - 0.5) * lead; }, 1e-6);
-    m.measure('Rack travel', () => (yR(m.phase())).toFixed(1) + ' mm');
+    m.measure('Rack travel', () => Math.abs(yR(m.phase())).toFixed(1) + ' mm down');
     m.measure('Per turn of the worm', () => lead.toFixed(1) + ' mm (one lead)');
     const H = half + Math.max(18, turns * lead / 2 + 6);
     m.setView(-ro - 27, -H - 4, ro + 19, H + 6);
@@ -64,7 +64,7 @@
   };
   S[275].params = [
     { key: 'lead', label: 'Thread lead (= pitch)', min: 2.5, max: 8, step: 0.1, value: 5, unit: 'mm' },
-    { key: 'ro', label: 'Worm outside radius', min: 4, max: 14, step: 0.5, value: 7, unit: 'mm' },
+    { key: 'ro', label: 'Worm outside radius', min: 5, max: 14, step: 0.5, value: 7, unit: 'mm' },
     { key: 'turns', label: 'Turns each way', min: 1, max: 6, step: 0.5, value: 3, unit: '' }
   ];
   S[275].feasible = p => p.ro - 0.62 * p.lead < 1.8 ? 'The thread is too deep for the worm: nothing would be left of its core.' : null;

@@ -12,28 +12,30 @@
      when the hammer falls the dog comes down over the next tooth's sloping back (c lets it ride rearward) and drops in behind its face.
      A rear view is added at the right: the cylinder seen from behind, turning anticlockwise, with the dog's point rising past the
      axis. Proportions from Brown's figure (units: a tenth of his figure's height). */
-  // ---- geometry (side view; hammer pivot at the origin; Brown's pose = cocked)
+  // ---- geometry (side view; hammer pivot at the origin; Brown's pose, drawn cocked, = 0; the hammer falls until its nose is on the cylinder)
   const pinB = [-5, -0.83], eP = Math.hypot(pinB[0], pinB[1]), aP = Math.atan2(pinB[1], pinB[0]);
   const xRoot = -10.3, Hax = 1.5;                                   // cylinder's rear face (roots of the teeth); height of the teeth
   const HAM = [[420, 95], [470, 78], [560, 70], [700, 95], [760, 75], [840, 45], [880, 55], [860, 110], [790, 180], [735, 240], [700, 330], [660, 430], [630, 520], [700, 560],
     [720, 640], [690, 720], [600, 770], [470, 770], [380, 720], [345, 640], [355, 540], [400, 470], [480, 420], [550, 370], [575, 290], [555, 200], [510, 140], [470, 110]].map(([x, y]) => [(x - 520) / 30, -(y - 610) / 30]);
   const BLOCK = [[255, 205], [300, 210], [345, 300], [345, 355], [300, 330], [255, 250]].map(([x, y]) => [(x - 520) / 30, -(y - 610) / 30]);
+  // the hammer's angle when down: the most it can turn without any of it passing into the cylinder's rear face
+  const aFired = (() => { let lo = 0, hi = 1.2; const x = a => Math.min(...HAM.map(([p, q]) => p * Math.cos(a) - q * Math.sin(a))); for (let i = 0; i < 40; i++) { const md = (lo + hi) / 2; if (x(md) > xRoot + 0.02) lo = md; else hi = md; } return lo; })();
   function design(P) {
-    const thC = P.cock * D, Ld = P.dog;
+    const thC = P.cock * D, Ld = P.dog, aC = aFired - thC;                    // aC: the hammer at full cock
     const pin = a => [eP * Math.cos(aP + a), eP * Math.sin(aP + a)];          // hammer turned by a from Brown's (cocked) pose
     const tipY = (a, x) => { const q = pin(a); return q[1] + Math.sqrt(Math.max(0, Ld * Ld - (x - q[0]) ** 2)); };
-    const y1 = tipY(0, xRoot), y0 = tipY(thC, xRoot), cl = 0.25, t30 = Math.tan(PI / 6);
+    const y1 = tipY(aC, xRoot), y0 = tipY(aFired, xRoot), cl = 0.25, t30 = Math.tan(PI / 6);
     const xh = (y1 - y0 - cl) / (2 * t30), ya = y1 - xh * t30, Rr = 1.155 * xh + 0.45, rin = Math.max(0.6, xh - 0.55);
-    return { thC, Ld, pin, tipY, y1, y0, xh, ya, Rr, rin, ok: xh > 1 };
+    return { thC, Ld, aC, pin, tipY, y1, y0, xh, ya, Rr, rin, ok: xh > 1 };
   }
   // axial height of the teeth at angle u (cylinder frame, rear view): faces at -30 + 60k degrees, full height just anticlockwise of a face
   const hA = u => Hax * (1 - mod(u + PI / 6, PI / 3) / (PI / 3));
   S[277] = m => {
-    const P = m.params, G = design(P), { thC, Ld, xh, ya, Rr, rin } = G;
+    const P = m.params, G = design(P), { thC, Ld, aC, xh, ya, Rr, rin } = G;
     const T = [1.3, 0.5, 0.12, 0.7], C = T.reduce((a, b) => a + b, 0);
     m.baseSpeed = 1;
     const sc = t => { let n = Math.floor(t / C), u = t - n * C; if (u < 0) { n--; u += C; } if (u >= C) { n++; u -= C; } const [i, f] = K.stages(u, T); return { n, i, f }; };
-    const ham = t => { const { i, f } = sc(t); return i === 0 ? thC * (1 - smooth(f)) : i === 1 ? 0 : i === 2 ? thC * f * f : thC; };   // from Brown's pose (cocked)
+    const ham = t => { const { i, f } = sc(t); return aC + (i === 0 ? thC * (1 - smooth(f)) : i === 1 ? 0 : i === 2 ? thC * f * f : thC); };   // from down to full cock, and falling
     const cyc = t => sc(t).n;
     const stage = t => sc(t).i;
     // the dog: its point is on the vertical through the teeth; seated among the teeth (x = xRoot) going up, riding the backs coming down
@@ -47,7 +49,7 @@
     // ---- side view parts
     const hammer = m.kin(0, 0, 0, 3); hammer.label = 'hammer';
     m.draw(hammer, R => { R.poly(HAM, 'steel', 1.1); const g = R.g; g.save(); R.path(HAM.slice(4, 8)); g.restore(); R.circle(0, 0, 1.4, 'iron', 1); R.hatchPoly([[-1, -1], [1, -1], [1, 1], [-1, 1]], 0.7);
-      R.circle(pinB[0], pinB[1], 0.55, 'paper', 1); R.circle(4.5, -2.8, 0.6, 'paper', 1); for (let k = 0; k < 6; k++) R.line(10.5 + k * 0.5, 17.2 - k * 0.18, 10.9 + k * 0.5, 17.9 - k * 0.18, 0.6); });
+      R.circle(pinB[0], pinB[1], 0.55, 'paper', 1); R.circle(4.5, -2.8, 0.6, 'paper', 1); for (let k = 0; k < 6; k++) R.line(8.3 + k * 0.45, 17.9 + k * 0.167, 8.6 + k * 0.45, 17.1 + k * 0.167, 0.6); });   // the chequered spur
     m.script(hammer, t => ({ x: 0, y: 0, a: ham(t) }));
     m.addPin(hammer, m.ground, 0, 0);
     const cyl = m.kin(XR, ya, 0, 1); cyl.label = 'cylinder (rear view)';
@@ -76,7 +78,7 @@
       // the spring c: from the frame block down onto the back of the dog
       const s = [q[0] + (tp[0] - q[0]) * 0.62, q[1] + (tp[1] - q[1]) * 0.62], n = [-(tp[1] - q[1]) / L, (tp[0] - q[0]) / L], sp = [s[0] - n[0] * 0.9, s[1] - n[1] * 0.9];
       R.polyline([[-8.4, 11.9], [-7.9, 9], sp], 'ink', 0.9);
-      R.text('a', q[0] - 1.6, q[1] - 0.4, { size: 10 }); R.text('b', xRoot + 2.6, ya - Rr + 0.4, { size: 10 }); R.text('c', -6.2, 8.6, { size: 10 });
+      R.text('a', q[0] - 1.6, q[1] - 0.4, { size: 10 }); R.text('b', xRoot + 0.9, ya - Rr - 1.5, { size: 10 }); R.text('c', -6.2, 8.6, { size: 10 });
       // rear view: the dog's point (seen end on, it rises past the axis on the right)
       const yr = tp[1], yp = q[1]; R.rect(XR + xh - 0.45, yp, 0.9, yr - yp, 'steel', 1); R.poly([[XR + xh - 0.45, yr], [XR + xh + 0.45, yr], [XR + xh + 0.45, yr - 0.5]], 'steel', 0.8);
       R.circle(XR + xh, yr, 0.18, 'accent', 0.5);
@@ -89,14 +91,15 @@
     m.touch('the dog’s point is never inside a tooth (riding the backs on the way down)', mm => { const t = mm.phase(), tp = tip(t), u = Math.atan2(tp[1] - ya, xh) - cylAng(t); return Math.max(0, xRoot + hA(u) - tp[0] - 1e-6) * (stage(t) === 0 ? 0 : 1); }, 1e-3);
     m.touch('the dog keeps its length (pin on the tumbler to point)', mm => { const t = mm.phase(), q = G.pin(ham(t)), tp = tip(t); return Math.hypot(tp[0] - q[0], tp[1] - q[1]) - Ld; }, 1e-3);
     m.touch('one chamber (60°) for each cocking, anticlockwise seen from behind', mm => { const t = mm.phase(), n = cyc(t); return cylAng(n * C + T[0] + 0.01) - cylAng(n * C) - PI / 3; }, 1e-9);
+    m.touch('the hammer comes down on the cylinder’s rear face, not into it', mm => { const a = ham(mm.phase()); return Math.max(0, ...HAM.map(([p, q]) => xRoot - p * Math.cos(a) + q * Math.sin(a))); }, 1e-6);
     m.measure('Cylinder', () => 'one chamber per cocking');
-    m.analysis = { cycle: C, input: { label: 'Hammer (back from fired)', unit: '°', fn: mm => (thC - ham(mm.phase())) / D, effort: { value: 1.4, label: 'Thumb on the hammer’s spur, about 40 N at 35 mm (a full-size revolver)' } },
+    m.analysis = { cycle: C, input: { label: 'Hammer (back from fired)', unit: '°', fn: mm => (aFired - ham(mm.phase())) / D, effort: { value: 1.4, label: 'Thumb on the hammer’s spur, about 40 N at 35 mm (a full-size revolver)' } },
       outputs: [{ label: 'Cylinder (anticlockwise from behind)', unit: '°', fn: mm => cylAng(mm.phase()) / D }], keys: ['travel', 'dwell'],
       notes: ['The dog meets the tooth only after the hammer has come back a little (the clearance below the face), then turns the cylinder 60° by full cock. In Colt’s arms a bolt rising from the frame locks the cylinder at full cock; Brown does not show it.'] };
     m.setView(-18, -13, 39, 21);
   };
   S[277].params = [
-    { key: 'cock', label: 'Hammer’s swing in cocking', min: 25, max: 50, step: 1, value: 35, unit: '°' },
+    { key: 'cock', label: 'Hammer’s swing in cocking', min: 20, max: 45, step: 1, value: 26, unit: '°' },
     { key: 'dog', label: 'Length of the dog', min: 8, max: 11, step: 0.1, value: 9.4, unit: 'mm' }
   ];
   S[277].feasible = p => design(p).ok ? null : 'The dog would rise too little to turn the cylinder a whole chamber.';
