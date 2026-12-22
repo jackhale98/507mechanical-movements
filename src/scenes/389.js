@@ -12,11 +12,15 @@
      After four turns both pawls are thrown out and the bar let down, ready to start again. */
   const memo = new Map();
   S[389] = m => {
-    const { e, p } = m.params, hh = 1.6, O = [15, -12], ell = 17, xg = 2.6, lam = 7, Sp = [2.6, 12], lam2 = 7, w = 1.6, Nt = 4, Tl = Nt * TAU / w, Td = 4, Tc = Tl + Td;
+    const { e, p } = m.params, hh = 1.6, O = [15, -12], ell = 17, xg = 2.6, lam = 7, lam2 = 7, w = 1.6, Nt = 4, Tl = Nt * TAU / w, Td = 4, Tc = Tl + Td;
     const E = f => [O[0] + e * Math.cos(f), O[1] + e * Math.sin(f)];
     const Cy = f => { const ee = E(f); return ee[1] + Math.sqrt(ell * ell - (xg - ee[0]) * (xg - ee[0])); };
     // a pawl's point at x on its circle (up: the lifting pawl, pointing up-left; down: the stop, pointing down-left)
     const tipY = (P, L, x, up) => P[1] + (up ? 1 : -1) * Math.sqrt(Math.max(0, L * L - (x - P[0]) * (x - P[0])));
+    // the stop pawl's pin: near Brown's place, at the height which leaves as much to spare for the one pawl's dropping in at the bottom of
+    // the stroke as for the other's at the top
+    let c0 = 1e9, c1 = -1e9; for (let i = 0; i < 360; i++) { const y = Cy(i * PI / 180); c0 = Math.min(c0, y); c1 = Math.max(c1, y); }
+    const Sp = [2.6, 12], mid = (tipY([xg, c0], lam, 0, true) + tipY([xg, c1], lam, -hh, true) - tipY(Sp, lam2, 0, true) - tipY(Sp, lam2, -hh, true) - p) / 2; Sp[1] += mid - p * Math.round(mid / p);
     const key = [e, p].join();
     const sim = memo.get(key) || (() => {
       const N = 360 * Nt, tab = new Float64Array(N + 1), kL = new Int32Array(N + 1), kS = new Int32Array(N + 1);
@@ -60,16 +64,15 @@
     m.touch('the eccentric rod keeps its length', mm => { const f = f0(mm.phase()), ee = E(f); return Math.hypot(xg - ee[0], Cy(f) - ee[1]) - ell; }, 1e-9);
     m.measure('Lift', () => (sim.nT * p).toFixed(1) + ' mm (' + sim.nT + ' tooth) per turn of the eccentric');
     m.analysis = { cycle: Tc, input: { label: 'Eccentric', unit: '°', fn: mm => f0(mm.phase()) * 180 / PI },
-      // driven only while the lifting pawl carries the bar up: it settles back onto the stop by its weight, and is let down at the end
-      outputs: [{ label: 'Bar raised', unit: 'mm', fn: mm => Yat(mm.phase()) - sim.Y0, driven: mm => { const t = mm.phase(); return K.mod(t, Tc) < Tl && Yat(t + 1e-4) > Yat(t - 1e-4) + 1e-9; } }, { label: 'Cross-head', force: false /* the cross-head only carries the lifting pawl: the load is on the bar */, unit: 'mm', fn: mm => Cy(f0(mm.phase())) }], keys: ['travel', 'dwell'],
+      // driven while the lifting pawl carries the bar up, held while it rests on the stop: it settles back onto the stop by its weight, and is let down at the end
+      outputs: [{ label: 'Bar raised', unit: 'mm', fn: mm => Yat(mm.phase()) - sim.Y0, driven: mm => { const t = mm.phase(); return K.mod(t, Tc) < Tl && Yat(t + 1e-4) > Yat(t - 1e-4) - 1e-9; } }, { label: 'Cross-head', force: false /* the cross-head only carries the lifting pawl: the load is on the bar */, unit: 'mm', fn: mm => Cy(f0(mm.phase())) }], keys: ['travel', 'dwell'],
       extra: [{ label: 'Stroke of the cross-head', unit: 'mm', reduce: 'range', fn: mm => Cy(f0(mm.phase())) }],
       notes: ['The stroke must exceed one tooth for the pawl to take a fresh tooth each turn; what it exceeds by is lost motion. The mechanical advantage is roughly (handle radius) / (eccentric throw). The force figures are for the lifts alone (the bar settles back onto the stop, and is let down at the end, by its own weight); each lift ends with the eccentric at the top of its throw, where the ideal force is unbounded.'] };
     m.setView(-30, -36, 34, 45);
   };
   S[389].params = [
-    { key: 'e', label: 'Throw of the eccentric', min: 1.6, max: 3.2, step: 0.05, value: 2.5, unit: 'mm' },
+    { key: 'e', label: 'Throw of the eccentric', min: 2, max: 3.2, step: 0.05, value: 2.5, unit: 'mm' },
     { key: 'p', label: 'Pitch of the teeth', min: 2.4, max: 4, step: 0.1, value: 3, unit: 'mm' }
   ];
-  S[389].feasible = p => 2 * p.e < p.p ? 'The eccentric’s stroke is too short to take a fresh tooth each turn.' : null;
   S[389].note = 'Brown does not show how the eccentric works the lifting pawl; here its rod works a cross-head in an upright guide, with the pawl hinged to it. Both pawls are thrown out to let the bar down at the end of each lift.';
 })();
