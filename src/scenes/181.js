@@ -110,7 +110,7 @@
           if (s.kU < kc - 1e-3) { const q = D.toeU(s.kU), r = Math.hypot(q[0] - L[0], q[1] - L[1]), a = Math.atan2(q[1] - L[1], q[0] - L[0]) - s.kL; if (r < D.rq && K.wrap(a - D.ph) < kc - 1e-6 && K.wrap(a - D.ph) > -0.5) d = Math.max(d, D.rq - r); }
           if (s.kL > -kc + 1e-3) { const q = D.toeL(s.kL), r = Math.hypot(q[0] - U[0], q[1] - U[1]), a = Math.atan2(q[1] - U[1], q[0] - U[0]) - s.kU; if (r < D.rq && K.wrap(-a - D.ph) < kc - 1e-6 && K.wrap(-a - D.ph) > -0.5) d = Math.max(d, D.rq - r); } return d; }, 0.02);
       }
-      m.measure('Piston', mm => { const s = st(mm.phase()), v = s.y - st(mm.phase() - 0.01).y; return v > 0 ? 'ascending' : 'descending'; });
+      m.measure('Piston', mm => { const s = st(mm.phase()), v = st(mm.phase() + 0.01).y - s.y; return v > 0 ? 'ascending' : 'descending'; });
       m.setView(-30, -48, 62, 48);
       m.analysis = {
         input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, cycle: D.T,

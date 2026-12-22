@@ -50,7 +50,7 @@
     m.touch('studs stay within the slots\' length', mm => { const r = rStud(beta(mm.phase())); return Math.max(0, r0 - r, r - r1); }, 1e-9);
     const dia = ph => 2 * (rStud(beta(ph)) + Larm + 2.6);
     m.touch('turning d anticlockwise turns c clockwise and opens the pulley', mm => { const ph = mm.phase(), h = 1e-4, dd = thD(beta(ph + h)) - thD(beta(ph - h)), dD = dia(ph + h) - dia(ph - h); return Math.abs(dd) < 1e-7 ? 0 : Math.max(0, -Math.sign(dd) * dD); }, 1e-12);
-    m.measure('Pulley diameter', () => dia(m.phase()).toFixed(1) + ' (from ' + (2 * (r0 + Larm + 2.6)).toFixed(1) + ' to ' + (2 * (r1 + Larm + 2.6)).toFixed(1) + ')');
+    m.measure('Pulley diameter', () => dia(m.phase()).toFixed(1) + ' mm (from ' + (2 * (r0 + Larm + 2.6)).toFixed(1) + ' to ' + (2 * (r1 + Larm + 2.6)).toFixed(1) + ')');
     m.analysis = {
       notes: ['The output force is the push across the diameter: with the six arms each pushing outward with f, it is 6f ÷ 2 = 3f (the diameter grows twice as fast as each arm goes out).'],
       input: { label: 'Pinion d', unit: '°', fn: () => thD(beta(m.phase())) * 180 / PI },

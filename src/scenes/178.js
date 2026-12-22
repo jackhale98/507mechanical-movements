@@ -46,7 +46,7 @@
     m.rel('the crank turns with the shaft', mm => -mm.phase(), crank, 1, 0.01);
     const dBot = rho - e, dTop = rho + e;
     m.touch('the effective crank is shortest at the bottom', () => Math.max(0, dBot - dTop), 1e-9);
-    m.measure('Effective crank', () => dist(m.phase()).toFixed(1) + ' (from ' + dBot + ' at the bottom to ' + dTop + ' at the top)');
+    m.measure('Effective crank', () => dist(m.phase()).toFixed(1) + ' mm (from ' + dBot + ' at the bottom to ' + dTop + ' at the top)');
     m.analysis = { input: { label: 'Driving shaft', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Tool-slide', unit: 'mm', fn: mm => xT(mm.phase()) }, { force: false /* no force block: a dimension of the motion, not a load */, label: 'Effective crank', unit: 'mm', fn: mm => dist(mm.phase()) }], keys: ['travel', 'quickReturn', 'accel'] };
     const Lk = rho + e + 11; // the crank's outer end
     m.setView(Math.min(xa - 18, -Lk), Math.min(-Rd + e - 14, -Lk - 10), Math.max(Rd + 6, Lk), Math.max(Rd + e + 12, Lk));
