@@ -100,6 +100,6 @@
   S[240] = stops();
   S[240].params = [
     { key: 'z', label: 'Teeth on the wheel', min: 13, max: 40, step: 1, value: 24, unit: '' },
-    { key: 'h', label: 'Depth of the teeth', min: 1.5, max: 6, step: 0.1, value: 3.4, unit: 'mm' }
+    { key: 'h', label: 'Depth of the teeth', min: 1.5, max: 5.5, step: 0.1, value: 3.4, unit: 'mm' }
   ];
 })();
