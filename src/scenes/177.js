@@ -51,7 +51,8 @@
     m.rel('coupled: the crank turns with the driving wrist, 1 : 1', mm => tl(mm.phase()).w, mm => tl(mm.phase()).c, 1, 0.01, mm => tl(mm.phase()).mode === 'on');
     m.rel('uncoupled: the crank stands while the wrist goes round', mm => tl(mm.phase()).w, mm => tl(mm.phase()).c, 0, 0.01, mm => tl(mm.phase()).mode === 'off');
     m.touch('the ring is only turned with the wrist at its centre', mm => { const t = mm.phase(), s = tl(t); if (s.mode !== 'switch') return 0; const p = wristP(t), a = ca(t); return Math.hypot(p[0] - Rc * Math.cos(a), p[1] - Rc * Math.sin(a)); }, 1e-6);
-    m.analysis = { input: { label: 'Driving wrist', unit: '°', fn: () => wr(m.phase()) * 180 / PI }, outputs: [{ label: 'Crank', unit: '°', fn: () => ca(m.phase()) * 180 / PI }], keys: ['ratio', 'dwell'], cycle: C };
+    m.analysis = { input: { label: 'Driving wrist', unit: '°', fn: () => wr(m.phase()) * 180 / PI }, outputs: [{ label: 'Crank', unit: '°', fn: () => ca(m.phase()) * 180 / PI }], keys: ['dwell'], cycle: C,
+      extra: [{ label: 'Wrist lies within the ring for, each turn', unit: '°', reduce: 'value', fn: () => 4 * Math.asin((Rr + 2.4 + rp) / 2 / Rc) * 180 / PI, digits: 0 }, { label: 'Ring left on each side of the slot', unit: 'mm', reduce: 'value', fn: () => Rr - ws, digits: 1 }] };
     m.setView(-Rc - 10, -Rc - 24, Rc + 10, Rc + 16);
   };
   S[177] = m => ringCoupling(Object.assign({}, m.params, { start: 'off' }))(m);

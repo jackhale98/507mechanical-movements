@@ -83,7 +83,8 @@
     m.script(pin, ph => { const q = M.at(ph), r = Math.hypot(q.g[0], q.g[1]); return { x: r * Math.cos(M.a0), y: r * Math.sin(M.a0), a: q.psi }; });
     let rMin = 1e9, rMax = 0; for (const q of M.G) { const r = Math.hypot(q[0], q[1]); rMin = Math.min(rMin, r); rMax = Math.max(rMax, r); }
     m.drawUnder(R => { const c = Math.cos(M.a0), s = Math.sin(M.a0); R.dash((rMin - 1) * c, (rMin - 1) * s, (Rw + 3) * c, (Rw + 3) * s, 0.8); });
-    m.drawOver(R => { const c = Math.cos(M.a0), s = Math.sin(M.a0), q = M.at(m.phase()), r = Math.hypot(q.g[0], q.g[1]); R.circle(r * c, r * s, 0.8, 'ink', 0.5);
+    m.drawOver(R => { for (const [t, i] of o.letters || []) { const W = M.at(m.phase()).W, d = M.rp + 1.25 * M.mo + 2.2, x = M.G[i][0] + d * M.N[i][0], y = M.G[i][1] + d * M.N[i][1]; R.text(t, x * Math.cos(W) - y * Math.sin(W), x * Math.sin(W) + y * Math.cos(W), { size: 11 }); }
+      const c = Math.cos(M.a0), s = Math.sin(M.a0), q = M.at(m.phase()), r = Math.hypot(q.g[0], q.g[1]); R.circle(r * c, r * s, 0.8, 'ink', 0.5);
       R.text(o.caption ? o.caption(q) : '', 0, Rw + 4, { size: 11 }); });
     // checks: the pinion is in rolling contact with the tooth curve (its centre at rp from it) and clear of it everywhere
     const local = mm => { const q = M.at(mm.phase()); return q.g; };
@@ -109,7 +110,7 @@
     const Ao = Ro - rp, Ai = Ri + rp, gam = gapFor(E, Ao, Ai, rp, zp, 0.5);
     const M = mangle(m, { G: loop2(E, Ao, Ai, gam), rp, zp, side: 1, alpha0: -PI / 2 });
     const onOuter = q => q.i < 900, onInner = q => q.i >= 1060 && q.i < 1960;
-    const { wheel, pin } = mangleScene(m, M, { Rw: Ro + ec + 5, speed: 3, caption: q => onOuter(q) ? 'outer teeth: same way as the pinion' : onInner(q) ? 'inner teeth: the other way' : 'the pinion goes round the end' });
+    const { wheel, pin } = mangleScene(m, M, { Rw: Ro + ec + 5, speed: 3, letters: [['b', 1960 + 30], ['d', 1960 + 130]], caption: q => onOuter(q) ? 'outer teeth: same way as the pinion' : onInner(q) ? 'inner teeth: the other way' : 'the pinion goes round the end' });
     // the instantaneous ratio wheel : pinion = W'(s) / psi'(s), read from the exact table at the nearest and farthest points of each circle
     const rate = i => { const j = i + 1; return (M.W[j] - M.W[i]) / (M.psi[j] - M.psi[i]); };
     const pick = (i0, i1, far) => { let b = i0 + 40, bv = far ? -1 : 1e9; for (let i = i0 + 40; i < i1 - 40; i++) { const r = Math.hypot(M.G[i][0], M.G[i][1]); if (far ? r > bv : r < bv) { bv = r; b = i; } } return b; };

@@ -14,9 +14,9 @@
      Then the drum is backed off by hand, the hooks fall in, and it runs on at its working speed. */
   const fn = (o = {}) => m => {
     const P = Object.assign({}, m.params, o), RA = 30, RD = P.RD, rs = 2.2, RB = 12.5, rp = 9.5, L = P.L, hw = 0.9, beta0 = 28 * PI / 180, psiMax = P.psi * PI / 180;
-    let T = o.period ?? 13;
+    let T = o.period ?? 13, back = 0.35;
     const studs = [140, 20, 260].map(d => [RD * Math.cos(d * PI / 180), RD * Math.sin(d * PI / 180)]), n3 = TAU / 3;
-    const w0 = o.w0 ?? 0.6, acc = o.acc ?? 1.2, wc = o.wc ?? 1.5, back = 0.35, tBack = 9, tFold = 10, tRun = 10.8;
+    const w0 = o.w0 ?? 0.6, acc = o.acc ?? 1.2, wc = o.wc ?? 1.5, tBack = 9, tFold = 10, tRun = 10.8;
     const hook = [[0, hw], [L, hw], [L + 0.4, 0], [L + 0.2, -2.6], [L - 1.0, -2.8], [L - 1.0, -hw], [0, -hw]];   // its beak stands out on the outer side (-y)
     const hookAt = (k, phi, psi) => { const th = phi + k * n3, piv = [rp * Math.cos(th + PI / 2), rp * Math.sin(th + PI / 2)], dir = th + PI / 2 + PI / 2 + beta0 - psi;
       return { piv, dir, pts: hook.map(q => { const r = rotP(q, dir); return [piv[0] + r[0], piv[1] + r[1]]; }) }; };
@@ -38,6 +38,8 @@
         phi0 = (lo + hi) / 2; if (Math.abs(wr(gain(phi0))) < 1e-6) R1 = run(phi0); }
       // where no starting angle does it (the catch jumps from one stud to the next), the drum runs on a little longer before the next runaway
       if (!R1) { let best = 9; for (let i = 0; i < N; i++) { const short = mod(-v[i], n3); if (short < best) { best = short; phi0 = i / N * n3; } } if (best < 9) { R1 = run(phi0); T += best / w0; cEnd += best; } } }
+    // backed off far enough for the hooks to fall in clear of the studs (the time run on afterwards made up to match)
+    if (R1) for (let i = 0; i < 6; i++) { let clear = true; for (let j = 0; j <= 12 && clear; j++) clear = gapAt(R1.pc - back, psiRun(R1.tc) * j / 12) > 0; if (clear) break; back += 0.12; T += 0.12 / w0; }
     const ok = !!R1;
     const tc = R1 ? R1.tc : 4, pc = R1 ? R1.pc : 0, pEnd = pc + cEnd, drift = pEnd - phi0, cyc = Math.round(drift / n3), psiC = psiRun(tc);
     const phiCyc = u => { if (u <= tc) return R1 ? R1.pf(u) : 0; if (u < tBack) return pc; if (u < tRun) return pc - back * smooth((u - tBack) / (tFold - tBack)); return pc - back + w0 * (u - tRun); };
@@ -79,4 +81,7 @@
     { key: 'L', label: 'Hook arm length', min: 10, max: 15, step: 0.25, value: 13, unit: 'mm' },
     { key: 'psi', label: 'Hooks fly out by', min: 50, max: 85, step: 1, value: 72, unit: '°' }
   ];
+  // how far out a hook's end reaches from the shaft when flown out: it must come to the studs
+  S[253].feasible = p => { const b = (118 - p.psi) * PI / 180, reach = Math.max(...[[p.L, 0.9], [p.L + 0.4, 0], [p.L + 0.2, -2.6], [p.L - 1, -2.8]].map(q => { const r = rotP(q, b); return Math.hypot(9.5 + r[0], r[1]); }));
+    return reach < p.RD - 2.2 + 0.2 ? 'Flown out, the hooks don’t reach the studs: lengthen them, let them fly out further or set the studs nearer in.' : null; };
 })();

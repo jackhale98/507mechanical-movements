@@ -27,7 +27,7 @@
     c2.z = 1; c1.z = 2; link.z = 3;
     m.drive(c1, 1.1);
     c1.label = 'driving crank'; c2.label = 'driven crank'; link.label = 'drag link';
-    // checks: the driven crank is where the four-bar closes (Brown's: frame 16, cranks 20 and 26, link 24: the frame is the shortest bar,
+    // checks: the driven crank is where the four-bar closes (as in Brown's figure: equal cranks, the link a little longer, the shafts close together: the frame is the shortest bar,
     // so both cranks turn fully); the link keeps its length; as a drag link both turn the same way, the driven one faster and slower by turns
     const pins = () => { const a1 = c1.body.getAngle(), a2 = c2.body.getAngle(); return [[A[0] + r1 * Math.cos(a1), A[1] + r1 * Math.sin(a1)], [B[0] + r2 * Math.cos(a2), B[1] + r2 * Math.sin(a2)]]; };
     m.touch('driven crank where the linkage closes', () => wrap(c2.body.getAngle() - at(c1.body.getAngle()).psi), 0.02);
@@ -52,10 +52,10 @@
     };
   };
   S[231].params = [
-    { key: 'g', label: 'Distance between the shafts', min: 2, max: 40, step: 0.5, value: 16, unit: 'mm' },
-    { key: 'r1', label: 'Driving crank', min: 4, max: 40, step: 0.5, value: 20, unit: 'mm' },
-    { key: 'l', label: 'Link', min: 4, max: 50, step: 0.5, value: 24, unit: 'mm' },
-    { key: 'r2', label: 'Driven crank', min: 4, max: 40, step: 0.5, value: 26, unit: 'mm' }
+    { key: 'g', label: 'Distance between the shafts', min: 2, max: 40, step: 0.5, value: 10, unit: 'mm' },
+    { key: 'r1', label: 'Driving crank', min: 4, max: 40, step: 0.5, value: 24, unit: 'mm' },
+    { key: 'l', label: 'Link', min: 4, max: 50, step: 0.5, value: 27, unit: 'mm' },
+    { key: 'r2', label: 'Driven crank', min: 4, max: 40, step: 0.5, value: 24, unit: 'mm' }
   ];
   S[231].feasible = p => ({
     locks: 'These lengths can’t make a full turn: the longest bar is too long for the others (shortest + longest must not exceed the other two), so the linkage locks part way round.',
