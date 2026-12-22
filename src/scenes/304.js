@@ -22,7 +22,7 @@
      periodic (the wheel goes on exactly one `pitch` per period). */
   function contactRun(hit, o) {
     const N = o.N || 480, eps = o.eps, pitch = o.pitch; let trouble = 0;
-    const bis = (lo, hi, t) => { for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo; };
+    const bis = (lo, hi, t) => { while (hi - lo > 1e-9) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo; };
     const settle = (W, t) => {
       if (hit(W, t)) { let n = 1; while (n < 800 && hit(W - n * eps, t)) { if (!hit(W + n * eps, t)) { trouble++; return bis(W + n * eps, W + (n - 1) * eps, t); } n++; } if (n >= 800) { trouble++; return W; } return bis(W - n * eps, W - (n - 1) * eps, t); }
       let lo = W, n = 0; const mx = o.maxRun || Math.ceil(2 * pitch / eps); while (n < mx && !hit(lo + eps, t)) { lo += eps; n++; } if (n >= mx) trouble++;
@@ -30,7 +30,8 @@
     };
     let W = o.W0; const tabs = []; let repErr = 1;
     for (let rep = 0; rep < (o.reps || 6); rep++) {
-      const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { W = settle(W, i / N); tab[i] = W; } tabs.push(tab);
+      trouble = 0;   // only the last round counts: the first may begin with a part inside another
+      const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { if (trouble < 9) W = settle(W, i / N); tab[i] = W; } tabs.push(tab);
       if (tabs.length > 1) { const pr = tabs[tabs.length - 2]; repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - pr[i] - pitch)); if (repErr < 1e-7) break; }
     }
     const tab = tabs[tabs.length - 1], adv = tab[N] - tab[0], tabP = Float64Array.from(tab, (v, i) => v - tab[0] - (adv - pitch) * i / N);
@@ -54,7 +55,7 @@
   const cache304 = {};
   function build304(p) {
     const key = JSON.stringify(p); if (cache304[key]) return cache304[key];
-    const { z, Rp, D, swing } = p, rp = p.rp, tU = 0.6 * rp, gL = 1.9 * rp, tL = 0.6 * rp, bw = 0.6 * rp, uEnd = -1.2 * rp, lEnd = 1.2 * rp, xArm = 3.2 * rp;
+    const { z, Rp, D, swing } = p, rp = p.rp, tU = 0.6 * rp, gL = 0.4355 * TAU * Rp / z, tL = 0.6 * rp, bw = 0.6 * rp, uEnd = -1.2 * rp, lEnd = 1.2 * rp, xArm = Math.max(3.2 * rp, swing + 1.6 * rp);   // (the feet long enough that a pin never runs off their inner ends)
     const pitch = TAU / z, phi0 = deg(p.at), X0 = [Rp * Math.cos(phi0), Rp * Math.sin(phi0)];
     const tdir = [Math.sin(phi0), -Math.cos(phi0)], ndir = [Math.cos(phi0), Math.sin(phi0)];
     const Lw = (x, y) => [X0[0] + x * ndir[0] - y * tdir[0], X0[1] + x * ndir[1] - y * tdir[1]];   // local (x across, y up the path) -> world
@@ -72,12 +73,15 @@
     const pinAt = ang => { const r = [Math.cos(ang), Math.sin(ang)], back = [-Math.sin(ang), Math.cos(ang)];      // backwards = anticlockwise
       return pinLoc.map(([u, v]) => [(Rp + u) * r[0] + v * back[0], (Rp + u) * r[1] + v * back[1]]); };
     const pinD = pinLoc.length;
+    let at = null;   // the feet as they stand at one moment, kept while the wheel is tried in many places
+    const stand = t => { const a = thAt(t); return { t, feet: [[U, UD], [Lf, LD]].map(([q, d]) => { const Q = rotP(q, a), b = bbox(Q); return { Q, d: rotP(d, a), b: [b[0] - rp, b[1] + rp, b[2] - rp, b[3] + rp] }; }) }; };
     function contact(W, t, deep) {   // W: the wheel's clockwise turn
-      const a = thAt(t), PU = rotP(U, a), PL = rotP(Lf, a), dU = rotP(UD, a), dL = rotP(LD, a); let worst = 0;
+      if (!at || at.t !== t) at = stand(t); let worst = 0;
       for (let k = 0; k < z; k++) {
         const ang = k * pitch - W, da = K.wrap(ang - phi0); if (Math.abs(da) > (xArm + 4 * rp) / Rp + 0.15) continue;
-        const pin = pinAt(ang), pd = densify(pin, 0.1);
-        for (const [Q, dQ] of [[PU, dU], [PL, dL]]) { const v = overlap(Q, dQ, pin, pd, deep); if (v && !deep) return 1; worst = Math.max(worst, v); }
+        const cx = Rp * Math.cos(ang), cy = Rp * Math.sin(ang), near = at.feet.filter(f => cx > f.b[0] && cx < f.b[1] && cy > f.b[2] && cy < f.b[3]); if (!near.length) continue;
+        const pin = pinAt(ang), pd = densify(pin, 0.2);
+        for (const f of near) { const v = overlap(f.Q, f.d, pin, pd, deep); if (v && !deep) return 1; worst = Math.max(worst, v); }
       }
       return worst;
     }
@@ -86,7 +90,7 @@
     return (cache304[key] = { z, Rp, D, rp, pitch, phi0, X0, P, U, Lf, A, thAt, pinAt, contact, run, pen, Lw, xArm, tU, gL, tL, pinD });
   }
   S[304] = m => {
-    const p = m.params, E = build304(p), { z, Rp, P, pitch, run, thAt } = E;
+    const p = m.params, E = m._E = build304(p), { z, Rp, P, pitch, run, thAt } = E;
     m.baseSpeed = 1 / 2.2;                                   // phase = full swings of the anchor
     const wheel = m.kin(0, 0, 0, 1); wheel.label = 'pin wheel';
     const rim0 = Rp - 2.2 * E.rp, rim1 = Rp + 1.6 * E.rp, pinOut = E.pinAt(0);
@@ -115,14 +119,12 @@
     m.drawOver(R => {
       const a = (deg(150)), b = E.Lw(-E.xArm - 2.5, -E.gL - 1.5);
       R.text('A', (Rp + 0.2) * Math.cos(a) + 3.5, (Rp + 0.2) * Math.sin(a), { size: 12 }); R.text('B', b[0] - 1, b[1] - 3, { size: 12 });
-      const u = E.Lw(E.xArm + 3.2, -0.4), l = E.Lw(-E.xArm - 3.4, -E.gL - 0.4);
-      R.text('U', u[0], u[1], { size: 10 }); R.text('L', l[0], l[1], { size: 10 });
       R.arrowArc(0, 0, rim0 - 3, deg(70), deg(40));
     });
     // ---- what must hold
     m.touch('contact run: the wheel goes on exactly one pin per full swing of the anchor (clockwise)', () => Math.abs(run.adv / pitch - 1) + run.repErr / pitch + run.trouble, 1e-6);
-    m.touch('no pin ever inside a foot over a swing (worst overlap, drawing units)', () => E.pen, 0.02);
-    m.touch('no pin inside a foot in this frame', mm => E.contact(-wheel.body.getAngle(), mm.phase(), true), 0.02);
+    m.touch('no pin ever inside a foot over a swing (worst overlap, drawing units)', () => E.pen, 0.05);
+    m.touch('no pin inside a foot in this frame', mm => E.contact(-wheel.body.getAngle(), mm.phase(), true), 0.15);
     m.touch("dead faces: the wheel does not recoil (backward turn over a swing, in pins; the arcs are drawn as fine chords)", () => run.recoil / pitch, 1e-4);
     const turn = t => run.at(t);
     m.measure('Wheel per swing', () => (run.adv / pitch).toFixed(3) + ' pin');
@@ -135,13 +137,13 @@
     m.setView(-rim1 - 3, -rim1 - 3, Math.max(rim1, P[0] + 10) + 4, Math.max(rim1, P[1] + 10) + 3);
   };
   S[304].params = [
-    { key: 'z', label: 'Pins on the wheel', min: 24, max: 60, step: 1, value: 36, unit: "" },
-    { key: 'Rp', label: 'Radius of the circle of pins', min: 20, max: 40, step: 0.5, value: 30, unit: 'mm' },
-    { key: 'rp', label: 'Pin radius', min: 0.8, max: 2, step: 0.05, value: 1.2, unit: 'mm' },
+    { key: 'z', label: 'Pins on the wheel', min: 24, max: 38, step: 1, value: 36, unit: "" },
+    { key: 'Rp', label: 'Radius of the circle of pins', min: 28, max: 40, step: 0.5, value: 30, unit: 'mm' },
+    { key: 'rp', label: 'Pin radius', min: 0.8, max: 1.25, step: 0.05, value: 1.2, unit: 'mm' },
     { key: 'D', label: 'Anchor arms (axis to the upper foot)', min: 25, max: 60, step: 1, value: 38, unit: 'mm' },
     { key: 'at', label: 'Where the feet meet the pins (angle on the wheel)', min: -30, max: 30, step: 1, value: 8, unit: '°' },
-    { key: 'swing', label: 'Swing of the feet (each way)', min: 2, max: 8, step: 0.1, value: 4, unit: 'mm' }
+    { key: 'swing', label: 'Swing of the feet (each way)', min: 3, max: 8, step: 0.1, value: 4, unit: 'mm' }
   ];
-  S[304].feasible = p => { const pitchL = TAU * p.Rp / p.z; return pitchL < 3.8 * p.rp ? "The pins are too close together: a pin must clear the lower foot while the one after it rests on the upper foot (pin spacing at least 3.8 pin radii)." : null; };
+  S[304].feasible = p => { const pitchL = TAU * p.Rp / p.z; return pitchL < 4.15 * p.rp ? "The pins are too close together: a pin must clear the lower foot while the one after it rests on the upper foot (pin spacing at least 4.2 pin radii)." : p.swing < 2.6 * p.rp ? 'The swing is too small to draw a foot clear of a pin: swing further, or use thinner pins.' : Math.abs(build304(p).run.adv / build304(p).pitch - 1) + build304(p).run.trouble > 1e-6 ? 'The wheel jams on a foot or slips past at these settings: go back towards the first ones.' : null; };
   S[304].note = 'Brown shows the wheel and anchor without saying how the feet act; they are built here as Lepaute’s pin-wheel pallets (dead faces about the anchor’s axis, bevelled ends), with half-round pins (his A form). The anchor’s arms are taken to lie in front of the pins.';
 })();

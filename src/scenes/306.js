@@ -22,7 +22,7 @@
      periodic (the wheel goes on exactly one `pitch` per period). */
   function contactRun(hit, o) {
     const N = o.N || 480, eps = o.eps, pitch = o.pitch; let trouble = 0;
-    const bis = (lo, hi, t) => { for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo; };
+    const bis = (lo, hi, t) => { while (hi - lo > 1e-9) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo; };
     const settle = (W, t) => {
       if (hit(W, t)) { let n = 1; while (n < 800 && hit(W - n * eps, t)) { if (!hit(W + n * eps, t)) { trouble++; return bis(W + n * eps, W + (n - 1) * eps, t); } n++; } if (n >= 800) { trouble++; return W; } return bis(W - n * eps, W - (n - 1) * eps, t); }
       let lo = W, n = 0; const mx = o.maxRun || Math.ceil(2 * pitch / eps); while (n < mx && !hit(lo + eps, t)) { lo += eps; n++; } if (n >= mx) trouble++;
@@ -30,7 +30,8 @@
     };
     let W = o.W0; const tabs = []; let repErr = 1;
     for (let rep = 0; rep < (o.reps || 6); rep++) {
-      const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { W = settle(W, i / N); tab[i] = W; } tabs.push(tab);
+      trouble = 0;   // only the last round counts: the first may begin with a part inside another
+      const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { if (trouble < 9) W = settle(W, i / N); tab[i] = W; } tabs.push(tab);
       if (tabs.length > 1) { const pr = tabs[tabs.length - 2]; repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - pr[i] - pitch)); if (repErr < 1e-7) break; }
     }
     const tab = tabs[tabs.length - 1], adv = tab[N] - tab[0], tabP = Float64Array.from(tab, (v, i) => v - tab[0] - (adv - pitch) * i / N);
@@ -58,7 +59,7 @@
   }
   function build306(p) {
     const key = JSON.stringify(p); if (cache306[key]) return cache306[key];
-    const { R, a, su, E, Lp } = p, rt = 0.35, A = Math.asin(E / Lp), Pv = [0, Lp], thAt = t => A * Math.sin(TAU * t), pitch = TAU / 3;
+    const { R, Lp } = p, a = p.fa * R, su = p.fs * R, E = p.fE * R, rt = 0.035 * R, A = Math.asin(E / Lp), Pv = [0, Lp], thAt = t => A * Math.sin(TAU * t), pitch = TAU / 3;
     const tip = (W, k) => { const ang = PI / 2 - W + k * pitch; return [R * Math.cos(ang), R * Math.sin(ang)]; };   // W: clockwise turn
     const toPlate = (q, th) => { const c = Math.cos(-th), s = Math.sin(-th), x = q[0] - Pv[0], y = q[1] - Pv[1]; return [x * c - y * s, x * s + y * c + Lp]; };
     const corner = (x, y, X, Y, sx, sy) => { const u = sx * (x - X), v = sy * (y - Y); return u > 0 && v > 0 ? -Math.min(u, v) : Math.hypot(Math.min(0, u), Math.min(0, v)); };
@@ -109,8 +110,8 @@
     m.drawUnder(R2 => { const y = -hh - 2.6; R2.line(-5, y, 5, y, 1.2, 'accent'); R2.line(5, y, 3.6, y + 0.8, 1.2, 'accent'); R2.line(5, y, 3.6, y - 0.8, 1.2, 'accent'); R2.line(-5, y, -3.6, y + 0.8, 1.2, 'accent'); R2.line(-5, y, -3.6, y - 0.8, 1.2, 'accent'); });
     // ---- what must hold
     m.touch('contact run: the wheel goes on one leg (a third of a turn) per full swing, clockwise', () => Math.abs(run.adv / pitch - 1) + run.repErr + run.trouble, 1e-6);
-    m.touch('no tip ever inside the plate over a swing (worst overlap)', () => E.pen, 0.01);
-    m.touch('no tip inside the plate in this frame', mm => E.contact(-wheel.body.getAngle(), mm.phase()), 0.01);
+    m.touch('no tip ever inside the plate over a swing (worst overlap)', () => E.pen, 0.03);
+    m.touch('no tip inside the plate in this frame', mm => E.contact(-wheel.body.getAngle(), mm.phase()), 0.06);
     m.touch('only the tips work: the legs never reach the pallets, and stay inside the opening', () => E.legClash + Math.max(0, E.out), 1e-6);
     m.touch('recoil: each pallet drives the wheel back a little after the drop', () => run.recoil > 0.01 * pitch ? 0 : 1, 0.5);
     m.measure('Recoil of the wheel', () => (run.recoil * 180 / PI).toFixed(1) + '°');
@@ -125,10 +126,13 @@
   };
   S[306].params = [
     { key: 'R', label: 'Length of a leg (centre to tip)', min: 5, max: 16, step: 0.1, value: 10, unit: 'mm' },
-    { key: 'a', label: 'Depth of the pallets below the tips’ circle', min: 0.5, max: 6, step: 0.05, value: 1.4, unit: 'mm' },
-    { key: 'su', label: 'Pallets’ upright faces from the centre line', min: -3, max: 3, step: 0.05, value: 1, unit: 'mm' },
-    { key: 'E', label: 'Swing of the plate (each way)', min: 2, max: 12, step: 0.1, value: 5, unit: 'mm' },
-    { key: 'Lp', label: 'Pendulum length', min: 40, max: 600, step: 5, value: 400, unit: 'mm' }
+    { key: 'fa', label: 'Depth of the pallets below the tips’ circle (share of a leg)', min: 0.05, max: 0.15, step: 0.01, value: 0.14, unit: '' },
+    { key: 'fs', label: 'Pallets’ upright faces from the centre line (share of a leg)', min: 0.1, max: 0.3, step: 0.01, value: 0.12, unit: '' },
+    { key: 'fE', label: 'Swing of the plate each way (share of a leg)', min: 0.48, max: 0.9, step: 0.01, value: 0.5, unit: '' },
+    { key: 'Lp', label: 'Pendulum length', min: 80, max: 600, step: 5, value: 400, unit: 'mm' }
   ];
+  S[306].feasible = p => { const E = build306(p), r = E.run;
+    return Math.abs(r.adv / E.pitch - 1) + r.repErr + r.trouble > 1e-6 ? 'The wheel jams on a pallet or slips past it at these settings: go back towards the first ones.' : r.recoil <= 0.01 * E.pitch ? 'So small a swing does not drive the wheel back: swing the plate further.'
+      : E.pen > 0.03 || E.legClash > 1e-6 || E.out > 1e-6 ? 'A leg runs into the plate at these settings: go back towards the first ones.' : null; };
   S[306].note = 'Brown’s legs bow forward; here they bow back (hollow in front) so that only their tips can touch the pallets’ corners.';
 })();

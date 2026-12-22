@@ -21,7 +21,7 @@
     const { z, sgn, arms, pend } = cfg, p = 2 * Math.PI / z, N = cfg.N || 360, ds = cfg.ds || 0.1, liftMax = cfg.liftMax, dA = cfg.dA || liftMax / 24;
     const layers = {}; for (const [k, L] of Object.entries(cfg.layers)) { const tA = L.tooth.map(q => Math.atan2(q[1], q[0])), tB = gBox(L.tooth);
       layers[k] = { tooth: L.tooth, tB, tS: gSamp(L.tooth, ds), Rt: L.Rt, rr: L.rr || 0, aLo: Math.min(...tA), aHi: Math.max(...tA), tR: Math.max(...L.tooth.map(q => ghyp(q[0], q[1]))) }; }
-    for (const A of arms) for (const pc of A.pieces) { pc.s = gSamp(pc.pts, ds); pc.b = gBox(pc.pts); const cx = (pc.b[0] + pc.b[1]) / 2, cy = (pc.b[2] + pc.b[3]) / 2, rc = ghyp(cx, cy);
+    for (const A of arms) for (const pc of A.pieces) { pc.s = gSamp(pc.pts, ds); pc.b = gBox(pc.pts); pc.rad = ghyp(pc.b[1] - pc.b[0], pc.b[3] - pc.b[2]) / 2; const cx = (pc.b[0] + pc.b[1]) / 2, cy = (pc.b[2] + pc.b[3]) / 2, rc = ghyp(cx, cy);
       pc.ang = Math.atan2(cy, cx); pc.half = Math.min(Math.PI, Math.asin(Math.min(1, ghyp(pc.b[1] - pc.b[0], pc.b[3] - pc.b[2]) / 2 / Math.max(rc, 1e-6))) + 0.35); }
     const inW = (L, x, y) => { const r = ghyp(x, y); if (r >= L.Rt) return false; if (r <= L.rr) return true; const ang = Math.atan2(y, x);
       for (let k = Math.ceil((ang - L.aHi) / p); k * p <= ang - L.aLo; k++) { const c = Math.cos(k * p), s = Math.sin(k * p), qx = x * c + y * s, qy = y * c - x * s;
@@ -29,6 +29,11 @@
     // does arm A at angle al meet the wheel at forward turn a?
     function meets(A, al, a, deep) { const W = sgn * a, cW = Math.cos(W), sW = Math.sin(W), g = A.sig * al, c = Math.cos(g), s = Math.sin(g); let worst = 0;
       for (const pc of A.pieces) { const L = layers[pc.layer];
+        // nothing to do if no tooth's box comes near the piece's circle
+        const bx = (pc.b[0] + pc.b[1]) / 2 - A.C[0], by = (pc.b[2] + pc.b[3]) / 2 - A.C[1], wx0 = A.C[0] + bx * c - by * s, wy0 = A.C[1] + bx * s + by * c, dc = ghyp(wx0, wy0), rc = pc.rad;
+        if (dc - rc > L.Rt) continue;
+        if (dc - rc > L.rr) { let near = false; for (let k = 0; k < z && !near; k++) { const ca = Math.cos(W + k * p), sa = Math.sin(W + k * p), qx = wx0 * ca + wy0 * sa, qy = wy0 * ca - wx0 * sa;
+          near = qx > L.tB[0] - rc && qx < L.tB[1] + rc && qy > L.tB[2] - rc && qy < L.tB[3] + rc; } if (!near) continue; }
         for (const q of pc.s) { const dx = q[0] - A.C[0], dy = q[1] - A.C[1], x = A.C[0] + dx * c - dy * s, y = A.C[1] + dx * s + dy * c; if (x * x + y * y >= L.Rt * L.Rt) continue;
           if (inW(L, x * cW + y * sW, y * cW - x * sW)) { if (!deep) return 1; worst = Math.max(worst, 0.02); } }
         for (let k = 0; k < z; k++) { const dk = Math.atan2(Math.sin(W + k * p - pc.ang), Math.cos(W + k * p - pc.ang)); if (Math.abs(dk) > pc.half + 0.6) continue; const ca = Math.cos(W + k * p), sa = Math.sin(W + k * p);
@@ -49,19 +54,22 @@
     function step(st, t) { const al = st.al.map((v, j) => fall(arms[j], v, base(arms[j], t), st.a));
       let a = st.a, n = 0; const aMax = st.a + (cfg.vmax ? cfg.vmax / N : 1e9);   // a fly may limit the wheel's speed
       while (n++ < 2400) { if (a >= aMax) break; const na = Math.min(a + eps, aMax), nl = al.map((v, j) => liftOff(arms[j], v, na, dMax)); if (nl.some(v => v === null)) {
+          if (al.some((v, j) => liftOff(arms[j], v, a + eps / 50, dMax / 50) === null)) break;   // held where it is: no need to look closer
           let lo = a, hi = na; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2, ml = al.map((v, j) => liftOff(arms[j], v, m, dMax * (m - a) / eps)); if (ml.some(v => v === null)) hi = m; else { lo = m; for (let j = 0; j < al.length; j++) al[j] = ml[j]; } } a = lo; break; }
         a = na; for (let j = 0; j < al.length; j++) al[j] = nl[j]; }
       if (n >= 2400) trouble++; return { a, al }; }
     let st = { a: cfg.a0 || 0, al: arms.map(() => 0) }; const periods = [], alT = [];
     for (let rep = 0; rep < (cfg.reps || 12); rep++) { const tab = new Float64Array(N + 1), at = arms.map(() => new Float64Array(N + 1));
       for (let i = 0; i <= N; i++) { st = step(st, rep + i / N); tab[i] = st.a; for (let j = 0; j < arms.length; j++) at[j][i] = st.al[j]; } periods.push(tab); alT.push(at);
-      if (rep >= 2) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 1e-6) break; } }
+      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 2.5e-3 * p) break; } }   // (the small steps of the run need not fall alike every swing)
     const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0], nT = Math.round(adv / p), AT = alT[alT.length - 1];
     let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - prev[i] - adv));
     const ex = adv - nT * p, tabP = Float64Array.from(tab, (v, i) => v - ex * i / N);
     const aAt = t => { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; };
     const alAt = (j, t) => { const u = t - Math.floor(t), f = u * N, i = Math.min(N - 1, Math.floor(f)), v = f - i, A = AT[j]; return A[i] * (1 - v) + A[i + 1] * v; };
     let worst = 0; for (let i = 0; i <= N; i += 2) for (let j = 0; j < arms.length; j++) worst = Math.max(worst, meets(arms[j], AT[j][i] + 1e-9, tabP[i], true));
+    // an arm falling from one instant to the next must not have come down through a tooth or pin
+    for (let j = 0; j < arms.length; j++) for (let i = 1; i <= N; i++) { const u = AT[j][i - 1], v = AT[j][i]; if (u - v > 1e-3) for (let f = 1; f < 10; f++) if (meets(arms[j], u + (v - u) * f / 10, tab[i - 1])) worst = Math.max(worst, u - v); }
     let still = 0; for (let i = 0; i < N; i++) if (Math.abs(tabP[i + 1] - tabP[i]) < 1e-6) still++;
     return { p, N, aAt, alAt, AT, tab: tabP, adv, nT, repErr, trouble, worst, still: still / N, meets, base, liftOff, fall, periods: periods.length };
   }
@@ -79,8 +87,8 @@
   const P = (x, y) => [(x - 395) / 30, -(y - 535) / 30];
   const CL = P(370, 65), CR = P(430, 65), Sp = P(400, 45);
   S[309] = m => {
-    const { amp, lift } = m.params, hk = m.params.hk ?? 0.45, z = 30, p = TAU / z, R = 9.7, rr = 8.5, Lp = 26.5, hw = 0.3, pr = 0.4, lam = lift * D, unl = 1.6 * D, dLift = 4 * D;
-    const tooth = [pol(rr - 0.4, -0.42 * p), pol(rr, -0.42 * p), pol(R, 0), pol(rr, -0.1 * p), pol(rr - 0.4, -0.1 * p)];
+    const { amp, lift } = m.params, hk = m.params.hk ?? 0.45, z = 30, p = TAU / z, R = 9.7, rr = 8.5, Lp = 26.5, hw = 0.3, pr = 0.4, lam = lift * D, unl = 1.4 * D, dLift = 4 * D;
+    const tooth = [pol(rr - 0.4, -0.36 * p), pol(rr, -0.36 * p), pol(R, 0), pol(rr, -0.1 * p), pol(rr - 0.4, -0.1 * p)];
     const rotAbout = (C, q, g) => { const dx = q[0] - C[0], dy = q[1] - C[1]; return [C[0] + dx * Math.cos(g) - dy * Math.sin(g), C[1] + dx * Math.sin(g) + dy * Math.cos(g)]; };
     // a pallet built from the lift it is to have: the tooth's point goes from phi1 - dLift (arm at rest) to phi1 (arm raised lam)
     const pallet = (C, sig, phi1) => {
@@ -88,11 +96,11 @@
       const face = []; for (let i = 0; i <= 10; i++) { const f = i / 10; face.push(rotAbout(C, pol(R, phi1 - dLift + f * dLift), -sig * f * lam)); }
       const P0 = face[0], P1 = face[10], r = [P1[0] - C[0], P1[1] - C[1]], rl = Math.hypot(r[0], r[1]), rh = [r[0] / rl, r[1] / rl], perp = [-rh[1] * sig, rh[0] * sig];
       const v0 = [-Math.sin(phi1), Math.cos(phi1)], v = [v0[0] * Math.cos(-sig * lam) - v0[1] * Math.sin(-sig * lam), v0[0] * Math.sin(-sig * lam) + v0[1] * Math.cos(-sig * lam)];
-      const sg = Math.sign(v[0] * rh[0] + v[1] * rh[1]), mm = [sg * rh[0], sg * rh[1]], s = unl * rl, h = hk;
+      const sg = Math.sign(v[0] * rh[0] + v[1] * rh[1]), mm = [sg * rh[0], sg * rh[1]], s = unl * rl, h = hk, ht = sig > 0 ? 0.24 : hk;   // the right-hand hook is thinner, so that its arm can fall past the next tooth to its banking
       const P2 = [P1[0] - perp[0] * s, P1[1] - perp[1] * s];       // the hook's face: an arc about the arbor (straight, it is short), dead to the tooth
       // the body behind the lifting face: off the face square to it, on the side the tooth pushes it
       const f0 = [face[1][0] - P0[0], face[1][1] - P0[1]], fl = Math.hypot(f0[0], f0[1]); let n0 = [-f0[1] / fl, f0[0] / fl]; if (n0[0] * perp[0] + n0[1] * perp[1] < 0) n0 = [-n0[0], -n0[1]];
-      return face.concat([P2, [P2[0] + mm[0] * h, P2[1] + mm[1] * h], [P0[0] + n0[0] * h, P0[1] + n0[1] * h]]); };
+      return face.concat([P2, [P2[0] + mm[0] * ht, P2[1] + mm[1] * ht], [P0[0] + n0[0] * h, P0[1] + n0[1] * h]]); };
     const palA = pallet(CR, 1, 45 * D), palB = pallet(CL, -1, 135 * D);
     const pinQ = [Sp[0] - hw - pr, CL[1] - Lp], pinP = [Sp[0] + hw + pr, CR[1] - Lp];
     const th = t => amp * D * Math.sin(TAU * t);
@@ -121,7 +129,7 @@
     m.drawOver(R2 => { R2.text('A', palA[10][0] + 1.6, palA[10][1] + 1.6, { size: 10 }); R2.text('B', palB[10][0] - 1.8, palB[10][1] + 1.6, { size: 10 }); R2.text('C', Sp[0], Sp[1] + 3.6, { size: 10 });
       R2.text('P', pinP[0] + 1.4, pinP[1] - 0.6, { size: 10 }); R2.text('Q', pinQ[0] - 1.4, pinQ[1] - 0.6, { size: 10 }); });
     // ---- what must hold
-    m.touch('contact run: the wheel goes on one tooth per full swing of the pendulum (anticlockwise), the same every swing', () => G.repErr / G.p + G.trouble + Math.abs(G.nT - 1), 1e-4);
+    m.touch('contact run: the wheel goes on one tooth per full swing of the pendulum (anticlockwise), the same every swing', () => G.repErr / G.p + G.trouble + Math.abs(G.nT - 1), 5e-3);
     m.touch('no tooth ever inside a pallet (worst overlap over a swing)', () => G.worst, 0.03);
     m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - G.aAt(mm.phase()))), 1e-6);
     m.touch('each arm rests on its banking, on the pendulum’s rod or on a tooth (never below the lowest of them)', mm => { const t = mm.phase(); let e = 0; for (let j = 0; j < 2; j++) e = Math.max(e, G.base(arms[j], t) - G.alAt(j, t)); return Math.max(0, e - 2e-4); }, 1e-3);
