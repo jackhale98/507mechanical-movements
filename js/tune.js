@@ -277,19 +277,22 @@
     let sm = 0, sw = 0; for (let i = 0; i < n; i++) if (moving[i]) { const w = t.X[i + 1] - t.X[i]; sm += E[i] * w; sw += w; }
     // at a strike or a release the ratio can shoot up for an instant: the figures leave that out, and the panel says so
     let snap = Infinity; if (!rev) for (let i = 0; i < n; i++) if (moving[i] && edge[i] && E[i] < snap) snap = E[i]; if (!(snap < lo * 0.8)) snap = 0;
-    const held = 100 * still.filter(Boolean).length / still.length, idle = 100 * driven.filter(d => !d).length / driven.length;
+    const held = 100 * still.filter(Boolean).length / still.length, idle = 100 * driven.filter((d, i) => !d && !still[i]).length / driven.length; // (a stretch where both stand is counted once, as held)
     return { E, mask: moving, over, deadAt, lo: rev && deadAt.length ? 0 : lo, hi: !rev && (deadAt.length || restEnds) ? Infinity : hi, restEnds, cap, eff, uin, uout, ki, ko, same: ki === ko, mlo, mhi, rev,
       mean: rev && sw ? sm / sw : null, weakAt: posAt(t.X[iw], t), ui: t.ui, snap, held, idle, Ein, byCycle: t.byCycle, span: t.span };
   }
   // three significant figures, the way an engineer would quote a load
   const sig = v => { if (!isFinite(v)) return '∞'; const a = Math.abs(v); if (a === 0) return '0'; const d = Math.max(0, 2 - Math.floor(Math.log10(a))); return (+v.toFixed(Math.min(d, 6))).toLocaleString('en', { maximumFractionDigits: Math.min(d, 6) }); };
   const fmtE = (v, u) => !isFinite(v) ? 'unbounded' : v >= 1e4 ? sig(v / 1000) + ' k' + u : sig(v) + ' ' + u;
+  const the = x => /^(both|the|a|an|one|each|all|its)\b/i.test(x) ? x : 'the ' + x;
+  const plural = x => /^both\b/i.test(x) || /[^sui]s$/i.test(x);          // ‘wedges’, not ‘cross’, ‘axis’
+  const vb = (x, v) => plural(x) ? v : v + 's';
   function forceRows(F, O, A) {
     const rows = [], notes = [], o = nm(O.o.label), ip = nm(A.input.label).replace(/ angle$/, ''), at = x => `${posTxt(x, F)} ${F.byCycle ? 'of the cycle' : F.ui === 's' ? 'into the cycle' : 'of the input'}`;
     const wo = F.ko === 'ang' ? 'torque' : 'force', wi = F.ki === 'ang' ? 'torque' : 'force', ideal = F.eff < 1 ? ', ideal' : '';
     // the effort typed as a force at a drawn arm (or a scene's own scale-free value): the result doesn't depend on the drawing's scale
     const ed = F.rev ? O.o.effort : A.input.effort, scaleFree = !!ed && (!!ed.scaleFree || ((F.rev ? F.ko : F.ki) === 'ang' && ed.radius > 0));
-    const rng = (a, b, f, deadWord) => !isFinite(b) ? `${f(a)} at least; ${deadWord} ${F.deadAt.length ? 'at the dead points' : `as the ${o} comes to rest`}` : Math.abs(b - a) <= 1e-3 * Math.abs(a) ? `${f(a)}, constant` : `${f(a)} to ${f(b)}`;
+    const rng = (a, b, f, deadWord) => !isFinite(b) ? `${f(a)} at least; ${deadWord} ${F.deadAt.length ? 'at the dead points' : `as ${the(o)} ${vb(o, 'come')} to rest`}` : Math.abs(b - a) <= 1e-3 * Math.abs(a) ? `${f(a)}, constant` : `${f(a)} to ${f(b)}`;
     // over several turns of the input: given once, for each turn, only when they do come round at the same places every turn
     let dl = F.deadAt, each = false; const turns = Math.round(F.span / 360);
     if (!F.byCycle && isAng(F.ui) && turns > 1 && Math.abs(F.span - 360 * turns) < 1) { const g = [], tol = Math.max(6, F.span / 180);
@@ -299,28 +302,28 @@
     if (F.rev) {
       // the output drives: what it gives at the input
       const maR = e => F.deadAt.length ? `${sig(e / F.mlo)} × at most; 0 at the dead points` : rng(e / F.mhi, e / F.mlo, v => `${sig(v)} ×`);
-      if (F.same) { rows.push([`Mechanical advantage${ideal} (${wi} on the ${ip} ÷ ${wo} on the ${o})`, maR(1)]); if (F.eff < 1) rows.push(['Mechanical advantage, with friction', maR(F.eff)]); }
+      if (F.same) { rows.push([`Mechanical advantage${ideal} (${wi} on ${the(ip)} ÷ ${wo} on ${the(o)})`, maR(1)]); if (F.eff < 1) rows.push(['Mechanical advantage, with friction', maR(F.eff)]); }
       else if (F.ki === 'ang') rows.push([`Equivalent arm${ideal} (torque = force × arm)`, F.deadAt.length ? `${sig(1e3 / F.mlo)} mm at most; 0 at the dead points` : rng(1e3 / F.mhi, 1e3 / F.mlo, v => sig(v) + ' mm')]);
       else rows.push([`Equivalent radius${ideal} (force = torque ÷ radius)`, rng(1e3 * F.mlo, 1e3 * F.mhi, v => sig(v) + ' mm', 'unbounded')]);
-      rows.push([`${wi[0].toUpperCase() + wi.slice(1)} on the ${ip}`, F.deadAt.length ? `${fmtE(F.hi, F.uin)} at most; 0 at the dead points` : rng(F.lo, F.hi, v => fmtE(v, F.uin))]);
+      rows.push([`${wi[0].toUpperCase() + wi.slice(1)} on ${the(ip)}`, F.deadAt.length ? `${fmtE(F.hi, F.uin)} at most; 0 at the dead points` : rng(F.lo, F.hi, v => fmtE(v, F.uin))]);
       if (F.mean != null) rows.push([`Mean ${wi}, while driven`, fmtE(F.mean, F.uin)]);
       if (F.eff < 1) rows.push(['Efficiency allowed for', `${sig(100 * F.eff)}%`]);
       if (F.hi / Math.max(F.lo, 1e-12) > 1.01) rows.push(['Greatest at', at(F.weakAt)]);
-      if (F.deadAt.length) notes.push(`${deadTxt}: there the ${o} stops for an instant while the ${ip} moves on, so the ${wo} on it gives the ${ip} no ${wi}; a flywheel, a second cylinder or crank, or the momentum of the parts must carry it past.`);
+      if (F.deadAt.length) notes.push(`${deadTxt}: there ${the(o)} ${vb(o, 'stop')} for an instant while ${the(ip)} ${vb(ip, 'move')} on, so the ${wo} on it gives ${the(ip)} no ${wi}; a flywheel, a second cylinder or crank, or the momentum of the parts must carry it past.`);
     } else {
       if (F.same) { rows.push([`Mechanical advantage${ideal} (${wo} out ÷ in)`, rng(F.mlo, F.mhi, v => `${sig(v)} ×`, 'unbounded')]);
         if (F.eff < 1) rows.push(['Mechanical advantage, with friction', rng(F.eff * F.mlo, F.eff * F.mhi, v => `${sig(v)} ×`, 'unbounded')]); }
-      else if (F.ki === 'ang') rows.push([`Equivalent arm${ideal} (force = torque ÷ arm)`, !isFinite(F.mhi) ? `${sig(1e3 / F.mlo)} mm at most; 0 ${F.deadAt.length ? 'at the dead points' : `as the ${o} comes to rest`}` : rng(1e3 / F.mhi, 1e3 / F.mlo, v => sig(v) + ' mm')]);
+      else if (F.ki === 'ang') rows.push([`Equivalent arm${ideal} (force = torque ÷ arm)`, !isFinite(F.mhi) ? `${sig(1e3 / F.mlo)} mm at most; 0 ${F.deadAt.length ? 'at the dead points' : `as ${the(o)} ${vb(o, 'come')} to rest`}` : rng(1e3 / F.mhi, 1e3 / F.mlo, v => sig(v) + ' mm')]);
       else rows.push([`Equivalent radius${ideal} (torque = force × radius)`, rng(1e3 * F.mlo, 1e3 * F.mhi, v => sig(v) + ' mm', 'unbounded')]);
       rows.push([`Output ${wo}, ${o}`, rng(F.lo, F.hi, v => fmtE(v, F.uout), 'unbounded')]);
       if (F.eff < 1) rows.push(['Efficiency allowed for', `${sig(100 * F.eff)}%`]);
       if (F.hi / F.lo > 1.01) rows.push(['Weakest at', at(F.weakAt)]);
-      if (F.deadAt.length) notes.push(`${deadTxt}: the ${o} stops for an instant while the input moves on, so the ideal ${wo} there is unbounded. A load or an obstruction met there is carried by the frame and the joints, not passed back to the input; and if the ${o} were the driver, it could not start the input from there.`);
+      if (F.deadAt.length) notes.push(`${deadTxt}: ${the(o)} ${vb(o, 'stop')} for an instant while the input moves on, so the ideal ${wo} there is unbounded. A load or an obstruction met there is carried by the frame and the joints, not passed back to the input; and if ${the(o)} were the driver, it could not start the input from there.`);
       if (isFinite(F.hi) && F.hi / F.lo > 4) notes.push(`The ${wo} available varies ${sig(F.hi / F.lo)}-fold over the cycle; a steady load is most likely to stall the drive near ${at(F.weakAt)}.`);
     }
-    if (F.snap) notes.push(`For an instant, as the parts strike or let go, the ${o} moves much faster and the ${wo} on it drops to about ${fmtE(F.snap, F.uout)}; the figures above are for the steady driving between.`);
-    if (F.held >= 1) notes.push(`Held still for ${sig(F.held)}% of the cycle: then no work passes between the ${ip} and the ${o}, and a load on it is carried by whatever holds it (a stop, a lock or a dwell).`);
-    if (F.idle >= 5) notes.push(`For ${sig(F.idle)}% of the cycle the ${o} isn’t driven through this connection (the input stands or turns back, or the part falls or springs back by itself); those stretches are left out.`);
+    if (F.snap) notes.push(`For an instant, as the parts strike or let go, ${the(o)} ${vb(o, 'move')} much faster and the ${wo} on it drops to about ${fmtE(F.snap, F.uout)}; the figures above are for the steady driving between.`);
+    if (F.held >= 1) notes.push(`Held still for ${sig(F.held)}% of the cycle: then no work passes between ${the(ip)} and ${the(o)}, and a load on it is carried by whatever holds it (a stop, a lock or a dwell).`);
+    if (F.idle >= 5) notes.push(`For ${sig(F.idle)}% of the cycle ${the(o)} ${plural(o) ? 'aren’t' : 'isn’t'} driven through this connection (the input stands or turns back, or the part falls or springs back by itself); those stretches are left out.`);
     if (!F.same && !scaleFree) notes.push(`Lengths are drawing units read as millimetres, so this ${F.rev ? wi : wo} depends on the drawing’s scale: at twice the size every arm doubles, and the ${F.rev ? wi : wo} ${(F.ki === 'ang') === !F.rev ? 'halves' : 'doubles'}.`);
     return { rows, notes };
   }
