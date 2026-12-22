@@ -43,7 +43,7 @@
   S[101].params = [
     { key: 'h', label: 'Drop from the pivot to the bar', min: 10, max: 44, step: 0.5, value: 26, unit: 'mm' },
     { key: 'amp', label: 'Swing each way', min: 5, max: 55, step: 1, value: 30, unit: '°' },
-    { key: 'L', label: 'Lever length', min: 20, max: 90, step: 1, value: 56, unit: 'mm' }
+    { key: 'L', label: 'Lever length', min: 38, max: 90, step: 1, value: 56, unit: 'mm' }
   ];
   S[101].feasible = p => p.L < p.h / Math.cos(p.amp * PI / 180) + 9 ? 'The lever is too short: at the end of its swing the pin would run out of the bottom of the slot. It must reach 9 mm past the bar at the widest swing.' : null;
 })();

@@ -91,7 +91,7 @@
     m.rel('the die advances only the difference of the pitches per turn', ta, mm => Yd(mm.phase()), hand * (p1 - p2) / TAU, 0.01, fwd);
     m.touch('the fixed nut stays on the coarse thread', mm => { const y = Yp(mm.phase()); return Math.max(0, (y - 2) - yN, (yN + 5) - (y + top)); }, 0.001);
     m.touch('the die stays on the fine thread', mm => { const y = Yp(mm.phase()), yd = yD + Yd(mm.phase()); return Math.max(0, (y + bot) - (yd - 4), (yd + 4) - (y - 2)); }, 0.001);
-    m.measure('Die travel per turn', () => (p1 - p2) + ' (= ' + p1 + ' - ' + p2 + ')');
+    m.measure('Die travel per turn', () => +(p1 - p2).toFixed(2) + ' mm (= ' + p1 + ' − ' + p2 + ')');
     m.setView(-30, Math.min(-48, -A / TAU * p1 + bot - 4), 30, 50);
     m.analysis = {
       input: { label: 'Screw', unit: '°', fn: mm => ta(mm) * 180 / PI, effort: { force: 200, radius: 18, label: 'Hand at the bar’s end' } },

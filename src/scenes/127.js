@@ -33,7 +33,7 @@
     const fwd = mm2 => Math.cos(mm2.phase()) > 0.05; // one way of the swing: both ways sum to nothing
     m.rel('the left rack moves r per radian of the gear, downward for anticlockwise', gear, mm2 => yL(mm2.phase()), -r, 0.01, fwd);
     m.rel('the right rack moves the other way, as far', mm2 => yL(mm2.phase()), mm2 => yR(mm2.phase()), -1, 0.01, fwd);
-    m.measure('Rack travel per degree of handle', () => (r * PI / 180).toFixed(3));
+    m.measure('Rack travel per degree of handle', () => (r * PI / 180).toFixed(3) + ' mm');
     const xm = Math.max(72, hl + 6);
     const ym = 52 + tr + 5;
     m.setView(-xm, -ym, xm, ym);

@@ -47,7 +47,7 @@
     const NS = 160, seatTab = new Float64Array(NS + 1); for (let i = 0; i <= NS; i++) { const L = -1.02 * A + 2.04 * A * i / NS; seatTab[i] = lowest(x => hitsRoot(L, x), thHi, thLo); }
     const seatOf = L => { const f = Math.max(0, Math.min(NS, (L + 1.02 * A) / (2.04 * A) * NS)), i = Math.min(NS - 1, Math.floor(f)), u = f - i; return seatTab[i] * (1 - u) + seatTab[i + 1] * u; };
     // one full cycle: so many feeds on the right, the pawl thrown over, as many feeds on the left (the first in the same turn as the throw), and thrown back
-    const C = 2 * strokes + 1, Tper = C * TAU, N = 240 * C;
+    const C = 2 * strokes + 1, Tper = C * TAU, N = 180 * C;
     // which side the pawl works on; the throws are timed so that it comes down on the teeth while the lever moves back for that side
     const mode = t => { const tt = mod(t, Tper), c = Math.min(C - 1, Math.floor(tt / TAU)), u = tt / TAU - c;
       const thr = (src, dst, v) => ({ throwing: true, src, dst, v, to: v < 0.47 ? src : dst, flip: src * (1 - 2 * smooth((v - 0.35) / 0.25)) });
@@ -61,7 +61,7 @@
     let th = PI - th0; // (the first pass only settles the state: it starts a turn and a half before the end, with the pawl on the left)
     for (let rep = 0; rep < 2; rep++) {
       const Wstart = W;
-      for (let i = rep ? 0 : N - 360; i <= N; i++) {
+      for (let i = rep ? 0 : N - 270; i <= N; i++) {
         const t = i / N * Tper, dt = Tper / N, lam = lamAt(t), lamPrev = lamAt(t - dt), md = mode(t), to = md.to;
         // canonical quantities: the left-hand pawl is worked out as the mirror image of a right-hand one
         const L = to * lam, dL = to * (lam - lamPrev), Wc = to * W; let thc = to > 0 ? th : PI - th, pushed = false;

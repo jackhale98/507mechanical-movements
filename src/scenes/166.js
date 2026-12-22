@@ -42,7 +42,7 @@
       return Math.max(Math.abs(off), L - slot - along, along - L, 0) - 0; }, 1e-3);
     m.rel('while the pin crosses the slot the mould rests', mm => mm.phase(), () => mould.body.getPosition().x, 0, 0.01, mm => state(mm.phase()) === 0 && state(mm.phase() - 0.03) === 0 && state(mm.phase() + 0.03) === 0);
     m.touch('the mould moves only when the pin bears on an end of the slot', mm => { const ph = mm.phase(), p = pin(ph), x = Xm(ph), D = Math.hypot(p[0] - x, p[1] - yM); const st = state(ph); return st === 0 || state(ph - 0.02) !== st || state(ph + 0.02) !== st ? 0 : Math.min(Math.abs(D - L), Math.abs(D - L + slot)); }, 0.02);
-    m.measure('Mould stroke', () => (x1 - x0).toFixed(1) + ' (2r = ' + 2 * r + ', less the slot)');
+    m.measure('Mould stroke', () => (x1 - x0).toFixed(1) + ' mm (2r = ' + 2 * r + ', less the slot)');
     m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Mould', unit: 'mm', fn: mm => Xm(mm.phase()) }], keys: ['travel', 'dwell', 'accel'] };
     m.setView(-Rd - 3, -Rd - 12, x1 + 30, Rd + 3);
   };

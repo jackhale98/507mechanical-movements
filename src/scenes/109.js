@@ -109,7 +109,7 @@
       // root at the blank's left edge (local top in the upright view) must pass through the cutter point
       const top = xr - hb * Lb * thB(t) / TAU, root = top + Lb / 2, e = mod(cut.body.getPosition().y - root + Lb / 2, Lb) - Lb / 2;
       return Math.abs(e) + Math.abs(cut.body.getPosition().x + 6 + dep - (xB - rb + dep)); }, 0.01);
-    m.measure('Pitch cut', () => (Lb).toFixed(2) + ' = lead × ' + z2 + '/' + z1 + (hb < 0 ? ' (left-hand)' : ''));
+    m.measure('Pitch cut', () => (Lb).toFixed(2) + ' mm = lead × ' + z2 + '/' + z1 + (hb < 0 ? ' (left-hand)' : ''));
     m.setView(xL - 12, yG - 12, xB + 12, yT + 11);
     const cyc = D.reduce((a, b) => a + b, 0);
     m.analysis = {

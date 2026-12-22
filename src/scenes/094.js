@@ -65,7 +65,7 @@
     m.touch('bolt stays in the spiral groove', mm => { const a = back.body.getAngle(); return distPoly(rotP(bolt(), -a), spiral, false); }, 0.03);
     m.touch('bolt stays within the slot ends', mm => { const r = Math.hypot(...bolt()); return Math.max(0, sIn - r, r - sOut); }, 0.01);
     m.rel('turning the spiral plate anticlockwise draws the bolt in (pitch / turn)', back, mm => Math.hypot(...bolt()), -k, 0.01, mm => Math.cos(mm.phase()) > 0.05); // one way of the swing: over both ways it sums to nothing
-    m.measure('Throw of the crank', () => Math.hypot(...bolt()).toFixed(1));
+    m.measure('Throw of the crank', () => Math.hypot(...bolt()).toFixed(1) + ' mm');
     m.setView(-Rp - 8, -Rp - 4, Rp + 8, Rp + 4);
     m.analysis = {
       force: false, // no force block: turning the spiral plate sets the crank’s throw: an adjustment, not a drive

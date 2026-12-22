@@ -38,7 +38,7 @@
     m.analysis = { input: { label: 'Crank angle', unit: '°', fn: () => m.phase() * 180 / Math.PI, effort: { force: 200, radius: crank, label: 'Hand on the crank handle' } }, outputs: [{ label: 'Load height', unit: 'mm', fn: () => lift(m.phase()) }],
       keys: ['travel', 'ratio'] }; // (load ÷ force at the handle is in the force block)
     m.setView(-36, -44, 40, Math.max(36, yD + crank + 4));
-    m.measure('Rise per turn of the crank', () => (Math.PI * (rL - rS)).toFixed(1) + ' (π × (R − r))');
+    m.measure('Rise per turn of the crank', () => (Math.PI * (rL - rS)).toFixed(1) + ' mm (π × (R − r))');
   };
   S[129] = windlass();
   S[129].params = [{ key: 'R', label: 'Large barrel radius', min: 6, max: 10, step: 0.5, value: 9, unit: 'mm' },

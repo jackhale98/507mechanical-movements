@@ -82,7 +82,7 @@
     m.rel('screw (and ram) moves one lead per turn of the bar; a clockwise turn (from above) lowers it', ta, ry, hand * pt / TAU, 0.01, mm => Math.sin(mm.phase()) > 0.05); // on the way down: down and back sum to nothing
     m.touch('ram comes down onto the work and never into it', mm => Math.max(0, work - (work + ry(mm) - Ymin)), 0.001);
     m.touch('ram stays in its guide', mm => { const top = yBot + ry(mm), bot = work + ry(mm) - Ymin; return Math.max(0, -19 - top, bot - (-24)); }, 0.001);
-    m.measure('Ram travel per turn', () => pt + ' (one lead)');
+    m.measure('Ram travel per turn', () => pt + ' mm (one lead)');
     m.setView(-Math.max(36, Lh + 6), -48, Math.max(36, Lh + 6), 40);
     m.analysis = {
       input: { label: 'Cross-bar', unit: '°', fn: mm => ta(mm) * 180 / PI, effort: { force: 200, radius: Lh, label: 'Hand at the ball' } },

@@ -89,7 +89,7 @@
     const at = (c) => mm => Math.abs(K.wrap(PI / 2 - mm.phase() - c)) < dw - 0.05;
     m.rel('valve held open (dwell) while the cam\'s high part passes', mm => mm.phase(), yy, 0, 0.01, at(0));
     m.rel('valve held shut (dwell) while the low part passes', mm => mm.phase(), yy, 0, 0.01, at(PI));
-    m.measure('Yoke', () => 'dwell, rise, dwell, fall; stroke ' + (2 * e));
+    m.measure('Yoke', () => 'dwell, rise, dwell, fall; stroke ' + (2 * e) + ' mm');
     m.touch('the cam clears its shaft (its least radius exceeds the shaft)', mm => Math.max(0, rs + 0.5 - Math.min(...prof.map(q => Math.hypot(q[0], q[1])))), 0.001);
     m.setView(-W - 16, -hT - 38 - e, W + 16, hT + 18 + e + 3);
     m.analysis = {

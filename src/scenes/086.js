@@ -825,7 +825,7 @@
     m.touch('hooked, the hook bears on the cam’s face', mm => { const ph = mm.phase(); if (!drv(ph)) return 0; const hp = hookP(w(ph), kap(w(ph))); return wrap(Math.atan2(hp[1], hp[0]) - face(ph)); }, 0.002);
     m.touch('the catch’s end never rises into the stop', mm => Math.max(0, endB(w(mm.phase()), kap(w(mm.phase())))[1] - (ys - rB)), 1e-6);
     m.touch('the wheel is back at rest before the cam comes round', () => w(TAU + phE - 0.01), 1e-9);
-    m.measure('Rope drawn in each turn', () => (-wR * RW).toFixed(1));
+    m.measure('Rope drawn in each turn', () => (-wR * RW).toFixed(1) + ' mm');
     m.setView(xP - 7, yG - 3, 36, yB + 5);
     m.analysis = {
       input: { label: 'Shaft and cam C (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },

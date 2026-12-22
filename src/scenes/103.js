@@ -79,7 +79,7 @@
     m.rel('slide moves one lead per turn, to the left for a positive turn of the right-hand screw', drv, sx, -hand * pt / TAU, 0.01);
     m.touch('slide stays on the bed', mm => slide.body.getPosition().y, 0.001);
     m.touch('nut stays on the threaded length', mm => Math.max(0, xl + 6 - sx(mm), sx(mm) - (xe - 6)), 0.01);
-    m.measure('Slide travel per turn', () => pt + ' (one lead)');
+    m.measure('Slide travel per turn', () => pt + ' mm (one lead)');
     m.setView(xl - 18, -20, xe + 6, Ys + rs + 8);
     const helix = Math.atan(pt / (TAU * (rs - dth / 2))) * 180 / PI; // at the mean radius of the thread
     m.analysis = {

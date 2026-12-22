@@ -51,7 +51,7 @@
     m.rel('both side shafts turn the same way (both gear with the centre gear)', gl, gr, 1, 0.01);
     m.rel('rising, the rack rolls on the left sector\'s pitch circle', gl, mm2 => Y(mm2.phase()), rs, 0.01, mm2 => { const u = mod(mm2.phase(), TAU); return u > 0.03 && u < PI - 0.03; });
     m.rel('falling, the rack rolls on the right sector\'s pitch circle', gr, mm2 => Y(mm2.phase()), -rs, 0.01, mm2 => { const u = mod(mm2.phase(), TAU); return u > PI + 0.03 && u < TAU - 0.03; });
-    m.measure('Rack stroke', () => 'half the sector\'s pitch circumference, ' + stroke.toFixed(1));
+    m.measure('Rack stroke', () => 'half the sector\'s pitch circumference, ' + stroke.toFixed(1) + ' mm');
     m.setView(-a - 2 * rs - 8, -stroke / 2 - half - 28, a + 2 * rs + 8, stroke / 2 + half + 20);
     m.analysis = {
       input: { label: 'Double rack', unit: 'mm', fn: mm2 => Y(mm2.phase()) },

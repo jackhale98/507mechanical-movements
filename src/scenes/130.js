@@ -36,7 +36,7 @@
     m.drawOver(R => { R.text(Math.cos(m.phase()) > 0 ? 'cam rising: it lifts the arm and the jaws close' : 'cam falling: the arm\'s weight opens the jaws', -8, 19, { size: 10.5 }); });
     m.touch('the arm\'s underside lies on the cam', mm => { const c = Cc(mm.phase()), b = upper.body.getAngle(), n = [-Math.sin(b), Math.cos(b)]; return (c[0] * n[0] + c[1] * n[1]) + h0 + rc; }, 0.01);
     m.rel('the jaw moves opposite to the long arm\'s end, as Lj : La', mm => wp(upper, -La, 0)[1], mm => wp(upper, Lj, 0)[1], -Lj / La, 0.01, mm => Math.cos(mm.phase()) > 0.05); // while the cam rises: up and down sum to nothing
-    m.measure('Jaw opening at the tip', () => Math.max(0, tip(b0(m.phase()))).toFixed(1));
+    m.measure('Jaw opening at the tip', () => Math.max(0, tip(b0(m.phase()))).toFixed(1) + ' mm');
     m.setView(Math.min(-66, -La - 6, S0[0] - e - rc - 4), yG - 4, 50, 24);
     const gap = () => tip(upper.body.getAngle());
     m.touch('the jaws’ tips come together and never pass through each other', mm => Math.max(0, -tip(b0(mm.phase()))), 0.01);

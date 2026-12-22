@@ -27,7 +27,7 @@
     m.drawUnder(R => R.centre(O[0], O[1], r + 8));
     const ym = Math.max(22, r + 7, Math.abs(e) + h + 4);
     m.setView(Math.min(-50, O[0] - r - 8), -ym, Math.max(46, xMax + w / 2 + 8), ym);
-    m.measure('Crank : rod', () => `${r} : ${l}`);
+    m.measure('Crank : rod', () => `${r} mm : ${l} mm`);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => c.body.getAngle() * deg },
       outputs: [{ label: 'Crosshead', unit: 'mm', fn: () => sl.body.getPosition().x - O[0] }],

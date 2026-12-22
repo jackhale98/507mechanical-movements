@@ -50,7 +50,7 @@
     m.touch('the link joins the pitman’s end to the main crank’s pin', () => { const p = at(pit, 0), b = at(main, r1), l0 = at(link, 0), l1 = at(link, Lk); return Math.max(Math.hypot(b[0] - l0[0], b[1] - l0[1]), Math.hypot(p[0] - l1[0], p[1] - l1[1])); }, 1e-3);
     m.touch('the pitman is pinned to the intermediate crank and to the cross-head', () => { const c = at(crank2, r2), p = at(pit, d1), q = at(pit, d1 + d2), h = head.body.getPosition(); return Math.max(Math.hypot(c[0] - p[0], c[1] - p[1]), Math.hypot(q[0] - h.x, q[1] - h.y)); }, 1e-3);
     m.touch('the main crank always turns the same way, once per turn of the other', mm => { const ph = mm.phase(); let d = th1(ph + 0.01) - th1(ph); d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.max(0, -d); }, 1e-9);
-    m.measure('Pitman end’s distance from the main shaft', () => { const q = Pl(m.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]).toFixed(1) + ' (from ' + rMin.toFixed(1) + ' to ' + rMax.toFixed(1) + ')'; });
+    m.measure('Pitman end’s distance from the main shaft', () => { const q = Pl(m.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]).toFixed(1) + ' (from ' + rMin.toFixed(1) + ' to ' + rMax.toFixed(1) + ' mm)'; });
     m.analysis = {
       // against the main crank, which the engine drives (the intermediate crank only guides the pitman)
       input: { label: 'Main crank, from the opening position', unit: '°', fn: mm => th1(mm.phase()) * 180 / PI }, outputs: [

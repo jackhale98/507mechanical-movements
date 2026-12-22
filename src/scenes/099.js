@@ -47,7 +47,7 @@
     const fy = mm => fol.body.getPosition().y;
     m.rel('stud moves one pitch per turn of the disk, towards the centre as the disk turns anticlockwise', disk, fy, k, 0.01);
     m.touch('stud bears between two turns of the rib', mm => { const p = rotP([0, fy(mm)], -disk.body.getAngle()); return distPoly(p, spiral, false) - (pf / 2); }, 0.05);
-    m.measure('Feed', () => pf + ' per turn');
+    m.measure('Feed', () => pf + ' mm per turn');
     m.setView(-Rd - 4, -Rd - 28, Rd + 4, Rd + 3);
     m.analysis = {
       input: { label: 'Disk', unit: '°', fn: () => disk.body.getAngle() * 180 / PI },
@@ -88,8 +88,8 @@
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[99] = spiralFeed();
   S[99].params = [
-    { key: 'pitch', label: 'Pitch of the spiral (feed per turn)', min: 2, max: 6, step: 0.1, value: 4.4, unit: 'mm' },
-    { key: 'R', label: 'Disk radius', min: 22, max: 44, step: 0.5, value: 30, unit: 'mm' }
+    { key: 'pitch', label: 'Pitch of the spiral (feed per turn)', min: 2, max: 5, step: 0.1, value: 4.4, unit: 'mm' },
+    { key: 'R', label: 'Disk radius', min: 27, max: 44, step: 0.5, value: 30, unit: 'mm' }
   ];
   S[99].feasible = p => (5.2 * (4.4 / p.pitch) * (p.R - 6 - 1.12) / 22.88 < 5) ? 'The spiral has too few turns on this disk for the slide’s travel (the disk turns nearly two turns each way): use a larger disk or a finer pitch.' : null;
 })();

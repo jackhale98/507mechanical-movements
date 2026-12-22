@@ -66,7 +66,7 @@
     const yy = mm => yoke.body.getPosition().y, inDwell = (c, half) => mm => Math.abs(K.wrap(mm.phase() - c)) < half;
     m.rel('yoke stands at the top while the arc about the shaft bears', mm => mm.phase(), yy, 0, 0.02, inDwell(0, deg(28)));
     m.rel('yoke stands at the bottom while the hub bears', mm => mm.phase(), yy, 0, 0.02, inDwell(PI, deg(28)));
-    m.measure('Yoke', () => 'stands 60°, moves 120°, stands 60°, returns 120° (stroke ' + w + ')');
+    m.measure('Yoke', () => 'stands 60°, moves 120°, stands 60°, returns 120° (stroke ' + w + ' mm)');
     m.setView(-hw - th - 6, -(H / 2 + th + rodL + w / 2 - 6), hw + th + 6, H / 2 + th + rodL + w / 2 - 6);
     m.analysis = {
       input: { label: 'Eccentric', unit: '°', fn: mm => mm.phase() * 180 / PI },

@@ -84,7 +84,7 @@
     m.touch('the lower beam’s middle stays in its guide', () => wp(lb, hl, 0)[0] - xM, 0.02);
     m.touch('the upright rod is jointed to the middle of the upper beam', () => g.d(wp(ub, hu, 0), wp(out)), 0.02);
     const span = {}; m.measure('Rod traverse in this turn of the left gear', mm => { const k = Math.floor(mm.phase() / TAU);
-      if (!(k in span)) { let lo = 1e9, hi = -1e9; for (let i = 0; i <= 72; i++) { const y = g.pose((k + i / 72) * TAU).y; lo = Math.min(lo, y); hi = Math.max(hi, y); } span[k] = (hi - lo).toFixed(1); } return span[k]; });
+      if (!(k in span)) { let lo = 1e9, hi = -1e9; for (let i = 0; i <= 72; i++) { const y = g.pose((k + i / 72) * TAU).y; lo = Math.min(lo, y); hi = Math.max(hi, y); } span[k] = (hi - lo).toFixed(1) + ' mm'; } return span[k]; });
     m.setView(-g.R1 - 6, -Math.max(g.R1, g.R2, g.R3) - 6, Math.max(O3[0] + g.R3 + 6, 100), g.yN0 + 38);
     m.analysis = {
       input: { label: 'Left gear', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },

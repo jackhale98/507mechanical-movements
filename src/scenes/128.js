@@ -54,7 +54,7 @@
     // the top face and the bottom face each on their own: over a whole cycle the two strokes sum to nothing
     for (const top of [true, false]) m.rel('a roller on a face carries the frame with it (top: rightward, bottom: leftward)' + (top ? '' : ', bottom'), mm => { const k = facing(mm.phase()); return C(mm.phase(), Math.max(0, k))[0]; }, mm => Xof(mm.phase()), 1, 0.02, mm => { const t = mm.phase(), k = facing(t); return k >= 0 && facing(t - 0.02) === k && (C(t, k)[1] > 0) === top; });
     m.touch('no roller ever inside the frame (and no jam)', mm => { const t = mm.phase(), X = Xof(t); return Math.max(0, lowerB(t, X) - X - 1e-3, X - upperB(t, X) - 1e-3, worstJam); }, 0.02);
-    m.measure('Frame stroke', () => (xmax - xmin).toFixed(1) + ' each way, three times a turn');
+    m.measure('Frame stroke', () => (xmax - xmin).toFixed(1) + ' mm each way, three times a turn');
     { const xv = Math.max(W + T + 24, W + T + Lt + half + 3, g0 + 16); m.setView(-xv, -H - T - 6, xv, H + T + 6); }
     m.analysis = {
       input: { label: 'Wiper shaft (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },

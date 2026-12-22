@@ -55,7 +55,7 @@
     m.touch('lower rod keeps its length', mm => { const a = wp(g2, r2 * Math.cos(w2), r2 * Math.sin(w2)), e = wp(link, 2 * h, 0); return Math.hypot(e[0] - a[0], e[1] - a[1]) - l2; }, 0.02);
     m.touch('the bar is jointed to the middle of the link', mm => { const c = wp(link, h, 0), b = wp(bar); return Math.hypot(c[0] - b[0], c[1] - b[1]); }, 0.02);
     const span = {}; m.measure('Bar traverse in this turn of the upper gear', mm => { const k = Math.floor(mm.phase() / TAU);
-      if (!(k in span)) { let lo = 1e9, hi = -1e9; for (let i = 0; i <= 90; i++) { const x = pose((k + i / 90) * TAU).x; lo = Math.min(lo, x); hi = Math.max(hi, x); } span[k] = (hi - lo).toFixed(1); } return span[k]; });
+      if (!(k in span)) { let lo = 1e9, hi = -1e9; for (let i = 0; i <= 90; i++) { const x = pose((k + i / 90) * TAU).x; lo = Math.min(lo, x); hi = Math.max(hi, x); } span[k] = (hi - lo).toFixed(1) + ' mm'; } return span[k]; });
     m.setView(Math.min(-36, -R1 - 4, O2[0] - R2 - 4), Math.min(-84, O2[1] - R2 - 4), xHi + Lbar + 4, Math.max(40, R1 + 4));
     m.analysis = {
       input: { label: 'Upper gear', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },

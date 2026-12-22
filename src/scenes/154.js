@@ -70,7 +70,7 @@
     m.touch('while a stud presses, the weight only rises', mm => { const ph = mm.phase(); return pushing(ph) && pushing(ph + 0.01) ? Math.max(0, yW(ph) - yW(ph + 0.01)) : 0; }, 1e-6);
     m.touch('the cord keeps its length: the weight rises as much as the cord is drawn in', mm => wt.body.getPosition().y - (C[1] - (Lc - cord(mm.phase()).used)), 1e-6);
     let lo = Infinity, hi = -Infinity; for (let i = 0; i <= 200; i++) { const y = yW(i / 200 * per); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    m.measure('Weight lift', () => (hi - lo).toFixed(1) + ' units, ' + n + ' lifts per turn of the disk');
+    m.measure('Weight lift', () => (hi - lo).toFixed(1) + ' mm, ' + n + ' lifts per turn of the disk');
     m.analysis = {
  input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Weight', unit: 'mm', fn: mm => yW(mm.phase()), driven: mm => pushing(mm.phase()) /* a stud pressing the crank; the weight brings it back */ },
         { label: 'Bell crank', force: false /* the same drive seen at the crank: its force block is on the weight */, unit: '°', fn: mm => A(mm.phase()) * 180 / PI }], keys: ['travel', 'dwell', 'accel'], cycle: per,
