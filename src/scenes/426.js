@@ -54,6 +54,8 @@
     m.touch('each piston keeps enough of its length in the hub (never thrown out of its groove)', mm => Math.max(...pis.map((p, k) => Math.max(0, prof(ang(mm.phase(), k)) - rh + 2 - Lp))), 1e-9);
     m.touch('the two pistons, sliding in one groove, never meet at the shaft', mm => Math.max(0, (rs + 0.4) - Math.min(...pis.map(p => Math.hypot(p.body.getPosition().x, p.body.getPosition().y) - Lp))), 1e-9);
     m.rel('the hub turns steadily anticlockwise, each piston with it', mm => mm.phase(), hub, 1, 1e-6);
+    // the steam taken in since the start: what the spaces hold now, and the full spaces let out at each passing of the abutments
+    const sFull = 2 * area(region(0.02, PI - pa - 0.04)), taken = t => { const u = t + 0.5, a = split(t); return Math.floor(u / PI) * sFull + (a > pa ? 2 * area(region(0.02, Math.min(a, PI - pa) - 0.04)) : 0); };
     const sA = t => { const a = split(t); return a > pa ? 2 * area(region(0.02, a - 0.04)) : 0; };
     m.touch('the steam spaces grow as the hub turns (the steam drives it)', mm => { const t = mm.phase(), a = split(t); if (a < pa + pr + 0.05 || a > PI - pa - 0.08) return 0; return sA(t + 0.01) < sA(t) ? 1 : 0; }, 0.5);
     m.measure('Each piston out of the hub, at most', () => (Rb - rh).toFixed(1) + ' mm');
@@ -61,14 +63,14 @@
     m.analysis = {
       force: false, // no force block: the steam presses straight on pistons that turn with the shaft (no linkage between them to analyse), and the outputs here are the parts it does not drive; its turning effort is in the notes
       input: { label: 'Hub', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Upper piston, out of the hub', unit: 'mm', fn: mm => prof(ang(mm.phase(), 0)) - rh }, { label: 'Steam spaces (both)', unit: 'mm²', fn: mm => sA(mm.phase()) }],
-      keys: ['travel', 'dwell', 'accel'],
-      notes: ['Each piston is thrust out and drawn in once each half-turn: its radial speed and acceleration grow as the ramps are made shorter, which is why the ramps are long and gentle.', 'Turning effort ∝ p × (piston out of the hub) × (mean radius of its face): it falls to nothing as the pistons pass the abutments together.']
+      outputs: [{ label: 'Piston A, out of the hub', unit: 'mm', fn: mm => prof(ang(mm.phase(), 0)) - rh }, { label: 'Steam taken in (both spaces)', unit: 'mm²', fn: mm => taken(mm.phase()) }],
+      keys: ['travel', 'ratio', 'dwell', 'accel'],
+      notes: ['Each piston is thrust out and drawn in once each half-turn: its radial speed and acceleration grow as the ramps are made shorter, which is why the ramps are long and gentle.', 'Turning effort ∝ p × (piston out of the hub) × (mean radius of its face): it falls to nothing as the pistons pass the abutments together. The slope of the steam taken in is the same thing: the turning moment for each unit of steam pressure and of the cylinder’s length.']
     };
   };
   S[426].params = [
-    { key: 'Rb', label: 'Cylinder radius', min: 18, max: 26, step: 0.5, value: 22, unit: 'mm' },
-    { key: 'rh', label: 'Hub radius (to the abutments)', min: 11, max: 17, step: 0.5, value: 14, unit: 'mm' },
+    { key: 'Rb', label: 'Cylinder radius', min: 18, max: 22.5, step: 0.5, value: 22, unit: 'mm' },
+    { key: 'rh', label: 'Hub radius (to the abutments)', min: 14, max: 18, step: 0.5, value: 14, unit: 'mm' },
     { key: 'ramp', label: 'Ramp either side of an abutment', min: 20, max: 60, step: 1, value: 40, unit: '°' }
   ];
   S[426].feasible = p => p.Rb - p.rh + 2 > p.rh - 3.4 ? 'The pistons would run out of their groove: the hub is too small for so deep a cylinder.' : p.Rb - p.rh < 3 ? 'The cylinder is hardly deeper than the hub.' : null;

@@ -37,6 +37,9 @@
       return out; };
     const area = pts => { let A = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) A += (pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1]); return Math.abs(A) / 2; };
     const steamA = t => [0, 1].reduce((s, h) => { const q = half(t, h); return s + (q.steam ? area(q.steam) : 0); }, 0);
+    // the steam taken in since the start: what the two spaces hold now, and the space shut off each time a new roller passes a steam corner
+    const third = TAU / 3, full = (() => { const q = half(third - 0.38 * PI - 1e-5, 0); return q.steam ? area(q.steam) : 0; })();
+    const taken = t => (Math.floor((t + 0.38 * PI) / third) + Math.floor((t - 0.62 * PI) / third)) * full + steamA(t);
     m.baseSpeed = 0.55;
     const spider = m.kin(0, 0, 0, 2); spider.label = 'arms on the shaft B';
     m.draw(spider, R => { for (let k = 0; k < 3; k++) { R.g.save(); R.g.rotate(k * TAU / 3); R.poly([[0, -arm / 2 - 1], [Rr, -arm / 2 * 0.7], [Rr, arm / 2 * 0.7], [0, arm / 2 + 1]], 'iron', 1.1); R.g.restore(); }
@@ -73,9 +76,9 @@
     m.setView(-Rc - 22, -Rc - 8, Rc + 22, Rc + 7);
     m.analysis = {
       input: { label: 'Shaft (clockwise)', unit: '°', fn: mm => -(al(mm.phase(), 0) - al(0, 0)) * 180 / PI },
-      outputs: [{ label: 'Space taking steam (both halves)', unit: 'mm²', fn: mm => steamA(mm.phase()) }],
-      keys: ['travel'], cycle: TAU,
-      notes: ['The steam acts on the rollers only through the lining, so nothing needs packing; but the lining must stretch and bend at every pass of a roller, and india-rubber soon perishes in steam.', 'Steam shut in between two rollers is carried round and let out at the far corner without doing work: the engine works without expansion.']
+      outputs: [{ label: 'Steam taken in (both halves)', unit: 'mm²', fn: mm => taken(mm.phase()) }],
+      keys: ['travel', 'ratio'], cycle: TAU,
+      notes: ['The slope of the steam taken in is the turning moment for each unit of steam pressure and of the cylinder’s length.', 'The steam acts on the rollers only through the lining, so nothing needs packing; but the lining must stretch and bend at every pass of a roller, and india-rubber soon perishes in steam.', 'Steam shut in between two rollers is carried round and let out at the far corner without doing work: the engine works without expansion.']
     };
   };
   S[428].params = [

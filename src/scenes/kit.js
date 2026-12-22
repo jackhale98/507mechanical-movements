@@ -249,25 +249,29 @@
     return t => { const k = Math.floor(t / TAU), f = (t - k * TAU) / TAU * N, i = Math.min(N - 1, Math.floor(f)), u = f - i; return k * per + tab[i] * (1 - u) + tab[i + 1] * u; };
   }
   const MechKit_rot = (p, a) => window.MechKit.rot(p, a);
-  function waterWheel(m, kind) {
-    const R0 = 28, n = kind === 'paddle' ? 10 : 16;
-    const w = m.body(0, 0, 0); m.hitCircle(w, R0); m.pivot(w, 0, 0);
-    m.draw(w, R => {
-      R.circle(0, 0, R0 - 6, null, 1.1); if (kind !== 'paddle' && kind !== 'under') R.circle(0, 0, R0, null, 1.3);
-      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; R.line(0, 0, (R0 - 6) * Math.cos(a), (R0 - 6) * Math.sin(a), 1.8); }
-      for (let i = 0; i < n; i++) { const a = i / n * TAU, c = Math.cos(a), s = Math.sin(a); if (kind === 'under' || kind === 'paddle') { R.g.save(); R.g.rotate(a); R.rect(R0 - 8, -1, 12, 2, 'wood', 1); R.g.restore(); } else R.line((R0 - 6) * c, (R0 - 6) * s, R0 * Math.cos(a + 0.12), R0 * Math.sin(a + 0.12), 1.2); }
-      R.circle(0, 0, 3.5, 'iron', 1);
-    });
-    m.drive(w, kind === 'paddle' ? -0.8 : 0.6);
-    const g0 = R => R.g.fillStyle = R.colors.water;
-    m.drawUnder(R => {
-      if (kind === 'under') { g0(R); R.g.fillRect(-46, -40, 92, 12); R.ground(-46, -40, 46, -40); }
-      if (kind === 'breast') { R.poly([[-46, -40], [-46, 2], [-34, 2], [-30.5, -8], [-26, -18], [-18, -26], [-8, -31], [8, -31], [8, -40]], 'paper'); R.hatchPoly([[-46, -40], [-46, 2], [-34, 2], [-30.5, -8], [-26, -18], [-18, -26], [-8, -31], [8, -31], [8, -40]], 1.6); g0(R); R.g.fillRect(-46, 2, 12, 5); }
-      if (kind === 'paddle') { g0(R); R.g.globalAlpha = 0.85; R.g.fillRect(-46, -40, 92, 20); R.g.globalAlpha = 1; }
-    });
-    if (kind === 'breast') m.drawOver(R => { const a = w.body.getAngle(); R.g.fillStyle = R.colors.water; for (let i = 0; i < n; i++) { const t = mod(i / n * TAU + a, TAU); if (t > PI * 0.95 && t < PI * 1.45) { R.g.beginPath(); R.g.arc((R0 - 3) * Math.cos(t), (R0 - 3) * Math.sin(t), 2.2, 0, TAU); R.g.fill(); } } });
-    if (kind === 'paddle') m.drawOver(R => { const ph = m.phase(); R.g.fillStyle = R.colors.paper; for (let k = 0; k < 6; k++) { const x = 46 - mod(-ph * 10 + k * 16, 92); R.g.beginPath(); R.g.arc(x, -21, 1.2, 0, TAU); R.g.fill(); } });
-    m.setView(-46, -42, 46, 36);
+  // a water-wheel or paddle-wheel: one driven body at the origin with a pair of rims (radii ri and R0; one rim if R0 is left out), spokes
+  // and hub; draw(R) adds its floats or buckets, in the wheel's own frame, under the rims. speed > 0 turns it anticlockwise
+  function waterWheel(m, { ri, R0, spokes = 8, speed, hit, draw }) {
+    const w = m.body(0, 0, 0); m.hitCircle(w, hit || R0 || ri); m.pivot(w, 0, 0); w.label = 'wheel';
+    m.draw(w, R => { for (let i = 0; i < spokes; i++) { R.g.save(); R.g.rotate(i / spokes * TAU); R.rect(2, -0.7, ri - 2, 1.4, 'wood', 0.9); R.g.restore(); }
+      draw(R); R.circle(0, 0, ri, null, 1.3); R.circle(0, 0, ri - 1.5, null, 0.9); if (R0) R.circle(0, 0, R0, null, 1.3); R.circle(0, 0, 3.5, 'iron', 1); });
+    m.drive(w, speed);
+    return w;
+  }
+  // the part of an outline that lies below the level y, and the level at which a vessel of that outline holds the area A
+  const polyArea = pts => { let A = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) A += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1]; return Math.abs(A) / 2; };
+  function below(pts, y) { const o = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if (a[1] <= y) o.push(a);
+    if ((a[1] <= y) !== (b[1] <= y)) { const u = (y - a[1]) / (b[1] - a[1]); o.push([a[0] + (b[0] - a[0]) * u, y]); } } return o; }
+  function levelFor(pts, A) { let lo = Infinity, hi = -Infinity; for (const p of pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); } for (let i = 0; i < 22; i++) { const y = (lo + hi) / 2; if (polyArea(below(pts, y)) < A) lo = y; else hi = y; } return (lo + hi) / 2; }
+  // the water carried by a wheel's buckets, tabulated once round: cell(a) is a bucket's outline when it stands at angle a, hold(a, pts) the
+  // most it can keep there, gain(a) the share of its charge Q it has taken in by then (a runs clockwise from the top: 0 to TAU).
+  // Gives at(a) -> { A: water held, x: where its weight acts, y: its level, pts: the bucket }
+  function bucketLoad(cell, Q, gain, hold, N = 360) {
+    const T = []; let lost = 0;
+    for (let i = 0; i <= N; i++) { const a = i / N * TAU, pts = cell(a), h = hold(a, pts); let A = Math.max(0, Q * gain(a) - lost); if (A > h) { lost += A - h; A = h; }
+      let x = 0; if (A > 1e-6) { const w = below(pts, levelFor(pts, A)); let sa = 0; for (let k = 0, j = w.length - 1; k < w.length; j = k++) { const c = w[j][0] * w[k][1] - w[k][0] * w[j][1]; sa += c; x += (w[j][0] + w[k][0]) * c; } x /= 3 * sa || 1; }
+      T.push([A, x]); }
+    return a => { const f = mod(a, TAU) / TAU * N, i = Math.min(N - 1, Math.floor(f)), u = f - i, A = T[i][0] * (1 - u) + T[i + 1][0] * u; return { A, x: A ? (T[i][0] * T[i][1] * (1 - u) + T[i + 1][0] * T[i + 1][1] * u) / A : 0 }; };
   }
 
   /* ================= batch three: 3–22 ================= */
@@ -576,5 +580,5 @@
   window.SCENES = S;
   // helpers shared with the other scene files (js/scenes-*.js), which add to or replace entries in window.SCENES
   window.SCENES3D = [25, 26, 28, 29, 31, 42, 43, 50, 51, 53, 95, 204, 219, 226, 234, 237, 272, 298, 299, 300, 301]; // movements with a 3D view (js/view3d.js)
-  window.SceneKit = Object.assign(window.SceneKit || {}, { S, CEIL, MechKit_rot, PI, TAU, anchorEscapement, arcPts, band, beltPair, bevelElev, bevelPair, bevelTrio, cc, clamp, clutch, clutchTiming, cones, deg, drumSide, escapementScene, fourBar, gearEdge, geneva, jawFace, loopPath, mod, pairSide, pawl, piecewise, pointIn, pulleyAt, ratchetOutline, ratchetScene, rollingGears, rollingTable, ropes, sawR, shiftScene, smooth, stages, tangentLine, thirdSystem, toothed, waterWheel, wheelLabel, wrap });
+  window.SceneKit = Object.assign(window.SceneKit || {}, { S, CEIL, MechKit_rot, PI, TAU, anchorEscapement, arcPts, band, below, beltPair, bevelElev, bevelPair, bevelTrio, bucketLoad, cc, clamp, clutch, clutchTiming, cones, deg, drumSide, escapementScene, fourBar, gearEdge, geneva, jawFace, levelFor, loopPath, mod, pairSide, pawl, piecewise, pointIn, polyArea, pulleyAt, ratchetOutline, ratchetScene, rollingGears, rollingTable, ropes, sawR, shiftScene, smooth, stages, tangentLine, thirdSystem, toothed, waterWheel, wheelLabel, wrap });
 })();
