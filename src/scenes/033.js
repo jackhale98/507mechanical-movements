@@ -59,7 +59,8 @@
       outputs: [{ label: 'Follower', unit: '°', fn: () => fol.body.getAngle() * deg }],
       keys: ['ratio', 'accel'],
       extra: [{ label: 'Follower speed, least', unit: '× the driver', reduce: 'value', fn: () => (1 - e) / (1 + e), digits: 2 }, { label: 'most', unit: '× the driver', reduce: 'value', fn: () => (1 + e) / (1 - e), digits: 2 },
-        { label: 'Long axis ÷ short axis of each gear', unit: '', reduce: 'value', fn: () => (1 + e) / (1 - e), digits: 2 }, { label: 'Centre distance', unit: 'mm', reduce: 'value', fn: () => d }]
+        { label: 'Long axis ÷ short axis of each gear', unit: '', reduce: 'value', fn: () => (1 + e) / (1 - e), digits: 2 }, { label: 'Centre distance', unit: 'mm', reduce: 'value', fn: () => d },
+        { label: 'Tooth pitch, along the oval', unit: 'mm', reduce: 'value', fn: () => pitch, digits: 2 }]
     };
     m.measure('Follower speed', () => { const ph = m.phase(), r1 = g1(-ph); return (r1 / (d - r1)).toFixed(2) + ' × the driver (from ' + ((1 - e) / (1 + e)).toFixed(2) + ' to ' + ((1 + e) / (1 - e)).toFixed(2) + ')'; });
   };

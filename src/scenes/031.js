@@ -37,6 +37,7 @@
       outputs: [{ label: 'Wheel', unit: '°', fn: () => (wheel.body.getAngle() - PI / 2) * deg }],
       keys: ['ratio'],
       extra: [{ label: 'Worm turns per turn of the wheel', unit: '', reduce: 'value', fn: () => z / n, digits: 2 },
+        { label: 'Wheel, pitch diameter', unit: 'mm', reduce: 'value', fn: () => 2 * r }, { label: 'Distance between the shafts', unit: 'mm', reduce: 'value', fn: () => r + 3.25 * mm },
         { label: 'Lead angle of the thread', unit: '°', reduce: 'value', fn: () => lam * deg, digits: 1,
           warn: v => v > phi * deg ? 'The lead angle is above the angle of friction (μ ≈ 0.1), so a load on the wheel can drive the worm backwards, the more easily the steeper the thread: do not rely on the worm to hold it.' : null }],
       // the worm's efficiency from its lead angle λ, with μ ≈ 0.1 on the thread: tan λ ÷ tan(λ + φ), φ = atan μ

@@ -22,7 +22,7 @@
     });
     const D = stg.map(() => 3.6), ang = (t, k) => piecewise(t, D, stg.map(q => q.w[k] || 0));
     m.analysis = {
-      input: { label: 'Driving band', unit: 'mm', fn: mm => v * mm.phase() },
+      input: { label: 'Pulley that the band is on', unit: '°', fn: mm => v * mm.phase() / rp * deg },
       outputs: [{ label: 'Shaft below', unit: '°', fn: mm => ang(mm.phase(), 'out') * deg }],
       keys: ['ratio', 'dwell'], cycle: 3.6 * stg.length,
       extra: [{ label: 'Slow speed, shaft below ÷ pulley', unit: '', reduce: 'value', fn: () => rs / rl, digits: 3 }, { label: 'Quick speed', unit: '', reduce: 'value', fn: () => rl / rs, digits: 3 }]

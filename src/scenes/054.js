@@ -19,7 +19,8 @@
     const M = N - g, E1 = 0, E2 = (M - 1) * s, Ls = E2 - E1;
     // the pinion's outline (polar, 720 rays), cut by the rungs as it rolls along them: every place a rung takes relative to it, with play
     const NA = 720, r = new Float64Array(NA).fill(rp + add), rc = rr + cl;
-    for (let i = -400; i <= 400; i++) { const u = i / 400 * 3 * s, ps = -u / rp; for (let kk = -4; kk <= 4; kk++) { const x0 = kk * s - u, y0 = -rp, c = Math.cos(-ps), sn = Math.sin(-ps), x = x0 * c - y0 * sn, y = x0 * sn + y0 * c;
+    const half = Math.max(3, z / 2); // half a turn of the pinion each way, so that every tooth is cut
+    for (let i = -400; i <= 400; i++) { const u = i / 400 * half * s, ps = -u / rp; for (let kk = -Math.ceil(half) - 1; kk <= half + 1; kk++) { const x0 = kk * s - u, y0 = -rp, c = Math.cos(-ps), sn = Math.sin(-ps), x = x0 * c - y0 * sn, y = x0 * sn + y0 * c;
       const d = Math.hypot(x, y), a0 = Math.atan2(y, x), half = Math.asin(Math.min(1, rc / d)), j0 = Math.floor((a0 - half) / TAU * NA), j1 = Math.ceil((a0 + half) / TAU * NA);
       for (let j = j0; j <= j1; j++) { const a = j / NA * TAU, al = x * Math.cos(a) + y * Math.sin(a), pe = -x * Math.sin(a) + y * Math.cos(a); if (Math.abs(pe) >= rc || al <= 0) continue; const e = al - Math.sqrt(rc * rc - pe * pe), k2 = mod(j, NA); if (e < r[k2]) r[k2] = e; } } }
     const out = []; for (let j = 0; j < NA; j++) out.push([r[j] * Math.cos(j / NA * TAU), r[j] * Math.sin(j / NA * TAU)]);
@@ -38,7 +39,7 @@
     const D = design(m.params), { N, Rm, Ri, Ro, dl, s, rp, add, rr, M, state, T, Tf } = D;
     m.baseSpeed = 3.6;
     const th = ps => state(ps).W / Rm;                       // the wheel's angle (anticlockwise +)
-    const yP = -62, scl = 1;                                  // the opened-out section, below
+    const yP = -62, scl = Math.min(1, 5.9 / (rp + add));                                  // the opened-out section, below
     // ---- face view: the wheel (hub, four arms, inner hoop, rungs, outer hoop), the gap at A
     const wheel = m.kin(0, 0, 0, 2); wheel.label = 'star-wheel';
     m.draw(wheel, R => { const g = R.g;
@@ -69,11 +70,11 @@
       // ---- the section through the ring at the pinion, opened out (u along, front up)
       const half = 24; g.save(); g.beginPath(); g.rect(-half, yP - 12, 2 * half, 24); g.clip();
       R.line(-half, yP, half, yP, 0.6, 'faint');
-      for (let kk = -Math.ceil(D.N / 2); kk <= D.N; kk++) { const k = mod(kk, D.N); if (k >= M) continue; const x = kk * s + W; if (Math.abs(x) > half + 2) continue; R.circle(x * scl, yP, rr, 'ink', 0.6); }
-      g.save(); g.translate(st.U * scl, yP + st.z * scl); g.rotate(-ps); R.poly(D.out, 'steel', 1.1); R.circle(0, 0, 0.9, 'paper', 0.9); R.line(0, 0, 0, 0.6 * rp, 1.2); g.restore();
+      for (let kk = -Math.ceil(D.N / 2); kk <= D.N; kk++) { const k = mod(kk, D.N); if (k >= M) continue; const x = (kk * s + W) * scl; if (Math.abs(x) > half + 2) continue; R.circle(x, yP, rr * scl, 'ink', 0.6); }
+      g.save(); g.translate(st.U * scl, yP + st.z * scl); g.rotate(-ps); g.scale(scl, scl); R.poly(D.out, 'steel', 1.1); R.circle(0, 0, 0.9, 'paper', 0.9); R.line(0, 0, 0, 0.6 * rp, 1.2); g.restore();
       g.restore(); R.rect(-half, yP - 12, 2 * half, 24, null, 0.8);
-      R.text('front of wheel', -half + 8, yP + 9.5, { size: 8.5 }); R.text('back', -half + 4, yP - 9.5, { size: 8.5 });
-      R.text('section through the ring at B, opened out', 0, yP + 14, { size: 9 });
+      R.text('front', -half + 4.5, yP + 9, { size: 8.5 }); R.text('back', -half + 4.5, yP - 9.5, { size: 8.5 });
+      R.text('section at B, opened out', 0, yP + 14.5, { size: 9 });
     });
     // ---- what must hold
     m.rel('working on the front, the wheel turns clockwise, rp/Rm of the pinion', () => m.phase(), () => th(m.phase()), -rp / Rm, 1e-6, mm => state(mm.phase()).seg === 0);
@@ -102,5 +103,5 @@
     { key: 'z', label: 'Teeth on the pinion', min: 5, max: 10, step: 1, value: 6, unit: '' },
     { key: 'gap', label: 'Rungs left out at the gap', min: 2, max: 6, step: 1, value: 3, unit: '' }
   ];
-  S[54].feasible = p => { const s = 26 * TAU / p.N, rp = p.z * s / TAU; return (p.gap + 1) * s < 2 * rp + 0.42 * s + 0.17 * s + 0.4 ? 'The gap is too narrow for the pinion to pass round the end of the ring.' : rp + 0.42 * s > 6 ? 'The pinion is too large for the ring.' : null; };
+  S[54].feasible = p => { const s = 26 * TAU / p.N, rp = p.z * s / TAU; return (p.gap + 1) * s < 2 * rp + 0.42 * s + 0.17 * s + 0.4 ? 'The gap is too narrow for the pinion to pass round the end of the ring.' : rp + 0.42 * s > 9.4 ? 'The pinion is too large for the ring.' : null; };
 })();

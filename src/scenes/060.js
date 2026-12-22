@@ -21,16 +21,18 @@
         R.text('loose', -24, yD - rp - 4, { size: 9 }); R.text('fast', -16, yD - rp - 4, { size: 9 }); R.text('fast', 16, yD - rp - 4, { size: 9 }); R.text('loose', 24, yD - rp - 4, { size: 9 }); }
     });
     const D = stg.map(() => 3.6), ang = (t, k) => piecewise(t, D, stg.map(q => q.w[k] || 0));
+    const belt = r => 2 * Math.sqrt(H * H - (r - rp) ** 2) + PI * (r + rp) + 2 * (r - rp) * Math.asin((r - rp) / H); // an open belt's length
     m.analysis = {
       input: { label: 'Driving shaft', unit: '°', fn: mm => ang(mm.phase(), 'up') * deg },
       outputs: [{ label: 'Driven shaft', unit: '°', fn: mm => ang(mm.phase(), 'out') * deg }],
       keys: ['ratio'], cycle: 3.6 * stg.length,
-      extra: [{ label: 'Slow speed, driven ÷ driving', unit: '', reduce: 'value', fn: () => rS / rp, digits: 3 }, { label: 'Quick speed', unit: '', reduce: 'value', fn: () => rL / rp, digits: 3 }]
+      extra: [{ label: 'Slow speed, driven ÷ driving', unit: '', reduce: 'value', fn: () => rS / rp, digits: 3 }, { label: 'Quick speed', unit: '', reduce: 'value', fn: () => rL / rp, digits: 3 },
+        { label: 'Belt from the small drum, length', unit: 'mm', reduce: 'value', fn: () => belt(rS), digits: 0 }, { label: 'and from the large drum', unit: 'mm', reduce: 'value', fn: () => belt(rL), digits: 0 }]
     };
   };
   S[60].params = [
-    { key: 'rL', label: 'Large drum radius', min: 5, max: 16, step: 0.5, value: 9, unit: 'mm' },
-    { key: 'rS', label: 'Small drum radius', min: 3, max: 12, step: 0.5, value: 6, unit: 'mm' },
+    { key: 'rL', label: 'Large drum radius', min: 6.5, max: 16, step: 0.5, value: 9, unit: 'mm' },
+    { key: 'rS', label: 'Small drum radius', min: 3, max: 8.5, step: 0.5, value: 6, unit: 'mm' },
     { key: 'rp', label: 'Pulleys on the driven shaft, radius', min: 3, max: 12, step: 0.5, value: 7, unit: 'mm' },
     { key: 'H', label: 'Distance between the shafts', min: 20, max: 60, step: 1, value: 30, unit: 'mm' }
   ];

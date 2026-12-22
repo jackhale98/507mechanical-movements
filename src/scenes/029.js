@@ -38,7 +38,8 @@
       outputs: [{ label: 'Spur gear', unit: '°', fn: mm => advance(mm.phase()) * 360 / z }],
       keys: ['dwell', 'ratio', 'accel'],
       extra: [{ label: 'Gear advance per turn of the disk', unit: '°', reduce: 'value', fn: () => 360 / z, digits: 1 },
-        { label: 'Turns of the disk per turn of the gear', unit: '', reduce: 'value', fn: () => z, digits: 0 }]
+        { label: 'Turns of the disk per turn of the gear', unit: '', reduce: 'value', fn: () => z, digits: 0 },
+        { label: 'Spur gear, pitch diameter', unit: 'mm', reduce: 'value', fn: () => 2 * rw }, { label: 'Gear’s distance from the disk’s centre', unit: 'mm', reduce: 'value', fn: () => xc }]
     };
     m.measure('Gear advance', () => 'one tooth per turn of the disk');
   };
