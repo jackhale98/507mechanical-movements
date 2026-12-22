@@ -62,7 +62,7 @@
     m.touch('the two valves are never open together', mm => sucOpen(mm.phase()) * outOpen(mm.phase()), 1e-12);
     m.touch('the suction-valve opens only as the piston rises, the outlet-valve only as it falls', mm => { const t = mm.phase(), v = vp(t); return (sucOpen(t) > 0 && v <= 0) || (outOpen(t) > 0 && v >= 0) ? 1 : 0; }, 0.5);
     m.rel('the piston rises and falls with the handle: a·cos(handle) per radian, less the bridle’s give (going up)', mm => lamAt(mm.phase()), mm => yp(mm.phase()), a * Math.cos(l0), 0.12, mm => vp(mm.phase()) > 0.05);
-    m.measure('Stroke', () => (yHi - yLo).toFixed(1) + ' mm; delivered per stroke ' + (A * (yHi - yLo)).toFixed(0));
+    m.measure('Stroke', () => (yHi - yLo).toFixed(1) + ' mm; delivered per stroke ' + (A * (yHi - yLo)).toFixed(0) + ' mm³');
     m.setView(xD - 10, yBot - 26, xr + Lh + 6, G[1] + 6);
     m.analysis = {
       input: { label: 'Handle', unit: '°', fn: mm => lamAt(mm.phase()) * 180 / PI, effort: { value: 200 * Lh / 1000, label: 'Hand on the knob, 200 N at ' + Lh + ' mm' } },

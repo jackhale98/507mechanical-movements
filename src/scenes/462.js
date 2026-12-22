@@ -29,12 +29,12 @@
       g.fillStyle = R.colors.water; g.fillRect(xP - bore / 2, yMouth, bore, yHead - yMouth);
       for (const s of [-1, 1]) { R.rect(xP + s * bore / 2 + (s < 0 ? -2 : 0), yMouth, 2, yHead - yMouth, 'wood', 1); }
       R.poly([[xP - bore / 2 - 2, yHead], [xP - bore / 2 - 14, yHead], [xP - bore / 2 - 14, yHead + 3], [xP - bore / 2 - 2, yHead + 3]], 'wood', 1);
-      R.poly([[xP + bore / 2, yHead], [xP + bore / 2 + 2, yHead], [xP + bore / 2 + 2, yHead + 8], [xP - bore / 2 - 14, yHead + 8], [xP - bore / 2 - 14, yHead + 6], [xP + bore / 2, yHead + 6]], 'wood', 1);
+      R.poly([[xP + bore / 2, yHead], [xP + bore / 2 + 2, yHead], [xP + bore / 2 + 2, yHead + 8], [xP + bore / 2, yHead + 8]], 'wood', 1); R.rect(xP - bore / 2 - 14, yHead + 6, 13.6, 2, 'wood', 1);   // the cover stops short, to let the discs up
       g.fillStyle = R.colors.water; g.fillRect(xP - bore / 2 - 30, yHead + 0.2, 28, 1.8);
       R.poly([[-60, yHead - 2], [xP - bore / 2 - 14, yHead - 2], [xP - bore / 2 - 14, yHead + 3], [-60, yHead + 3]], null, 0.6);
       R.rect(-60, yHead - 4, xP - bore / 2 - 14 + 60, 2, 'wood', 1); R.text('trough', -48, yHead + 6, { size: 9 });
-      // the frame carrying the upper wheel's shaft
-      R.rect(xc - 1.5, yU - 30, 3, 24, 'wood', 1);
+      // the post carrying both wheels' shafts
+      R.rect(xc - 1.5, -56, 3, yU + 58, 'wood', 1);
       const bk = [[-60, yHead - 4], [xP - bore / 2 - 14, yHead - 4], [xP - bore / 2 - 14, yHead - 8], [xP - bore / 2 - 26, -56], [-60, -56]]; R.poly(bk, 'paper', 1); R.hatchPoly(bk, 2.2); });
     m.drawOver(R => { const t = m.phase(), g = R.g, tr = travel(t);
       // the chain and its discs

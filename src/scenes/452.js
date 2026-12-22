@@ -41,7 +41,7 @@
     m.drawOver(R => { const t = m.phase(), st = state(t), v = vP(t), gg = R.g;
       for (const k of [1, 2, 3, 4]) { const q = valves[k], o = st[k], hx = q.side === 'in' ? q.x : q.x, hy = q.y + pw, ang = -PI / 2 - 0.9 * o;
         gg.save(); gg.translate(hx, hy); gg.rotate(ang); R.rect(0, -0.6, pw + 0.8, 1.2, 'iron', 0.9); gg.restore(); R.circle(hx, hy, 0.6, 'iron', 0.6);
-        R.text(String(k), q.x + (q.x > 0 ? wt + 3 : -3), q.y + pw / 2 + (k === 1 || k === 4 ? -6 : 6), { size: 10 }); }
+        R.text(String(k), q.x + (q.x > 0 ? wt + 3 : -3), q.y + pw / 2 + (k === 1 || k === 4 ? -9.5 : 9.5), { size: 10 }); }
       if (Math.abs(v) > 0.3) { const dn = v < 0; arrow(R, 0, dn ? 8 : -8, 0, dn ? 1 : -1, 'accent');
         // where the water goes
         if (dn) { arrow(R, xo + 3.5, yE - 9, xo + 3.5, yE - 4); arrow(R, rc - 1, yE - 3, rc - 5, yE - 3); arrow(R, -rc + 1, -yE + 3, -xo - 2, -yE + 3); arrow(R, -xo - 3.5, -yE + 4, -xo - 3.5, -yE + 10); }
@@ -58,10 +58,10 @@
     m.measure('Up-stroke delivers', () => (100 * (1 - (dr / D) ** 2)).toFixed(0) + '% of the down-stroke');
     m.setView(-xo - pass - 22, -yE - 46, xo + pass + 22, yE + 30);
     m.analysis = {
-      input: { label: 'Crank angle', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
-      outputs: [{ label: 'Piston', unit: 'mm', fn: mm => yP(mm.phase()) }, { label: 'Delivered, per stroke cycle', unit: 'mm·mm²', fn: mm => PI / 4 * (delivered(mm.phase()) - delivered(0)) }],
+      input: { label: 'Rod’s double stroke, down and up', unit: '%', fn: mm => 100 * K.mod(mm.phase() / TAU, 1) },
+      outputs: [{ label: 'Piston', unit: 'mm', fn: mm => yP(mm.phase()) }, { label: 'Water delivered so far', unit: 'mm³', force: false, fn: mm => PI / 4 * (delivered(mm.phase()) - delivered(0)) }],
       keys: ['travel'],
-      extra: [{ label: 'Up-stroke delivery ÷ down-stroke', unit: '', reduce: 'value', fn: () => 1 - (dr / D) ** 2 }],
+      extra: [{ label: 'Up-stroke delivery ÷ down-stroke', unit: '%', reduce: 'value', fn: () => 100 * (1 - (dr / D) ** 2) }],
       notes: ['The force on the piston ÷ its area is the pressure it works against: on a 75 mm (3 in) barrel each kN is 2.3 bar, a head of about 23 m of water.', 'Both strokes deliver, so the flow is twice a single-acting pump’s of the same size and far steadier; the up-stroke gives a little less, by the rod’s area.']
     };
   };

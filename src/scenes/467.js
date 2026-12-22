@@ -18,7 +18,7 @@
         return { pump: true, y: s / 2 * Math.cos(v), v: -s / 2 * Math.sin(v), rise: k2 * down, rel: 0 }; }
       const tau = (v - N * TAU) / Ur; return { pump: false, y: s / 2, v: 0, rise: k2 * N * s * (1 - K.smooth(tau)), rel: Math.sin(PI * tau) }; };
     const yPl0 = -2, v0 = s * 0.08, delOpen = q => q.pump ? K.smooth(K.clamp(-q.v / v0, 0, 1)) : 0, sucOpen = q => q.pump ? K.smooth(K.clamp(q.v / v0, 0, 1)) : 0;
-    const gap0 = 1.5, yRes0 = yBt - 3, resDrop = q => q.rise * PI / 4 * D * D / (Wres * Wres) * 4;     // the base's water falls as the cylinder fills (base 4× deeper than drawn wide)
+    const gap0 = 1.5, yRes0 = yBt - 3, resDrop = q => q.rise * PI / 4 * D * D / (PI / 4 * Wres * Wres);     // the base's water falls as the cylinder fills (a round base)
     m.baseSpeed = 2.4;
     const lever = m.kin(Fl[0], Fl[1], 0, 5); lever.label = 'pump lever';
     m.draw(lever, R => { R.link(16, 2.8, 'iron', [0], [8, 12], []); R.poly([[0, -1.4], [-26, -4.5], [-26, -2], [0, 1.4]], 'iron', 1.1); R.circle(-27, -3.2, 1.8, 'iron', 1); });
@@ -56,7 +56,7 @@
       g.save(); g.translate(7 - 4 * q.rel, yb + 2.8); R.rect(-3, -0.8, 6, 1.6, 'brass', 0.8); g.restore();
       if (dO > 0.3) arrow(R, xp + d / 2 + 2, yb + 4.2, -2, yb + 4.2);
       if (!q.pump && q.rel > 0.1) arrow(R, 2, yb + 1, 8, yb + 1);
-      R.pinAt(Fl[0], Fl[1]);
+      R.pinAt(Fl[0], Fl[1]); R.circle(xp, yPl0 + q.y + 16, 0.9, 'paper', 0.9);
       R.text(!q.pump ? 'screw open: the water runs back, the load comes down' : q.v < -0.2 ? 'down-stroke: the cylinder and claw rise' : q.v > 0.2 ? 'up-stroke: delivery valve shut, the load holds' : '', 0, yb - 8, { size: 9.5 }); });
     // ---- what must hold
     const down = mm => -st(mm.phase()).y, cylY = mm => st(mm.phase()).rise;
@@ -64,7 +64,7 @@
     m.rel('up-stroke: delivery valve shut, the load holds', down, cylY, 0, 0.01, mm => { const q = st(mm.phase()); return q.pump && q.v > 0.05; });
     m.touch('valves: suction shut on the down-stroke, delivery shut on the up-stroke and while lowering', mm => { const q = st(mm.phase()); return q.v < 0 ? sucOpen(q) : delOpen(q); }, 1e-4);
     m.touch('the cylinder comes down only with the release screw open', mm => { const q = st(mm.phase()), q2 = st(mm.phase() + 1e-3); return q2.rise < q.rise - 1e-12 && q.pump ? 1 : 0; }, 1e-9);
-    m.touch('the base never runs dry over the suction valve', mm => Math.max(0, yb + 6 - (yRes0 - resDrop(st(mm.phase())))), 1e-9);
+    m.touch('the base never runs dry over the suction valve', mm => Math.max(0, yb + 6 - (yRes0 - resDrop(st(mm.phase())))), 1e-9).why = 'The base hasn’t water enough for so many strokes of so big a pump.';
     m.measure('Force gain', () => '(D/d)² = ' + (1 / k2).toFixed(1));
     m.setView(Fl[0] - 32, yb - 14, Wres / 2 + 10, yRt + 32 + k2 * N * s);
     m.analysis = {

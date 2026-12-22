@@ -15,7 +15,7 @@
      (diameter D): the ram rises stroke × (d/D)². On the up-stroke the delivery valve shuts and the ram holds; the suction valve lets the barrel
      fill from the cistern. After some strokes the release cock is opened and the ram sinks back. */
   S[466] = m => {
-    const d = 6, D = 18, k2 = (d / D) ** 2, s = 12, N = 6, xr = -26, xp = 24, Fl = [12, 22], al = 12;
+    const { d, D, s } = m.params, k2 = (d / D) ** 2, N = 6, pb = d / 2 + 0.6,  xr = -26, xp = 24, Fl = [12, 22], al = 12;
     const Ur = TAU * 1.4, Cyc = N * TAU + Ur;
     const st = ph => { const c = Math.floor(ph / Cyc), v = ph - c * Cyc;
       if (v < N * TAU) { const k = Math.floor(v / TAU), u = v - k * TAU, down = k * s + (u < PI ? s / 2 * (1 - Math.cos(u)) : s);
@@ -38,7 +38,7 @@
     m.drawUnder(R => { const q = st(m.phase()), yr = yR0 + q.rise;
       // cistern and pump barrel
       W(R, 10, -48, 34, 14); R.line(9, -48, 45, -48, 1.4); R.line(9, -48, 9, -26, 1.4); R.line(45, -48, 45, -26, 1.4);
-      W(R, xp - 3.6, -36, 7.2, 34); wall(R, xp - 6, -32, 2.4, 32); wall(R, xp + 3.6, -36, 2.4, 36); wall(R, xp - 7, 0, 14, 3);
+      W(R, xp - pb, -36, 2 * pb, 34); wall(R, xp - 6, -32, 6 - pb, 32); wall(R, xp + pb, -36, 6 - pb, 36); wall(R, xp - 7, 0, 14, 3);
       W(R, xp - 2, -44, 4, 10); R.line(xp - 2.2, -44, xp - 2.2, -36, 1.2); R.line(xp + 2.2, -44, xp + 2.2, -36, 1.2);
       // delivery valve box beside the barrel, and the pipe to the press
       W(R, 8, -30, 8.4, 10); wall(R, 6, -32, 2, 8); wall(R, 6, -21, 2, 3); wall(R, 6, -20, 10.4, 2); wall(R, 6, -32, 12, 2);
@@ -61,19 +61,31 @@
       // suction valve at the barrel's foot, delivery valve in its box, release cock on the pipe
       R.rect(xp - 3.6, -36.8, 1.6, 1.2, 'iron', 1); R.rect(xp + 2, -36.8, 1.6, 1.2, 'iron', 1); gg.save(); gg.translate(xp, -35.6 + 2.2 * sO); R.rect(-2.8, 0, 5.6, 1.2, 'iron', 1); gg.restore();
       R.rect(8, -27, 2, 1, 'iron', 1); R.rect(14.4, -27, 2, 1, 'iron', 1); gg.save(); gg.translate(12.2, -26 + 2.2 * dO); R.rect(-2.6, 0, 5.2, 1.2, 'iron', 1); gg.restore();
-      R.rect(16.4, -30.6, 1.8, 2.6, 'water', 0); R.g.fillStyle = R.colors.water; R.g.fillRect(16, -30.4, 2.4, 2.2); // passage from the barrel's foot into the valve box
+      R.rect(16.4, -30.6, 1.8, 2.6, 'water', 0); R.g.fillStyle = R.colors.water; R.g.fillRect(16, -30.4, 8.2 - pb, 2.2); // passage from the barrel's foot into the valve box
       gg.save(); gg.translate(-7.5, -38); gg.rotate(q.rel * PI / 2); R.rect(-0.8, -0.8, 7, 1.6, 'brass', 1); gg.restore(); R.circle(-7.5, -38, 1.4, 'brass', 1);
       R.circle(xp, q.y, R.lw(3), 'paper', 1); R.pinAt(Fl[0], Fl[1]);
       R.text(!q.pump ? 'release cock open: the ram sinks back' : q.v < -0.2 ? 'down-stroke: delivery valve open, ram rises' : q.v > 0.2 ? 'up-stroke: suction valve open, ram holds' : '', 0, 38, { size: 10 });
       R.text('d', xp + 5.5, 8, { size: 10 }); R.text('D', xr, yR0 + q.rise - 15, { size: 11 });
     });
     const down = mm2 => -st(mm2.phase()).y, ramY = mm2 => st(mm2.phase()).rise;
-    m.rel('down-stroke: ram rises plunger travel × (d/D)² = 1/9', down, ramY, k2, 0.01, mm2 => { const q = st(mm2.phase()); return q.pump && q.v < -0.05; });
+    m.rel('down-stroke: ram rises plunger travel × (d/D)²', down, ramY, k2, 0.01, mm2 => { const q = st(mm2.phase()); return q.pump && q.v < -0.05; });
     m.rel('up-stroke: delivery valve shut, the ram holds', down, ramY, 0, 0.01, mm2 => { const q = st(mm2.phase()); return q.pump && q.v > 0.05; });
     m.touch('valves: suction shut on the down-stroke, delivery shut on the up-stroke', mm2 => { const q = st(mm2.phase()); return q.v < 0 ? sucOpen(q) : delOpen(q); }, 0.0001);
     m.touch('plunger pin stays in the lever’s slot', mm2 => { const q = st(mm2.phase()), a2 = lever.body.getAngle(), r = [xp - Fl[0], q.y - Fl[1]], along = r[0] * Math.cos(a2) + r[1] * Math.sin(a2);
       return Math.abs(-r[0] * Math.sin(a2) + r[1] * Math.cos(a2)) + Math.max(0, Math.abs(along - al) - 3); }, 0.01);
-    m.measure('Force gain', () => '(D/d)² = ' + (1 / k2).toFixed(0));
+    m.measure('Force gain', () => '(D/d)² = ' + (1 / k2).toFixed(1));
     m.setView(-52, -56, 60, 42);
+    m.analysis = {
+      input: { label: 'Hand lever', unit: '°', fn: mm2 => Math.atan2(st(mm2.phase()).y - Fl[1], xp - Fl[0]) * 180 / PI, effort: { force: 200, radius: 46, label: 'Hand on the lever’s end' } }, cycle: Cyc,
+      outputs: [{ label: 'Ram', unit: 'mm', fn: ramY }, { label: 'Plunger', force: false /* a part on the way: the load is on the ram */, unit: 'mm', fn: mm2 => st(mm2.phase()).y }],
+      keys: ['travel'],
+      extra: [{ label: 'Force gain, plunger to ram (D/d)²', unit: '×', reduce: 'value', fn: () => 1 / k2 }, { label: 'With the lever’s gain (about ' + (46 / al).toFixed(1) + ')', unit: '×', reduce: 'value', fn: () => 46 / al / k2 }, { label: 'Ram’s rise each stroke', unit: 'mm', reduce: 'value', fn: () => k2 * s }],
+      notes: ['The pressure is the same all through the water, so the forces are as the areas: with a ram thirty times the plunger’s diameter, 30² = 900 times the force, less friction. What is gained in force is lost in travel.', 'The force figures are for the pumping strokes; while the plunger draws, the delivery valve holds the ram.']
+    };
   };
+  S[466].params = [
+    { key: 'D', label: 'Ram diameter (D)', min: 14, max: 24, step: 1, value: 18, unit: 'mm' },
+    { key: 'd', label: 'Pump plunger diameter (d)', min: 3, max: 6, step: 0.5, value: 6, unit: 'mm' },
+    { key: 's', label: 'Pump stroke', min: 6, max: 16, step: 1, value: 12, unit: 'mm' }
+  ];
 })();

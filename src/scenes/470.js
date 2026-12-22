@@ -43,14 +43,15 @@
     m.touch('falling, the hammer falls freely (acceleration g), the valve open to exhaust', mm => { const t = mm.phase(), q = ph(t); if (q.s !== 'fall' || q.tau < 2e-3 || q.tau > Tf - 2e-3) return 0; return Math.abs(acc(t) + gA) / gA + (valve(t) < -0.99 ? 0 : 1); }, 1e-3);
     m.touch('no steam is let in while the hammer falls; it is let in again only once the blow is struck', mm => { const t = mm.phase(), q = ph(t); return valve(t) > -0.99 && q.s === 'fall' ? 1 : 0; }, 1e-9);
     m.touch('the hammer lands on the work and the piston stays in the cylinder', mm => { const q = ph(mm.phase()); return Math.max(0, yLow - q.y - 1e-6) + Math.max(0, q.y + Lrod + 3 - (yCylB + Hc)) + Math.max(0, yCylB - (q.y + Lrod)); }, 1e-6);
-    m.measure('Speed at the blow', () => Math.sqrt(2 * gA * St).toFixed(0) + ' mm/s (√(2gh))');
+    const vBlow = Math.sqrt(2 * 9810 * St), push = 0.4 * PI * (rc * rc - 1.6 * 1.6);   // real: falling freely, g = 9810 mm/s²; steam at 4 bar (0.4 N/mm²)
+    m.measure('Speed at the blow, √(2gh)', () => vBlow.toFixed(0) + ' mm/s (the fall is drawn ' + (Math.sqrt(9810 / gA)).toFixed(0) + ' times slower)');
     m.setView(-44, yAnv - 16, 46, yCylB + Hc + 10);
     m.analysis = {
-      input: { label: 'Cycle', unit: '', fn: mm => K.mod(mm.phase(), C) / C }, cycle: C,
+      input: { label: 'Cycle', unit: '%', fn: mm => 100 * K.mod(mm.phase(), C) / C }, cycle: C,
       outputs: [{ label: 'Hammer', unit: 'mm', fn: mm => ph(mm.phase()).y - yLow }],
       keys: ['travel', 'accel'],
-      extra: [{ label: 'Blow (weight × fall), per unit weight', unit: 'mm', reduce: 'value', fn: () => St }],
-      notes: ['Single-acting: the blow is only the weight of the hammer falling through the stroke; the steam merely lifts it. Shortening the lift by turning the valve sooner gives a lighter blow.']
+      extra: [{ label: 'Blow (weight × fall), per unit weight', unit: 'mm', reduce: 'value', fn: () => St }, { label: 'Speed at the blow, falling freely', unit: 'mm/s', reduce: 'value', fn: () => vBlow }, { label: 'Heaviest hammer that steam at 4 bar could lift', unit: 'N', reduce: 'value', fn: () => push }],
+      notes: ['Single-acting: the blow is only the weight of the hammer falling through the stroke; the steam merely lifts it. Shortening the lift by turning the valve sooner gives a lighter blow.', 'The steam has to lift the whole weight by its push under the piston, on the piston’s area less the rod’s: a wider cylinder can lift a heavier hammer, but doesn’t alter the speed it falls at.', 'The fall is drawn slowed, to be seen; the speeds and accelerations in the plot are of the drawing.']
     };
   };
   S[470].params = [

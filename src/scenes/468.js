@@ -44,7 +44,7 @@
     m.touch('every length keeps its length (the hinges at a whole length apart)', mm => { const J = joints(mm.phase()); let e = 0; for (let i = 1; i < J.length; i++) e = Math.max(e, Math.abs(Math.hypot(J[i][0] - J[i - 1][0], J[i][1] - J[i - 1][1]) - Ls)); return e; }, 1e-4);
     m.touch('every hinge rides on the bed', mm => { const J = joints(mm.phase()); let e = 0; for (const p of J) e = Math.max(e, Math.abs(p[1] - bed(p[0]))); return e; }, 1e-3);
     const worst = (() => { let w = 0; for (let i = 0; i < 24; i++) w = Math.max(w, ...bends(joints(i / 24 * T))); return w; })();
-    m.touch('no hinge is bent beyond what it allows', () => Math.max(0, worst - maxDef * PI / 180), 1e-9);
+    m.touch('no hinge is bent beyond what it allows', () => Math.max(0, worst - maxDef * PI / 180), 1e-9).why = 'The bed curves too sharply for these lengths: a hinge would have to bend ' + (worst * 180 / PI).toFixed(0) + '°. Use shorter lengths, freer hinges, or a shallower river.';
     m.rel('the string is hauled steadily', mm => mm.phase(), mm => { const t = mm.phase(); return Math.floor(t / T) * Ls + Ls * K.mod(t / T, 1); }, Ls / T, 1e-6);
     m.measure('Deepest bend over the crossing', () => (worst * 180 / PI).toFixed(1) + '°');
     m.setView(-98, -40, 98, 62);

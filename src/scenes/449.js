@@ -54,11 +54,11 @@
     m.touch('each valve opens only for flow in its own direction (upward)', mm => Math.max(0, -qOut(mm.phase()), -qFoot(mm.phase()), -qBucket(mm.phase())), 1e-12);
     m.rel('up-stroke: (A − a) goes out per unit of rise', mm => yp(mm.phase()), mm => delivered(mm.phase()), A - a, 1e-6, mm => vp(mm.phase()) > 0.05);
     m.rel('down-stroke: the rod’s room, a, goes out per unit of fall', mm => yp(mm.phase()), mm => delivered(mm.phase()), -a, 1e-6, mm => vp(mm.phase()) < -0.05);
-    m.measure('Delivered per double stroke', () => (A * s).toFixed(0) + ' mm³-units: ' + Math.round(100 * (A - a) / A) + '% on the up-stroke');
+    m.measure('Delivered per double stroke', () => (A * s).toFixed(0) + ' mm³: ' + Math.round(100 * (A - a) / A) + '% on the up-stroke');
     m.setView(-Rb - 16, yBot - 28, xO + 20, yTop + 22);
     m.analysis = {
-      input: { label: 'Crank (driving the rod)', unit: '°', fn: mm => mm.phase() * 180 / PI },
-      outputs: [{ label: 'Bucket', unit: 'mm', fn: mm => yp(mm.phase()) }, { label: 'Flow out through the flap-valve', unit: '', fn: mm => qOut(mm.phase()) }],
+      input: { label: 'Rod’s double stroke, up and down', unit: '%', fn: mm => 100 * K.mod(mm.phase() / TAU, 1) },
+      outputs: [{ label: 'Bucket', unit: 'mm', fn: mm => yp(mm.phase()) }, { label: 'Water sent up the main so far', unit: 'mm³', force: false, fn: mm => delivered(mm.phase()) - delivered(0) }],
       keys: ['travel'],
       notes: ['The force on the piston ÷ its area is the pressure it works against: on a 75 mm (3 in) barrel each kN is 2.3 bar, a head of about 23 m of water.', 'Unlike the common lift pump (No. 448), whose water runs off over the top, this one is closed: the stuffing-box and the flap-valve let it push the water on up a rising main to any height, the flap-valve holding the column when the bucket goes down.', 'The suction still can’t raise water more than about 30 ft (the air’s pressure) up to the barrel.']
     };

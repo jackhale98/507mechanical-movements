@@ -14,13 +14,15 @@
      second valve at the foot of the barrel. Up-stroke: foot valve opens, bucket valve shuts; water follows the bucket up and the water above
      it runs out of the spout. Down-stroke: foot valve shuts, bucket valve opens and the bucket goes down through the water. */
   S[448] = m => {
-    const H = [12, 28], a = 12, b = 30, dl = deg(-32), Lam = 0.5, Lr = 46, sill = 7, wb = 6, seat = -36;
+    const { a, sw, wb } = m.params, H = [a, 28], b = 30, dl = deg(-32), Lam = deg(sw), Lr = 46, sill = 7;
     const lam = t => -Lam * Math.sin(t);
     const pin = l => [H[0] - a * Math.cos(l), H[1] - a * Math.sin(l)];
     const yp = t => { const q = pin(lam(t)); return q[1] - Math.sqrt(Lr * Lr - q[0] * q[0]); }; // top of the bucket's bail
     const vel = t => (yp(t + 1e-3) - yp(t - 1e-3)) / 2e-3;
     const v0 = 1.2, upOpen = t => smooth(clamp(vel(t) / v0, 0, 1)), dnOpen = t => smooth(clamp(-vel(t) / v0, 0, 1));
     const vmax = a * Lam * 1.02, knobY = t => H[1] + b * Math.sin(lam(t) + dl);
+    // the foot valve's seat, low enough for the valve to open without touching the bucket
+    const seat = (() => { let s = 0; for (let i = 0; i < 180; i++) { const t = i / 180 * TAU; s = Math.min(s, yp(t) - 9.2 - (4.4 + 3 * upOpen(t)) - 0.6); } return s; })(), stroke = (() => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 180; i++) { const y = yp(i / 180 * TAU); lo = Math.min(lo, y); hi = Math.max(hi, y); } return hi - lo; })();
     m.baseSpeed = 1.6;
     const handle = m.kin(H[0], H[1], 0, 4); handle.label = 'handle';
     m.draw(handle, R => { const gg = R.g; gg.save(); gg.rotate(PI); R.link(a, 3, 'iron', [0, a], null, []); gg.restore(); gg.save(); gg.rotate(dl); R.link(b, 3, 'iron', [0], null, []); R.circle(b, 0, 2.4, 'iron', 1.1); gg.restore(); });
@@ -63,13 +65,26 @@
       if (fo > 0.3) { arrow(-1.2, seat - 6, 4); arrow(1.2, seat - 6, 4); }
       if (po > 0.3) { arrow(-1.2, y - 15, 4); arrow(1.2, y - 15, 4); }
       const q = pin(lam(t)); R.circle(q[0], q[1], R.lw(3), 'paper', 1); R.pinAt(H[0], H[1]);
-      const v = vel(t); const cap = v > 0.3 ? ['up-stroke: foot valve opens,', 'bucket valve shuts,', 'water runs out of the spout'] : v < -0.3 ? ['down-stroke: foot valve shuts,', 'bucket valve opens, water', 'passes up through the bucket'] : [];
-      cap.forEach((c, i) => R.text(c, 29, -14 - 5 * i, { size: 9.5 }));
+      const v = vel(t); const cap = v > 0.3 ? ['up-stroke: foot valve opens, bucket valve shuts,', 'water runs out of the spout'] : v < -0.3 ? ['down-stroke: foot valve shuts, bucket valve opens,', 'water passes up through the bucket'] : [];
+      cap.forEach((c, i) => R.text(c, 3, -74 - 5.5 * i, { size: 9.5 }));
     });
     m.touch('bucket valve shut on the up-stroke, foot valve shut on the down-stroke', mm2 => { const t = mm2.phase(); return vel(t) > 0 ? dnOpen(t) : upOpen(t); }, 0.0001);
     m.touch('pump rod keeps its length (handle pin to bucket)', mm2 => { const q = wp(handle, -a, 0), bk = wp(buck); return dist(q, [bk[0], bk[1] - 1.8]) - Lr; }, 0.01);
     m.touch('pushing the handle down lifts the bucket', mm2 => { const t = mm2.phase(), dk = knobY(t + 1e-3) - knobY(t - 1e-3); return Math.max(0, dk * vel(t)); }, 0.0001);
-    m.touch('bucket stays inside the barrel, above the foot valve', mm2 => { const yb = wp(buck)[1] - 11; return Math.max(0, seat + 1 - yb); }, 0.001);
-    m.setView(-42, -70, 48, 38);
+    m.touch('bucket stays inside the barrel, above the foot valve', mm2 => { const yb = wp(buck)[1] - 11; return Math.max(0, seat + 4.4 + 3 * upOpen(mm2.phase()) - yb); }, 0.001);
+    m.measure('Water lifted each stroke', () => (PI * wb * wb * stroke).toFixed(0) + ' mm³');
+    m.setView(-42, -84, 48, 38);
+    m.analysis = {
+      input: { label: 'Handle', unit: '°', fn: mm2 => -lam(mm2.phase()) * 180 / PI, effort: { value: 200 * b / 1000, label: 'Hand on the knob, 200 N at ' + b + ' mm' } }, cycle: TAU,
+      outputs: [{ label: 'Bucket', unit: 'mm', fn: mm2 => yp(mm2.phase()) }],
+      keys: ['travel', 'ma'], ma: { label: 'Pull on the pump-rod ÷ force at the knob, least', scale: b },
+      extra: [{ label: 'Water lifted each stroke', unit: 'mm³', reduce: 'value', fn: () => PI * wb * wb * stroke }],
+      notes: ['The bucket lifts the water above it and draws up the column below it, so the pull on the rod is the weight of a column as wide as the barrel and as high as from the well to the spout.', 'The air’s pressure drives the water up behind the bucket: it can follow no higher than about 10 m (33 ft) above the well, in practice 7 or 8 m.', 'It gives water only on the up-stroke of the bucket.']
+    };
   };
+  S[448].params = [
+    { key: 'a', label: 'Handle’s short arm, pivot to pump-rod', min: 9, max: 15, step: 0.5, value: 12, unit: 'mm' },
+    { key: 'sw', label: 'Handle’s swing each way', min: 16, max: 32, step: 1, value: 28, unit: '°' },
+    { key: 'wb', label: 'Barrel radius', min: 5, max: 7.5, step: 0.5, value: 6, unit: 'mm' }
+  ];
 })();

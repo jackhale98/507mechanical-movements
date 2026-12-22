@@ -63,7 +63,7 @@
       if (del(t, -1) + del(t, 1) > 0.3) arrow(R, -9, Y - 10, -15, Y - 10);
       R.pinAt(0, Y);
       const l = dh(t, -1) > 0.05 ? 'left bellows fills, right one empties' : dh(t, -1) < -0.05 ? 'left bellows empties, right one fills' : '';
-      R.text(l, 4, -32, { size: 10 }); });
+      R.text(l, 4, -36, { size: 10 }); });
     // ---- what must hold
     m.touch('each bellows: suction valve open only while it opens, delivery valve only while it shuts', mm => { const t = mm.phase(); let e = 0;
       for (const sg of [-1, 1]) e += dh(t, sg) > 0 ? del(t, sg) : suc(t, sg); return e; }, 1e-4);
@@ -71,7 +71,7 @@
     m.rel('left bellows shutting: the discharge gets its width × its fall', mm => h(mm.phase(), -1), mm => delivered(mm.phase()), -wb, 0.02, mm => dh(mm.phase(), -1) < -0.2);
     m.rel('right bellows shutting: the discharge gets its width × its fall', mm => h(mm.phase(), 1), mm => delivered(mm.phase()), -wb, 0.02, mm => dh(mm.phase(), 1) < -0.2);
     m.touch('the rods keep their length', mm => { const t = mm.phase(); let e = 0; for (const sg of [-1, 1]) { const p = pin(t, sg); e += Math.abs(Math.hypot(p[0] - sg * xb, p[1] - top(t, sg)) - Lr); } return e; }, 1e-9);
-    m.setView(-d - wb / 2 - 10, -36, d + 42, Y + 4 + (d + 36) * Math.sin(A));
+    m.setView(-d - wb / 2 - 10, -40, d + 42, Y + 4 + (d + 36) * Math.sin(A));
     m.analysis = {
       input: { label: 'Beam', unit: '°', fn: mm => th(mm.phase()) * 180 / PI, effort: { value: 200 * (d + 36) / 1000, label: 'Hand on the beam’s end, 200 N at ' + (d + 36) + ' mm' } }, cycle: TAU, // the beam's own angle (was the cycle's phase, which is no effort)
       outputs: [{ label: 'Left bellows, height', unit: 'mm', fn: mm => h(mm.phase(), -1) }, { label: 'Right bellows, height', unit: 'mm', fn: mm => h(mm.phase(), 1) }],
@@ -80,7 +80,7 @@
     };
   };
   S[453].params = [
-    { key: 'd', label: 'Beam, pivot to each rod', min: 12, max: 22, step: 1, value: 16, unit: 'mm' },
+    { key: 'd', label: 'Beam, pivot to each rod', min: 14, max: 22, step: 1, value: 16, unit: 'mm' },
     { key: 'amp', label: 'Beam swing each way', min: 8, max: 24, step: 1, value: 16, unit: '°' },
     { key: 'wb', label: 'Bellows width', min: 12, max: 20, step: 1, value: 18, unit: 'mm' }
   ];

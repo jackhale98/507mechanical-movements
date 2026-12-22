@@ -55,7 +55,7 @@
     m.touch('top valve open only going down (air inside above the atmosphere: inner level below the outer)', mm => { const t = mm.phase(); return topOpen(t) > 0 && !(d(t) < 0) ? 1 : 0; }, 1e-9);
     m.touch('pipe valve open only going up (air inside thinned: inner level above the outer)', mm => { const t = mm.phase(); return lowOpen(t) > 0 && !(d(t) > 0) ? 1 : 0; }, 1e-9);
     m.touch('the water is kept: outside, inside and under the staves', mm => { const t = mm.phase(); return (wT - wB) * (yOut(t) - F) + (wB - 2 * tW) * (yIn(t) - F) + 2 * tW * (yTop(t) - Hb - F) - V0; }, 1e-6);
-    m.touch('the bell’s rim stays under water; the gas pipe’s top stays above the inner water and below the bell’s top', mm => { const t = mm.phase(); return Math.max(0, yTop(t) - Hb + 2 - yOut(t)) + Math.max(0, yIn(t) + 1 - (yP + 4)) + Math.max(0, yP + 6 - (yTop(t) - 1)); }, 1e-9);
+    m.touch('the bell’s rim stays under water; the gas pipe’s top stays above the inner water and below the bell’s top', mm => { const t = mm.phase(); return Math.max(0, yTop(t) - Hb + 2 - yOut(t)) + Math.max(0, yIn(t) + 1 - (yP + 4)) + Math.max(0, yP + 6 - (yTop(t) - 1)); }, 1e-9).why = 'The tub is too short for this stroke: let down it would strike the gas pipe’s top, or drawn up its rim would leave the water.';
     m.touch('the ropes keep their length', mm => { const t = mm.phase(); let e = 0; for (const sg of [-1, 1]) { const E = inner(t, sg), B = att(t, sg); e += Math.abs(Math.hypot(E[0] - B[0], E[1] - B[1]) - Lr); } return e; }, 1e-6);
     m.setView(-40, F - 24, 40, Pv[1] + 8);
     m.analysis = {
@@ -68,7 +68,7 @@
     };
   };
   S[473].params = [
-    { key: 'Hb', label: 'Inverted tub, height', min: 30, max: 40, step: 1, value: 34, unit: 'mm' },
+    { key: 'Hb', label: 'Inverted tub, height', min: 32, max: 40, step: 1, value: 34, unit: 'mm' },
     { key: 'A', label: 'Stroke', min: 8, max: 18, step: 1, value: 12, unit: 'mm' },
     { key: 'dp', label: 'Valves’ opening pressure (height of water)', min: 0.5, max: 3, step: 0.25, value: 1.5, unit: 'mm' }
   ];
