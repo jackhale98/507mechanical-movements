@@ -39,12 +39,16 @@
     let mono = true; for (let i = 1; i < n; i++) if (dirn * (th[i] - th[i - 1]) <= 0) mono = false;
     if (!mono) throw new Error('201: the gear cannot drive the pinion all round with these dimensions');
     const nw0 = (() => { const v = rot(Nn[0], th[0]); return Math.atan2(v[1], v[0]); })(), rel0 = nw0 + PI - PI / zp - th[0];
+    // cubic between table points (Catmull-Rom), so that speeds run on smoothly from one step to the next
+    const cub = (a, b, c, d, f) => b + f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))) / 2;
     // phase = the gear's angle turned (clockwise): find the sample
     const at = ph => { const per = Math.abs(dTh), k = Math.floor(ph / per), u = ph - k * per;
       let lo = 0, hi = n; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (dirn * (th[md] - th[0]) <= u) lo = md; else hi = md; }
-      const i = lo, j = (i + 1) % n, ti = th[i], tj = j === 0 ? th[0] + dTh : th[j], fr = (u - dirn * (ti - th[0])) / (dirn * (tj - ti));
-      const P = [Pc[i][0] + (Pc[j][0] - Pc[i][0]) * fr, Pc[i][1] + (Pc[j][1] - Pc[i][1]) * fr], b = solve(P, ti + (tj - ti) * fr);
-      const s = sp[i] + ((j === 0 ? Lp : sp[j]) - sp[i]) * fr + k * Lp, gth = b.t + k * dTh, psi = gth + rel0 + s / rp, al = Math.atan2(b.w[1] - O[1], b.w[0] - O[0]);
+      const i = lo, j = (i + 1) % n, ti = th[i], tj = j === 0 ? th[0] + dTh : th[j], h = (i + n - 1) % n, l = (j + 1) % n;
+      let fr = (u - dirn * (ti - th[0])) / (dirn * (tj - ti)), b; // the fraction of the step, by secants
+      for (let it = 0; it < 4; it++) { b = solve([0, 1].map(q => cub(Pc[h][q], Pc[i][q], Pc[j][q], Pc[l][q], fr)), ti);
+        const e = u - dirn * (b.t - th[0]); if (Math.abs(e) < 1e-13) break; fr += e / (dirn * (tj - ti)); }
+      const s = cub(i ? sp[h] : sp[h] - Lp, sp[i], j ? sp[j] : Lp, l > i ? sp[l] : sp[l] + Lp, fr) + k * Lp, gth = b.t + k * dTh, psi = gth + rel0 + s / rp, al = Math.atan2(b.w[1] - O[1], b.w[0] - O[0]);
       return { gth, w: b.w, psi, al, Phi: al + (rq / RL) * (psi - al) }; };
     let memo = null; const A = ph => { if (!memo || memo.ph !== ph) memo = { ph, v: at(ph) }; return memo.v; };
     const al0 = A(0).al;
@@ -84,7 +88,7 @@
     m.draw(rod, R => { R.rect(-0.9, -26, 1.8, 26, 'steel', 1); R.rect(-1.9, -4.6, 3.8, 2.8, 'steel', 1); R.circle(0, 0, 1.6, 'steel', 1); R.circle(0, 0, 0.7, 'paper', 0.8); });
     m.script(rod, ph => ({ x: xA, y: yA(ph), a: 0 }));
     m.drawUnder(R => { R.rect(xA - 3, -26, 1.2, 8, 'iron', 1); R.rect(xA + 1.8, -26, 1.2, 8, 'iron', 1); R.hatchRect(xA - 5.5, -28, 11, 2, 1.3); R.line(xA - 5.5, -26, xA + 5.5, -26, 1.1); });
-    m.drawOver(R => R.text('A', xA - 3.8, -20, { size: 13 }));
+    m.drawOver(R => R.text('A', xA - 5.5, -14, { size: 13 }));
 
     // checks
     m.touch('the pinion\'s pitch circle touches the gear\'s pitch curve (never cuts it)', mm => { const v = A(mm.phase()), l = rot([v.w[0] - Cd[0], v.w[1] - Cd[1]], -v.gth);
@@ -102,7 +106,7 @@
       input: { label: 'Irregular gear', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Rod A', unit: 'mm', fn: mm => yA(mm.phase()) }, { label: 'Arm', unit: '°', fn: mm => A(mm.phase()).al * deg }, { label: 'Pinion', unit: '°', fn: mm => A(mm.phase()).psi * deg }],
       keys: ['travel', 'ratio', 'accel'],
-      cycle: Math.abs(dTh)
+      cycle: Math.abs(dTh), samples: 1440
     };
   };
   S[201] = m => irregularArm(m.params)(m);

@@ -43,11 +43,16 @@
     const rel0 = nw0 + PI - PI / zB - thA[0];
     for (let i = 0; i < n; i++) psi.push(thA[i] + rel0 + sp[i] / rB);
     const psiEnd = thA[0] + dTh + rel0 + Lp / rB, dPsi = psiEnd - psi[0], dirn = Math.sign(dPsi);
+    // cubic between table points (Catmull-Rom), so that speeds run on smoothly from one step to the next
+    const cub = (a, b, c, d, f) => b + f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))) / 2;
     const at = ph => { const per = Math.abs(dPsi), k = Math.floor(ph / per), u = ph - k * per;
       let lo = 0, hi = n; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (dirn * (psi[md] - psi[0]) <= u) lo = md; else hi = md; }
-      const i = lo, j = (i + 1) % n, pi_ = psi[i], pj = j === 0 ? psiEnd : psi[j], fr = (u - dirn * (pi_ - psi[0])) / (dirn * (pj - pi_));
-      const ti = thA[i], tj = j === 0 ? thA[0] + dTh : thA[j], P = [Pc[i][0] + (Pc[j][0] - Pc[i][0]) * fr, Pc[i][1] + (Pc[j][1] - Pc[i][1]) * fr];
-      const b = solve(P, ti + (tj - ti) * fr); // exact for the interpolated point of B's path
+      const i = lo, j = (i + 1) % n, pi_ = psi[i], pj = j === 0 ? psiEnd : psi[j], h = (i + n - 1) % n, l = (j + 1) % n, ti = thA[i];
+      const sh = i ? sp[h] : sp[h] - Lp, sj = j ? sp[j] : Lp, sl = l > i ? sp[l] : sp[l] + Lp;
+      // the fraction of the step, by secants: exact for the interpolated point of B's path
+      let fr = (u - dirn * (pi_ - psi[0])) / (dirn * (pj - pi_)), b;
+      for (let it = 0; it < 4; it++) { b = solve([0, 1].map(q => cub(Pc[h][q], Pc[i][q], Pc[j][q], Pc[l][q], fr)), ti);
+        const e = u - dirn * (b.th + rel0 + cub(sh, sp[i], sj, sl, fr) / rB - psi[0]); if (Math.abs(e) < 1e-13) break; fr += e / (dirn * (pj - pi_)); }
       return { i, fr, k, th: b.th + k * dTh, q: b.q, psi: psi[0] + dirn * ph }; };
     let memo = null; const A = ph => { if (!memo || memo.ph !== ph) memo = { ph, v: at(ph) }; return memo.v; };
     // A's toothed outline: teeth outward, centred at multiples of the pitch from the start point
@@ -77,7 +82,7 @@
     m.touch('B\'s pitch circle touches A\'s pitch curve (never cuts it)', mm => { const v = A(mm.phase()), c = Math.cos(-v.th), s = Math.sin(-v.th), bx = B[0] - v.q[0], by = B[1] - v.q[1], l = [bx * c - by * s, bx * s + by * c];
       let best = 1e9; for (let i = 0; i < n; i += 2) best = Math.min(best, Math.hypot(C[i][0] - l[0], C[i][1] - l[1])); return best - rB; }, 0.02);
     m.rel('A turns ' + zB + '/' + zA + ' of a turn, the other way, for each turn of B (taken over whole turns of A)', mm => A(mm.phase()).psi, mm => A(mm.phase()).th, -zB / zA, 0.25);
-    let lo = 1e9, hi = -1e9; for (const q of Q) { const a = Math.atan2(q[1] - O[1], q[0] - O[0]); lo = Math.min(lo, a); hi = Math.max(hi, a); }
+    let lo = 1e9, hi = -1e9; for (const q of Q) { const a = Math.atan2(O[1] - q[1], O[0] - q[0]); /* from the leftward line: the arm lies about 180° */ lo = Math.min(lo, a); hi = Math.max(hi, a); }
     m.measure('Arm swing', () => ((hi - lo) * 180 / PI).toFixed(1) + '°, ' + zB + ' : ' + zA + ' (one swing pattern per turn of A)');
     let ext = 0; for (const q of C) ext = Math.max(ext, Math.hypot(q[0], q[1]));
     m.setView(-Math.max(22, ext + 6), -12 - rB + 5, O[0] + 15, O[1] + Math.max(26, ext + 8));
@@ -86,7 +91,7 @@
       input: { label: 'Pinion B', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Arm', unit: '°', fn: mm => { const v = A(mm.phase()); return Math.atan2(v.q[1] - O[1], v.q[0] - O[0]) * deg; } }, { force: false /* no force block: A's own turning is a by-product: the arm is the output */, label: 'Wheel A', unit: '°', fn: mm => A(mm.phase()).th * deg }],
       keys: ['travel', 'ratio', 'accel'],
-      cycle: Math.abs(dPsi), notes: ['One cycle: B walks once round A (A makes one turn).']
+      cycle: Math.abs(dPsi), samples: 1080, notes: ['One cycle: B walks once round A (A makes one turn).']
     };
   };
   S[196] = m => swingWheel(m.params)(m);

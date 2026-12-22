@@ -15,10 +15,11 @@
      The programme: in gear for two turns of the eccentric, lifted at the end of the rod's stroke (where it stands for a moment), out of
      gear for two turns, dropped at the same point of the stroke so the gab comes down on the pin. Exact poses: in gear the gab's centre
      is the pin's (the four-bar eccentric, rod, arm); lifted, the rod's centre line passes a height H over the pin. */
-  const G = { Oc: [-44, 0], Oa: [0, 24], La: 24, hr: 1.8, rp: 1.2, ext: 11, w: 0.32 };
+  const G = { Oa: [0, 24], La: 24, hr: 1.8, rp: 1.2, ext: 11, w: 0.32 };
   function make(kind) {
     const build = m => {
-      const p = m.params, re = p.re, Lr = p.Lr, { Oc, Oa, La, hr, rp, w } = G, ext = kind.ext || G.ext, Hmax = hr + rp;
+      const p = m.params, re = p.re, Lr = p.Lr, { Oa, La, hr, rp, w } = G, Oc = [-2 - Lr, 0], // the arm hangs plumb at the middle of its swing, whatever the rod's length
+        ext = kind.ext || G.ext, Hmax = hr + rp;
       const E = th => [Oc[0] + re * Math.cos(th), Oc[1] + re * Math.sin(th)];
       const Peng = th => K.cc(E(th), Lr, Oa, La, 1)[1] < Oa[1] ? K.cc(E(th), Lr, Oa, La, 1) : K.cc(E(th), Lr, Oa, La, -1);   // the pin, in gear (below the arm's shaft)
       const P0 = Peng(0), C = 8 * PI;
@@ -40,7 +41,7 @@
         const aLink = (th, l) => { const e = E(th), k = Kat(l), X = K.cc(e, Lx, k, Lk, 1), X2 = K.cc(e, Lx, k, Lk, -1), x = X[1] < X2[1] ? X : X2; return Math.atan2(x[1] - e[1], x[0] - e[0]); };
         const clearAt = (th, l) => { const e = E(th), a = aLink(th, l), q = P0; return -(-(q[0] - e[0]) * Math.sin(a) + (q[1] - e[1]) * Math.cos(a)) - hr - rp; };
         const scan = f2 => { let w2 = 1e9; for (let i = 0; i < 72; i++) w2 = Math.min(w2, f2(i / 72 * TAU)); return w2; };
-        let lo = -0.9, hi = 0.6; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (scan(th => clearAt(th, mid)) > 0.6) hi = mid; else lo = mid; } const lHigh = hi;
+        let lo = -0.9, hi = 1.1; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (scan(th => clearAt(th, mid)) > 0.6) hi = mid; else lo = mid; } const lHigh = hi;
         lo = -1.4; hi = lHigh; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (scan(th => aPin(th) - aLink(th, mid)) > 0.015) lo = mid; else hi = mid; } const lLow = lo;
         // raised a little earlier than the handles of 186-188, so the gab is clear before the arm is left standing
         const frac = th => { const t = mod(th, C); if (t < 4 * PI - 1.5 * w) return 0; if (t < 4 * PI) return smooth((t - (4 * PI - 1.5 * w)) / (1.5 * w)); if (t < C - w) return 1; return 1 - smooth((t - (C - w)) / w); };

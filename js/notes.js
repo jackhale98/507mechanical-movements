@@ -40,7 +40,7 @@ window.NOTES = {
   185: 'Brown says that with the slide in the middle of the link the valve is at rest. It still moves a little, because the eccentric rods swing as they work, just as it does in a real engine.',
   190: 'Something on the screw must bear on the holder for it to work as Brown says, though he does not draw it; a collar on the screw is added to thrust up the holder’s tail.',
   198: "Brown's upright strap across the middle of the frame is left out: with the rack hung on its two rods, it would fight their small sideways swing.",
-  202: 'Brown calls this a modification of No. 30; the plain worm and wheel it modifies is No. 31.',
+  202: 'Brown calls this a modification of No. 30; the plain worm and wheel it modifies is No. 31. The change is in the shape of the screw: it is waisted to follow the rim of the wheel, so that every turn of its thread is in gear, not only the few in the middle.',
   209: "Brown's forked catch, which guides the first teeth into contact, is left out, as its shape is not clear enough in the figure to make one that never strikes. Only the half of each ellipse that rolls after the moment shown is toothed, as his text implies.",
   214: "Brown gives only 'compare with 212', and the numbers of teeth cannot be read in the engraving; 12 and 10 are taken from the drawn sizes. The two fingers then meet only once in five turns of the left arbor, which limits the winding to just under five turns.",
   215: "Brown gives only 'compare with 212'. As there, one of the six slots is left uncut, so the arbor can make five turns before the pin meets the uncut rim. The star is proportioned as a true Geneva wheel, a little larger than Brown draws it, so that the pin enters and leaves each slot radially.",
