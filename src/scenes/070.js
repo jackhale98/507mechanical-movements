@@ -378,7 +378,7 @@
     const rIn = o.inside ? Dof(p / 2 + 0.01) + rst : Dof(p) - rst - t, rOut = rIn + t;
     const tap = (c, La) => [Cc, [Cc[0] + La * Math.cos(c), Cc[1] + La * Math.sin(c)]]; // c: the driver's turning; the tappet points at angle c (at the studs when c = PI)
     const clear = (st, A, B) => st.every(q => segDist(q, A, B) >= rst + wt / 2);
-    const run = (La, N) => tabulate(TAU, N, { s: 0 }, (stt, c) => { let s0 = stt.s; const [A, B] = tap(c, La);
+    const run = (La, N) => tabulate(TAU, N, { s: 0 }, (stt, c) => { if (Math.abs(wrap(c - PI)) > 1.4) return stt; /* the tappet points away */ let s0 = stt.s; const [A, B] = tap(c, La);
       if (!clear(studs(s0), A, B)) s0 += bis(x => clear(studs(s0 + x), A, B), 0, p * 0.6); return { s: s0 }; }, x => [x.s], 2);
     // the tappet is just long enough to carry a stud from its resting place to the mirror place beyond the line of centres
     const eps = o.inside ? 0.01 : 0, La = Dof(p - th0 + eps) - rst - wt / 2 - 1e-3; // (71: a hair longer, so it catches the next stud)

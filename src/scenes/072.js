@@ -374,10 +374,11 @@
     const wipersAt = th => { const out = []; for (let k = 0; k < nW; k++) out.push(xf(wiper, [0, 0], th + k * T)); return out; };
     const knobAt = l => xf([knob], P, -l, P)[0];
     // a wiper whose blade lies well round from the knob can't touch it: only those near it are measured
-    const clear = (l, th) => { const c = knobAt(l), ak = Math.atan2(c[1], c[0]); for (let k = 0; k < nW; k++) { if (Math.abs(wrap(ak - (th + k * T + 0.68))) > 1.1) continue; if (sdist(c, xf(wiper, [0, 0], th + k * T)) < rk) return false; } return true; };
+    const clear = (l, th) => { const c = knobAt(l), ak = Math.atan2(c[1], c[0]); if (Math.hypot(c[0], c[1]) > (o.reach ?? 14) + rk) return true;
+      for (let k = 0; k < nW; k++) { if (Math.abs(wrap(ak - (th + k * T + 0.68))) > 1.1) continue; if (sdist(rotP(c, -(th + k * T)), wiper) < rk) return false; } return true; };
     // B's angle is -ph (clockwise); lam is the hammer's lift (its head rises as the helve turns clockwise about P)
     const tkey = [nW, o.reach ?? 14, gF].join(','), tab = hammerTabs.get(tkey) || hammerTabs.set(tkey, tabulate(T, 1500, { l: 0, v: 0 }, (st, ph, h) => { const th = -ph, fl = Math.max(0, st.l - st.v * h - 0.5 * gF * h * h);
-      const l2 = clear(fl, th) ? fl : bis(x => clear(x, th), fl, fl + 0.8); return { l: l2, v: l2 < st.l - 1e-9 ? (st.l - l2) / h : 0 }; }, st => [st.l])).get(tkey); // worked out once for each set of dimensions
+      const l2 = clear(fl, th) ? fl : bis(x => clear(x, th), fl, fl + 0.8, 26); return { l: l2, v: l2 < st.l - 1e-9 ? (st.l - l2) / h : 0 }; }, st => [st.l], 1)).get(tkey); // worked out once for each set of dimensions
     const lam = ph => lookup(tab, T, ph, 0);
     const helve = [[-38, 15.5], [-30, 20.5], [-20, 21.5], [-6, 18.8], [20, 17], [34, 15.6], [38.5, 15.6], [38.5, 9.6], [34, 9.6], [33, 13.4], [20, 14.2], [3, 15], [1.8, 11.4], [-0.8, 11.4], [-2, 15.3], [-8, 15.6], [-20, 17.8], [-26, 16.6], [-30, 15.5]];
     m.baseSpeed = o.speed ?? 0.7;
@@ -389,11 +390,11 @@
       R.poly(xf(helve, P, -l, P), 'wood', 1.2); const kc = knobAt(l); R.circle(kc[0], kc[1], rk, 'steel', 1);
       const hd = xf([[-38.5, 8.5], [-29.5, 8.5], [-29.5, 16.5], [-38.5, 16.5]], P, -l, P); R.poly(hd, 'iron', 1.1); // the hammer's face
       R.circle(P[0], P[1], 1.8, 'steel', 1); R.circle(P[0], P[1], 0.7, 'ink', 0.5);
-      R.text('A', -12, 24.5, { size: 12 }); R.text('B', -8.5, -9, { size: 12 }); });
+      { const q = xf([[-15, 18.6]], P, -l, P)[0]; R.text('A', q[0], q[1], { size: 12 }); } R.text('B', -8.5, -9, { size: 12 }); });
     m.touch('the hammer, when lifted, rides on a wiper or is falling free', mm => { const ph = mm.phase(), l = lam(ph); if (l < 1e-4 || lam(ph - 0.005) > l + 1e-6) return 0; const c = knobAt(l); return Math.min(...wipersAt(-ph).map(w => sdist(c, w))) - rk; }, 0.04);
     m.touch('the knob never cuts into a wiper', mm => { const ph = mm.phase(), c = knobAt(lam(ph)); return Math.min(0, Math.min(...wipersAt(-ph).map(w => sdist(c, w))) - rk); }, 0.04);
     m.touch('four blows per turn of B: the hammer is down on the work once in every wiper period', mm => Math.min(...tab.map(r => r[0])), 1e-9);
-    m.measure('Lift of the head', () => (lam(m.phase()) * 74).toFixed(1));
+    m.measure('Lift of the head', () => (lam(m.phase()) * 74).toFixed(1) + ' mm');
     m.setView(-46, -17, 50, Math.max(30, 26 + lam0max() * 40));
     function lam0max() { return Math.max(...tab.map(r => r[0])); }
     m.analysis = {

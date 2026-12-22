@@ -93,7 +93,7 @@
         R.text('loose', xL, y - rp - 3, { size: 9 }); R.text('fast', xM, y - rp - 3, { size: 9 }); R.text('loose', xc, y - rp - 3, { size: 9 });
         R.text('friction band', xH + 6, -30, { size: 9, align: 'left' }); R.text('and weight', xH + 6, -34, { size: 9, align: 'left' });
       } });
-    m.measure('Shaft speed', () => ['0', '1×', '2×'][K.stages(m.phase(), [3.6, 3.6, 3.6])[0]] + ' the band pulley speed');
+    m.measure('Shaft speed', () => ['0 ×', '1 ×', '2 ×'][K.stages(m.phase(), [3.6, 3.6, 3.6])[0]] + ' the speed of the pulley the band is on');
     const D = [3.6, 3.6, 3.6], A = (t, k) => K.piecewise(t, D, [st(0), st(1), st(2)].map(s => s.w[k] || 0));
     m.analysis = {
       input: { label: 'Upper shaft (band drum)', unit: '°', fn: mm => A(mm.phase(), 'up') * 180 / PI },

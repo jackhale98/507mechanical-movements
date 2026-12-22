@@ -344,8 +344,8 @@
         if (j < NA) cPts.push(q); last = q; }
       // B's outline: plain rim rB, relieved wherever C's rim passes into it while the tooth works
       const NB = 1440, bR = new Float64Array(NB).fill(rB);
-      for (let i = 0; i <= 500; i++) { const f = -ent - 0.3 + (2 * ent + 0.6) * i / 500, ps = psiOf(f);
-        for (let q = 0; q < cPts.length; q++) { const w = rotP(cPts[q], ps), X = C[0] + w[0] - B[0], Y = C[1] + w[1] - B[1], rr = Math.hypot(X, Y); if (rr > rB + 0.1) continue;
+      for (let i = 0; i <= 500; i++) { const f = -ent - 0.3 + (2 * ent + 0.6) * i / 500, ps = psiOf(f), cs = Math.cos(ps), sn = Math.sin(ps), lim = (rB + 0.1) ** 2;
+        for (const [x, y] of cPts) { const X = d + x * cs - y * sn, Y = x * sn + y * cs, r2 = X * X + Y * Y; if (r2 > lim) continue; const rr = Math.sqrt(r2);
           const j = mod(Math.round((Math.atan2(Y, X) + f) / TAU * NB), NB); for (let k = -1; k <= 1; k++) { const jj = mod(j + k, NB); bR[jj] = Math.min(bR[jj], rr - 0.3); } } }
       const bPts = Array.from(bR, (r, j) => [r * Math.cos(j / NB * TAU), r * Math.sin(j / NB * TAU)]);
       const g = { cPts, bPts }; toothGeo.set(gkey, g); return g; })();
