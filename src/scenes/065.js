@@ -268,7 +268,7 @@
     const tap = (c, La) => { const a = -c + deg(o.tapAt ?? 0) + PI / 2; return [Cc, [Cc[0] + La * Math.cos(a), Cc[1] + La * Math.sin(a)]]; }; // c: C's turning (clockwise), the tappet points up at c = 0
     // the tappet's length, D's motion, the lever's and C's notch depend only on the dimensions: worked out once (they are slow)
     const { La, tab, drift, sOf, lever, eL, Cpts, rimMax } = studGeo.get(n) || (() => {
-      const run = (La, N = 5760) => tabulate(TAU, N, { s: 0 }, (st, c) => { let s0 = st.s; const [A, B] = tap(c, La); if (B[0] < 0) return st; // the tappet points away from D
+      const run = (La, N = 5760) => tabulate(TAU, N, { s: 0 }, (st, c) => { let s0 = st.s; const [A, B] = tap(c, La); if (B[0] < 0.6) return st; // the tappet points away from D
        
         for (const q of studs(s0)) if (segDist(q, A, B) < rst + wt / 2) { s0 = s0 + bis(x => studs(s0 + x).every(q2 => segDist(q2, A, B) >= rst + wt / 2), 0, pD); }
         return { s: s0 }; }, st => [st.s], 2);

@@ -29,8 +29,8 @@
       keys: ['ratio'], extra: [{ label: 'Speed ratio, crown ÷ pinion', unit: '', reduce: 'value', fn: () => zp / z, digits: 3 }, { label: 'Module', unit: 'mm', reduce: 'value', fn: () => mm }] };
   };
   S[26].params = [
-    { key: 'z', label: 'Teeth on the crown wheel', min: 16, max: 72, step: 1, value: 40, unit: '' },
-    { key: 'zp', label: 'Teeth on the pinion', min: 6, max: 24, step: 1, value: 10, unit: '' }
+    { key: 'z', label: 'Teeth on the crown wheel', min: 30, max: 72, step: 1, value: 40, unit: '' },
+    { key: 'zp', label: 'Teeth on the pinion', min: 6, max: 13, step: 1, value: 10, unit: '' }
   ];
   // same limit as the 3D view: a big pinion's inner face fouls the crown's teeth
   S[26].feasible = p => p.zp * 3 > p.z + 1e-9 ? `A pinion of ${p.zp} is too big for a crown of ${p.z}: at its inner face it would foul the crown’s teeth. Keep the pinion to a third of the crown’s teeth or fewer.` : null;
