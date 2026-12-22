@@ -1,6 +1,7 @@
 /* No. 316: mercurial compensation pendulum: the mercury rises in its jar as much as the rod lets the jar down. */
 (function () {
   'use strict';
+  const deg0 = v => { const r = Math.round(v); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r); };   // whole degrees with their sign
   const K = window.SceneKit, S = K.S, PI = Math.PI;
   /* Brown 316: "A glass jar of mercury is used for the bob or weight. As the pendulum-rod is expanded lengthwise by increased temperature,
      the expansion of mercury in jar carries it to a greater height therein, and so raises its center of gravity relatively to the rod
@@ -33,7 +34,7 @@
       R.g.save(); R.g.setLineDash([R.lw(5), R.lw(3)]); R.line(-Wj - 2, yb0 + h0 * sc / 2, Wj + 2, yb0 + h0 * sc / 2, 0.8, 'accent'); R.g.restore();
       R.text('centre of the mercury: stays here', Wj / 2 + 3, yb0 + h0 * sc / 2 + 1.6, { size: 9, align: 'left' });
       R.text('to the suspension, ' + D + ' mm above', 1.8, rodTop - 1.5, { size: 9, align: 'left' }); });
-    m.drawOver(R => { const t = T(m.phase()); R.text((t >= 0 ? '+' : '') + t.toFixed(0) + ' °C', -Wj - 2, rodTop - 4, { size: 12, align: 'left' });
+    m.drawOver(R => { const t = T(m.phase()); R.text(deg0(t) + ' °C', -Wj - 2, rodTop - 4, { size: 12, align: 'left' });
       R.text('movements ×' + X, -Wj - 2, rodTop - 7.5, { size: 9, align: 'left' });
       const yc = -drop(m.phase()) + yb0 + (h0 * sc + rise(m.phase())) / 2; R.circle(0, yc, 0.7, 'accent', 0.8); });
     const yc = mm => -drop(mm.phase()) + yb0 + (h0 * sc + rise(mm.phase())) / 2;
@@ -46,11 +47,14 @@
       keys: ['travel', 'ratio'],
       extra: [{ label: 'Depth of mercury needed', unit: 'mm', reduce: 'value', fn: () => h0 }]
     };
-    m.setView(-Wj - 4, yb0 - 6, Wj + 22, rodTop + 1);
+    m.touch('the mercury stays below the jar’s cap', mm => Math.max(0, yb0 + h0 * sc + rise(mm.phase()) + 1.4), 1e-6);
+    m.setView(-Wj - 4, yb0 - as * D * dT * X * sc - 3, Wj + 22, rodTop + 1);
   };
   S[316].params = [
-    { key: 'D', label: 'Rod length, suspension to the jar’s foot', min: 200, max: 1500, step: 10, value: 1000, unit: 'mm' },
-    { key: 'dT', label: 'Temperature swing (each way)', min: 5, max: 40, step: 1, value: 25, unit: '°C' },
-    { key: 'X', label: 'Magnification of the movements', min: 1, max: 300, step: 1, value: 150, unit: '×' }
+    { key: 'D', label: 'Rod length, suspension to the jar’s foot', min: 500, max: 1500, step: 10, value: 1000, unit: 'mm' },
+    { key: 'dT', label: 'Temperature swing (each way)', min: 5, max: 30, step: 1, value: 25, unit: '°C' },
+    { key: 'X', label: 'Magnification of the movements', min: 1, max: 100, step: 1, value: 75, unit: '×' }
   ];
+  // the drawn column must stay under the cap (1.45 times its mean depth up, less the cap’s own 1.4 units)
+  S[316].feasible = p => { const beta = 1.82e-4 - 3 * 8.5e-6, h = 2 * 11.7e-6 * p.D / beta * 0.2; return beta * h * p.dT * p.X > 0.45 * h - 1.4 ? 'At this magnification the mercury would be drawn above the jar’s cap: lower the magnification.' : null; };
 })();

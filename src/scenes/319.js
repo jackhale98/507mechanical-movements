@@ -1,6 +1,7 @@
 /* No. 319: compensation balance: two brass-and-steel rim pieces curl inward with heat, drawing their weights towards the centre. */
 (function () {
   'use strict';
+  const deg0 = v => { const r = Math.round(v); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r); };   // whole degrees with their sign
   const K = window.SceneKit, S = K.S, PI = Math.PI, TAU = 2 * PI;
   /* Brown 319: "t, a, t', is the main bar of balance, with timing screws for regulation at the ends, t and t' are two compound bars, of
      which the outside is brass and the inside steel, carrying weights, b, b'. As heat increases, these bars are bent inward by the greater
@@ -15,6 +16,7 @@
     const k0 = 1 / R, dk = 1.5 * (19e-6 - 11.5e-6) / h, L = R * span * PI / 180, sb = L * wpos;
     const T = t => dT * Math.sin(TAU * t / 8), kOf = t => k0 + dk * T(t) * X;    // a slow temperature cycle: 8 swings
     // a rim piece springing from (0, R) heading clockwise (+x), curvature k (centre of curvature below the root): point at arc length s
+    const kTrue = t => k0 + dk * T(t);                                             // the bending without the magnification: for the figures given
     const at = (k, s) => [Math.sin(k * s) / k, R - (1 - Math.cos(k * s)) / k], dirAt = (k, s) => -k * s;
     const swing = t => 0.55 * Math.sin(TAU * t);
     m.baseSpeed = 0.7;
@@ -37,18 +39,18 @@
       R2.g.save(); R2.g.setLineDash([R2.lw(2), R2.lw(2.5)]);
       for (const sg of [1, -1]) { const pts = []; for (let i = 0; i <= 30; i++) { const q = at(k0, L * i / 30); pts.push(W(sg * q[0], sg * q[1])); } R2.polyline(pts, 'faint', 0.8); }
       R2.g.restore();
-      const qb = at(kOf(t), sb), lab = [['t', 2.4, R + 1.2], ['t′', -2.6, -R - 1.2], ['a', 3.4, 0.8], ['b', qb[0] - 4.2, qb[1]], ['b′', -qb[0] + 4.6, -qb[1]]];
+      const qb = at(kOf(t), sb), lab = [['t', -1.2, R - 0.6], ['t′', 1.4, -R + 0.6], ['a', 2.1, 0.2], ['b', qb[0] * 0.72, qb[1] * 0.72], ['b′', -qb[0] * 0.72, -qb[1] * 0.72]];
       for (const [txt, x, y] of lab) { const q = W(x, y); R2.text(txt, q[0], q[1], { size: 12 }); }
-      const tt = T(t); R2.text((tt >= 0 ? '+' : '') + tt.toFixed(0) + ' °C   (bending ×' + X + ')', -scale * R * 1.25, scale * R * 1.2, { size: 11, align: 'left' }); });
+      const tt = T(t); R2.text(deg0(tt) + ' °C   (bending ×' + X + ')', -scale * R * 1.25, scale * R * 1.2, { size: 11, align: 'left' }); });
     const rW = t => Math.hypot(...at(kOf(t), sb));
     m.touch('each rim piece keeps its length and its root on the bar (it only bends)', mm => { const k = kOf(mm.phase()), q = at(k, 0); return Math.abs(q[0]) + Math.abs(q[1] - R); }, 1e-12);
     m.touch('curvature grows in step with the temperature (3/2·Δα·ΔT ÷ thickness, ×X)', mm => (kOf(mm.phase()) - k0 - dk * X * T(mm.phase())) / k0, 1e-12);
     m.touch('warmer, the weights lie nearer the centre', mm => { const t = mm.phase(), e = 1e-3, d = (rW(t + e) - rW(t - e)) * (T(t + e) - T(t - e)); return d > 1e-15 ? d : 0; }, 1e-12);
-    const I = t => 2 * rW(t) ** 2;
-    m.measure('Weights’ moment of inertia against the mean', mm => ((I(mm.phase()) / I(0) - 1) * 100).toFixed(2) + '%');
+    const rT = t => Math.hypot(...at(kTrue(t), sb)), I = t => 2 * rT(t) ** 2;       // true size, not magnified
+    m.measure('Weights’ moment of inertia against the mean (true size)', mm => { const d = (I(mm.phase()) / I(0) - 1) * 100; return (Math.abs(d) < 0.005 ? '' : d > 0 ? '+' : '−') + Math.abs(d).toFixed(2) + '%'; });
     m.analysis = {
       input: { label: 'Temperature change', unit: '°C', fn: mm => T(mm.phase()) },
-      outputs: [{ label: 'Weights’ distance from the centre', unit: 'mm', fn: mm => rW(mm.phase()) }, { label: 'Weights’ moment of inertia, change', unit: '%', fn: mm => (I(mm.phase()) / I(0) - 1) * 100 }],
+      outputs: [{ label: 'Weights’ distance from the centre (true size)', unit: 'mm', digits: 2, fn: mm => rT(mm.phase()) }, { label: 'Weights’ moment of inertia, change (true size)', unit: '%', fn: mm => (I(mm.phase()) / I(0) - 1) * 100 }],
       keys: ['travel', 'ratio'], cycle: 8
     };
     const v = scale * R * 1.35; m.setView(-v, -v, v, v);
