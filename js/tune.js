@@ -340,7 +340,9 @@
   // samples where the output stands still, counting only rests of three samples or more (not the instant of a reversal)
   function restsOf(V, eps) {
     const s = V.map(v => Math.abs(v) <= eps);
-    for (let i = 0; i < s.length;) { if (!s[i]) { i++; continue; } let j = i; while (j < s.length && s[j]) j++; if (j - i < 3) for (let k = i; k < j; k++) s[k] = false; i = j; }
+    for (let i = 0; i < s.length;) { if (!s[i]) { i++; continue; } let j = i; while (j < s.length && s[j]) j++; // a slow reversal runs straight through nought: it is never quite still, and turns back at the end of it
+      const mid = V.slice(i, j).map(Math.abs).sort((a, b) => a - b)[(j - i) >> 1], turns = i > 0 && j < V.length && V[i - 1] * V[j] < 0 && mid > eps * 0.1;
+      if (j - i < 3 || turns) for (let k = i; k < j; k++) s[k] = false; i = j; }
     return s;
   }
 
