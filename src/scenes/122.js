@@ -33,17 +33,22 @@
     // the upright link: middle at (x, 0) on the bar's line, tilted by b from the vertical
     const ends = (x, b) => [[x - h * Math.sin(b), h * Math.cos(b)], [x + h * Math.sin(b), -h * Math.cos(b)]];
     const pose = t => { const A = W1(t), B = W2(t); const [x, b] = newton2(([x, b]) => { const [T, D] = ends(x, b); return [Math.hypot(T[0] - A[0], T[1] - A[1]) - l1, Math.hypot(D[0] - B[0], D[1] - B[1]) - l2]; }, [xb, 0]); return { x, b, A, B, E: ends(x, b) }; };
+    // the bar runs in a guide just beyond the link's furthest reach, and is long enough never to leave it
+    const gcd = (a, b) => b ? gcd(b, a % b) : a, turns = z2 / gcd(z1, z2); // turns of the upper gear before the pattern repeats
+    let xLo = 1e9, xHi = -1e9; for (let i = 0; i < 60 * turns; i++) { const x = pose(i / 60 * TAU).x; if (x < xLo) xLo = x; if (x > xHi) xHi = x; }
+    const gx = xHi + 6, Lbar = gx + 18 - xLo;
     const rod1 = kbar(m, l1, 3, 'steel'), rod2 = kbar(m, l2, 3, 'steel');
     m.script(rod1, t => { const P = pose(t); return between(P.A, P.E[0]); });
     m.script(rod2, t => { const P = pose(t); return between(P.B, P.E[1]); });
     const link = kbar(m, 2 * h, 3.4, 'iron', 4); link.label = 'upright link';
     m.script(link, t => { const P = pose(t); return between(P.E[0], P.E[1]); });
     const bar = m.kin(0, 0, 0, 5); bar.label = 'horizontal bar';
-    m.draw(bar, R => { R.rect(0, -1.8, 40, 3.6, 'steel', 1.1); R.circle(0, 0, 3, 'steel', 1.1); });
+    m.draw(bar, R => { R.rect(0, -1.8, Lbar, 3.6, 'steel', 1.1); R.circle(0, 0, 3, 'steel', 1.1); });
     m.script(bar, t => ({ x: pose(t).x, y: 0, a: 0 }));
     m.draw(g1, R => R.circle(r1 * Math.cos(w1), r1 * Math.sin(w1), 2.6, 'steel', 1));
     m.draw(g2, R => R.circle(r2 * Math.cos(w2), r2 * Math.sin(w2), 2.6, 'steel', 1));
-    m.drawUnder(R => { for (const s of [-1, 1]) R.guide(xb + 26, s * 2.4, xb + 44, s * 2.4, s); });
+    m.drawUnder(R => { for (const s of [-1, 1]) R.guide(gx, s * 2.4, gx + 16, s * 2.4, -s); });
+    m.touch('the bar never leaves its guide', mm => Math.max(0, gx + 16 - (pose(mm.phase()).x + Lbar)), 0.05);
     m.drawOver(R => { const P = pose(m.phase()); for (const q of [P.A, P.B, P.E[0], P.E[1], [P.x, 0]]) R.circle(q[0], q[1], R.lw(3.4), 'paper', 1); });
     m.rel('the gears turn opposite ways, as z1 : z2', g1, g2, -z1 / z2, 0.01);
     m.touch('upper rod keeps its length', mm => { const t = mm.phase(), a = wp(g1, r1 * Math.cos(w1), r1 * Math.sin(w1)), e = wp(link); return Math.hypot(e[0] - a[0], e[1] - a[1]) - l1; }, 0.02);
@@ -51,13 +56,12 @@
     m.touch('the bar is jointed to the middle of the link', mm => { const c = wp(link, h, 0), b = wp(bar); return Math.hypot(c[0] - b[0], c[1] - b[1]); }, 0.02);
     const span = {}; m.measure('Bar traverse in this turn of the upper gear', mm => { const k = Math.floor(mm.phase() / TAU);
       if (!(k in span)) { let lo = 1e9, hi = -1e9; for (let i = 0; i <= 90; i++) { const x = pose((k + i / 90) * TAU).x; lo = Math.min(lo, x); hi = Math.max(hi, x); } span[k] = (hi - lo).toFixed(1); } return span[k]; });
-    m.setView(Math.min(-36, -R1 - 4, O2[0] - R2 - 4), Math.min(-84, O2[1] - R2 - 4), 112, Math.max(40, R1 + 4));
-    const gcd = (a, b) => b ? gcd(b, a % b) : a, turns = z2 / gcd(z1, z2); // turns of the upper gear before the pattern repeats
+    m.setView(Math.min(-36, -R1 - 4, O2[0] - R2 - 4), Math.min(-84, O2[1] - R2 - 4), xHi + Lbar + 4, Math.max(40, R1 + 4));
     m.analysis = {
       input: { label: 'Upper gear', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Horizontal bar', unit: 'mm', fn: () => bar.body.getPosition().x - xb }, { label: 'Lower gear', unit: '°', fn: () => g2.body.getAngle() * 180 / PI, force: false /* no force block: the lower gear is in the train, carrying the drive to its wrist; the load is on the bar */ }],
       keys: ['travel', 'ratio', 'accel'],
-      cycle: turns * TAU,
+      cycle: turns * TAU, samples: 120 * turns,
       extra: [{ label: 'Turns of the upper gear before the motion repeats', unit: '', reduce: 'value', fn: () => turns, digits: 0 }],
       notes: ['The curves run over the whole pattern: ' + turns + ' turn' + (turns > 1 ? 's' : '') + ' of the upper gear, after which both wrists are back where they began.']
     };
@@ -83,7 +87,6 @@
   S[122].feasible = p => {
     if (p.r1 > p.z1 - 3) return 'The upper wrist must sit on the gear’s face, inside its teeth.';
     if (p.r2 > p.z2 - 3) return 'The lower wrist must sit on the gear’s face, inside its teeth.';
-    const gcd = (a, b) => b ? gcd(b, a % b) : a; if (p.z2 / gcd(p.z1, p.z2) > 12) return 'With these numbers of teeth the pattern only repeats after more than 12 turns: choose numbers with a larger common factor.';
     if (!reaches(p)) return 'The rods can’t follow the wrists all the way round: at some point a rod and its wrist fall into line and the link would be thrown over. Use smaller wrist radii.';
     return null;
   };

@@ -96,7 +96,8 @@
       const rm = rs - Math.min(1.4, 0.3 * pt) / 2, lam = Math.atan(pt / (TAU * rm)), phi = Math.atan(0.1 / Math.cos(PI / 6)), ef = Math.tan(lam) / Math.tan(lam + phi);
       m.analysis.eff = ef;
       m.analysis.notes.push(`Efficiency allowed for: ${Math.round(100 * ef)}%, the thread’s, from its lead angle (${(lam * 180 / PI).toFixed(1)}° at the mean radius) with a friction coefficient of about 0.1 on a V-thread (μ ÷ cos 30°): tan λ ÷ tan(λ + φ′). This is a steady push; the blow struck by the swinging balls is another matter.`);
-      if (lam <= phi) m.analysis.warns = ['Self-locking: the thread is flatter than the angle of friction, so the ram cannot drive the screw back.']; }
+      m.analysis.warns = [lam <= phi ? 'Self-locking: the thread is flatter than the angle of friction, so the ram cannot drive the screw back.'
+        : 'A thread this steep no longer holds by friction: a push on the ram can turn the screw back, so the pressure lasts only while the bar is held.']; }
   };
   /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
   // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope

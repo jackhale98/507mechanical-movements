@@ -41,7 +41,7 @@
     m.rel('pulley turns -1/r radians per unit of bow travel (no slip)', mm => s(mm.phase()), pul, -1 / rs, 0.02, mm => Math.cos(mm.phase()) > 0.05); // one stroke: to and fro sum to nothing
     m.touch('string runs on a tangent to the groove', mm => { const b = wp(bow); return ((b[0] - C[0]) * n[0] + (b[1] - C[1]) * n[1]) - rs; }, 0.01);
     const dv = Math.max(0, amp - 14);
-    m.setView(-44 - dv, -48 - dv, 50 + dv, 30 + dv);
+    m.setView(-44 - dv, -48 - dv, Math.max(50 + dv, T[0] + (amp + half + 4) * u[0] + 3), Math.max(30, T[1] + (amp + half + 4) * u[1] + 4)); // the bow's far tip stays in the picture
     m.analysis = {
       input: { label: 'Bow', unit: 'mm', fn: mm => s(mm.phase()) },
       outputs: [{ label: 'Drill spindle', unit: '°', fn: () => pul.body.getAngle() * 180 / PI }],

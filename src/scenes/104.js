@@ -57,13 +57,17 @@
   // The screw lies along the bed; the wheel, on a standard fixed to the slide, gears with it (its mid-plane section is a rack).
   // First the screw turns while the slide is held: the wheel turns, one tooth per turn of the screw. Then the screw stands and the
   // wheel is turned: it rolls along the screw like a pinion on a rack and carries the slide.
+  // the angle of something turned through each stage of a repeating cycle (stage lengths D[i], mean speeds w[i], nothing over the whole
+  // cycle), gathering speed over the first eighth of the stage and losing it over the last, so that it starts and stops without a jerk
+  const eased = (t, D, w) => { const r = 0.125, E = u => u < r ? u * u / (2 * r * (1 - r)) : u > 1 - r ? 1 - (1 - u) * (1 - u) / (2 * r * (1 - r)) : (u - r / 2) / (1 - r);
+    let v = mod(t, D.reduce((a, b) => a + b, 0)), A = 0; for (let i = 0; i < D.length; i++) { if (v < D[i]) return A + D[i] * w[i] * E(v / D[i]); A += D[i] * w[i]; v -= D[i]; } return A; };
   const screwWheel = (o = {}) => m => {
     const P = m.params, mm = P.module ?? o.module ?? 1.6, z = P.z ?? o.z ?? 18, hand = o.hand ?? 1, pt = PI * mm, rw = mm * z / 2, rsp = o.rsp ?? 4.2, Ys = 18;
-    const rs = rsp + mm, dth = 2.25 * mm, yc = Ys - rsp - rw, xl = -52, xe = 52;
+    const rs = rsp + mm, dth = 2.25 * mm, yc = Ys - rsp - rw, xl = -Math.max(52, rw + mm + 14), xe = Math.max(52, 1.344 * rw + 26); // the bed is long enough for the slide's run (0.42 rad/s for 3.2 s)
     m.baseSpeed = 1;
     const D = [3.2, 0.6, 3.2, 0.6, 3.2, 0.6, 3.2, 0.6], ws = 1.9, wb = 0.42;
-    const th = t => K.piecewise(t, D, [ws, 0, 0, 0, -ws, 0, 0, 0]);  // screw
-    const be = t => K.piecewise(t, D, [0, 0, wb, 0, 0, 0, -wb, 0]);  // wheel turned by hand
+    const th = t => eased(t, D, [ws, 0, 0, 0, -ws, 0, 0, 0]);  // screw
+    const be = t => eased(t, D, [0, 0, wb, 0, 0, 0, -wb, 0]);  // wheel turned by hand
     const stage = t => K.stages(t, D)[0];
     const xc = t => -10 + rw * be(t);
     const xb0 = 0 + hand * pt * 0.5; // a crest of the screw's bottom silhouette at ang 0 (xr = 0)
@@ -135,5 +139,4 @@
     { key: 'module', label: 'Module (thread pitch ÷ π)', min: 0.8, max: 2.4, step: 0.1, value: 1.6, unit: 'mm' },
     { key: 'z', label: 'Teeth on the wheel', min: 10, max: 40, step: 1, value: 18, unit: '' }
   ];
-  S[104].feasible = p => { const rw = p.module * p.z / 2; return 10 + 1.344 * rw + 14 > 52 ? 'The wheel is so large that, turned by hand, it would carry the slide off the end of the bed: use fewer teeth or a smaller module.' : null; };
 })();

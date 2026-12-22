@@ -71,7 +71,7 @@
     // the guides: the upright rod's, and (added) the one the lower beam's middle joint runs in
     m.drawUnder(R => { const y0 = g.yN0 + 20; for (const s of [-1, 1]) R.guide(xN + s * 1.6, y0, xN + s * 1.6, y0 + 14, -s);
       R.rect(xM - 2.2, g.yM0 - 12, 4.4, 24, 'paper', 1); R.hatchRect(xM + 2.2, g.yM0 - 12, 2.4, 24, 1.4); R.hatchRect(xM - 4.6, g.yM0 - 12, 2.4, 24, 1.4);
-      R.text('guide', xM + 9, g.yM0 - 9, { size: 8.5 }); });
+      R.line(xM + 4.6, g.yM0 + 11, xM + 22, g.yM0 + 16, 0.6, 'faint'); R.text('guide', xM + 23, g.yM0 + 17, { size: 9, align: 'left' }); });
     m.drawOver(R => { const Q = P(m.phase()); for (const q of [Q.A, Q.lo.A, Q.lo.B, Q.lo.E[0], Q.lo.E[1], Q.M, Q.F[0], Q.F[1], [xN, Q.y]]) R.circle(q[0], q[1], R.lw(3.4), 'paper', 1); });
     // ---- what must hold
     m.rel('the middle gear turns against the left, as z1 : z2', g1, g2, -g.z1 / g.z2, 0.01);
@@ -89,7 +89,7 @@
     m.analysis = {
       input: { label: 'Left gear', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Upright rod', unit: 'mm', fn: () => out.body.getPosition().y - g.yN0 }, { label: 'Lower beam’s middle', unit: 'mm', fn: () => wp(lb, hl, 0)[1] - g.yM0, force: false /* no force block: a joint inside the linkage; the load is on the upright rod */ }],
-      keys: ['travel', 'accel'], cycle: g.turns * TAU,
+      keys: ['travel', 'accel'], cycle: g.turns * TAU, samples: Math.min(9000, 90 * g.turns),
       extra: [{ label: 'Turns of the left gear before the motion repeats', unit: '', reduce: 'value', fn: () => g.turns, digits: 0 }],
       notes: ['The curves run over the whole pattern: ' + g.turns + ' turns of the left gear, after which all three wrists are back where they began.']
     };
@@ -105,7 +105,7 @@
   ];
   S[125].feasible = p => {
     if (p.r1 > p.z1 - 3 || p.r2 > p.z2 - 3 || p.r3 > p.z3 - 3) return 'Each wrist must sit on its gear’s face, inside the teeth.';
-    const t = lcm(lcm(p.z1, p.z2), p.z3) / p.z1; if (t > 12) return 'With these numbers of teeth the pattern only repeats after ' + t + ' turns of the left gear: choose numbers with larger common factors.';
+    const t = lcm(lcm(p.z1, p.z2), p.z3) / p.z1; if (t > 200) return 'With these numbers of teeth the pattern only repeats after ' + t + ' turns of the left gear, too many to show: choose numbers with larger common factors.';
     if (!works(geom(p))) return 'The rods can’t follow the wrists all the way round: a beam would be thrown over. Use smaller wrist radii.';
     return null;
   };

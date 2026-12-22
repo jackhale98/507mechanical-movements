@@ -24,17 +24,19 @@
     m.addPin(gear, m.ground, 0, 0);
     // racks: gaps at local y = jP on both (the tooth phase that meets the gear, worked out from the gear's tooth at local angle 0)
     const L = m.kin(-r, 0, 0, 3), Rk = m.kin(r, 0, 0, 3); L.label = 'left rack'; Rk.label = 'right rack';
-    const lPts = vRack(mm, 1, -46, 56, P / 2, 9), rPts = vRack(mm, -1, -64, 38, P / 2, 9);
+    const tr = r * amp, lPts = vRack(mm, 1, -28 - tr, 52, P / 2, 9), rPts = vRack(mm, -1, -52, 28 + tr, P / 2, 9); // tr: travel either side of the middle
     m.draw(L, R => R.poly(lPts, 'iron', 1.1)); m.draw(Rk, R => R.poly(rPts, 'iron', 1.1));
     const yL = t => -r * th(t), yR = t => r * th(t);
     m.script(L, t => ({ x: -r, y: yL(t), a: 0 })); m.script(Rk, t => ({ x: r, y: yR(t), a: 0 }));
-    m.drawUnder(R => { R.guide(-r - 9.4, 70, -r - 9.4, 50, 1); R.guide(r + 9.4, -72, r + 9.4, -52, 1); });
+    m.drawUnder(R => { R.guide(-r - 9.4, -6, -r - 9.4, -24, 1); R.guide(r + 9.4, 6, r + 9.4, 24, 1); });
+    m.touch('each rack stays the length of its guide', mm2 => Math.max(0, yL(mm2.phase()) - 28 - tr + 24, 24 - (yR(mm2.phase()) + 28 + tr)), 0.001);
     const fwd = mm2 => Math.cos(mm2.phase()) > 0.05; // one way of the swing: both ways sum to nothing
     m.rel('the left rack moves r per radian of the gear, downward for anticlockwise', gear, mm2 => yL(mm2.phase()), -r, 0.01, fwd);
     m.rel('the right rack moves the other way, as far', mm2 => yL(mm2.phase()), mm2 => yR(mm2.phase()), -1, 0.01, fwd);
     m.measure('Rack travel per degree of handle', () => (r * PI / 180).toFixed(3));
     const xm = Math.max(72, hl + 6);
-    m.setView(-xm, -76, xm, 74);
+    const ym = 52 + tr + 5;
+    m.setView(-xm, -ym, xm, ym);
     m.analysis = {
       input: { label: 'Handle', unit: '°', fn: () => handle.body.getAngle() * 180 / PI, effort: { force: 200, radius: hl, label: 'Hand at one end of the handle' } },
       outputs: [{ label: 'Left rack (piston)', unit: 'mm', fn: mm2 => yL(mm2.phase()) }, { label: 'Right rack (piston)', unit: 'mm', fn: mm2 => yR(mm2.phase()) }],
