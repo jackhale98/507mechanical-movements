@@ -28,7 +28,7 @@
       R.circle(Fu[0], Fu[1], 1.3, 'steel', 1);
       R.line(Fl[0], Fl[1], p[0], p[1], 0.9, 'accent'); R.line(p[0], p[1], E[0] - n[0] * 0.3, E[1] - n[1] * 0.3, 0.9, 'accent');   // the thread
       R.circle(Fl[0], Fl[1], 1.1, 'steel', 1); R.circle(p[0], p[1], 0.9, 'ink', 0.6);
-      R.text('F', 2.5, f + 2.5, { size: 10 }); R.text('F′', 2.5, -f - 2.5, { size: 10 });
+      R.text('F', -4 * s, f - 0.5, { size: 10 }); R.text('F′', -3 * s, -f - 2.5, { size: 10 });
       R.text(s > 0 ? 'rule swung to the right' : 'rule turned over: the left half', -X + 1, 38, { size: 9, align: 'left' }); });
     // ---- what must hold
     const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);

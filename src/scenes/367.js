@@ -9,8 +9,8 @@
      working that crossing out for each opening (here every millimetre), and the ruler reads its own width. Blades 8 wide; the
      pivots lie on the blades' middle lines, so the width between them is l sin(theta) - 8. */
   S[367] = m => {
-    const { l, rho } = m.params, hb = 8, L1 = [-24, -8], L2 = [16, -8], wa = 1.2, ro = rho + wa / 2, C = [2 - rho, -8];
-    const Wmax = l - hb - 0.6, Wmin = 0.4, Tc = 9;
+    const { l, rho } = m.params, hb = 8, L1 = [-24, -8], L2 = [16, -8], wa = 1.2, ro = rho + wa / 2, xa = 11.8 - Math.sqrt(l * l - hb * hb), C = [xa - rho, -8];   // the arc's rivet, so placed that the scale lies between the links
+    const Wmax = Math.min(l - hb - 0.6, 0.97 * rho - 6.5), Wmin = 0.4, Tc = 9;   // open as far as the arc reaches
     m.baseSpeed = 1;
     const W = t => Wmin + (Wmax - Wmin) * (0.5 - 0.5 * Math.cos(TAU * t / Tc));
     const th = w => PI - Math.asin((w + hb) / l);                                 // the links lean back (Brown: upper blade to the left)
@@ -33,7 +33,7 @@
     // the brass arc, riveted to the lower blade
     const arc = K.arcPts(C[0], C[1], rho, 0, phMax, 40);
     m.drawOver(R => { const g = R.g; g.save(); R.polyline(arc, 'ink', wa * 2.2 + 1); R.polyline(arc, 'brass', wa * 2.2); g.restore();
-      R.circle(2, -8, 1.2, 'brass', 1); R.circle(2, -8, 0.4, 'ink', 0.4);
+      R.circle(xa, -8, 1.2, 'brass', 1); R.circle(xa, -8, 0.4, 'ink', 0.4);
       const w = W(m.phase()), yE = -4 + w, xc = xCross(w); R.line(xc, yE - 1.5, xc, yE + 0.2, 1.2, 'accent');
       R.text('width ' + w.toFixed(1) + ' mm', 30, l - 3, { size: 10 }); });
     // ---- what must hold
@@ -43,6 +43,8 @@
     m.touch('the upper blade stays parallel to the lower one', () => Math.abs(upper.body.getAngle()), 1e-12);
     m.touch('both links keep their length between the blades’ pivots', () => { let e = 0; for (const [P, b] of [[L1, lk[0]], [L2, lk[1]]]) { const a = b.body.getAngle(), U = [P[0] + l * Math.cos(a), P[1] + l * Math.sin(a)], u = upper.body.getPosition();
       e = Math.max(e, Math.hypot(U[0] - (P[0] + u.x), U[1] - (P[1] + u.y))); } return e; }, 1e-9);
+    m.touch('the scale lies clear of the links, so its figures can be read', () => { const u = upper.body.getPosition(); let g = 1e9;
+      for (const b of lk) { const p = b.body.getPosition(), a = b.body.getAngle(), s = (u.y - 9.5 - p.y) / Math.sin(a); if (s > 0 && s < l) { const x = p.x + s * Math.cos(a) - u.x; for (const [, X] of ticks) g = Math.min(g, Math.abs(X - x)); } } return Math.max(0, 1.8 - g); }, 1e-6);
     m.touch('the blades never overlap', () => Math.max(0, -width()), 1e-9);
     m.rel('the width is l sin(theta) - 8: it grows l per unit of sin(theta) (opening)', () => Math.sin(lk[0].body.getAngle()), () => width(), l, 1e-6, mm => Math.sin(TAU * mm.phase() / Tc) > 0.05);
     m.measure('Width between the blades', () => width().toFixed(2) + ' mm');
@@ -50,13 +52,12 @@
       force: false, // no force block: a drawing instrument: the blades are set by hand and carry no load
       outputs: [{ label: 'Width between the blades', unit: 'mm', fn: () => width() },
         { label: 'Upper blade (a pivot)', kind: 'path', unit: 'mm', x: () => upper.body.getPosition().x, y: () => upper.body.getPosition().y, origin: [0, 0], originLabel: 'x, y in mm from the closed position’s middle' }],
-      keys: ['travel'], notes: ['The scale is not evenly divided: the divisions follow from the links’ length, the arc’s radius and where it is riveted.'] };
-    m.setView(-44, -16, 44, l + 1);
+      keys: ['travel'], notes: ['The scale is not evenly divided: the divisions follow from the links’ length, the arc’s radius and where it is riveted.'].concat(Wmax < l - hb - 0.7 ? ['The links would open wider, but this arc reaches the upper blade only to a width of ' + Wmax.toFixed(1) + ' mm.'] : []) };
+    m.setView(-43 - Math.sqrt(l * l - hb * hb), -16, 43, l + 1);
   };
   S[367].params = [
     { key: 'l', label: 'Links, pivot to pivot', min: 14, max: 24, step: 0.5, value: 18, unit: 'mm' },
     { key: 'rho', label: 'Radius of the brass arc', min: 20, max: 40, step: 1, value: 26, unit: 'mm' }
   ];
-  S[367].feasible = p => (p.l + 2.5 - 4 + 8) > p.rho ? 'The arc is too small to reach the upper blade when it is fully open.' : null;
-  S[367].note = 'Brown does not say where the arc is fixed; it is taken as riveted to the lower blade between the links, as drawn, and the scale is divided to suit (the divisions are not equal).';
+  S[367].note = 'Brown does not say where the arc is fixed; it is taken as riveted to the lower blade between the links, where the right-hand link doesn’t cover the scale, and the scale is divided to suit (the divisions are not equal).';
 })();

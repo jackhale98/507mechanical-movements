@@ -51,10 +51,11 @@
     m.setView(-d - RA - 10, -62, d + RA + 10, 44);
     m.analysis = {
       force: false, // no force block: an instrument: the ring goes round under the disk's gyroscopic action, and time is no effort
-      input: { label: 'Time (slowed)', unit: '°', fn: () => t() * 180 / PI },
-      outputs: [{ label: 'Ring, round the pillar', unit: '°', fn: () => -psi(t()) * 180 / PI }],
-      keys: ['ratio'],
-      notes: ['Precession Omega = m g d / (I w): the faster the spin, the slower it goes round. Here, a thin disk of radius ' + Rc + ' mm at ' + d + ' mm from the pintle spinning ' + k + ' times as fast as it goes round: Omega = ' + Om.toFixed(1) + ' rad/s.']
+      input: { label: 'Time', unit: 's', fn: () => t() / Om },
+      outputs: [{ label: 'Ring, round the pillar', unit: '°', fn: () => -psi(t()) * 180 / PI }, { label: 'Disk C, on its spindle', unit: '°', fn: () => spin(t()) * 180 / PI }],
+      keys: ['ratio'], samples: 1440,
+      extra: [{ label: 'Once round the pillar in', unit: 's', reduce: 'value', fn: () => TAU / Om }, { label: 'Precession', unit: 'turns/s', reduce: 'value', fn: () => Om / TAU }, { label: 'Spin of the disk', unit: 'turns/s', reduce: 'value', fn: () => k * Om / TAU }],
+      notes: ['Precession Omega = m g d / (I w): the faster the spin, the slower it goes round. Here, a thin disk of radius ' + Rc + ' mm at ' + d + ' mm from the pintle spinning ' + k + ' times as fast as it goes round: Omega = ' + Om.toFixed(1) + ' rad/s. The times here are real ones; the drawing is slowed about ' + (Om / 0.35).toFixed(0) + ' times.']
     };
   };
   S[355].params = [

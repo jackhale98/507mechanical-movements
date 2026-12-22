@@ -34,7 +34,7 @@
       const yp = -tw / 2, yl = yB - 15; R.rect(xs - 3, yp - 1.4, 6, 1.4, 'steel', 1); R.rect(xs - 1.6, yl, 3.2, yp - 1.4 - yl, 'steel', 1);
       g.save(); g.beginPath(); g.rect(xs - 1.6, yl, 3.2, yp - 1.4 - yl); g.clip(); for (let k = -2; k < 30; k++) { const yy = yl + mod(-s / TAU * p, p) + k * p; R.line(xs - 1.6, yy - 0.5, xs + 1.6, yy + 0.5, 0.6); } g.restore();
       const hx = 9 * Math.cos(s); R.rect(xs - Math.abs(hx), yl - 1, 2 * Math.abs(hx), 2, 'steel', 1); R.circle(xs + hx, yl, 1.8, 'steel', 1); R.circle(xs - hx, yl, 1.8, 'steel', 1); R.circle(xs, yl, 2.4, 'steel', 1);
-      R.text(u < Tf ? 'screwing up: the frame and drill come down' : 'screw backed off: the drill comes out', 4, 32, { size: 10 });
+      R.text(u < Tf ? 'screwing up: the frame and drill come down' : 'screw backed off: the drill comes out', 4, 38, { size: 10 });
     });
     // ---- what must hold
     m.rel('the frame comes down one pitch per turn of the feed-screw', mm => scr(mm.phase()), () => frame.body.getPosition().y, -p / TAU, 1e-9, mm => mod(mm.phase(), Tc) < Tf);
@@ -49,7 +49,7 @@
       input: { label: 'Feed-screw', unit: '°', fn: mm => scr(mm.phase()) * 180 / PI, effort: { value: 1.8, label: 'Hand on the cross handle, 200 N at 9 mm' } },
       outputs: [{ label: 'Drill’s point, down into the plate', unit: 'mm', fn: mm => feed(mm.phase()) - gap0 }, { label: 'Drill', unit: '°', force: false /* turned by the crank handle, not by the feed-screw */, fn: mm => th(mm.phase()) * 180 / PI }],
       keys: ['ratio', 'travel'], notes: ['The thrust on the drill is the screw’s thrust: the cramp’s frame carries it round the edge of the work, so the frame must be stiff.', 'The screw’s friction is allowed for: thread μ = 0.1, efficiency tan λ / tan(λ + φ) = ' + (100 * effS).toFixed(0) + '% from the drawn screw (' + (3.2 - p / 2).toFixed(1) + ' mm mean diameter); friction where its point bears on the pad is not counted.'] };
-    m.setView(-22, -34, 36, 36);
+    m.setView(-22, -34, 36, 41);
   };
   S[379].params = [
     { key: 'p', label: 'Pitch of the feed-screw', min: 0.8, max: 3, step: 0.1, value: 1.6, unit: 'mm' },

@@ -6,6 +6,7 @@
   const app = (A, v) => [A[0][0] * v[0] + A[0][1] * v[1] + A[0][2] * v[2], A[1][0] * v[0] + A[1][1] * v[1] + A[1][2] * v[2], A[2][0] * v[0] + A[2][1] * v[1] + A[2][2] * v[2]];
   const tr = A => [[A[0][0], A[1][0], A[2][0]], [A[0][1], A[1][1], A[2][1]], [A[0][2], A[1][2], A[2][2]]];
   const Rx = a => [[1, 0, 0], [0, Math.cos(a), -Math.sin(a)], [0, Math.sin(a), Math.cos(a)]], Ry = a => [[Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]];
+  const hull = pts => { const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = q => { const o = []; for (const c of q) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (c[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (c[0] - o[o.length - 2][0]) <= 0) o.pop(); o.push(c); } o.pop(); return o; }; return half(p).concat(half(p.reverse())); };
   /* Brown's figure: the outer ring A on its stand; inside it A¹, pivoted to A top and bottom; inside that A², pivoted to A¹ at
      the sides; in A² the bearings of the heavy ball B's axis, square to A²'s pivots. Three rings at right angles let the ball's
      axis take any direction relative to the stand, so the spinning ball keeps it fixed in space while the stand is turned
@@ -22,9 +23,11 @@
     const circ = (M, r, plane) => { const o = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * TAU, c = r * Math.cos(a), sn = r * Math.sin(a); o.push(app(M, plane === 'xy' ? [c, sn, 0] : [c, 0, sn])); } return o; };
     m.drawOver(R => { const t = m.phase(), Ms = stand(t), { a1, a2 } = angles(t), M1 = mul(Ms, Ry(a1)), M2 = mul(M1, Rx(a2));
       // the stand: a column and foot under ring A
-      const foot = [[0, -R0 - 1], [0, -R0 - 9], [-3, -R0 - 12], [3, -R0 - 12]].map(p => pr(app(Ms, [p[0], p[1], 0])));
-      R.line(foot[0][0], foot[0][1], foot[1][0], foot[1][1], 5); R.line(foot[0][0], foot[0][1], foot[1][0], foot[1][1], 3.6, 'iron');
-      const base = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * TAU; base.push(pr(app(Ms, [9 * Math.cos(a), -R0 - 13, 9 * Math.sin(a)]))); } R.poly(base.map(p => [p[0], p[1]]), 'iron', 1.1);
+      const disc = (r, y) => { const o = []; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, p = pr(app(Ms, [r * Math.cos(a), y, r * Math.sin(a)])); o.push([p[0], p[1]]); } return o; };
+      R.poly(hull(disc(9.5, -R0 - 14.6).concat(disc(9, -R0 - 13))), 'iron', 1.1); R.poly(disc(9, -R0 - 13), 'iron', 0.8);
+      const ax = [0, 1].map(k => pr(app(Ms, [0, k ? -R0 - 13 : -R0 - 0.5, 0]))), al = Math.hypot(ax[1][0] - ax[0][0], ax[1][1] - ax[0][1]) || 1, ux = (ax[1][0] - ax[0][0]) / al, uy = (ax[1][1] - ax[0][1]) / al;
+      const prof = [[0, 3], [0.14, 3], [0.2, 2.1], [0.62, 2.4], [0.85, 4], [1, 7]], side = s => prof.map(([f, w]) => [ax[0][0] + ux * al * f - s * uy * w, ax[0][1] + uy * al * f + s * ux * w]);   // the turned column, down to its foot
+      R.poly(side(1).concat(side(-1).reverse()), 'iron', 1.1);
       // ring segments, sorted by depth around the ball
       const segs = [];
       const ring = (M, r, w, plane, fill) => { const a = circ(M, r, plane).map(pr), b = circ(M, r - w, plane).map(pr); for (let i = 0; i < 64; i++) segs.push({ z: (a[i][2] + a[i + 1][2]) / 2, q: [a[i], a[i + 1], b[i + 1], b[i]], fill }); };
@@ -43,7 +46,11 @@
         if (pts.length > 1) R.polyline(pts, 'paper', 0.7); }
       for (; i < segs.length; i++) drawSeg(segs[i]);
       R.text('B', -Rb * 0.45, Rb * 0.35, { size: 11, color: 'paper' });
-      const la = pr(app(Ms, [-R0 * 0.72, R0 * 0.72, 0])); R.text('A', la[0] - 3, la[1] + 3, { size: 11 }); });
+      const la = pr(app(Ms, [-R0 * 0.72, R0 * 0.72, 0])); R.text('A', la[0] - 3, la[1] + 3, { size: 11 });
+      // A¹ and A², each led to the right-hand side of its ring
+      const right = ps => ps.map(pr).reduce((p, q) => q[0] > p[0] ? q : p), c = Math.cos(0.6) * (R1 - 0.9), h = Math.sin(0.6) * (R1 - 0.9);
+      const l1 = right([app(M1, [c, h, 0]), app(M1, [-c, h, 0])]), l2 = right(circ(M2, R2 - 0.9, 'xz'));
+      for (const [s2, p, y] of [['A¹', l1, 21], ['A²', l2, -20]]) { R.line(p[0], p[1], R0 + 2.5, y, 0.7); R.text(s2, R0 + 5, y, { size: 11 }); } });
     // ---- what must hold
     const t = () => m.phase();
     m.touch('the ball’s axis (stand × A¹ × A²) points the same way in space all the time', () => { const T = t(), { a1, a2 } = angles(T), M2 = mul(mul(stand(T), Ry(a1)), Rx(a2)), z = app(M2, [0, 0, 1]); return Math.hypot(z[0] - s[0], z[1] - s[1], z[2] - s[2]); }, 1e-9);

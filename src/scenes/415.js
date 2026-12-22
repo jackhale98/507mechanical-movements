@@ -60,8 +60,10 @@
     m.setView(-Ri - 6, -Ri - 6, 48, Ri + 9);
     m.analysis = {
       input: { label: 'Lever A', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI }, cycle: TAU,
-      outputs: [{ label: 'Wheel D', unit: '°', fn: mm => wheel(mm.phase()) * 180 / PI }],
+      // driven while a pawl grips, held while it stands; the instants at the ends of a stroke belong to neither
+      outputs: [{ label: 'Wheel D', unit: '°', fn: mm => wheel(mm.phase()) * 180 / PI, driven: mm => { const t = mm.phase(), h = 0.02; return gripping(t - h) === gripping(t + h); } }],
       keys: ['travel', 'dwell'],
+      extra: [{ label: 'Friction needed for the pawl to hold, μ', unit: '', reduce: 'value', fn: () => Math.tan(wg) }, { label: 'Pressure on the rim ÷ the force turning it', unit: '', reduce: 'value', fn: () => 1 / Math.tan(wg) }],
       notes: ['A gripping (friction) pawl holds only if its line makes with the rim’s normal an angle smaller than the angle of friction: here ' + wedge.toFixed(0) + '°, needing μ > ' + Math.tan(wg).toFixed(2) + '. It has no teeth to choose from, so the wheel can be moved by any fraction of a stroke and runs silently.']
     };
   };

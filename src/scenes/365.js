@@ -27,7 +27,7 @@
       K.drumSide(R, 0, 0, 160, 2 * rho, a, { r: rho, fill: 'steel', pitch: 1.6, shaft: false, vertical: true });
       for (const [b, h] of dots) { const w = b + a; if (Math.cos(w) > 0.15) R.circle(rho * Math.sin(w), h, 0.55, 'accent', 0.4); } });
     m.drawOver(R => { const t = m.phase(), up = Math.cos(TAU * t / T) > 0;
-      R.text(up ? 'rod rises and turns' : 'rod falls and turns back', -hx + 1, 40, { size: 10, align: 'left' }); });
+      R.text(up ? 'rod rises' : 'rod falls', -hx + 1, 40, { size: 10, align: 'left' }); R.text(up ? 'and turns' : 'and turns back', -hx + 1, 40 - 12 * R.px, { size: 10, align: 'left' }); });
     // ---- what must hold
     const goingUp = mm => Math.cos(TAU * mm.phase() / T) > 0.05;
     m.rel('the rod moves endwise cos(gamma) times the rollers’ surface travel', mm => sig(mm.phase()), mm => rod.body.getPosition().y, Math.cos(g), 1e-6, goingUp);

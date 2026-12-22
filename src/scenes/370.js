@@ -9,10 +9,10 @@
      relative to the bar, back and forth once a turn; the click drives the wheel on its forward swing and slips back over the teeth.
      The click is worked out by contact: its point rests on the teeth (a sawtooth: each face square, each back sloping) and either
      slides on a back or, meeting a face, carries the wheel on; turn after turn is run until one repeats. So the mirror is carried
-     round the crank's circle, swung with the bar, and turned a few teeth each stroke, never twice the same. */
-  const memo = new Map();
+     round the crank's circle, swung with the bar, and turned a few teeth each stroke: the pattern on the glass repeats only when the wheel has come round to a whole turn. */
+  const memo = new Map(), leverOf = (r, e) => Math.max(10, r + e + 0.3);   // the click's lever: Brown's, or long enough to follow the eccentric rod's whole travel
   S[370] = m => {
-    const { r, e } = m.params, z = Math.round(m.params.z), O = [0, 0], G = [5, -62], dW = 44, Rr = 6, hh = 1.5, lam = 10, Lp = 7.5, bet = PI / 2;
+    const { r, e } = m.params, z = Math.round(m.params.z), O = [0, 0], G = [5, -62], dW = 44, Rr = 6, hh = 1.5, lam = leverOf(r, e), Lp = lam - 2.5, bet = PI / 2;
     const step = TAU / z;
     const C = f => [O[0] + r * Math.cos(f), O[1] + r * Math.sin(f)], E = f => [O[0] + e * Math.cos(f + bet), O[1] + e * Math.sin(f + bet)];
     const barA = f => { const c = C(f); return Math.atan2(G[1] - c[1], G[0] - c[0]); };
@@ -71,20 +71,21 @@
     m.touch('the click’s point rests on the teeth', mm => { const f = mm.phase(), tp = tipBar(f), al = Math.atan2(tp[1], tp[0]) - wRel(f); const d = Math.abs(Math.hypot(tp[0], tp[1]) - sawR(al)), fr = mod(al, step) / step; return fr > 1 - 3e-3 || fr < 3e-3 ? 0 : d; }, 0.03);
     m.touch('the bar passes between the guide pins (its line through the gap)', mm => { const f = mm.phase(), c = C(f), a = barA(f); return (G[0] - c[0]) * Math.sin(a) - (G[1] - c[1]) * Math.cos(a); }, 1e-9);
     m.touch('the eccentric rod and the lever keep their lengths', mm => { const f = mm.phase(), k = Kp(f), ee = E(f), w = Wc(f); return Math.abs(Math.hypot(k[0] - ee[0], k[1] - ee[1]) - ell) + Math.abs(Math.hypot(k[0] - w[0], k[1] - w[1]) - lam); }, 1e-6);
+    let reps = z; for (let k = 1; k <= z; k++) if (k * run.nT % z === 0) { reps = k; break; }   // turns of the crank until the wheel stands on the bar as at first
     m.measure('Mirror', () => 'turns ' + run.nT + ' of ' + z + ' teeth on the bar per turn of the crank');
     const mp = f => { const w = Wc(f), a = barA(f) + wRel(f); return [w[0] + 15 * Math.cos(a), w[1] + 15 * Math.sin(a)]; };
     m.analysis = { input: { label: 'Crank', unit: '°', fn: mm => mm.phase() * 180 / PI, effort: { value: 200 * r / 1000, label: 'Hand on the crank, 200 N at ' + r + ' mm' } },
       outputs: [{ label: 'A point on the mirror’s edge', kind: 'path', unit: 'mm', x: mm => mp(mm.phase())[0], y: mm => mp(mm.phase())[1], origin: Wc(PI / 2) },
         { label: 'Wheel on the bar (clockwise)', unit: '°', fn: mm => -wRel(mm.phase()) * 180 / PI }, { label: 'Bar, swing', unit: '°', fn: mm => barA(mm.phase()) * 180 / PI }],
-      keys: ['travel', 'dwell'], notes: ['Teeth per turn and crank throw are not commensurate with the bar’s swing, so the strokes fall on the glass in ever-changing directions.'] };
-    m.setView(-32, G[1] - 22, 32, 14);
+      keys: ['travel', 'dwell'], notes: ['Each turn of the crank moves the wheel on ' + run.nT + ' of its ' + z + ' teeth, so ' + (reps === z ? 'the strokes fall on the glass in ' + z + ' different directions before they repeat: as many as the wheel can give.' : 'the strokes fall on the glass in ' + reps + ' different directions and then repeat. A number of teeth that ' + run.nT + ' doesn’t go into evenly would vary them more.')] };
+    m.setView(-32, G[1] - 22, 32, r + 7);
   };
   S[370].params = [
     { key: 'r', label: 'Crank radius', min: 4, max: 10, step: 0.5, value: 7, unit: 'mm' },
     { key: 'e', label: 'Eccentric throw', min: 0, max: 4, step: 0.25, value: 2.5, unit: 'mm' },
     { key: 'z', label: 'Teeth on the ratchet wheel', min: 12, max: 40, step: 1, value: 24, unit: '' }
   ];
-  S[370].feasible = p => { const O = [0, 0], G = [5, -62], dW = 44, lam = 10, C = f => [p.r * Math.cos(f), p.r * Math.sin(f)], E = f => [p.e * Math.cos(f + Math.PI / 2), p.e * Math.sin(f + Math.PI / 2)];
+  S[370].feasible = p => { const O = [0, 0], G = [5, -62], dW = 44, lam = leverOf(p.r, p.e), C = f => [p.r * Math.cos(f), p.r * Math.sin(f)], E = f => [p.e * Math.cos(f + Math.PI / 2), p.e * Math.sin(f + Math.PI / 2)];
     const W = f => { const c = C(f), a = Math.atan2(G[1] - c[1], G[0] - c[0]); return [c[0] + dW * Math.cos(a), c[1] + dW * Math.sin(a)]; };
     const K0 = [W(0)[0] + lam * Math.cos(0.35), W(0)[1] + lam * Math.sin(0.35)], ell = Math.hypot(K0[0] - E(0)[0], K0[1] - E(0)[1]);
     for (let i = 0; i < 360; i++) { const f = i / 360 * 2 * Math.PI, w = W(f), e = E(f), d = Math.hypot(w[0] - e[0], w[1] - e[1]); if (d > ell + lam - 0.2 || d < ell - lam + 0.2) return 'The eccentric rod cannot follow the bar all the way round: the click’s lever would be pulled straight.'; }

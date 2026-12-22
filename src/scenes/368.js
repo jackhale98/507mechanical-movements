@@ -29,14 +29,14 @@
      The bevels are drawn in true projection; about axes pointing away from their apex they turn opposite ways, as their teeth. */
   S[368] = m => {
     const zv = Math.round(m.params.zv), zh = Math.round(m.params.zh), Rg = m.params.Rg, Lo = 13, Li = 8, dv = Math.atan2(zv, zh), dh = PI / 2 - dv;
-    const yS = 30, xa = -12, Ap = [xa, yS, 0], Rc = 12, xg = 26, yc0 = -50, yc1 = 0, yb = 6, H = 40, Th = H / Rg, Tc = 14, zg = Math.max(12, Math.round(Rg * 2.4));
+    const yS = 30, xa = -12, Ap = [xa, yS, 0], Rc = 12, xg = 26, yc0 = -40, yc1 = 0, yb = 6, H = 30, Th = H / Rg, Tc = 14, zg = Math.max(12, Math.round(Rg * 2.4));
     const pg = TAU * Rg / zg, lead = TAU * Rg * zh / zv;
     m.baseSpeed = 1;
     const th = t => -Th * (0.5 - 0.5 * Math.cos(TAU * t / Tc));     // the top shaft (about +x)
     const hb = t => -th(t) * zv / zh;                                 // the flat bevel, about its axis pointing down from the apex
     const cyl = t => -hb(t);                                          // the cylinder, about +y
     const rackY = th0 => -th0 * Rg;                                   // the rack rises as the shaft turns back (its front face moves up)
-    const yM0 = yc0 + 5, yM = t => yM0 + rackY(th(t)), Lr = 84;
+    const yM0 = yc0 + 5, yM = t => yM0 + rackY(th(t)), Lr = yS + Rg + 3 - yM0;   // the rack: still in gear at its lowest
     m.drawUnder(R => {
       R.rect(-40, yb, 82, 3, 'wood', 1.1); R.ground(-40, yc0 - 4, 42, yc0 - 4); R.rect(xa - 3, yc0 - 4, 6, 4, 'iron', 1);
       for (const x of [-4, 16, 38]) R.rect(x - 1.5, yb + 3, 3, yS - yb - 3, 'wood', 1);
@@ -69,13 +69,14 @@
     m.rel('the rack moves Rg per radian of the spur wheel (its pitch line on the wheel’s pitch circle)', mm => th(mm.phase()), mm => yM(mm.phase()), -Rg, 1e-9, fwd);
     m.rel('the point climbs one lead (2π Rg zh/zv) per turn of the cylinder (clockwise seen from above)', mm => cyl(mm.phase()) / TAU, mm => yM(mm.phase()), -lead, 1e-9, fwd);
     m.touch('the point stays on the cylinder’s length', mm => Math.max(0, yc0 - yM(mm.phase()), yM(mm.phase()) - yc1), 1e-9);
+    m.touch('the rack reaches the spur wheel at its lowest', mm => Math.max(0, yS + 1 - (yM(mm.phase()) + Lr)), 1e-9);
     m.touch('the bevels’ pitch cones meet on one line (cone angles add to 90°)', () => Math.abs(Lo * Math.sin(dv) / zv - Lo * Math.sin(dh) / zh), 1e-9);
     m.measure('Helix', () => 'lead ' + lead.toFixed(1) + ' mm per turn of the cylinder');
     m.analysis = { cycle: Tc, input: { label: 'Top shaft (turned back)', unit: '°', fn: mm => -th(mm.phase()) * 180 / PI },
       outputs: [{ label: 'The point on the cylinder, opened out', kind: 'path', unit: 'mm', x: mm => -Rc * cyl(mm.phase()), y: mm => yM(mm.phase()) - yM0, origin: [0, 0], originLabel: 'round the cylinder, along it (mm)', line: { label: 'Off a straight line (a true helix opens out straight)' } },
         { label: 'Cylinder', unit: '°', fn: mm => cyl(mm.phase()) * 180 / PI }, { label: 'Marking point', unit: 'mm', force: false /* a marker: it carries no load */, fn: mm => yM(mm.phase()) - yM0 }],
       keys: ['travel', 'ratio'], extra: [{ label: 'Lead of the helix', unit: 'mm', reduce: 'value', fn: () => lead }] };
-    m.setView(-40, yc0 - 6, 42, yS + 16);
+    m.setView(-40, yc0 - 6, 42, yM0 + Lr + H + 3);
   };
   S[368].params = [
     { key: 'zv', label: 'Teeth on the upright bevel', min: 10, max: 36, step: 1, value: 24, unit: '' },

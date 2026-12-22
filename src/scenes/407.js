@@ -26,7 +26,7 @@
     const ft = t => (f0 + (f1 - f0) * (0.5 - 0.5 * Math.cos(t))) * PI / 180;
     const E = t => elastica(L, ft(t));
     m.baseSpeed = 0.5;
-    m.drawUnder(R => { R.rect(xJ - 5, yS - 60, 5, L + 70, 'iron', 1.1); R.hatchRect(xJ - 5, yS - 60, 5, L + 70, 1.4); R.text('jamb', xJ - 2.5, yS + L + 4, { size: 8.5 });
+    m.drawUnder(R => { R.rect(xJ - 5, yS - 60, 5, L + 70, 'iron', 1.1); R.hatchRect(xJ - 5, yS - 60, 5, L + 70, 1.4); R.text('jamb', xJ + 2, yS + L + 4, { size: 8.5, align: 'left' });
       R.rect(xJ, yS - 5, L * 1.05, 5, 'wood', 1.2); R.rect(xJ + 6, yS - 3.4, L * 1.05 - 10, 1.8, 'paper', 0.8); R.text('springing line', L * 1.05, yS + 2, { size: 8.5, align: 'right' }); });
     m.drawOver(R => { const t = m.phase(), e = E(t), q = e.tip;
       // the bar: its back (left) edge the elastica from the foot, drawn with a little depth

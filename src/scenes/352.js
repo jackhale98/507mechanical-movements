@@ -9,15 +9,17 @@
      radian: a very slow lift, a large purchase. Exact: the hook hangs where the rope over both pulleys and under the hook's
      sheave has the length left. */
   S[352] = m => {
-    const { R, r, turns } = m.params, rp = 2.2, rh = 1.6, xl = -11, xr = 11, yP = 50, Phi = turns * TAU;
+    const { R, r, turns } = m.params, rp = 2.2, rh = 1.6, xl = -11, xr = 11, Phi = turns * TAU;
     const xA = xl - rp, xB = xr + rp, ph = t => Phi * (0.5 - 0.5 * Math.cos(t));
     m.baseSpeed = 0.35;
+    let yP = 50;   // the pulleys' height under the frame's head: Brown's, or higher where the winding needs the room
     const nodes = yH => [{ c: [xA, 0], r: 0 }, { c: [xl, yP], r: rp, s: -1 }, { c: [0, yH], r: rh, s: 1 }, { c: [xr, yP], r: rp, s: -1 }, { c: [xB, r * 0.0 + 0], r: 0 }];
     const len = yH => K.loopPath(nodes(yH), false).len;
     // the rope's length against the hook's height, tabulated once; the hook's height for a length is read back from it
+    { const lenAt = (P, y) => { yP = P; return len(y); }; let P = 50; while (P < 160 && lenAt(P, R + 16) - lenAt(P, P - rp - rh - 1.5) < (R - r) * Phi) P += 1; yP = P; }
     const yLo = R + 14, yHi = yP - rp - rh - 0.6, NT = 240, tl = []; for (let i = 0; i <= NT; i++) tl.push(len(yLo + (yHi - yLo) * i / NT));
     const yOfLen = L => { let lo = 0, hi = NT; if (L >= tl[0]) return yLo; if (L <= tl[NT]) return yHi; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (tl[mid] > L) lo = mid; else hi = mid; }
-      const u = (tl[lo] - L) / (tl[lo] - tl[hi]); return yLo + (yHi - yLo) * (lo + u) / NT; };
+      const u = (tl[lo] - L) / (tl[lo] - tl[hi]), h = (yHi - yLo) / NT; let y = yLo + h * (lo + u); for (let k = 0; k < 2; k++) y += (len(y) - L) * h / (tl[lo] - tl[hi]); return y; };
     const y0 = R + 16, L0 = len(y0);
     let mt = NaN, my = 0; const yHook = t => { if (t !== mt) { mt = t; my = yOfLen(L0 - (R - r) * ph(t)); } return my; };
     const xL0 = -30, xL1 = -6, xS1 = 24, ySpan = 70;
@@ -62,5 +64,5 @@
     { key: 'r', label: 'Small part, radius', min: 2, max: 8, step: 0.25, value: 3.5, unit: 'mm' },
     { key: 'turns', label: 'Turns wound each way', min: 0.5, max: 3, step: 0.1, value: 1.5, unit: '' }
   ];
-  S[352].feasible = p => p.r >= p.R - 0.5 ? 'The small part must be smaller than the large part, or the weight does not rise.' : (p.R - p.r) * p.turns * 2 * Math.PI > 2 * (50 - 4.4 - p.R - 17) ? 'That much winding would draw the weight up to the pulleys.' : null;
+  S[352].feasible = p => p.r >= p.R - 0.5 ? 'The small part must be smaller than the large part, or the weight does not rise.' : null;
 })();

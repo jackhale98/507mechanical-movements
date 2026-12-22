@@ -28,7 +28,9 @@
     const slot = memo.get(key), sE = slot[slot.length - 1], sE1 = slot[slot.length - 2], tl = Math.hypot(sE[0] - sE1[0], sE[1] - sE1[1]);
     const Tl = [sE[0] + 8 * (sE[0] - sE1[0]) / tl, sE[1] + 8 * (sE[1] - sE1[1]) / tl];            // the lever's top: carried on beyond the slot's upper end
     const top = th => { const s = psi(th); return [Tl[0] * Math.cos(s) - Tl[1] * Math.sin(s), Tl[0] * Math.sin(s) + Tl[1] * Math.cos(s)]; };
-    let H = -1e9, yLo = 1e9; for (let i = 0; i < 180; i++) { const y = top(i / 180 * TAU)[1]; H = Math.max(H, y); yLo = Math.min(yLo, y); } H += 3; const Lk = H - yLo + 8;
+    const wS = 2.9, wN = 1.7;                                                                    // half the lever's width along the slot, and at its shank and neck
+    let H = -1e9, yLo = 1e9; for (let i = 0; i < 180; i++) { const th = i / 180 * TAU, y = top(th)[1], s = psi(th); H = Math.max(H, y + 3); yLo = Math.min(yLo, y); for (let j = 0; j <= 80; j += 4) H = Math.max(H, slot[j][0] * Math.sin(s) + slot[j][1] * Math.cos(s) + wS + 0.6); }   // the bar clears the lever's top and its slotted part all round
+    const Lk = H - yLo + 8;
     const barX = th => { const T = top(th); return T[0] - Math.sqrt(Lk * Lk - (H - T[1]) ** 2); };
     const th0 = dir + PI;                                                                       // start with the pin nearest the pivot
     const th = t => th0 + t;
@@ -37,10 +39,12 @@
     m.draw(crank, R => { R.circle(0, 0, 4.5, 'iron', 1.1); R.arm(r, 3.2, 'steel'); R.circle(0, 0, 1.4, 'paper', 0.9); });
     m.script(crank, t => ({ x: C[0], y: C[1], a: th(t) }));
     m.addPin(crank, m.ground, C[0], C[1]);
-    const band = (pts, w) => { const a = [], b = []; for (let i = 0; i < pts.length; i++) { const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); a.push([pts[i][0] - dy / l * w, pts[i][1] + dx / l * w]); b.push([pts[i][0] + dy / l * w, pts[i][1] - dx / l * w]); } return a.concat(b.reverse()); };
     const lever = m.kin(0, 0, 0, 2); lever.label = 'slotted lever';
-    m.draw(lever, R => { const body = [[0, 0]].concat(slot, [Tl]); R.poly(band(body, 3.4), 'iron', 1.2); R.poly(band(slot.slice(1, -1), 1.2), 'paper', 1);
-      R.circle(0, 0, 2.2, 'iron', 1); R.circle(0, 0, 0.9, 'paper', 0.8); R.circle(Tl[0], Tl[1], 1.1, 'paper', 0.8); });
+    m.draw(lever, R => { // each part a thick round-ended stroke, edged by a wider one under it, so that a sharp bend cannot turn the outline inside out
+      const bar = (pts, w, col) => R.polyline(pts, col, 2 * w / R.lw(1)), e = R.lw(1.1), parts = [[[[0, 0], slot[0]], wN], [slot, wS], [[sE, Tl], wN]];
+      for (const [pts, w] of parts) bar(pts, w + e / 2, 'ink'); for (const [pts, w] of parts) bar(pts, w - e / 2, 'iron');
+      bar(slot, 1.1 + e, 'ink'); bar(slot, 1.1, 'paper');
+      R.circle(0, 0, 2.2, 'iron', 1); R.circle(0, 0, 0.9, 'paper', 0.8); R.circle(Tl[0], Tl[1], 1.9, 'iron', 1); R.circle(Tl[0], Tl[1], 0.9, 'paper', 0.8); });
     m.script(lever, t => ({ x: 0, y: 0, a: psi(th(t)) }));
     m.addPin(lever, m.ground, 0, 0);
     const link = m.kin(0, 0, 0, 3); link.label = 'link';
@@ -60,6 +64,7 @@
     let rev = 0; { let last = 0; for (let i = 0; i <= 2000; i++) { const a = psi(i / 2000 * TAU), b = psi((i + 1) / 2000 * TAU), s = Math.abs(b - a) < 1e-9 ? 0 : Math.sign(b - a); if (s && last && s !== last) rev++; if (s) last = s; } }
     m.touch('the lever goes over and back once a turn, never turning back part way', () => Math.abs(rev - 2), 1e-9);
     m.touch('the link keeps its length (lever’s top to the bar)', mm => { const T = top(th(mm.phase())); return Math.hypot(barX(th(mm.phase())) - T[0], H - T[1]) - Lk; }, 1e-9);
+    m.touch('the lever’s top and its slotted part keep below the bar', mm => { const t = th(mm.phase()), s = psi(t); let y = top(t)[1] + 1.9; for (const q of slot) y = Math.max(y, q[0] * Math.sin(s) + q[1] * Math.cos(s) + wS); return Math.max(0, y - H - 1.2); }, 1e-9);
     m.measure('Lever’s swing', () => (Math.abs(dPsi) * 180 / PI).toFixed(1) + '°, resting at each end');
     let xl = 1e9, xh = -1e9; for (let i = 0; i < 90; i++) { const t = i / 90 * TAU; xl = Math.min(xl, barX(t)); xh = Math.max(xh, top(t)[0]); }
     m.setView(Math.min(-14, xl - 14), -6, Math.max(C[0] + r + 8, xh + 6), H + 8);

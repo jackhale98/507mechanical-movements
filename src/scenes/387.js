@@ -30,7 +30,7 @@
     m.touch('every step stays level (its free edge as high as its pivot)', mm => { let e = 0; for (let k = 0; k < n; k++) { const q = stepAt(mm.phase(), k); e = Math.max(e, Math.abs(q.Q[1] - q.P[1])); } return e; }, 1e-9);
     m.touch('the rail stays straight above the string-piece (equal bars and an upright post: a parallelogram)', mm => { const t = mm.phase(), E = along(t, Lb), b = beta(t), Er = [Bp[0] + Lb * Math.cos(b), Bp[1] + Lb * Math.sin(b)]; return Math.hypot(Er[0] - E[0], Er[1] - E[1] - hgt); }, 1e-9);
     m.touch('the ladder’s foot rides on the float', mm => { const t = mm.phase(); return along(t, Lb)[1] - (water(t) + 2.5); }, 1e-9);
-    m.measure('Slope of the ladder', () => ((PI - beta(m.phase())) * 180 / PI).toFixed(1) + '°; the steps stay level');
+    m.measure('Slope of the ladder', () => { const a = (PI - beta(m.phase())) * 180 / PI; return Math.abs(a) < 0.05 ? 'level' : Math.abs(a).toFixed(1) + '° ' + (a < 0 ? 'down' : 'up') + ' from the wharf; the steps stay level'; });
     m.analysis = { cycle: Tc, input: { label: 'Tide', unit: 'mm', fn: mm => water(mm.phase()) },
       force: false, // no force block: the tide moves the ladder through its float; the steps only level themselves, and no load is passed
       outputs: [{ label: 'Ladder’s slope', unit: '°', fn: mm => (PI - beta(mm.phase())) * 180 / PI }, { label: 'Tilt of a step', unit: '°', fn: mm => { const q = stepAt(mm.phase(), 3); return Math.atan2(q.Q[1] - q.P[1], q.Q[0] - q.P[0]) * 180 / PI; } },

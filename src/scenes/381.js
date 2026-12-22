@@ -9,9 +9,9 @@
      tan(alpha) for each unit it goes; the plane's thrust, toward the cheeks, only drives the wedges tighter. Cycle: the board is slid
      in, the wedges driven up to it, a stroke of the plane, the wedges knocked back and the board drawn out. */
   S[381] = m => {
-    const { alpha, b } = m.params, ta = Math.tan(alpha * PI / 180), xA = -40, xC = -10, wC = 11, Lw = 10, e = 1.2;
+    const { alpha, b } = m.params, ta = Math.tan(alpha * PI / 180), xC = -10, wC = 11, Lw = 10, e = 1.2;
     const yFace = x => wC - (xC - x) * ta;                     // the upper cheek's face (the lower is its mirror)
-    const xClamp = (b / 2 + e - wC) / ta + xC, xOpen = xClamp + 5;   // the wedge's narrow end: where its front meets the board
+    const xClamp = (b / 2 + e - wC) / ta + xC, xOpen = xClamp + 5, xA = Math.min(-40, xClamp - 3);   // the wedge's narrow end: where its front meets the board
     const Tc = 12, st = [2, 1.5, 4.5, 1.5, 2.5];
     const stage = t => K.stages(t, st);
     const x0 = t => { const [i, f] = stage(t); return i === 0 ? xOpen : i === 1 ? xOpen + (xClamp - xOpen) * smooth(f) : i === 2 ? xClamp : i === 3 ? xClamp + (xOpen - xClamp) * smooth(f) : xOpen; };
@@ -20,7 +20,7 @@
     m.baseSpeed = 1;
     const wedge = (x, s) => { const p = [[x, s * yFace(x)], [x + Lw, s * yFace(x + Lw)], [x + Lw, s * (yFace(x) - e)], [x, s * (yFace(x) - e)]]; return p; };
     m.drawUnder(R => {
-      R.rect(xA, -wC - 8, 90, 2 * wC + 16, 'wood', 1.2);
+      R.rect(xA, -wC - 8, 50 - xA, 2 * wC + 16, 'wood', 1.2);
       for (const s of [1, -1]) R.poly([[xA, s * (wC + 8)], [xC + 6, s * (wC + 8)], [xC + 6, s * wC], [xC, s * wC], [xA + 1, s * yFace(xA + 1)], [xA, s * yFace(xA + 1)]], 'iron', 1.2);
       R.poly([[xA, -yFace(xA + 1)], [xA + 1, -yFace(xA + 1)], [xA + 1, yFace(xA + 1)], [xA, yFace(xA + 1)]], 'iron', 1);
       // the section (above): bed, cheek, and a wedge held down in the cheek's dovetail
@@ -41,15 +41,15 @@
     m.touch('while planing, the wedges bear on the board’s sides', mm => { const t = mm.phase(); return stage(t)[0] === 2 ? yIn(t) - b / 2 : 0; }, 1e-9);
     m.rel('driven in, a wedge’s front closes tan(alpha) per unit it goes along', mm => -x0(mm.phase()), mm => -yIn(mm.phase()), ta, 1e-9, mm => stage(mm.phase())[0] === 1);
     m.touch('the board’s end clears the cheeks’ throat', mm => Math.max(0, b / 2 - yFace(xBoard(mm.phase())) + 0.01), 1e-9);
-    m.measure('Wedges', () => 'close ' + ta.toFixed(3) + ' mm for each mm driven');
-    m.analysis = { cycle: Tc, input: { label: 'Wedge driven in', unit: 'mm', fn: mm => xOpen - x0(mm.phase()) }, outputs: [{ label: 'Gap between the wedges', unit: 'mm', fn: mm => 2 * yIn(mm.phase()) }],
-      keys: ['travel', 'ratio'], extra: [{ label: 'Grip ÷ push along the cheek (frictionless)', unit: '', reduce: 'value', fn: () => 1 / ta }],
-      notes: ['The flatter the cheeks (small alpha), the harder the grip for a given push, and the more surely the wedges stay put (they lock when tan(alpha) is less than the friction coefficient).', 'The force figures are for the push on the two wedges together and are ideal; friction on both faces of each wedge takes much of it: with μ ≈ 0.3 (wood) the grip is only about tan α / (tan(α + φ) + μ) = ' + (100 * ta / (Math.tan(Math.atan(ta) + Math.atan(0.3)) + 0.3)).toFixed(0) + '% of the ideal. The wedges are usually knocked in, so the push is a blow.'] };
+    m.measure('Wedges', () => 'each closes ' + ta.toFixed(3) + ' mm on the board for each mm driven');
+    m.analysis = { cycle: Tc, input: { label: 'Pair of wedges, driven in', unit: 'mm', fn: mm => xOpen - x0(mm.phase()) }, outputs: [{ label: 'Gap between the wedges', unit: 'mm', fn: mm => 2 * yIn(mm.phase()) }],
+      keys: ['travel', 'ratio'], extra: [{ label: 'Grip ÷ push, for one wedge (frictionless)', unit: '', reduce: 'value', fn: () => 1 / ta }],
+      notes: ['The flatter the cheeks (small alpha), the harder the grip for a given push, and the more surely the wedges stay put (they lock when tan(alpha) is less than the friction coefficient).', 'The force figures are for the push on the two wedges together, half to each, and are ideal; friction on both faces of each wedge takes much of it: with μ ≈ 0.3 (wood) the grip is only about tan α / (tan(α + φ) + μ) = ' + (100 * ta / (Math.tan(Math.atan(ta) + Math.atan(0.3)) + 0.3)).toFixed(0) + '% of the ideal. The wedges are usually knocked in, so the push is a blow.'] };
     m.setView(xA - 3, -wC - 15, 50, 44);
   };
   S[381].params = [
     { key: 'alpha', label: 'Angle of the cheeks’ faces to the bed', min: 8, max: 20, step: 0.5, value: 15, unit: '°' },
     { key: 'b', label: 'Width of the board', min: 6, max: 12, step: 0.5, value: 10, unit: 'mm' }
   ];
-  S[381].feasible = p => { const ta = Math.tan(p.alpha * Math.PI / 180), xc = (p.b / 2 + 1.2 - 11) / ta - 10; return xc < -37 ? 'The board is too narrow: the wedges would run out of their cheeks before gripping it.' : xc > -22 ? 'The board is too wide for these cheeks.' : null; };
+  S[381].feasible = p => { const ta = Math.tan(p.alpha * Math.PI / 180), xc = (p.b / 2 + 1.2 - 11) / ta - 10; return xc > -22 ? 'The board is too wide for these cheeks.' : null; };
 })();

@@ -55,7 +55,7 @@
       R.line(q2[0], q2[1], Pc[0], Pc[1], 2.4); R.line(Pc[0], Pc[1], q[0], q[1], 2.4); R.circle(Pc[0], Pc[1], 1, 'paper', 0.8);
       const an = [q2[0] + 12, q2[1] + 3], sp = []; for (let i = 0; i <= 12; i++) sp.push([q2[0] + (an[0] - q2[0]) * i / 12 + (i % 2 ? 0.8 : -0.8), q2[1] + (an[1] - q2[1]) * i / 12]); R.polyline(sp, 'ink', 0.8); R.circle(an[0], an[1], 0.7, 'ink', 0.5);
       const pl = pinL(t); R.circle(pl[0], pl[1], 1, 'steel', 0.8); R.circle(pr[0], pr[1], 1, 'steel', 0.8);
-      R.text('A', -rg - 7, 4, { size: 11 }); R.text('A′', rg + 7, 4, { size: 11 }); R.text('b', gL[50][0] - 6, gL[50][1], { size: 11 }); R.text('b', gR[50][0] + 6, gR[50][1], { size: 11 }); R.text('C', q2[0] - 2, q2[1] + 2, { size: 10 }); R.text('d', an[0] + 2, an[1] + 2, { size: 10 });
+      R.text('A', -rg - 7, 4, { size: 11 }); R.text('A′', rg + 7, 4, { size: 11 }); { const pa = aL(t), pb = aR(t); R.text('a', pa[0] + 3, pa[1] + 3.5, { size: 10 }); R.text('a', pb[0] - 3, pb[1] + 3.5, { size: 10 }); } R.text('b', gL[50][0] - 6, gL[50][1], { size: 11 }); R.text('b', gR[50][0] + 6, gR[50][1], { size: 11 }); R.text('C', q2[0] - 2, q2[1] + 2, { size: 10 }); R.text('d', an[0] + 2, an[1] + 2, { size: 10 });
       R.arrowArc(0, 0, rg * 0.55, 0.8, -0.4); });
     // ---- what must hold
     const u_ = mm => f(mm.phase());
@@ -68,7 +68,7 @@
     m.touch('the rack held out clears the wheel’s teeth', mm => { const t = mm.phase(), u = f(t); const chk = (a, d, s) => { const h = 0 - a[1]; return Math.max(0, 2.6 * mod - h * Math.sin(d)); }; return u < 0.42 ? chk(aR(t), dR(t)) : u > 0.5 && u < 0.92 ? chk(aL(t), dL(t)) : 0; }, 1e-9);
     m.touch('the elbow lever’s arm rests on A′’s pin, or on its stop, never in it', mm => { const t = mm.phase(), a = cAng(t), q = pinR(t), d = Math.hypot(q[0] - Pc[0], q[1] - Pc[1]); if (d > la) return 0; const dist = d * Math.sin(Math.atan2(q[1] - Pc[1], q[0] - Pc[0]) - a); return Math.max(0, cw - dist - 1e-9); }, 1e-9);
     m.measure('Wheel', () => (2 * Sk / (TAU * rg)).toFixed(2) + ' turn per double stroke, always clockwise');
-    m.setView(-rg - Lr * Math.sin(d0 * 1.4) - 16, y0 - 24, Pc[0] + 26, Pc[1] + 10);
+    m.setView(-rg - Lr * Math.sin(d0 * 1.4) - 16, y0 - 24, Pc[0] + 26, Pc[1] + 16);
     m.analysis = {
       input: { label: 'Cycle', unit: '', fn: mm => f(mm.phase()) }, cycle: TAU,
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => -th(mm.phase()) * 180 / PI }, { label: 'Cross-head', unit: 'mm', fn: mm => yc(mm.phase()) - y0 }],

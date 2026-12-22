@@ -32,7 +32,7 @@
     m.drawUnder(R => {
       R.ground(-46, -34, 36, -34);
       for (const x of [-36, 24]) { R.rect(x, -34, 5, 66, 'wood', 1.1); }
-      R.text('end view, from the right', ex, ey + rL + 4.5, { size: 8.5 });
+      R.text('end view,', ex, ey + rL + 3.6 + 10 * R.px, { size: 8.5 }); R.text('from the right', ex, ey + rL + 3.6, { size: 8.5 });
     });
     m.drawOver(R => {
       const t = m.phase(), u = U(t), ap = aP(t), au = aU(t), as = aS(t), s = shift(u), xL = xL0 + s, o = ov(u);
@@ -65,7 +65,7 @@
       const px = ex + rho * Math.cos(ap), py = ey + rho * Math.sin(ap);
       if (o > 0) R.circle(px, py, rp, 'brass', 1); else { g.save(); g.setLineDash([R.lw(2), R.lw(2)]); R.circle(px, py, rp, null, 1); g.restore(); }
       R.arrowArc(ex, ey, rL + 2.5, PI * 1.1, PI * 1.45);
-      R.text(o > 0 ? (driving(t) ? 'in gear: the pulley’s pin drives the shaft' : 'in gear') : 'out of gear: the shaft stands', -4, 34, { size: 10 });
+      R.text(o > 0 ? (driving(t) ? 'in gear: the pulley’s pin drives the shaft' : 'in gear') : 'out of gear: the shaft stands', -4, 36, { size: 10 });
     });
     // what must hold
     m.rel('the loose pulley turns the same way as the upper one, rU/rL as fast (open belt)', mm => aU(mm.phase()), mm => aP(mm.phase()), rU / rL, 1e-6);
@@ -80,7 +80,7 @@
       outputs: [{ label: 'Lower shaft', unit: '°', fn: mm => aS(mm.phase()) * 180 / PI }, { label: 'Loose pulley along the shaft', unit: 'mm', force: false /* shifted by its lever, not by the shaft */, fn: mm => shift(U(mm.phase())) }],
       keys: ['ratio', 'dwell'],
       notes: ['In gear the shaft turns at the pulley’s speed, rU/rL times the upper shaft’s. The pins meet with a knock: put in gear slowly or with the drive stopped.'] };
-    m.setView(-46, -36, 70, 38);
+    m.setView(-46, -36, 70, 41);
   };
   S[361].params = [
     { key: 'rU', label: 'Upper pulley radius', min: 5, max: 12, step: 0.5, value: 8, unit: 'mm' },

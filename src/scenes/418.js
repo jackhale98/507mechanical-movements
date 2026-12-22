@@ -43,7 +43,7 @@
       R.polyline(track, 'ink', 3); R.polyline(track, 'steel', 1.6); for (const q of [track[0], track[track.length - 1]]) R.line(q[0], q[1], q[0] * 0.5, H - 2, 1.2); R.line(0, H, 0, track[30][1] + 0.6, 1.2);
       R.text('to the eccentric', Wb + 4, hv + 2.6, { size: 8.5, align: 'left' }); });
     m.drawOver(R => { const t = m.phase(), p = top(t); R.circle(p[0], p[1], 1.2, 'steel', 1);
-      R.text('A', s(t), -11, { size: 11 }); R.text('B', 3.5, yv + L * 0.72, { size: 11 }); const q = Cr(t); R.text('C', q[0] - 3.2, q[1] - 0.8, { size: 10 }); R.text('D', track[52][0] + 3, track[52][1] + 1, { size: 11 });
+      R.text('A', s(t) - (ci + Lv / 2) / 2 + 0.2, 1.8, { size: 10 }); R.text('B', 3.5, yv + L * 0.72, { size: 11 }); const q = Cr(t); R.text('C', q[0] - 3.2, q[1] - 0.8, { size: 10 }); R.text('D', track[52][0] + 3, track[52][1] + 1, { size: 11 });
       const k = steamOpen(t, 'L') > 0 ? 'left port open to steam, right port to exhaust' : steamOpen(t, 'R') > 0 ? 'right port open to steam, left port to exhaust' : 'both ports covered (lap)';
       R.text(k, 0, -15, { size: 9 }); });
     // ---- what must hold

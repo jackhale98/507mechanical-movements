@@ -50,9 +50,9 @@
       bar(R, q.Nr, q.D, 1.4, 'steel'); bar(R, q.Nl, q.Nr, 2, 'iron'); R.pinAt(Np[0], Np[1]);
       const sx = Lanchor[0], sy = Lanchor[1], dx = q.Nl[0] - sx, dy = q.Nl[1] - sy, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, zz = [[sx, sy]];
       for (let i = 1; i < 14; i++) { const f = i / 14, s2 = (i % 2 ? 1 : -1) * 1.6; zz.push([sx + dx * f + nx * s2, sy + dy * f + ny * s2]); } zz.push([q.Nl[0], q.Nl[1]]); R.polyline(zz, 'ink', 1);
-      R.text('A', 7, 9, { size: 11, color: 'paper' }); R.text('B', q.J[0] * 0.5 + 2, q.J[1] * 0.5 - 4, { size: 11 }); R.text('C', (q.E[0] + q.D[0]) / 2 + 3.5, (q.E[1] + q.D[1]) / 2, { size: 11 }); R.text('D', 3.5, q.D[1] + 2, { size: 11 });
+      R.text('A', -(dA / 2 + 4) * q.u[1], (dA / 2 + 4) * q.u[0], { size: 11 }); R.text('B', q.J[0] * 0.68, q.J[1] * 0.68 + 4.5, { size: 11 }); R.text('B¹', (Ib[0] + q.J[0]) / 2, (Ib[1] + q.J[1]) / 2 + 4, { size: 11 }); R.text('C', (q.E[0] + q.D[0]) / 2 + 3.5, (q.E[1] + q.D[1]) / 2, { size: 11 }); R.text('D', 3.5, q.D[1] + 2, { size: 11 });
       R.text('G', RG + 1, -12, { size: 11 }); R.text('H', RG - 2, 30, { size: 11 }); R.text('I', xI - 3, 4, { size: 11 }); R.text('L', sx - 4, sy + 5, { size: 11 }); R.text('N', Np[0] + 1, Np[1] + 5, { size: 11 }); R.text('P', (q.Nr[0] + q.D[0]) / 2 - 2, (q.Nr[1] + q.D[1]) / 2 + 3.5, { size: 11 });
-      R.text('speed ' + (Om(t) / O0 * 100).toFixed(0) + '% · valve rod ' + (q.D[1] - pose(0).D[1] >= 0 ? '+' : '') + (q.D[1] - pose(0).D[1]).toFixed(1), 0, -54, { size: 10 }); });
+      R.text('speed ' + (Om(t) / O0 * 100).toFixed(0) + '% · valve rod ' + (q.D[1] - pose(0).D[1] >= 0 ? '+' : '−') + Math.abs(q.D[1] - pose(0).D[1]).toFixed(1), 0, -54, { size: 10 }); });
     // ---- what must hold
     const t = () => m.phase();
     m.rel('the wheel spins RG/rI times as fast as the frame goes round (pinion I rolling on the fixed circle G)', () => psiH(t()), () => spin(t()), RG / rI, 1e-9);

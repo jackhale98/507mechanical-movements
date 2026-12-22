@@ -10,7 +10,7 @@
      under the piston lets the air above force it down (the working stroke), and the pump rods are drawn up. Each chain unwinds
      from its arch head on a vertical line, so piston and pump rod move exactly the head's radius times the beam's turn. */
   S[342] = m => {
-    const { Ra, amp } = m.params, A0 = amp * PI / 180, Hc = 2 * Ra * Math.sin(A0) + 10, yTopCyl = -Ra * 0.55, yBot = yTopCyl - Hc, yP0 = yTopCyl - 4 - Ra * Math.sin(A0);
+    const { Ra, amp } = m.params, A0 = amp * PI / 180, Hc = 2 * Ra * Math.sin(A0) + 10, yTopCyl = -Ra * Math.sin(A0 + 0.42) - 4, yBot = yTopCyl - Hc, yP0 = yTopCyl - 4 - Ra * Math.sin(A0);
     m.baseSpeed = 0.55;
     // the cycle: 0..0.55 steam in, piston rises; 0.55..0.62 injection; 0.62..0.9 atmospheric stroke down; 0.9..1 at rest
     const bAt = t => { const f = K.mod(t / TAU, 1); return f < 0.55 ? A0 * (1 - 2 * K.smooth(f / 0.55)) : f < 0.62 ? -A0 : f < 0.9 ? -A0 + 2 * A0 * K.smooth((f - 0.62) / 0.28) : A0; };
@@ -47,13 +47,14 @@
     m.rel('the piston rises the arch head’s radius per radian of the beam (chain unwinding on a vertical line)', beam, () => yPiston(m.phase()), -Ra, 1e-6, () => stage(m.phase()) === 0);
     m.rel('… and falls as much on the working stroke', beam, () => yPiston(m.phase()), -Ra, 1e-6, () => stage(m.phase()) === 2);
     m.touch('the piston stays inside the cylinder', () => Math.max(0, yPiston(m.phase()) - yTopCyl + 1) + Math.max(0, yBot + 2 - (yPiston(m.phase()) - 2)), 1e-9);
+    m.touch('the arch head’s lower tip stays above the cylinder', () => Math.max(0, yTopCyl + 1 + Ra * Math.sin(bAt(m.phase()) + 0.42)), 1e-9);
     m.rel('the pump rod rises exactly as the piston falls (equal arch heads)', () => yPiston(m.phase()), () => 2 * yP0 - yPiston(m.phase()), -1, 1e-6, () => stage(m.phase()) === 2);
     m.setView(-Ra - 20, yBot - 18, Ra + 16, Ra * 0.5 + 8);
     m.analysis = {
       input: { label: 'Cycle', unit: '', fn: () => m.phase() / TAU }, cycle: TAU,
       outputs: [{ label: 'Piston (height)', unit: 'mm', fn: () => yPiston(m.phase()) }, { label: 'Beam', unit: '°', fn: () => bAt(m.phase()) * 180 / PI }],
       keys: ['travel', 'quickReturn'],
-      notes: ['Stroke = 2 × arch-head radius × sin(swing). The steam does no work but fill the cylinder; the work is done by the air on the down stroke, about 15 lb on each square inch of the piston less what vacuum is wanting.']
+      notes: ['Stroke = arch-head radius × the whole swing in radians: the chain unwinds along the arc. The steam does no work but fill the cylinder; the work is done by the air on the down stroke, about 15 lb on each square inch of the piston less what vacuum is wanting.']
     };
   };
   S[342].params = [

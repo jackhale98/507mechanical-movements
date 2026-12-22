@@ -43,7 +43,7 @@
     const cyl = m.kin(T[0], T[1], 0, 3); cyl.label = 'oscillating cylinder';
     m.draw(cyl, R => { R.rect(6, -7, 30, 14, 'iron', 1.2); R.rect(0, -2.6, 6, 5.2, 'iron', 1); R.circle(0, 0, 2.2, 'steel', 1); R.circle(0, 0, 0.8, 'paper', 0.6); });
     m.script(cyl, t => ({ x: T[0], y: T[1], a: pose(sOf(t)).ph }));
-    m.drawOver(R => { const P = pose(sOf(m.phase())), v = Math.cos(P.q.nu) > 0.99 ? 0 : 1; R.text(Math.abs(P.q.nu + PI / 2) < 1e-9 ? 'on the lower teeth: frame going left' : Math.abs(P.q.nu - PI / 2) < 1e-9 ? 'on the upper teeth: frame going right' : 'round the end: the rod swings on its trunnions', T[0] + 37, -Rr - rho - 9, { size: 9.5, align: 'right' });
+    m.drawOver(R => { const P = pose(sOf(m.phase())), v = Math.cos(P.q.nu) > 0.99 ? 0 : 1; R.text(Math.abs(P.q.nu + PI / 2) < 1e-9 ? 'on the lower teeth: frame going left' : Math.abs(P.q.nu - PI / 2) < 1e-9 ? 'on the upper teeth: frame going right' : 'round the end: the rod swings on its trunnions', (T[0] + 28 - Ls - rho - Rr) / 2, -Rr - rho - 9, { size: 9.5 });
       R.arrowArc(0, 0, rp + 3.5, 0.6, -0.6); });
     // ---- what must hold
     const fp = () => { const b = fr_.body, q = b.getPosition(), a = b.getAngle(); return { F: [q.x, q.y], a }; };

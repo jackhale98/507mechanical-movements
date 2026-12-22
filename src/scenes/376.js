@@ -79,7 +79,7 @@
     m.analysis = { input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, cycle: TAU / Om,
       outputs: [{ label: 'Wheel', unit: '°', fn: () => wheel.body.getAngle() * 180 / PI }], keys: ['travel'],
       extra: [{ label: 'Lever arm of the horse’s weight', unit: 'mm', reduce: 'value', fn: () => arm }, { label: 'Slope the horse climbs', unit: '°', reduce: 'value', fn: () => up }],
-      notes: ['Power = W × (lever arm) × wheel speed; the lever arm is about R sin(slope). The horse must keep climbing a slope of the same angle.'] };
+      notes: ['Power = W × (lever arm) × wheel speed; the lever arm is how far the horse’s centre of gravity stands to the side of the axle: R sin(slope), ' + (R * Math.sin(up * PI / 180)).toFixed(1) + ' mm, at its feet, less ' + (R * Math.sin(up * PI / 180) - arm).toFixed(1) + ' because its body is above them, nearer the middle. The horse must keep climbing a slope of the same angle.'] };
     m.setView(-R - 8, -R - 8, R + 8, R + 8);
   };
   S[376].params = [

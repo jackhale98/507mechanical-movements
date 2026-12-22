@@ -66,7 +66,7 @@
         const [Pv, tp] = pawlTip(P, rj); R.line(Pv[0], Pv[1], tp[0], tp[1], 1.4); R.circle(Pv[0], Pv[1], 0.5, 'paper', 0.6); g.restore(); }
       R.circle(B[0], B[1], 0.9, 'ink', 0.5);
       const bc = band(t, false), bd = band(t, true); K.band(R, bd.pts, 0, 0.8); K.band(R, bc.pts, 0, 0.8);
-      R.text('a', a0[0] + 3, a0[1] + 4, { size: 11 }); R.text('A', a0[0] + RA * 0.72, a0[1] - RA * 0.82, { size: 11 }); R.text('B', B[0] - rB * 0.55, B[1] - rB * 0.6, { size: 11 }); R.text('C', 9, 4, { size: 11 }); R.text('D', -6, 6, { size: 11 });
+      R.text('a', a0[0] + 3, a0[1] - 4, { size: 11 }); R.text('A', a0[0], a0[1] - RA * 0.68, { size: 11 }); R.text('B', B[0] - rB - 3, B[1] - rB * 0.5, { size: 11 }); R.text('C', (RA + rp) / 2 + 3, 5, { size: 11 }); R.text('D', 0, a0[1] - RA - 5, { size: 11 });
       R.arrowArc(B[0], B[1], rB + 2.5, -PI * 0.15, PI * 0.15); });
     // ---- what must hold
     m.touch('the open band C keeps its length', mm => band(mm.phase(), false).len - L1, 1e-6);
@@ -80,11 +80,11 @@
     m.touch('the shaft never turns back', mm => Math.max(0, sh(mm.phase()) - sh(mm.phase() + 0.01)), 1e-9);
     m.touch('contact run: the same advance every swing', () => sim.er + (sim.adv > 0 ? 0 : 1), 1e-6);
     m.measure('Fly-wheel', () => (sim.adv / TAU).toFixed(3) + ' turn per double swing of A (both strokes drive)');
-    m.analysis = { cycle: T, input: { label: 'A (rocking)', unit: '°', fn: mm => al(mm.phase()) * 180 / PI },
+    m.analysis = { cycle: T, input: { label: 'Semicircle A', unit: '°', fn: mm => al(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Fly-wheel shaft', unit: '°', fn: mm => sh(mm.phase()) * 180 / PI }, { label: 'Pulley C', force: false /* an intermediate part: the load is on the fly-wheel shaft */, unit: '°', fn: mm => P1(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell', 'ratio'], extra: [{ label: 'Lost at each reversal (the free pawl taking up its tooth), at most', unit: '°', reduce: 'value', fn: () => 360 / z }],
       notes: ['Both strokes of A drive the shaft the same way. With a heavy fly-wheel the shaft runs on through the reversals and the pawls only drive while their pulleys go faster than it.'] };
-    m.setView(-RA - 10, B[1] - rB - 4, RA + 10, a0[1] + 6);
+    m.setView(-RA - 10, B[1] - rB - 4, RA + 10, a0[1] + Math.max(6, (RA + 8) * Math.sin(Am) + 3.5));
   };
   S[390].params = [
     { key: 'RA', label: 'Radius of the semicircle A', min: 16, max: 26, step: 0.5, value: 22, unit: 'mm' },

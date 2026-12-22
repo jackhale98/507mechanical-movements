@@ -48,7 +48,7 @@
     m.touch('the axles stay a base-length apart (= a wheel’s circumference)', mm => { const q = pose(mm.phase()); return Math.hypot(q.Cf[0] - q.Cr[0], q.Cf[1] - q.Cr[1]) - TAU * rw; }, 1e-6);
     m.touch('the pendulum hangs plumb: the pencil is L sin(slope) off the middle of the base', mm => { const q = pose(mm.phase()), A = rot([Bb / 2, Ht], q.al), P = [A[0], A[1] - Lp], Pl = rot([P[0], P[1]], -q.al); return (Pl[0] - Bb / 2) + Lp * Math.sin(q.al); }, 1e-9);
     m.rel('the drum turns with the rear wheel through its gearing (' + kd + ' : 1), running forward', mm => pose(mm.phase()).wr, mm => kd * pose(mm.phase()).wr, kd, 1e-6, mm => Math.sin(mm.phase()) > 0.02);
-    m.measure('Slope under the carriage', () => (pose(m.phase()).al * 180 / PI).toFixed(1) + '°');
+    m.measure('Slope under the carriage', () => { const a = pose(m.phase()).al * 180 / PI; return Math.abs(a).toFixed(1) + '°, ' + (a < 0 ? 'falling' : 'rising'); });
     m.setView(-54, -34, 54, yRec + 14);
     m.analysis = {
       force: false, // no force block: a surveying instrument: the pencil and the base carry no load
