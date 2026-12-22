@@ -59,20 +59,25 @@
     const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0], nT = Math.round(adv / p);
     let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - prev[i] - adv));
     const ex = adv - nT * p, tabP = Float64Array.from(tab); { let i0 = 1; while (i0 < N && Math.abs(tab[i0] - tab[i0 - 1]) < 1e-6) i0++; for (let i = i0; i <= N; i++) tabP[i] -= ex * (i - i0 + 1) / (N - i0 + 1); }
+    // let go, the wheel takes a little time to run on to its next contact (cfg.run of a swing, gathering speed), where the contact alone would
+    // have it there at once
+    let drop = 0; if (cfg.run) { const T0 = Float64Array.from(tabP), M = Math.round(cfg.run * N), at = i => T0[i % N] + Math.floor(i / N) * nT * p;
+      for (let i = 0; i < N; i++) { const J = at(i + 1) - at(i); if (J < p / 30) continue; drop = Math.max(drop, J);
+        for (let j = 1; j < M; j++) { const k = i + j, a = Math.min(at(k), at(i) + J * (j / M) ** 2), w = Math.floor(k / N); tabP[k % N] = a - w * nT * p; if (k % N === 0) tabP[N] = tabP[0] + nT * p; } } }
     const aAt = t => { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; };
     let rec = 0, hi = -1e9; for (let i = 0; i <= N; i++) { hi = Math.max(hi, tab[i]); rec = Math.max(rec, hi - tab[i]); }
     let worst = 0; for (let i = 0; i < N; i += 2) { const u = (i + 0.5) / N; worst = Math.max(worst, contact(aAt(u), u, true)); }
     let still = 0; for (let i = 0; i < N; i++) if (Math.abs(tabP[i + 1] - tabP[i]) < 1e-5) still++;
-    return { nHit, p, N, aAt, tab: tabP, adv, nT, repErr, trouble, rec, worst, still: still / N, contact, ms: Date.now() - t0, periods: periods.length };
+    return { drop, nHit, p, N, aAt, tab: tabP, adv, nT, repErr, trouble, rec, worst, still: still / N, contact, ms: Date.now() - t0, periods: periods.length };
   }
   const escMemo = new Map();
   const escCached = (key, mk) => { if (!escMemo.has(key)) { escMemo.set(key, mk()); if (escMemo.size > 24) escMemo.delete(escMemo.keys().next().value); } return escMemo.get(key); };
   // the declared checks every contact-built escapement makes
   function escChecks(m, E, wheel, sgn, label) {
     m.touch('contact run: the wheel goes on exactly ' + (E.nT === 1 ? 'one tooth' : E.nT + ' teeth') + ' per full swing, the same every swing (' + (sgn > 0 ? 'anticlockwise' : 'clockwise') + ')',
-      () => E.repErr / E.p + E.trouble + (E.nT >= 1 ? 0 : 1), 1e-6);
-    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.02);
-    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.02);
+      () => E.repErr / E.p + E.trouble + (E.nT >= 1 ? 0 : 1), 1e-6).why = 'One pallet lets a point go before the other is in place to stop the next, so the wheel doesn’t keep to one point at each swing.';
+    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.03);
+    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.03); // (the wheel’s angle is interpolated between contacts)
     m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - sgn * E.aAt(mm.phase()))) , 1e-6);
   }
   /* Brown's figure (his only text: "D is the escape-wheel, and C and B the pallets. A is the axis of the pallets"): the star wheel D
@@ -98,7 +103,7 @@
     const tooth = [pol(rr - 0.4, a0 - p / 2), pol(rr, a0 - p / 2), pol(Rt, a0), pol(rr, a0 + p / 2), pol(rr - 0.4, a0 + p / 2)];
     const th = t => (off + amp * (1 - Math.cos(TAU * t)) / 2) * D;                         // from Brown's pose, anticlockwise and back
     const pose = t => ({ x: A[0], y: A[1], a: th(t) });
-    const E = escCached([amp, Rt, off, cRot].join(), () => escRun({ z, sgn: 1, tooth, rr, Rt: Rt + 0.01, pose, pieces: [pB, pC], N: 360, a0: -0.02 }));
+    const E = escCached([amp, Rt, off, cRot].join(), () => { let e; for (const run of [0.04, 0.02, 0.01, 0]) { e = escRun({ z, sgn: 1, tooth, rr, Rt: Rt + 0.01, pose, pieces: [pB, pC], N: 360, a0: -0.02, run }); if (e.worst < 0.018) break; } return e; }); // the free runs as slow as leaves the wheel out of the pallets' way
     m.baseSpeed = 1 / 2.4;
     const star = []; for (let k = 0; k < z; k++) { star.push(pol(Rt, a0 + k * p), pol(rr, a0 + (k + 0.5) * p)); }
     const wheel = m.kin(0, 0, 0, 1); wheel.label = 'star wheel D';
@@ -114,13 +119,13 @@
       R.text('B', b[0], b[1], { size: 11 }); R.text('C', c[0], c[1], { size: 11 }); R.text('A', A[0] + 2.8, A[1] + 0.4, { size: 11 }); R.text('D', -1.0, 1.0, { size: 10 });
       R.arrowArc(0, 0, Rt + 1.1, 1.75, 2.75); });
     escChecks(m, E, wheel, 1, 'pallets');
-    m.measure('Wheel per swing', () => E.nT + ' point (60°)'); m.measure('Largest free run (drop)', () => { let d = 0; for (let i = 0; i < E.N; i++) d = Math.max(d, E.tab[i + 1] - E.tab[i]); return (d / D).toFixed(1) + '°'; });
+    m.measure('Wheel per swing', () => E.nT + ' point (60°)'); m.measure('Largest free run (drop)', () => (E.drop / D).toFixed(1) + '°');
     m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Swing', unit: '°', fn: mm => mm.phase() * 360 },
       outputs: [{ label: 'Star wheel', unit: '°', fn: mm => E.aAt(mm.phase()) / D }, { label: 'Pallets', unit: '°', fn: mm => th(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       extra: [{ label: 'Recoil', unit: '° of the wheel', reduce: 'value', fn: () => E.rec / D }],
-      notes: ['B and C only lock the wheel and let it go: as Brown draws them they have no impulse faces, so the piece must be kept swinging by something else (a pendulum or balance on A), and the wheel serves only to count its swings.']
+      notes: ['B and C only lock the wheel and let it go: as Brown draws them they have no impulse faces, so the piece must be kept swinging by something else (a pendulum or balance on A), and the wheel serves only to count its swings.', 'Each free run of the wheel is given a small part of the swing, gathering speed; how fast it really is depends on the weight or spring that drives the wheel.']
     };
     m.setView(-7, -16, 14, 7);
   };

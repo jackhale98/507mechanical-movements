@@ -51,7 +51,6 @@
     m.draw(strap, R => { const th = lev(m.phase()), p = path(th, rhoOf(th)); R.polyline(p.pts, 'ink', (bt + 0.45) / R.px); R.polyline(p.pts, 'wood', bt / R.px); });
     m.drawOver(R => { const t = m.phase();
       R.pinAt(B[0], B[1]);
-      R.text('B', B[0] + 2, B[1] - 4.5, { size: 10 });
       R.text(held(t) ? 'lever down: the strap grips, the wheel is held' : pull(t) > 0.01 && pull(t) < 0.99 ? (mod(t, T) < 4 ? 'lever pulled down: the strap closes on the wheel' : 'lever let go: the strap slackens') : 'lever up: the strap stands clear of the wheel', 14 * k, -Rw - 9, { size: 10 });
       if (Math.abs(sp.w(t)) > 0.05) R.arrowArc(C[0], C[1], 0.68 * Rw, 2.2, 1.5);
     });

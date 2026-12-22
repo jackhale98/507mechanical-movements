@@ -87,7 +87,7 @@
     const drawPawl = (R, pw, name, lx) => { const g = R.g, dx = pw.tip[0] - pw.P[0], dy = pw.tip[1] - pw.P[1], L = Math.hypot(dx, dy);
       g.save(); g.translate(pw.P[0], pw.P[1]); g.rotate(Math.atan2(dy, dx)); R.poly(pawlPts(L, name), 'iron', 1.1); g.restore();
       g.save(); g.translate(pw.P[0], pw.P[1]); R.pinDot(0); g.restore(); R.text(name, pw.P[0] + dx * 0.5 + lx[0], pw.P[1] + dy * 0.5 + lx[1], { size: 11 }); };
-    m.drawOver(R => { const B = both(m.phase()); drawPawl(R, B.b, 'b', [-3, 0]); drawPawl(R, B.c, 'c', [0.5, -3]); });
+    m.drawOver(R => { const B = both(m.phase()); drawPawl(R, B.b, 'b', [-4.6, 0]); drawPawl(R, B.c, 'c', [0.5, -3]); });
     // checks
     m.touch('both pawl tips are on the teeth all the time', mm => { const B = both(mm.phase()); return distToPoly(B.b.tip, B.poly) + distToPoly(B.c.tip, B.poly); }, 1e-6);
     m.touch('the driving pawl sits in the corner of a notch, against a tooth\'s face', mm => { const B = both(mm.phase()), t = B.s.bDrives ? B.b.tip : B.c.tip;
