@@ -57,6 +57,8 @@
     { key: 'r', label: 'Crank radius', min: 4, max: 18, step: 0.5, value: 12, unit: 'mm' },
     { key: 'Lc', label: 'Connecting rod', min: 30, max: 90, step: 1, value: 52, unit: 'mm' }
   ];
-  S[343].feasible = p => p.r > 0.5 * p.L ? 'The crank is too long for the radius rods: the piston-rod top would be carried well off its line, onto the bends of the figure-eight curve.' : p.Lc < 2.5 * p.r ? 'The connecting rod is too short for the crank.' : null;
+  // how far the middle of the piece is carried off the line within the stroke (r up or down: the linkage is the same both ways)
+  const offLine = ({ L, c, r }) => { let x = 0; for (let i = 0; i <= 300; i++) { const th = Math.asin(Math.min(0.95, (r * 1.2 + 2) / L)) * i / 300, U = [-L + L * Math.cos(th), c / 2 + L * Math.sin(th)], D = K.cc(U, c, [L, -c / 2], L, -1); x = Math.max(x, Math.abs(U[0] + D[0]) / 2); if ((U[1] + D[1]) / 2 > r) break; } return x; };
+  S[343].feasible = p => p.r > 0.5 * p.L || offLine(p) > 0.0298 * p.r ? 'The crank is too long for the radius rods: the piston-rod top would be carried well off its line, onto the bends of the figure-eight curve.' : p.Lc < 2.5 * p.r ? 'The connecting rod is too short for the crank.' : null;
   S[343].note = 'Brown draws the crank nearly as long as the radius rods, which would carry the piston-rod top well off the line; here the crank is 0.4 of the radius rods, where the middle of the piece keeps within a fraction of a per cent of the stroke.';
 })();

@@ -1,25 +1,44 @@
-/* No. 345. Shared helpers come from src/scenes/kit.js through window.SceneKit. */
+/* No. 345: inverted oscillating or pendulum engine: the cylinder hangs from trunnions at its upper end and swings; the crank is below, worked directly by the piston rod. */
 (function () {
   'use strict';
-  const { S, PI, wrap } = window.SceneKit;
-  S[345] = m => { // inverted pendulum engine: the cylinder hangs from a pivot at its top and swings, the crank is below
-    const c = m.crank({ x: 0, y: -22, r: 10, disc: 13 });
-    const T = [0, 30], pin = [10, -22], ang = Math.atan2(pin[1] - T[1], pin[0] - T[0]);
-    const cyl = m.body(T[0], T[1], ang); m.hitBox(cyl, 12, 7, 11, 0); m.pivot(cyl, T[0], T[1], m.ground, { mount: 'up' });
-    m.draw(cyl, R => { R.rect(-3, -8, 28, 16, 'iron', 1.2); R.rect(-1, -6.4, 24, 12.8, 'paper', 0.8); R.hatchRect(-3, -8, 2, 16); R.rect(23, -2, 3, 4, 'iron', 1); });
-    const rod = m.body(pin[0], pin[1], ang + PI); m.hitBox(rod, 20, 1, 20, 0);
-    m.draw(rod, R => { R.rect(0, -1, 40, 2, 'steel', 1); R.rect(38, -6, 4, 12, 'brass', 1.1); });
-    m.pin(c, rod, pin[0], pin[1]);
-    m.slide(rod, pin[0], pin[1], Math.cos(ang), Math.sin(ang), cyl);
-    rod.z = 2; cyl.z = 3; c.z = 1;
-    m.drive(c, 1.4);
-    c.label = 'crank'; cyl.label = 'cylinder'; rod.label = 'piston rod';
-    // checks: the cylinder swings from its upper trunnions so that its axis always points at the crank pin below, and the piston rod
-    // slides along that axis (no guides)
-    const C = [0, -22], r = 10, pinAt = () => { const a = c.body.getAngle(); return [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)]; };
-    m.touch('cylinder axis points at the crank pin', () => { const p = pinAt(); return wrap(cyl.body.getAngle() - Math.atan2(p[1] - T[1], p[0] - T[0])); }, 0.01);
-    m.touch('piston rod along the cylinder axis', () => wrap(rod.body.getAngle() - cyl.body.getAngle() - PI), 0.01);
-    m.touch('piston stays inside the cylinder', () => { const p = pinAt(), d = Math.hypot(p[0] - T[0], p[1] - T[1]); return Math.max(0, d - 40 - 25, 40 + 0 - d - 0); }, 0.001);
-    m.setView(-36, -40, 36, 42);
+  const K = window.SceneKit, S = K.S, PI = Math.PI;
+  /* As No. 344, but the trunnions are at the upper end of the cylinder and the shaft is below: the cylinder's axis passes through the
+     trunnion's centre and points at the crank pin, and the piston's distance below the trunnions is the pin's less the rod's length. */
+  S[345] = m => {
+    const { r, D } = m.params, L = D - r - 3, xe = 2 * r + 6;   // along the cylinder from the trunnion: the piston works 3 .. 3 + 2r, the bore ends at xe
+    const pin = a => [r * Math.cos(a), -D + r * Math.sin(a)];
+    const pose = a => { const p = pin(a); return { p, d: Math.hypot(p[0], p[1]), th: Math.atan2(p[1], p[0]) }; };
+    const c = m.crank({ x: 0, y: -D, r, disc: r + 3 });
+    const cyl = m.kin(0, 0, 0, 1), rod = m.kin(0, 0, 0, 2);
+    const walls = R => { for (const s of [-1, 1]) R.rect(-3, s > 0 ? 6.4 : -8, xe + 5, 1.6, 'iron', 1); R.rect(-3, -8, 3, 16, 'iron', 1); for (const y of [-8, 1.4]) R.rect(xe, y, 2, 6.6, 'iron', 1); for (const y of [-3.6, 1.2]) R.rect(xe + 2, y, 2.4, 2.4, 'iron', 0.9); };
+    m.draw(cyl, R => { R.rect(-3, -8, xe + 5, 16, 'paper', 1.2); });
+    m.script(cyl, a => ({ x: 0, y: 0, a: pose(a).th }));
+    m.draw(rod, R => { R.rect(0, -1.1, L, 2.2, 'steel', 1); R.rect(L - 2, -6.3, 4, 12.6, 'brass', 1.1); R.circle(0, 0, 2.6, 'steel', 1.1); });
+    m.script(rod, a => { const q = pose(a); return { x: q.p[0], y: q.p[1], a: q.th + PI }; });
+    m.addPin(rod, c, r, -D);
+    m.drawUnder(R => { R.rect(-26, -3, 52, 6, 'wood', 1.1); R.ground(26, 3, -26, 3); });   // the beam that carries the bearings
+    m.drawOver(R => { const q = pose(c.body.getAngle()), g = R.g; g.save(); g.rotate(q.th); walls(R); g.restore();   // the walls again, over the piston's edges
+      R.circle(0, 0, 2.6, 'steel', 1.1); R.circle(0, 0, R.lw(1.4), 'ink', 0.5);                                       // the trunnion, end on
+      R.line(2, -1.8, 17, -9.5, 0.7); R.text('trunnion', 18, -10, { size: 10, align: 'left' }); });
+    m.drive(c, 1.4); c.label = 'crank'; cyl.label = 'cylinder'; rod.label = 'piston rod';
+    // ---- what must hold
+    const wp = (b, x, y) => { const p = b.body.getWorldPoint({ x, y }); return [p.x, p.y]; }, at = () => cyl.body.getLocalPoint(rod.body.getWorldPoint({ x: L, y: 0 }));
+    m.touch('the rod’s head stays on the crank pin', () => { const p = wp(rod, 0, 0), q = wp(c, r, 0); return Math.hypot(p[0] - q[0], p[1] - q[1]); }, 1e-6);
+    m.touch('the piston stays on the axis of the cylinder', () => at().y, 1e-6);
+    m.touch('the piston stays between the cylinder’s ends', () => Math.max(0, 2 - at().x, at().x + 2 - xe), 1e-6);
+    m.setView(-Math.max(36, r + 8), -D - Math.max(r + 5, 10), Math.max(36, r + 8), 9);
+    m.analysis = {
+      input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(c) * 180 / PI },
+      outputs: [{ label: 'Piston (below the trunnions)', unit: 'mm', fn: () => pose(c.body.getAngle()).d - L, reverse: true, effort: { value: 1000, label: 'Thrust on the piston' } },
+        { label: 'Cylinder (swing)', unit: '°', fn: () => pose(c.body.getAngle()).th * 180 / PI + 90, force: false }],
+      keys: ['travel', 'quickReturn', 'accel'],
+      notes: ['The piston drives the crank, the steam taken as pushing on both strokes (double-acting). The cylinder swings ' + (Math.asin(r / D) * 180 / PI).toFixed(1) + '° each way: the sine of that angle is the crank ÷ the distance from trunnions to shaft.']
+    };
   };
+  S[345].params = [
+    { key: 'r', label: 'Crank radius', min: 5, max: 14, step: 0.5, value: 10, unit: 'mm' },
+    { key: 'D', label: 'Shaft below the trunnions', min: 44, max: 80, step: 1, value: 52, unit: 'mm' }
+  ];
+  // the pin at its highest must clear the gland (xe + 4.4) by the rod head's radius
+  S[345].feasible = p => p.D - p.r < 2 * p.r + 6 + 4.4 + 2.6 ? 'The shaft is too near the trunnions for that crank: the rod’s head would strike the cylinder’s gland.' : null;
 })();

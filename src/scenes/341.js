@@ -27,10 +27,14 @@
     const pose = a => { if (a === memo.a) return memo; const Kp = [O[0] + r * Math.cos(a), O[1] + r * Math.sin(a)]; let lo = -0.6, hi = 0.6;
       for (let i = 0; i < 36; i++) { const mid = (lo + hi) / 2; if (dist(solvePs(mid, q2, rho).Q, Kp) > Lc) lo = mid; else hi = mid; }
       const s = solvePs((lo + hi) / 2, q2, rho); s.K = Kp; s.J = [s.R[0] - (Lb - q2) * s.u[0], s.R[1] - (Lb - q2) * s.u[1]]; s.a = a; memo = s; return s; };
-    m.drawUnder(R => { R.ground(-w - 22, -H - 7, Lb + 12, -H - 7);
-      R.rect(-11, -H - 7, 22, H - 20, 'iron', 1.2); R.rect(-9.4, -H - 5.4, 18.8, H - 23.2, 'paper', 0.8); R.rect(-13, -27, 26, 2.4, 'iron', 1); R.rect(-3.5, -24.6, 7, 2.4, 'iron', 1);
-      R.poly([[O[0] - 7, -H - 7], [O[0] + 7, -H - 7], [O[0] + 4, O[1] + 4], [O[0] - 4, O[1] + 4]], 'iron', 1.1);
-      R.poly([[G[0] - 8, -H - 7], [G[0] + 8, -H - 7], [G[0] + 4, G[1] + 4], [G[0] - 4, G[1] + 4]], 'iron', 1.1);
+    // the piston's stroke, half; the cylinder's top cover just clears the beam's end at the bottom of it, and the bed lies below the crank pin's circle
+    let sP = 0; for (let i = 0; i < 24; i++) sP = Math.max(sP, Math.abs(pose(i / 24 * TAU).P[1])); sP += 0.05 * r;
+    const yT = -sP - 13, yG = -Math.max(H + r + 4, 3 * sP + 20), rodP = (sP + 13 - yG) / 2;
+    m.drawUnder(R => { R.ground(-w - 22, yG, Lb + 12, yG); const yP = pose(crank.body.getAngle()).P[1];
+      R.rect(-11, yG, 22, yT - yG, 'iron', 1.2); R.rect(-9.4, yG + 1.6, 18.8, yT - yG - 1.6, 'paper', 0.8); R.rect(-0.9, yP - rodP, 1.8, yT - yP + rodP, 'steel', 1); R.rect(-9.4, yP - rodP - 1.6, 18.8, 3.2, 'brass', 1.1);
+      R.rect(-13, yT, 26, 2.4, 'iron', 1); R.rect(-3.5, yT + 2.4, 7, 2.4, 'iron', 1);
+      R.poly([[O[0] - 7, yG], [O[0] + 7, yG], [O[0] + 4, O[1] + 4], [O[0] - 4, O[1] + 4]], 'iron', 1.1);
+      R.poly([[G[0] - 8, yG], [G[0] + 8, yG], [G[0] + 4, G[1] + 4], [G[0] - 4, G[1] + 4]], 'iron', 1.1);
       R.ground(-w - 6, -12, -w - 6, 14); R.rect(-w - 6, -3, 4, 6, 'iron', 1); });
     m.draw(crank, R => { R.poly([[0, -3.4], [r, -2.2], [r, 2.2], [0, 3.4]], 'iron', 1.1); R.circle(0, 0, 4, 'iron', 1); R.circle(0, 0, 1.4, 'paper', 1); R.circle(r, 0, 1.5, 'steel', 1); });
     crank.z = 1;
@@ -38,18 +42,20 @@
     m.draw(beam, R => { R.poly([[-2.5, 2.6], [Lb * 0.35, 5.5], [Lb + 2.5, 3], [Lb + 2.5, -3], [Lb * 0.35, -3.4], [-2.5, -2.6]], 'iron', 1.2); for (const x of [0, q, Lb]) R.circle(x, 0, 1.3, 'paper', 1); });
     m.script(beam, a => { const s = pose(a); return { x: s.P[0], y: s.P[1], a: s.th }; });
     m.drawOver(R => { const s = pose(crank.body.getAngle());
-      R.rect(s.P[0] - 0.9, -24.6, 1.8, s.P[1] + 24.6, 'steel', 1);                   // piston rod, through its gland
+      R.rect(s.P[0] - 0.9, yT + 4.8, 1.8, s.P[1] - yT - 4.8, 'steel', 1);                   // piston rod, through its gland
       bar(R, G, s.R, 3, 'iron'); bar(R, s.Q, s.K, 2.4, 'steel'); bar(R, W, s.J, 2, 'steel');
       R.pinAt(G[0], G[1]); R.pinAt(W[0], W[1]); R.circle(s.J[0], s.J[1], 1.2, 'paper', 1);
-      R.text('A', Lb - 5, -Lp * 0.45, { size: 11 }); R.text('B', (W[0] + s.J[0]) / 2, s.J[1] + 4.5, { size: 11 }); });
+      R.text('A', Lb - 5, -Lp * 0.45, { size: 11 }); R.text('B', W[0] - 0.5, W[1] + 5, { size: 11 }); });
     m.drive(crank, 1.0);
     // ---- what must hold
     const at = () => pose(crank.body.getAngle());
     m.touch('the connecting rod keeps its length', () => dist(at().Q, at().K) - Lc, 1e-5);
     m.touch('the radius bar and the pillar keep their lengths', () => Math.abs(dist(at().J, W) - rho) + Math.abs(dist(at().R, G) - Lp), 1e-6);
-    m.touch('the piston-rod end keeps within 1% of the stroke of its straight line', () => at().P[0], 0.02 * r);
+    m.touch('the piston-rod end keeps within 1% of the stroke of its straight line', () => at().P[0], 0.02 * r).why = 'The connecting rod joins the beam too far from the piston end: the pillar and radius bar can’t keep the piston rod straight.';
+    m.touch('the crank pin stays above the bed', () => Math.max(0, yG + 2.5 - at().K[1]), 1e-9);
+    m.touch('the piston stays inside the cylinder', () => { const y = at().P[1] - rodP; return Math.max(0, y + 1.6 - yT, yG + 1.6 - y + 1.6); }, 1e-9);
     m.rel('the piston falls as the crank pin falls on the near side', () => crank.body.getAngle(), () => at().P[1], -r * Lb / (Lb - q), 0.15, () => Math.abs(K.wrap(crank.body.getAngle() - PI)) < 0.5);
-    m.setView(-w - 24, -H - 12, Lb + 14, r * Lb / (Lb - q) + 14);
+    m.setView(-w - 24, yG - 4, Lb + 14, sP + 9);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => m.angleOf(crank) * 180 / PI },
       outputs: [{ label: 'Piston-rod end', kind: 'path', unit: 'mm', x: () => at().P[0], y: () => at().P[1], origin: [0, 0], originLabel: 'x, y in mm from the mid-stroke position', line: true },
@@ -60,7 +66,7 @@
   };
   S[341].params = [
     { key: 'Lb', label: 'Beam, piston to pillar', min: 60, max: 110, step: 1, value: 82, unit: 'mm' },
-    { key: 'q', label: 'Piston end to connecting rod', min: 12, max: 40, step: 1, value: 24, unit: 'mm' },
+    { key: 'q', label: 'Piston end to connecting rod', min: 12, max: 38, step: 1, value: 24, unit: 'mm' },
     { key: 'r', label: 'Crank radius', min: 6, max: 16, step: 0.5, value: 10, unit: 'mm' },
     { key: 'H', label: 'Crank shaft below the beam', min: 40, max: 80, step: 1, value: 56, unit: 'mm' },
     { key: 'w', label: 'Radius bar’s bracket, behind the piston rod', min: 3, max: 20, step: 0.5, value: 6, unit: 'mm' }

@@ -47,11 +47,13 @@
     const kMean = (pose(PI - 0.1002).yc - pose(0.1002).yc) / (th(PI - 0.1002) - th(0.1002));
     m.rel('the carriage comes on toward the fusee as the band winds (mean rate over the winding)', () => th(t()), () => pose(t()).yc, kMean, 0.5, () => Math.sin(t()) > 0.1);
     m.setView(xL - 18, -rL - 4, xh + 22, Ltot + rL + 26);
+    // the carriage's travel per turn of the handle at either end of the winding
+    const ycOf = a => { const u = uOf(a), r = rOf(u), F = Ltot - wound(a); return yF + r + Math.sqrt(F * F - (xh - u) ** 2); }, perTurn = a => TAU * Math.abs(ycOf(a + 1e-3) - ycOf(a - 1e-3)) / 2e-3;
     m.analysis = {
       input: { label: 'Handle', unit: '°', fn: () => th(t()) * 180 / PI, effort: { force: 200, radius: 6, label: 'Hand on the handle' } }, cycle: TAU,
       outputs: [{ label: 'Carriage', unit: 'mm', fn: () => pose(t()).yc, driven: mm => Math.sin(mm.phase()) > 0 /* the winding stroke */ }, { label: 'Radius where the band acts', unit: 'mm', force: false /* a dimension, not a load */, fn: () => rOf(uOf(th(t()))) }],
       keys: ['travel', 'ratio'],
-      notes: ['The carriage’s speed per turn of the handle grows from 2π × ' + rS + ' at the small end to 2π × ' + (rOf(uOf(TH))).toFixed(1) + ' where the winding stops: the fusee shapes the traverse as its profile is cut.', 'The force figures are for the winding stroke; on the way back the weight draws the carriage and the handle only lets the band out.']
+      notes: ['A turn of the handle moves the carriage ' + perTurn(1e-3).toFixed(0) + ' mm at the start and ' + perTurn(TH - 1e-3).toFixed(0) + ' mm where the winding stops. The band acts at radius ' + rS + ' at first and ' + rOf(uOf(TH)).toFixed(1) + ' at the end, as the fusee’s profile is cut; as the carriage comes near, the band also slants more, and that adds to the speed.', 'The force figures are for the winding stroke; on the way back the weight draws the carriage and the handle only lets the band out.']
     };
   };
   S[358].params = [
