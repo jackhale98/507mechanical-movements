@@ -561,7 +561,7 @@
       return { b, k, init: false }; }, st => [st.b], 4);
     const drift = tab[tab.length - 1][0] - tab[0][0];
     const beta = t => lookup(tab, T, t, 0, drift);
-    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const u = i * p + j / 6 * (p - 0.002); wheel.push([rOf(u) * Math.cos(u), rOf(u) * Math.sin(u)]); }
+    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const v = j / 6 * (p - 0.002), u = i * p + v, r = r0 + h * v / p; wheel.push([r * Math.cos(u), r * Math.sin(u)]); }
     m.baseSpeed = o.speed ?? 1.2;
     m.drawOver(R => { const t = m.phase(), l = lev(t), b = beta(t), G = R.g;
       G.save(); G.rotate(b); R.poly(wheel, 'brass', 1.1); R.circle(0, 0, r0 - 1.5, null, 0.8); for (let i = 0; i < 6; i++) { G.save(); G.rotate(i * PI / 3); R.rect(0, -0.5, r0 - 1.6, 1, 'brass', 0.6); G.restore(); } R.circle(0, 0, 2.2, 'brass', 1); G.restore();
@@ -597,9 +597,9 @@
       for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (off(mid) * sg > 0) hi = mid; else lo = mid; } Lp1 = (lo + hi) / 2; }
     const beta = alternating({ ang: armA });
     const f0 = tipAng(0, -PI / 2) - 0.0;     // a face under the upper pawl's tip when its stroke begins
-    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const u = i * p + j / 6 * (p - 0.002); wheel.push([rOf(u) * Math.cos(u), rOf(u) * Math.sin(u)]); }
+    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const v = j / 6 * (p - 0.002), u = i * p + v, r = r0 + h * v / p; wheel.push([r * Math.cos(u), r * Math.sin(u)]); }
     const tipOf = (i, t) => { const b = beta(t) + f0, E = armEnd(i, t), L = i ? Lp1 : Lp0, aOf = r => { const q = cc(E, L, [0, 0], r, -1); return Math.atan2(q[1] - E[1], q[0] - E[0]); };
-      const aIn = aOf(r0 + 0.02), aOut = aOf(RA + 0.6), at = x => { const a = aIn + (aOut - aIn) * x; return [E[0] + L * Math.cos(a), E[1] + L * Math.sin(a)]; };
+      const aIn = aOf(r0 + 0.02), dA = wrap(aOf(RA + 0.6) - aIn) /* the short way: the two may lie either side of 180° */, at = x => { const a = aIn + dA * x; return [E[0] + L * Math.cos(a), E[1] + L * Math.sin(a)]; };
       const out = x => { const q = at(x); return Math.hypot(q[0], q[1]) >= rOf(Math.atan2(q[1], q[0]) - b) - 1e-4; }; return at(bis(out, 0, 1, 30)); }; // the pawl lies down on the teeth
     m.baseSpeed = o.speed ?? 1.1;
     m.drawOver(R => { const t = m.phase(), b = beta(t) + f0, G = R.g;
@@ -616,6 +616,9 @@
     m.touch('the returning pawl never cuts into a tooth', mm => { const t = mm.phase(), i = 1 - drv(t), q = rotP(tipOf(i, t), -(beta(t) + f0)); return Math.min(0, sdist(q, wheel)); }, 0.06);
     m.rel('upper arm’s stroke: A turns clockwise with it', mm => armA(0, mm.phase()), mm => beta(mm.phase()), 1, 0.01, mm => drv(mm.phase()) === 0 && Math.abs(Math.cos(mm.phase())) > 0.05);
     m.rel('lower arm’s stroke: A turns clockwise with it', mm => armA(1, mm.phase()), mm => beta(mm.phase()), 1, 0.01, mm => drv(mm.phase()) === 1 && Math.abs(Math.cos(mm.phase())) > 0.05);
+    // the pawl's lean from the line of its arm: it falls into a space, but never swings right over
+    const lean = (i, t) => { const E = armEnd(i, t), q = tipOf(i, t), c = [0, 0]; return wrap(Math.atan2(q[1] - E[1], q[0] - E[0]) - Math.atan2(E[1] - c[1], E[0] - c[0])); };
+    m.touch('neither pawl turns over on its joint', mm => Math.max(0, ...[0, 1].map(i => Math.abs(wrap(lean(i, mm.phase()) - lean(i, -PI / 2 + i * PI))) - 0.9)), 1e-9);
     m.touch('one tooth per stroke, two per double stroke', () => beta(TAU - PI / 2) - beta(-PI / 2) + 2 * p, 1e-6);
     m.setView(-20, -20, 48, 20);
     m.analysis = {
@@ -737,9 +740,9 @@
       for (let i = 0; i < 400; i++) { const a = 3 + i * 0.0125, b = a + 0.0125, fa = off(a), fb = off(b); if (fa * fb <= 0 && Math.abs(fa) < p / 4 && Math.abs(fb) < p / 4) { lo = a; hi = b; break; } }
       const sg = Math.sign(off(hi) - off(lo)) || 1; for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (off(mid) * sg > 0) hi = mid; else lo = mid; } Lp1 = (lo + hi) / 2; }
     const beta = alternating({ ang: armA }), f0 = tipAt(0, -PI / 2);
-    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const u = i * p + j / 6 * (p - 0.002); wheel.push([rOf(u) * Math.cos(u), rOf(u) * Math.sin(u)]); }
+    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const v = j / 6 * (p - 0.002), u = i * p + v, r = r0 + h * v / p; wheel.push([r * Math.cos(u), r * Math.sin(u)]); }
     const tipOf = (i, t) => { const b = beta(t) + f0, E = rel(armEnd(i, t)), L = Lp(i), aOf = r => { const q = cc(E, L, [0, 0], r, -1); return Math.atan2(q[1] - E[1], q[0] - E[0]); };
-      const aIn = aOf(r0 + 0.02), aOut = aOf(RA + 0.6), at = x => { const a = aIn + (aOut - aIn) * x; return [E[0] + L * Math.cos(a), E[1] + L * Math.sin(a)]; };
+      const aIn = aOf(r0 + 0.02), dA = wrap(aOf(RA + 0.6) - aIn) /* the short way: the two may lie either side of 180° */, at = x => { const a = aIn + dA * x; return [E[0] + L * Math.cos(a), E[1] + L * Math.sin(a)]; };
       const q = at(bis(x => { const c = at(x); return Math.hypot(c[0], c[1]) >= rOf(Math.atan2(c[1], c[0]) - b) - 1e-4; }, 0, 1, 30)); return [q[0] + Ac[0], q[1] + Ac[1]]; };
     m.baseSpeed = o.speed ?? 1.1;
     m.drawOver(R => { const t = m.phase(), b = beta(t) + f0, G = R.g;
@@ -758,6 +761,9 @@
     const drv = t => mod(t + PI / 2, TAU) < PI ? 0 : 1;
     m.touch('the driving pawl stays against its face', mm => { const t = mm.phase(), i = drv(t); return mod(tipAt(i, t) - beta(t) - f0 + p / 2, p) - p / 2; }, 1e-6);
     m.rel('the treadle trodden down drives A clockwise through its arm', mm => armA(drv(mm.phase()), mm.phase()), mm => beta(mm.phase()), 1, 0.01, mm => Math.abs(Math.cos(mm.phase())) > 0.05);
+    // the pawl's lean from the line of its arm: it falls into a space, but never swings right over
+    const lean = (i, t) => { const E = armEnd(i, t), q = tipOf(i, t), c = [0, 0]; return wrap(Math.atan2(q[1] - E[1], q[0] - E[0]) - Math.atan2(E[1] - c[1], E[0] - c[0])); };
+    m.touch('neither pawl turns over on its joint', mm => Math.max(0, ...[0, 1].map(i => Math.abs(wrap(lean(i, mm.phase()) - lean(i, -PI / 2 + i * PI))) - 0.9)), 1e-9);
     m.touch('one tooth per stroke, two per double stroke', () => beta(TAU - PI / 2) - beta(-PI / 2) + 2 * p, 1e-6);
     m.touch('the rods keep their length', mm => { const t = mm.phase(); return Math.hypot(armEnd(1, t)[0] - Q(1, t)[0], armEnd(1, t)[1] - Q(1, t)[1]) - Lr[1]; }, 1e-6);
     m.setView(-42, -32, 42, 24);

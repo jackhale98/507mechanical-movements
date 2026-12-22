@@ -671,51 +671,50 @@
     m.setView(-22, -21, 26, 21);
   }
   function hookedPawls(m, o = {}) {
-    const Pv = [0, 30], e = o.e ?? 7, Lam = o.swing ?? 0.24, xs = 3.2, dt = 1.4, Ls = [20.5, 20.5];
-    const X = [xs - 0.5, -(xs - 0.5)];                         // pawl 0 hangs from the left and hooks the right-hand teeth, pawl 1 the reverse
-    const att = (i, l) => xf([[i ? e : -e, 0]], [0, 0], l).map(q => [Pv[0] + q[0], Pv[1] + q[1]])[0];
-    const hookY = (i, l, x = X[i]) => { const P = att(i, l); return P[1] - Math.sqrt(Ls[i] ** 2 - (x - P[0]) ** 2); };
+    const Pv = [0, 30], e = o.e ?? 7, Lam = o.swing ?? 0.24, xb = 4.2, dt = 1.6, Ls = 20.5; // xb: half the bar's width, dt: how far its teeth stand out
+    const side = i => i ? -1 : 1, X = i => side(i) * (xb + 0.45);    // pawl 0 hangs from the left and hooks the right-hand teeth, pawl 1 the reverse
+    const att = (i, l) => xf([[-side(i) * e, 0]], [0, 0], l).map(q => [Pv[0] + q[0], Pv[1] + q[1]])[0];
+    const hookY = (i, l, x = X(i)) => { const P = att(i, l); return P[1] - Math.sqrt(Ls ** 2 - (x - P[0]) ** 2); };
     const lev = t => Lam * Math.sin(t);
     // pawl 0 lifts while the lever's left side rises (l falling, t in (PI/2, 3PI/2)); pawl 1 while l rises
     const D0 = hookY(0, -Lam) - hookY(0, Lam), D1 = hookY(1, Lam) - hookY(1, -Lam), pitch = D0 + D1;
     const y = t => { const u = t + PI / 2, k = Math.floor(u / TAU), f = u - k * TAU, l = lev(t);
       return k * pitch + (f < PI ? hookY(1, l) - hookY(1, -Lam) : D1 + hookY(0, l) - hookY(0, Lam)); };
-    // each side's teeth: a level underside where the hook takes hold at the start of its stroke (bar frame), sloping back above
+    // each edge's teeth: a level underside where the hook takes hold at the start of its stroke (bar frame), sloping back above
     const base = [hookY(0, Lam) - y(PI / 2), hookY(1, -Lam) - y(-PI / 2)];
-    const prot = (i, yb) => { const f = mod(yb - base[i], pitch) / pitch; return dt * (1 - f); }; // how far the tooth stands into the slot
-    const edgeX = (i, yb) => (i ? -1 : 1) * (xs - prot(i, yb));
-    const hookAt = (i, t) => { const l = lev(t), u = mod(t + PI / 2, TAU), drives = (i === 1) === (u < PI);
-      if (drives) return [X[i], hookY(i, l)];
-      let yy = hookY(i, l); for (let k = 0; k < 6; k++) { const x = edgeX(i, yy - y(t)) - (i ? -0.5 : 0.5) * 0 + (i ? 0.5 : -0.5) * 0; yy = hookY(i, l, (i ? 1 : -1) * Math.min(Math.abs(x), Math.abs(X[i])) * (i ? -1 : 1) * (i ? -1 : 1)); }
-      return [(i ? 1 : -1) * 0 + (i ? -Math.min(Math.abs(edgeX(i, yy - y(t))), Math.abs(X[i])) : Math.min(Math.abs(edgeX(i, yy - y(t))), Math.abs(X[i]))), yy]; };
-    m.baseSpeed = o.speed ?? 1.1;
-    m.drawOver(R => { const t = m.phase(), l = lev(t), yb = y(t), G = R.g;
-      // the bar A with its slot, and the teeth on both inner edges, scrolled to the bar's height
-      const top = 42, bot = -34; R.rect(-7, bot, 14, top - bot, "iron", 1.1);
-      G.save(); G.beginPath(); G.rect(-7, bot, 14, top - bot); G.clip();
-      R.rect(-xs, bot - 2, 2 * xs, top - bot + 4, 'paper', 1);
-      for (let i = 0; i < 2; i++) { const sg = i ? -1 : 1; for (let k = -12; k <= 12; k++) { const y0 = yb + base[i] + k * pitch; if (y0 < bot - pitch || y0 > top + pitch) continue;
-        R.poly([[sg * xs, y0], [sg * (xs - dt), y0], [sg * xs, y0 + pitch]], 'iron', 0.9); } }
-      G.restore(); R.rect(-7, bot, 14, top - bot, null, 1.1);
-      R.guide(-7.6, -20, -7.6, -6, -1); R.guide(7.6, -20, 7.6, -6, 1);
-      // the pawls, crossing
-      for (let i = 0; i < 2; i++) { const P = att(i, l), q = hookAt(i, t), sg = i ? -1 : 1; R.line(P[0], P[1], q[0], q[1], 2.6); R.line(P[0], P[1], q[0], q[1], 1.3, 'steel'); R.line(q[0], q[1], q[0] + sg * 1.1, q[1] + 0.9, 2.2); R.circle(P[0], P[1], R.lw(3), 'paper', 1); }
-      // the lever with its weights
-      const Lf = xf([[-17, 0]], [0, 0], l)[0], Rt = xf([[17, 0]], [0, 0], l)[0]; R.line(Pv[0] + Lf[0], Pv[1] + Lf[1], Pv[0] + Rt[0], Pv[1] + Rt[1], 3.4); R.line(Pv[0] + Lf[0], Pv[1] + Lf[1], Pv[0] + Rt[0], Pv[1] + Rt[1], 2, 'iron');
-      R.circle(Pv[0] + Lf[0], Pv[1] + Lf[1], 2.8, 'iron', 1.1); R.circle(Pv[0] + Rt[0], Pv[1] + Rt[1], 2.8, 'iron', 1.1); R.pinAt(Pv[0], Pv[1]);
-      R.text('A', 10, -26, { size: 12 }); R.text('C', 12, 36, { size: 12 });
-    });
+    const prot = (i, yb) => dt * (1 - mod(yb - base[i], pitch) / pitch);
     const drv = t => mod(t + PI / 2, TAU) < PI ? 1 : 0;
+    const hookAt = (i, t) => { const l = lev(t); if (drv(t) === i) return [X(i), hookY(i, l)];
+      let x = X(i), yy = hookY(i, l); for (let k = 0; k < 6; k++) { x = side(i) * Math.max(xb + 0.45, xb + prot(i, yy - y(t))); yy = hookY(i, l, x); } return [x, yy]; }; // going down it slides over the teeth
+    m.baseSpeed = o.speed ?? 1.1;
+    m.drawOver(R => { const t = m.phase(), l = lev(t), yb = y(t), G = R.g, top = 38.5, bot = -34;
+      // a length of the bar A, broken off above and below, with its slot and the teeth along both outside edges, moved to the bar's height
+      const brk = (yy, x0, x1) => [0, 1, 2, 3, 4].map(j => [x0 + (x1 - x0) * j / 4, yy + (j % 2 ? 0.9 : -0.9)]);
+      G.save(); G.beginPath(); G.rect(-xb - dt - 1, bot + 0.5, 2 * (xb + dt + 1), top - bot - 1); G.clip();
+      for (let i = 0; i < 2; i++) { const sg = side(i), k0 = Math.floor((bot - yb - base[i]) / pitch) - 1, k1 = Math.ceil((top - yb - base[i]) / pitch); for (let k = k0; k <= k1; k++) { const y0 = yb + base[i] + k * pitch;
+        R.poly([[sg * (xb - 0.3), y0], [sg * (xb + dt), y0], [sg * xb, y0 + pitch], [sg * (xb - 0.3), y0 + pitch]], 'iron', 0.9); } }
+      G.restore();
+      for (const sg of [-1, 1]) R.poly(brk(bot, sg * 1.3, sg * xb).concat(brk(top, sg * xb, sg * 1.3)), 'iron', 1.1);
+      R.guide(-xb - dt - 0.4, -24, -xb - dt - 0.4, -10, -1); R.guide(xb + dt + 0.4, -24, xb + dt + 0.4, -10, 1);
+      // the pawls, crossing in front of the bar, each hooked in under a tooth of the far edge
+      for (let i = 0; i < 2; i++) { const P = att(i, l), q = hookAt(i, t), sg = side(i), line = [P, [q[0] + sg * 1.9, q[1] + 1.2], [q[0] + sg * 1.8, q[1] - 0.9], [q[0] + sg * 0.6, q[1] - 1.2], q]; R.polyline(line, 'ink', 2.8); R.polyline(line, 'steel', 1.4); R.circle(P[0], P[1], R.lw(3), 'paper', 1); }
+      // the lever with its weights; its centre pin passes through the slot
+      const Lf = xf([[-17, 0]], [0, 0], l)[0], Rt = xf([[17, 0]], [0, 0], l)[0]; R.line(Pv[0] + Lf[0], Pv[1] + Lf[1], Pv[0] + Rt[0], Pv[1] + Rt[1], 3.4); R.line(Pv[0] + Lf[0], Pv[1] + Lf[1], Pv[0] + Rt[0], Pv[1] + Rt[1], 2, 'iron');
+      for (let i = 0; i < 2; i++) { const P = att(i, l); R.circle(P[0], P[1], R.lw(3), 'paper', 1); }
+      R.circle(Pv[0] + Lf[0], Pv[1] + Lf[1], 2.8, 'iron', 1.1); R.circle(Pv[0] + Rt[0], Pv[1] + Rt[1], 2.8, 'iron', 1.1); R.circle(Pv[0], Pv[1], 1.1, 'steel', 1);
+      R.text('A', 10, -28, { size: 12 }); R.text('C', 10, 35 + 10 * Math.sin(l), { size: 12 });
+    });
     m.touch('the lifting hook keeps its place under a tooth', mm => { const t = mm.phase(), i = drv(t); return mod(hookY(i, lev(t)) - y(t) - base[i] + pitch / 2, pitch) - pitch / 2; }, 1e-6);
+    m.touch('the other hook slides over the teeth without cutting them', mm => { const t = mm.phase(), i = 1 - drv(t), q = hookAt(i, t); return Math.min(0, Math.abs(q[0]) - xb - prot(i, q[1] - y(t))); }, 0.05);
     m.touch('the bar never goes down', mm => Math.min(0, y(mm.phase()) - y(mm.phase() - 0.01)), 1e-9);
     m.rel('each stroke lifts the bar by the hook’s rise', mm => hookY(drv(mm.phase()), lev(mm.phase())), mm => y(mm.phase()), 1, 0.01, mm => Math.abs(Math.cos(mm.phase())) > 0.05);
-    m.measure('Rise per double stroke', () => pitch.toFixed(2));
-    m.setView(-26, -36, 26, 40);
+    m.measure('Rise per double stroke', () => pitch.toFixed(2) + ' mm');
+    m.setView(-26, -37, 26, 41);
     m.analysis = {
       input: { label: 'Lever C', unit: '°', fn: mm => lev(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Bar A', unit: 'mm', fn: mm => y(mm.phase()) }],
-      keys: ['travel', 'ratio'],
-      extra: [{ label: 'Rise per double stroke (the teeth’s pitch)', unit: 'mm', reduce: 'value', fn: () => pitch }]
+      keys: ['travel', 'dwell', 'ratio'],
+      extra: [{ label: 'Pitch of the teeth (the rise of one double stroke)', unit: 'mm', reduce: 'value', fn: () => pitch, digits: 2 }]
     };
   }
   function treadles(m, o = {}) {
@@ -835,13 +834,13 @@
   }
   /* ================= 80: two hooked pawls lifting a slotted bar ================= */
   /* The lever C rocks on its centre. A hooked pawl hangs from each side of the centre and crosses to the teeth on the far edge of
-     the slot in the bar A: as one side of the lever rises its pawl lifts the bar, while the other pawl slides down over the teeth
+     the slotted bar A: as one side of the lever rises its pawl lifts the bar, while the other pawl slides down over the teeth
      and drops under the next. The bar rises on both strokes. Exact: a driving pawl's hook keeps its place under a tooth (its height
      follows from the pawl's length and the lever's angle), each stroke is made the same, the teeth are spaced to the double
      stroke, and each side's teeth are placed where its pawl's hook begins to lift. */
-  S[80] = m => hookedPawls(m, m.params);
+  S[80] = m => hookedPawls(m, { swing: m.params.swing * PI / 180, e: m.params.e });
   S[80].params = [
-    { key: 'swing', label: 'Swing of the lever each way', min: 0.1, max: 0.4, step: 0.01, value: 0.24, unit: 'rad' },
+    { key: 'swing', label: 'Swing of the lever each way', min: 6, max: 23, step: 0.5, value: 14, unit: '°' },
     { key: 'e', label: 'Pawls’ joints from the lever’s pivot', min: 4, max: 12, step: 0.5, value: 7, unit: 'mm' }
   ];
 })();

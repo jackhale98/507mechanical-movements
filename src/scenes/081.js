@@ -621,22 +621,24 @@
   }
   function mutRack(m, o = {}) {
     const z = o.z ?? 14, nT = o.teeth ?? 5, mm = 1.4, r = mm * z / 2, p = TAU / z, pitch = PI * mm, A = [8, -4], xr = A[0] - r, tR = o.ret ?? 0.55;
+    // the rack is as long as the stroke needs, and the rod, the spring and their guides to match
+    const yb = Math.min(-30, A[1] - (nT + 0.6) * pitch - 2), yt = Math.max(34, 8 + nT * pitch + 5.8);
     const ph0 = -p / 2 - PI;                               // turning clockwise, the toothed arc's first tooth reaches the rack (A's leftmost point)
     const e = ph => mod(ph - ph0, TAU);
     const y = ph => { const v = e(ph); if (v <= nT * p) return r * v; const u = (v - nT * p) / tR; return u >= 1 ? 0 : r * nT * p * (1 + Math.cos(PI * u)) / 2; };
     const full = MK.gearOutline(z, r, mm, false), out = [];
     for (let i = 0; i < full.length; i++) { const ti = Math.floor(i / 7), q = full[i]; if (ti < nT) out.push(q); else { const t = Math.atan2(q[1], q[0]), rr = r - 1.25 * mm; out.push([rr * Math.cos(t), rr * Math.sin(t)]); } }
     const rackPts = yy => { const pts = [], add = mm, ded = 1.25 * mm, hw = pitch * 0.25, tw = hw * 0.62, rw = hw * 1.22, x = xr;
-      pts.push([x - 3.4, -30 + yy]); for (let j = -9; j <= 2; j++) { const c = A[1] + yy + j * pitch; if (c < -28 + yy || c > -1 + yy + 0.01 + 6) continue; for (const [dy, dx] of [[-rw, -ded], [-hw, 0], [-tw, add], [tw, add], [hw, 0], [rw, -ded]]) pts.push([x + dx, c + dy]); }
-      pts.push([x - 3.4, 6 + yy]); return [[x - 3.4, -30 + yy], [x - ded, -30 + yy]].concat(pts.slice(1, -1)).concat([[x - ded, 6 + yy], [x - 3.4, 6 + yy]]); };
+      pts.push([x - 3.4, yb + yy]); for (let j = -nT - 4; j <= 2; j++) { const c = A[1] + yy + j * pitch; if (c < yb + 2 + yy || c > -1 + yy + 0.01 + 6) continue; for (const [dy, dx] of [[-rw, -ded], [-hw, 0], [-tw, add], [tw, add], [hw, 0], [rw, -ded]]) pts.push([x + dx, c + dy]); }
+      pts.push([x - 3.4, 6 + yy]); return [[x - 3.4, yb + yy], [x - ded, yb + yy]].concat(pts.slice(1, -1)).concat([[x - ded, 6 + yy], [x - 3.4, 6 + yy]]); };
     m.baseSpeed = o.speed ?? 0.9;
     m.drawOver(R => { const ph = m.phase(), yy = y(ph), G = R.g;
       // the rod: rack below, plain rod above through the collar B and the spring C to the guide at the top
-      R.rect(xr - 3.0, 6 + yy, 2.2, 30, 'steel', 1); R.rect(xr - 3.0, -40 + yy, 2.2, 10.5, 'steel', 1);
+      R.rect(xr - 3.0, 6 + yy, 2.2, yt - 4, 'steel', 1); R.rect(xr - 3.0, yb - 6 - nT * pitch + yy, 2.2, 6.5 + nT * pitch, 'steel', 1);
       R.poly(rackPts(yy), 'iron', 1.1);
-      const yc = 8 + yy, yt = 34; R.rect(xr - 5.4, yc, 7, 1.8, 'iron', 1); // the collar B, on which the spring bears
+      const yc = 8 + yy; R.rect(xr - 5.4, yc, 7, 1.8, 'iron', 1); // the collar B, on which the spring bears
       const coils = 9, sp = []; for (let i = 0; i <= coils * 2; i++) sp.push([xr - 1.9 + (i % 2 ? 2.8 : -2.8) * (i > 0 && i < coils * 2 ? 1 : 0), yc + 1.8 + (yt - yc - 1.8) * i / (coils * 2)]); R.polyline(sp, 'ink', 1.3);
-      R.rect(xr - 7, yt, 10.2, 2, 'iron', 1); R.hatchRect(xr - 7, yt, 10.2, 2, 1.2); R.rect(xr - 7, -44, 10.2, 2, 'iron', 1); R.hatchRect(xr - 7, -44, 10.2, 2, 1.2);
+      R.rect(xr - 7, yt, 10.2, 2, 'iron', 1); R.hatchRect(xr - 7, yt, 10.2, 2, 1.2); R.rect(xr - 7, yb - 5, 10.2, 2, 'iron', 1); R.hatchRect(xr - 7, yb - 5, 10.2, 2, 1.2);
       G.save(); G.translate(A[0], A[1]); G.rotate(-ph); R.gearBody(out, r, mm, 'brass', 'solid', 1.4); G.restore();
       R.text('A', A[0] + 4, A[1] - 4, { size: 12 }); R.text('B', xr - 8, yc + 1, { size: 12 }); R.text('C', xr + 4, (yc + yt) / 2, { size: 12 });
     });
@@ -644,12 +646,12 @@
     m.rel('while the teeth pass, the rack rises with A’s pitch circle', mm => -mm.phase(), mm => y(mm.phase()), -r, 0.01, mm => eng(mm.phase()));
     m.touch('the spring returns the rack to its start before the first tooth comes round', () => y(ph0 - 0.02) + Math.abs(y(ph0 + 1e-6)), 1e-4);
     m.touch('the rack never rises above its stroke nor sinks below its start', mm => { const v = y(mm.phase()); return v < -1e-9 ? v : v > r * nT * p + 1e-9 ? 1 : 0; }, 1e-6);
-    m.setView(-30, -46, 30, 40);
+    m.setView(-30, yb - 8 - nT * pitch, 30, yt + 6);
     m.analysis = {
       input: { label: 'Mutilated gear A (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Rack-rod B', unit: 'mm', fn: mm => y(mm.phase()), driven: mm => e(mm.phase()) <= nT * p /* the teeth draw it out; the spring returns it */ }],
-      keys: ['travel', 'dwell', 'ratio', 'accel'],
-      extra: [{ label: 'Stroke (teeth left × pitch)', unit: 'mm', reduce: 'value', fn: () => nT * pitch }],
+      keys: ['travel', 'dwell'],
+      extra: [{ label: 'Stroke (teeth left × pitch)', unit: 'mm', reduce: 'value', fn: () => nT * pitch }, { label: 'Rise for each radian of A, while the teeth pass', unit: 'mm', reduce: 'value', fn: () => r }],
       notes: ['The return by the spring is drawn as a smooth fall taking ' + Math.round(tR * 180 / PI) + '° of A’s turn; a real spring may snap it back faster and strike the stop. The force figures are for the draw alone (and the spring’s pull must be taken from the force shown).']
     };
   }
@@ -842,5 +844,5 @@
     { key: 'z', label: 'Teeth on the whole gear A', min: 10, max: 20, step: 1, value: 14, unit: '' },
     { key: 'teeth', label: 'Teeth left on A (the stroke)', min: 2, max: 10, step: 1, value: 5, unit: '' }
   ];
-  S[81].feasible = p => (p.teeth / p.z) * 2 * Math.PI + 0.55 > 2 * Math.PI - 0.3 ? 'With so many teeth left the spring has no time to return the rack before the first tooth comes round again: leave fewer teeth.' : (p.teeth * Math.PI * 1.4 > 24 ? 'The stroke would be longer than the rack’s teeth: the gear would run off its end. Leave fewer teeth.' : null);
+  S[81].feasible = p => (p.teeth / p.z) * 2 * Math.PI + 0.55 > 2 * Math.PI - 0.3 ? 'With so many teeth left the spring has no time to return the rack before the first tooth comes round again: leave fewer teeth.' : null;
 })();

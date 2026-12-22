@@ -783,14 +783,14 @@
       G.save(); G.translate(B[0], B[1] + lift(t, false)); G.rotate(ps); R.poly(front, 'wood', 1.1); R.poly([[-2.5, 0], [2.5, 0], [1.6, 9], [-1.6, 9]], 'iron', 1); G.restore();
       const Ae = [B[0] + 9 * Math.cos(PI / 2 + ps), B[1] + 9 * Math.sin(PI / 2 + ps)]; R.line(Ae[0], Ae[1], Ae[0] + 26, Ae[1] + 3, 2.4); R.line(Ae[0], Ae[1], Ae[0] + 26, Ae[1] + 3, 1.2, "steel");
       R.circle(B[0], B[1], 2.2, 'steel', 1.1); R.circle(Ae[0], Ae[1], R.lw(3), 'paper', 1);
-      R.text("A", Ae[0] + 23, Ae[1] + 6.5, { size: 12 }); R.text('B', B[0] + 4.5, B[1] + 1, { size: 12 }); R.text('C', 9, 10, { size: 12 });
+      R.text("A", Ae[0] + 23, Ae[1] + 6.5, { size: 12 }); R.text('B', B[0] + 4.5, B[1] + 1, { size: 12 }); R.text('C', B[0] + 12 * Math.sin(ps), B[1] + lift(t, false) - 12 * Math.cos(ps), { size: 12 });
       R.text(drivesFront(t) ? 'the front arc drives' : 'the arc behind drives', 0, -36, { size: 10.5 });
     });
     m.touch('D’s near side only ever moves to the right', mm => Math.min(0, s(mm.phase()) - s(mm.phase() - 0.01)), 1e-9);
     m.rel('front arc driving: D’s teeth keep pace with it', mm => xa(mm.phase()), mm => s(mm.phase()), 1, 0.01, mm => Math.cos(mm.phase()) > 0.05);
     m.rel('back arc driving: D’s near side moves against its swing (its far side with it)', mm => xa(mm.phase()), mm => s(mm.phase()), -1, 0.01, mm => Math.cos(mm.phase()) < -0.05);
     m.touch('the driving arc’s teeth sit in D’s spaces', mm => { const t = mm.phase(), r = rel(t, !drivesFront(t)); return Math.min(r, pd - r); }, 1e-6);
-    m.setView(-30, -38, 40, 36);
+    m.setView(-32, -38, 38, 44);
     m.analysis = {
       input: { label: 'Rock-shaft B', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Wheel D, at its rim', unit: 'mm', fn: mm => s(mm.phase()) }, { label: 'Wheel D', unit: '°', fn: mm => s(mm.phase()) / RD * 180 / PI }],
@@ -839,9 +839,9 @@
      ways. Rocked by the rod A, the front arc drives D's near side to the right on one stroke; on the other the back arc drives
      D's far side to the left, which also turns D's near side to the right. Each arc, sprung, rides up over the teeth on its idle
      stroke. Tooth spacing is chosen so each arc meets a space when its stroke begins. */
-  S[83] = m => opposedArcs(m, m.params);
+  S[83] = m => opposedArcs(m, { swing: m.params.swing * PI / 180, k: m.params.k });
   S[83].params = [
-    { key: 'swing', label: 'Swing of the rock-shaft each way', min: 0.1, max: 0.35, step: 0.01, value: 0.2, unit: 'rad' },
+    { key: 'swing', label: 'Swing of the rock-shaft each way', min: 6, max: 20, step: 0.5, value: 11.5, unit: '°' },
     { key: 'k', label: 'Teeth of D carried per double stroke', min: 2, max: 10, step: 1, value: 5, unit: '' }
   ];
 })();
