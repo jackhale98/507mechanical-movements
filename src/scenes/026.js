@@ -30,8 +30,8 @@
   };
   S[26].params = [
     { key: 'z', label: 'Teeth on the crown wheel', min: 16, max: 72, step: 1, value: 40, unit: '' },
-    { key: 'zp', label: 'Teeth on the pinion', min: 6, max: 24, step: 1, value: 10, unit: '' }
+    { key: 'zp', label: 'Teeth on the pinion', min: 6, max: 36, step: 1, value: 10, unit: '' }
   ];
-  // same limit as the 3D view: a big pinion's inner face fouls the crown's teeth
-  S[26].feasible = p => p.zp * 3 > p.z + 1e-9 ? `A pinion of ${p.zp} is too big for a crown of ${p.z}: at its inner face it would foul the crown’s teeth. Keep the pinion to a third of the crown’s teeth or fewer.` : null;
+  // same limit as the 3D view, which cuts the crown's teeth with the pinion itself, so a big pinion works too
+  S[26].feasible = p => p.zp > p.z ? `With ${p.zp} teeth the “pinion” would be larger than the crown wheel (${p.z} teeth) and reach across its shaft. Give the pinion no more teeth than the crown.` : null;
 })();

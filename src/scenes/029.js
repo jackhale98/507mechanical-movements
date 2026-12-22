@@ -4,10 +4,10 @@
   const { S, PI, TAU, drumSide, smooth, clamp, mod } = window.SceneKit;
   const deg = 180 / PI;
   const grow = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
-  // Plan view, as Brown draws it. The thread on the disk's face is a single turn that runs round at one radius for most of the turn and
-  // steps out by one tooth pitch over a short stretch; its two ends overlap with a gap between them. The spur gear's shaft lies across the
-  // disk face, so its lowest teeth straddle the thread like a rack. While the circular part passes under the gear the thread holds it still;
-  // the short stretch carries its lowest tooth inward one pitch. So the gear moves the distance of one tooth at every revolution, then waits.
+  // Plan view, as Brown draws it. The thread on the disk's face is a single turn that draws in by one tooth pitch in going round (measured
+  // on his figure, the radius falls nearly all the way); its two ends overlap with a gap between them. The spur gear's shaft lies across the
+  // disk face, so its lowest teeth straddle the thread like a rack and are carried inward with it, one tooth at every revolution. The step
+  // may be gathered into a shorter part of the turn (a slider): the rest of the thread is then circular and holds the gear still.
   const disk29 = (o = {}) => m => {
     const RD = o.RD ?? 26, p = o.pitch ?? 2.6, z = o.z ?? 24, rw = p * z / TAU, r0 = o.r0 ?? 15, dl = o.shift ?? 0.7, w = 4, xc = r0 + p / 2;
     m.baseSpeed = o.speed ?? 0.9;
@@ -47,7 +47,7 @@
     { key: 'z', label: 'Teeth on the spur gear', min: 8, max: 48, step: 1, value: 24, unit: '' },
     { key: 'p', label: 'Tooth pitch (thread step)', min: 1.2, max: 5, step: 0.1, value: 2.6, unit: 'mm' },
     { key: 'r0', label: 'Radius of the thread', min: 8, max: 30, step: 0.5, value: 15, unit: 'mm' },
-    { key: 'step', label: 'Part of the turn over which the thread steps', min: 15, max: 120, step: 1, value: 40, unit: '°' }
+    { key: 'step', label: 'Part of the turn over which the thread steps', min: 20, max: 330, step: 5, value: 300, unit: '°' }
   ];
   S[29].feasible = p => p.p * p.z / TAU > p.r0 + 6 ? 'The gear would be wider than the thread’s circle: its far side would foul the disk’s shaft. Use fewer or finer teeth, or a larger thread.'
     : 1.5 * p.p / (p.r0 * p.step * Math.PI / 180) > 0.8 ? `Stepping one tooth over only ${p.step}° of the turn, the thread runs so steeply across the gear’s teeth that it would cut into them. Spread the step over more of the turn, or make the thread’s circle larger or the pitch finer.` : null;

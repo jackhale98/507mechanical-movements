@@ -16,12 +16,8 @@ async def main():
             pg = await b.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(f'http://localhost:{PORT}/tools/test/s3check.html'); await pg.wait_for_function('window.ready', timeout=60000)
             await pg.add_script_tag(url=f'http://localhost:{PORT}/tools/test/s3selftest.js', type='module'); await pg.wait_for_function('window.SELFTEST', timeout=60000)
-            tol = await pg.evaluate('S3CHECK.TOL')
-            res = await pg.evaluate('SELFTEST.runAll().map(r => ({...r}))')
-            kinds = await pg.evaluate('SELFTEST.cases.map(([n, a, l]) => { const B = S3CHECK.build(n, document.body); const c = B.checks.find(c => c.label === l); return c.tol ?? S3CHECK.TOL[c.kind]; })')
-            for r, t in zip(res, kinds):
-                good = r['clean'] <= t + 1e-12 and r['broken'] > t
-                bad += not good
+            for r in await pg.evaluate('SELFTEST.runAll()'):
+                t = r['tol']; good = r['clean'] <= t + 1e-12 and r['broken'] > t; bad += not good
                 print(f"{'ok  ' if good else 'FAIL'} No. {r['n']} {r['label']}: clean {r['clean']:.4g}, broken {r['broken']:.4g} (tol {t})")
             if errs: print(errs[:5])
             await b.close()

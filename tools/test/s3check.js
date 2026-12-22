@@ -1,6 +1,5 @@
 /* Numerical checker for the 3D views (app/js/view3d.js).
-   Each scene's update(ang, t) carries update.checks: a list of declarations. This file steps `ang` over the scene's cycle
-   (t = ang / 1.2, as in mount() at speed 1), reads world matrices from three.js and evaluates every declaration:
+   Each scene's update(ang) carries update.checks: a list of declarations. This file steps `ang` over the scene's cycle, reads world matrices from three.js and evaluates every declaration:
 
    vel     {a, b, at, dir?}         material points of parts a and b at world point `at` move alike (relative error);
                                     with dir only that component is compared (rolling direction)
@@ -147,10 +146,10 @@ export function run(n, opts = {}) {
   const st = checks.map(c => ({ label: c.label, kind: c.kind, tol: c.tol ?? TOL[c.kind], worst: 0, at: null, info: '', frames: 0 }));
   const sel = opts.only ? new RegExp(opts.only) : null;
   for (let i = 0; i <= steps; i++) {
-    const ang = cycle * i / steps + 1e-3, t = ang / 1.2;
-    update(ang + h, t + h / 1.2); scene.updateMatrixWorld(true);
+    const ang = cycle * i / steps + 1e-3;
+    update(ang + h); scene.updateMatrixWorld(true);
     const M1 = new Map(); for (const o of objs) M1.set(o, o.matrixWorld.clone());
-    update(ang, t); scene.updateMatrixWorld(true);
+    update(ang); scene.updateMatrixWorld(true);
     checks.forEach((c, j) => { if (sel && !sel.test(c.label)) return; if (c.when && !c.when()) return; const s = st[j]; s.frames++;
       const r = evalCheck(c, M1, h); if (r.e > s.worst || s.at === null) { s.worst = r.e; s.at = +ang.toFixed(3); s.info = r.info; } });
   }
@@ -161,8 +160,8 @@ export function run(n, opts = {}) {
 export function probe(n, ang, label, mutate) {
   const { scene, update, checks } = build(n, document.body), h = 1e-4, objs = []; scene.traverse(o => objs.push(o));
   const c = checks.find(c => c.label === label); if (!c) throw new Error('no check ' + label);
-  update(ang + h, (ang + h) / 1.2); mutate(checks, ang + h); scene.updateMatrixWorld(true); const M1 = new Map(objs.map(o => [o, o.matrixWorld.clone()]));
-  update(ang, ang / 1.2); mutate(checks, ang); scene.updateMatrixWorld(true);
+  update(ang + h); mutate(checks, ang + h); scene.updateMatrixWorld(true); const M1 = new Map(objs.map(o => [o, o.matrixWorld.clone()]));
+  update(ang); mutate(checks, ang); scene.updateMatrixWorld(true);
   return evalCheck(c, M1, h).e;
 }
 // poses scene n at ang (for debugging from the console)
