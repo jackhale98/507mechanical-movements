@@ -44,8 +44,8 @@
       else { const ds = solveD(psi, b, d); if (ds > -dR) { d = ds; St[i] = 3; } else { d = -dR; b = solveB(psi, -dR, b); St[i] = 4; } }                           // let go, then slide back
       B[i] = b; Dd[i] = d; Wt[i] = w; }
     const perr = Math.abs(B[N] - B[0]) + Math.abs(Dd[N] - Dd[0]), adv = Wt[N];
-    // the bite: the angle between the lever's arm (pin to end) and the rim's normal at the end; the grip holds while tan of it < friction
-    const biteAng = Math.abs(K.wrap(ang(sub(E0, P0)) - ang(E0)));
+    // the bite: the angle between the lever's arm (pin to end) and the rim's inward normal at the end; the grip holds while tan of it < friction
+    const biteAng = Math.abs(K.wrap(ang(sub(E0, P0)) - ang(E0) - PI));
     const D = { Ro, Ri, Le, Lo, P0, E0, O0, Eb, Ob, dR, H, a, Lh, arms, Hs, Lrod, psiAt, N, B, Dd, Wt, St, perr, adv, biteAng, leverAt };
     memo.set(key, D); return D;
   }
@@ -102,13 +102,14 @@
     m.rel('while gripped the wheel goes round with the block (anticlockwise)', mm => bAt(mm.phase()), wheel, 1, 0.01, mm => stAt(mm.phase()) === 2);
     m.touch('while the block slides back the wheel stands (held by the pawls)', mm => { const t = mm.phase(); const t0 = t - 1 / N; return stAt(t) === 2 || stAt(t0) === 2 ? 0 : wAt(t) - wAt(t0); }, 1e-9);
     m.touch('the pawls’ points rest on the ratchet', mm => { const w = wAt(mm.phase()); let e = 0; for (const pw of pawls) { const f = pawlAng(pw, w), T = add(pw.Q, [pw.L * Math.cos(f), pw.L * Math.sin(f)]); const r = len(T), th = ang(T) - w, fa = mod(th + st / 2, st) - st / 2; e = Math.max(e, Math.min(Math.abs(r - rR(th)), r > Rr - hr && r < Rr ? r * Math.abs(fa) : 1e9)); } return e; }, 0.02);
+    m.touch('the lever’s arm points into the rim, at a small angle to its normal (a wedge, not a prop falling away)', () => Math.max(0, D.biteAng - PI / 4), 1e-9);
     m.measure('Wheel per stroke', () => (D.adv * 180 / PI).toFixed(1) + '°');
     m.analysis = {
       input: { label: 'Hand-lever', unit: '°', fn: mm => D.psiAt(mod(mm.phase(), 1)) * 180 / PI, effort: { force: 200, radius: D.Lh, label: 'Hand on the lever' } },
       outputs: [{ label: 'Wheel (anticlockwise)', unit: '°', fn: mm => wAt(mm.phase()) * 180 / PI }, { force: false /* no force block: the block only carries the grip round with the wheel */, label: 'Block', unit: '°', fn: mm => bAt(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell'], cycle: 1,
-      extra: [{ label: 'Bite angle of the lever', unit: '°', reduce: 'value', fn: () => D.biteAng * 180 / PI }],
-      notes: ['The grip is a wedge: it holds without slipping while the tangent of the bite angle (between the lever’s arm and the rim’s normal at its end) is less than the coefficient of friction, here ' + Math.tan(D.biteAng).toFixed(2) + '. The lost motion at the start of each stroke is the lever turning in the block to take up the clearance.']
+      extra: [{ label: 'Bite angle of the lever', unit: '°', reduce: 'value', fn: () => D.biteAng * 180 / PI, warn: v => Math.tan(v * PI / 180) > 0.3 ? 'With the lever’s end so far above its pin the grip slips unless the friction coefficient is above ' + Math.tan(v * PI / 180).toFixed(2) + ' (iron on iron, dry, is about 0.2).' : null }],
+      notes: ['The grip is a wedge: it holds without slipping while the tangent of the bite angle (between the lever’s arm and the rim’s normal at its end) is less than the coefficient of friction, so here friction of at least ' + Math.tan(D.biteAng).toFixed(2) + ' is needed (iron on iron, dry, gives about 0.2). The lost motion at the start of each stroke is the lever turning in the block to take up the clearance.']
     };
     m.setView(-22, -34, 86, 62);
   };

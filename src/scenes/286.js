@@ -41,11 +41,14 @@
     m.touch('the lifter only moves up and down along the rod’s line', mm => Math.abs(lifter.body.getPosition().x), 1e-12);
     m.measure('Valve lift', () => (yLift(m.phase()) - yRest).toFixed(2) + ' mm');
     m.setView(-L - 10, -26, 22, 30);
+    // the lift per radian of the shaft just as the toe takes the lifter (and lets it down): it does not start from nothing
+    let vSeat = 0; { let lo = Am / 2, hi = -Am / 2; if (H(lo) > yRest) hi = lo; else for (let i = 0; i < 40; i++) { const md = (lo + hi) / 2; if (H(md) > yRest) hi = md; else lo = md; } vSeat = Math.max(0, (H(hi - 0.01) - H(hi)) / 0.01); }
     m.analysis = {
       input: { label: 'Rock-shaft angle', unit: '°', fn: mm => -(rock(mm.phase()) - Am / 2) * 180 / PI },
       outputs: [{ label: 'Valve lift', unit: 'mm', fn: mm => yLift(mm.phase()) - yRest }],
       keys: ['travel', 'dwell', 'accel'], cycle: 1,
-      notes: ['The valve stands on its seat until the toe comes up to the lifter, then lifts; the further the touching point runs out along the toe, the faster the lift for the same turn of the shaft.']
+      extra: [{ label: 'Speed at which the valve meets its seat', unit: 'mm/rad', reduce: 'value', fn: () => vSeat }],
+      notes: ['The valve stands on its seat until the toe comes up to the lifter, then lifts; the further the touching point runs out along the toe, the faster the lift for the same turn of the shaft. The toe takes the lifter, and sets it down, at a definite speed, not gently.']
     };
   };
   S[286].note = 'Brown gives no curves for the toe; the toe’s back is drawn as a smooth convex curve, and the lift is taken as the highest point of the toe under the lifter’s flat face, so they always touch while lifting.';

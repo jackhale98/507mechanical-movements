@@ -13,12 +13,12 @@
     const { lead, turns, rw } = m.params, per = 7;
     m.baseSpeed = 1 / per;
     const phi = t => TAU * turns * (1 - Math.cos(TAU * t)) / 2;             // hand-wheel angle, clockwise seen from the handle
-    const xS0 = -14, xSp = t => xS0 - lead * phi(t) / TAU;                    // spindle's right end
-    const yA = 13, rb = 3.6, rsc = 1.7, xBack = 22, xWheel = 27, Lsp = 30;    // axis height, bore and screw radii, back of the head, wheel
+    const xS0 = Math.max(-14, lead * turns - 23.5), xSp = t => xS0 - lead * phi(t) / TAU;                    // spindle's right end
+    const yA = 13, rb = 3.6, rsc = 1.7, xBack = 22, xWheel = 27, Lsp = 44 + xS0;    // axis height, bore and screw radii, back of the head, wheel
     m.drawUnder(R => {
       R.ground(-46, -12, 46, -12);
       // the head: base with its window, the barrel housing cut open along the axis
-      R.poly([[-24, -12], [24, -12], [24, -9], [20, -7], [20, 6], [24, 8], [24, yA - rb - 2.5], [-26, yA - rb - 2.5], [-26, 8], [-20, 6], [-20, -7], [-24, -9]], 'iron', 1.1);
+      R.poly([[-24, -12], [24, -12], [24, -9], [20, -7], [20, 3.5], [22, 6], [22, yA - rb - 2.5], [-26, yA - rb - 2.5], [-26, 6], [-20, 3.5], [-20, -7], [-24, -9]], 'iron', 1.1);
       R.poly([[-13, -4], [13, -4], [15, -2], [15, 3], [13, 5], [-13, 5], [-15, 3], [-15, -2]], 'paper', 1);
       for (const s of [-1, 1]) { const y0 = s > 0 ? yA + rb : yA - rb - 2.5; R.rect(-26, y0, xBack + 26, 2.5, 'iron', 1); R.hatchRect(-26, y0, xBack + 26, 2.5, 1.2); }
       R.rect(xBack - 3, yA - rb, 3, 2 * rb, 'iron', 1); R.hatchRect(xBack - 3, yA - rb, 3, 2 * rb, 1.2);
@@ -31,7 +31,7 @@
     // the spindle (a sleeve) with the centre
     const sp = m.kin(xS0, yA, 0, 2); sp.label = 'spindle';
     m.draw(sp, R => { R.rect(-Lsp, -rb + 0.25, Lsp, 2 * rb - 0.5, 'steel', 1.1); R.poly([[-Lsp, -2.4], [-Lsp - 7, 0], [-Lsp, 2.4]], 'steel', 1.1);
-      R.g.save(); R.g.setLineDash([R.lw(3), R.lw(2)]); R.rect(-12, -rsc - 0.3, 12, 2 * rsc + 0.6, null, 0.7); R.g.restore(); R.text('nut', -6, rb + 1.6, { size: 8 }); });
+      R.g.save(); R.g.setLineDash([R.lw(3), R.lw(2)]); R.rect(-12, -rsc - 0.3, 12, 2 * rsc + 0.6, null, 0.7); R.g.restore(); R.text('nut', -6, 0, { size: 8 }); });
     m.script(sp, t => ({ x: xSp(t), y: yA, a: 0 }));
     // the screw, axially fixed, turning: its thread drawn in side view (left-hand: near-side crests lean '/')
     m.drawOver(R => { const t = m.phase(), f = phi(t), xL = xSp(t), x1 = xBack - 3, g = R.g;
@@ -52,8 +52,8 @@
     m.rel('the spindle moves one lead per turn of the wheel (toward the work as the wheel turns to the right)', mm => phi(mm.phase()), mm => sp.body.getPosition().x, -lead / TAU, 1e-4, mm => { const f = ((mm.phase() % 1) + 1) % 1; return f > 0.02 && f < 0.48; });   // while the wheel turns forward
     m.touch('the screw’s nut stays in step with the thread (spindle position and thread phase agree)', mm => { const d = sp.body.getPosition().x - xS0 + lead * phi(mm.phase()) / TAU; return (mod(d / lead + 0.5, 1) - 0.5) * lead; }, 1e-6);
     m.touch('the spindle stays in the barrel (its end past the front, the nut on the screw)', mm => { const x = sp.body.getPosition().x; return Math.max(0, -26 - x + 2, x - (xBack - 4)); }, 1e-9);
-    m.measure('Centre moved', () => (xSp(m.phase()) - xS0).toFixed(1) + ' mm');
-    m.setView(-64, -30, 40, 42);
+    m.measure('Centre run out', () => (xS0 - xSp(m.phase())).toFixed(1) + ' mm');
+    m.setView(Math.min(-64, -55 - lead * turns), -30, 40, 42);
     const lam = Math.atan(lead / (TAU * rsc)), eta = Math.tan(lam) / Math.tan(lam + Math.atan(0.1)); // the thread's lead angle and efficiency, μ ≈ 0.1
     m.analysis = {
       input: { label: 'Hand-wheel', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI, effort: { force: 200, radius: rw * 0.78, label: 'Hand on the handle' } },
@@ -69,6 +69,5 @@
     { key: 'turns', label: 'Turns each way', min: 1, max: 6, step: 0.5, value: 4, unit: '' },
     { key: 'rw', label: 'Hand-wheel radius', min: 5, max: 12, step: 0.5, value: 9, unit: 'mm' }
   ];
-  S[285].feasible = p => p.lead * p.turns > 22 ? 'The spindle would run out of the barrel: fewer turns or a finer lead.' : null;
   S[285].note = 'For the centre to run out to the work when the wheel is turned to the right, as is usual, the screw is shown cut left-handed; Brown does not say which.';
 })();
