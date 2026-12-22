@@ -29,8 +29,8 @@
     };
   };
   S[89].params = [
-    { key: 'ex', label: 'Throw (eccentricity)', min: 2, max: 16, step: 0.5, value: 7, unit: 'mm' },
-    { key: 'Rs', label: 'Sheave radius', min: 6, max: 22, step: 0.5, value: 11, unit: 'mm' },
+    { key: 'ex', label: 'Throw (eccentricity)', min: 2, max: 10, step: 0.5, value: 7, unit: 'mm' },
+    { key: 'Rs', label: 'Sheave radius', min: 8, max: 22, step: 0.5, value: 11, unit: 'mm' },
     { key: 'rodL', label: 'Rod length, centre to centre', min: 30, max: 90, step: 1, value: 46, unit: 'mm' }
   ];
   S[89].feasible = p => {

@@ -64,8 +64,8 @@
   S[123] = sectorRack();
   S[123].params = [
     { key: 'mm', label: 'Module (pitch diameter ÷ teeth)', min: 1, max: 2.5, step: 0.25, value: 1.5, unit: 'mm' },
-    { key: 'zs', label: 'Teeth the sectors would have as whole wheels (half are cut)', min: 12, max: 36, step: 2, value: 24, unit: '' },
-    { key: 'zg', label: 'Teeth on each spur-gear (and the centre gear)', min: 10, max: 30, step: 1, value: 16, unit: '' }
+    { key: 'zs', label: 'Teeth the sectors would have as whole wheels (half are cut)', min: 12, max: 28, step: 2, value: 24, unit: '' },
+    { key: 'zg', label: 'Teeth on each spur-gear (and the centre gear)', min: 14, max: 30, step: 1, value: 16, unit: '' }
   ];
   S[123].feasible = p => { const a = p.mm * p.zg - p.mm * p.zs / 2; return a - 1.25 * p.mm < 3 ? 'The spur-gears are too small for these sectors: the two racks would run into each other. More teeth on the spur-gears or smaller sectors.' : null; };
 })();

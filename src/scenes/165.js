@@ -16,8 +16,8 @@
     m.baseSpeed = o.speed ?? 0.35;
     const h = a => h0 + A * Math.cos(n * a); // the wave's height at angle a round the drum (drum frame)
     // the roller under the developed wave: centre at (x, y) with y the highest value for which the roller stays under the edge
-    const yOf = (x, ph) => { const f = s => h(s / R - ph) - Math.sqrt(Math.max(0, rr * rr - (s - x) ** 2)); let bi = 0, best = Infinity; for (let i = -40; i <= 40; i++) { const v = f(x + rr * i / 40); if (v < best) { best = v; bi = i; } }
-      let lo = x + rr * Math.max(-40, bi - 1) / 40, hi = x + rr * Math.min(40, bi + 1) / 40; for (let k = 0; k < 30; k++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (f(a) < f(b)) hi = b; else lo = a; } return Math.min(best, f((lo + hi) / 2)); };
+    const yOf = (x, ph) => { const f = s => h(s / R - ph) - Math.sqrt(Math.max(0, rr * rr - (s - x) ** 2)); let bi = 0, best = Infinity; for (let i = -20; i <= 20; i++) { const v = f(x + rr * i / 20); if (v < best) { best = v; bi = i; } }
+      let lo = x + rr * Math.max(-20, bi - 1) / 20, hi = x + rr * Math.min(20, bi + 1) / 20; for (let k = 0; k < 26; k++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (f(a) < f(b)) hi = b; else lo = a; } return Math.min(best, f((lo + hi) / 2)); };
     const Lr0 = o.Lr ?? Math.hypot(-F[0], (h0 - rr) - F[1]);
     // roller centre: on the circle of radius Lr0 round F, at the height the wave allows (two or three passes settle the small drift)
     // roller centre: on the circle of radius Lr0 round F, at the height the wave allows there (secant on x)
@@ -51,8 +51,8 @@
     m.touch('the bar rises as the roller falls, in the ratio of the arms (the rod is straight through its pivot)', mm => { const q = roller(mm.phase()), b = barTop(mm.phase()); return (b[1] - F[1]) * Math.hypot(q[0] - F[0], q[1] - F[1]) + (q[1] - F[1]) * Ll; }, 1e-6);
     m.measure('Bar strokes', () => n + ' up and down for each turn of the wheel');
     m.analysis = {
- input: { label: 'Waved wheel', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Upright bar', unit: 'mm', fn: mm => barTop(mm.phase())[1], driven: mm => barTop(mm.phase() + 1e-4)[1] > barTop(mm.phase() - 1e-4)[1] /* lifted by a trough; it falls by its weight */ }], keys: ['travel', 'accel'],
-      notes: ['A trough of the wave presses the roller down and lifts the bar; a crest lets the bar fall by its own weight. The force figures are for the lifts alone.'] };
+ input: { label: 'Waved wheel', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Upright bar', unit: 'mm', fn: mm => barTop(mm.phase())[1], driven: mm => barTop(mm.phase() + 1e-4)[1] > barTop(mm.phase() - 1e-4)[1] /* lifted by a trough; it falls by its weight */ }], keys: ['travel', 'accel'], cycle: TAU / n, samples: 540, // one wave, finely: the bar turns back very sharply where the roller nearly fills a trough
+      notes: ['A trough of the wave presses the roller down and lifts the bar; a crest lets the bar fall by its own weight. The force figures are for the lifts alone.', 'The curves run over one wave, which is ' + (360 / n).toFixed(0) + '° of the wheel. The nearer the roller is to filling the trough, the more sharply the bar is turned back at the top of its stroke.'] };
     m.setView(F[0] - Ll - 8, G[1] - 13, R + 4, yTop + 34);
   };
   S[165] = m => wavedWheel(m.params)(m);

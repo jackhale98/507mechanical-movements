@@ -99,8 +99,8 @@
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[94] = variableCrank();
   S[94].params = [
-    { key: 'R', label: 'Plate radius', min: 18, max: 40, step: 0.5, value: 27, unit: 'mm' },
-    { key: 'pitch', label: 'Pitch of the spiral (change of throw per turn)', min: 2, max: 7, step: 0.1, value: 4.6, unit: 'mm' },
+    { key: 'R', label: 'Plate radius', min: 22, max: 40, step: 0.5, value: 27, unit: 'mm' },
+    { key: 'pitch', label: 'Pitch of the spiral (change of throw per turn)', min: 2, max: 6, step: 0.1, value: 4.6, unit: 'mm' },
     { key: 'slots', label: 'Radial slots', min: 2, max: 10, step: 1, value: 6, unit: '' }
   ];
   S[94].feasible = p => {

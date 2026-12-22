@@ -80,9 +80,9 @@
   }
   S[122].params = [
     { key: 'z1', label: 'Teeth on the upper gear', min: 20, max: 36, step: 1, value: 30, unit: '' },
-    { key: 'z2', label: 'Teeth on the lower gear', min: 16, max: 32, step: 1, value: 24, unit: '' },
-    { key: 'r1', label: 'Wrist radius on the upper gear', min: 4, max: 36, step: 0.5, value: 18, unit: 'mm' },
-    { key: 'r2', label: 'Wrist radius on the lower gear', min: 4, max: 36, step: 0.5, value: 14, unit: 'mm' }
+    { key: 'z2', label: 'Teeth on the lower gear', min: 17, max: 28, step: 1, value: 24, unit: '' },
+    { key: 'r1', label: 'Wrist radius on the upper gear', min: 4, max: 24, step: 0.5, value: 18, unit: 'mm' },
+    { key: 'r2', label: 'Wrist radius on the lower gear', min: 4, max: 18, step: 0.5, value: 14, unit: 'mm' }
   ];
   S[122].feasible = p => {
     if (p.r1 > p.z1 - 3) return 'The upper wrist must sit on the gear’s face, inside its teeth.';

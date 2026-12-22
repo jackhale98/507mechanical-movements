@@ -73,7 +73,7 @@
     return null;
   };
   S[128].params = [
-    { key: 'rho', label: 'Reach of the wipers (shaft to roller centre)', min: 14, max: 24, step: 0.5, value: 20, unit: 'mm' },
+    { key: 'rho', label: 'Reach of the wipers (shaft to roller centre)', min: 15, max: 23, step: 0.5, value: 20, unit: 'mm' },
     { key: 'rr', label: 'Roller radius', min: 2, max: 6, step: 0.5, value: 4, unit: 'mm' }
   ];
 })();

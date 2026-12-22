@@ -98,10 +98,10 @@
   S[125].params = [
     { key: 'z1', label: 'Teeth on the left gear', min: 12, max: 24, step: 1, value: 15, unit: '' },
     { key: 'z2', label: 'Teeth on the middle gear', min: 14, max: 28, step: 1, value: 20, unit: '' },
-    { key: 'z3', label: 'Teeth on the right gear', min: 16, max: 32, step: 1, value: 24, unit: '' },
+    { key: 'z3', label: 'Teeth on the right gear', min: 17, max: 28, step: 1, value: 24, unit: '' },
     { key: 'r1', label: 'Wrist radius, left gear', min: 3, max: 12, step: 0.5, value: 8, unit: 'mm' },
-    { key: 'r2', label: 'Wrist radius, middle gear', min: 3, max: 16, step: 0.5, value: 10, unit: 'mm' },
-    { key: 'r3', label: 'Wrist radius, right gear', min: 3, max: 20, step: 0.5, value: 11, unit: 'mm' }
+    { key: 'r2', label: 'Wrist radius, middle gear', min: 3, max: 14, step: 0.5, value: 10, unit: 'mm' },
+    { key: 'r3', label: 'Wrist radius, right gear', min: 3, max: 15, step: 0.5, value: 11, unit: 'mm' }
   ];
   S[125].feasible = p => {
     if (p.r1 > p.z1 - 3 || p.r2 > p.z2 - 3 || p.r3 > p.z3 - 3) return 'Each wrist must sit on its gear’s face, inside the teeth.';

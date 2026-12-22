@@ -27,8 +27,8 @@
     };
   };
   S[90].params = [
-    { key: 'ex', label: 'Throw (eccentricity)', min: 2, max: 16, step: 0.5, value: 7, unit: 'mm' },
-    { key: 'R0', label: 'Sheave radius', min: 6, max: 20, step: 0.5, value: 11, unit: 'mm' }
+    { key: 'ex', label: 'Throw (eccentricity)', min: 2, max: 10, step: 0.5, value: 7, unit: 'mm' },
+    { key: 'R0', label: 'Sheave radius', min: 8, max: 20, step: 0.5, value: 11, unit: 'mm' }
   ];
   S[90].feasible = p => p.R0 < p.ex + 3.5 ? 'The sheave must take the shaft inside it: its radius has to exceed the throw by the shaft’s radius and some metal (3.5 mm here).' : null;
 })();

@@ -60,10 +60,10 @@
     };
   };
   S[126].params = [
-    { key: 'a', label: 'Level arm (to the band)', min: 16, max: 36, step: 0.5, value: 22, unit: 'mm' },
+    { key: 'a', label: 'Level arm (to the band)', min: 20, max: 36, step: 0.5, value: 22, unit: 'mm' },
     { key: 'b', label: 'Upright arm (to the wire)', min: 8, max: 36, step: 0.5, value: 22, unit: 'mm' },
-    { key: 'rw', label: 'Wheel radius', min: 5, max: 16, step: 0.5, value: 11, unit: 'mm' },
-    { key: 'Aw', label: 'Swing of the wheel', min: 0.3, max: 1.4, step: 0.05, value: 1, unit: 'rad' }
+    { key: 'rw', label: 'Wheel radius', min: 5, max: 13, step: 0.5, value: 11, unit: 'mm' },
+    { key: 'Aw', label: 'Swing of the wheel', min: 0.3, max: 1.1, step: 0.05, value: 1, unit: 'rad' }
   ];
   S[126].feasible = p => (p.rw + 0.7) * p.Aw > 0.55 * p.a ? 'The bell crank would swing through more than about 30°: the band and the wire would pull at a slant and the motion would no longer follow the wheel evenly. A smaller wheel, less swing or a longer level arm.' : null;
 })();
