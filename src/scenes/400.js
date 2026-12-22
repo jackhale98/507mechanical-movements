@@ -39,7 +39,7 @@
       const xe = xC1 + fwd(t), xeB = xC1 + fwd(t + PI);
       R.poly([[xC0 - 5, -Rc], [xC0 - 5, Rc], [xe, Rc], [xeB, -Rc]], 'brass', 1.1);
       if (lift(t) > 0.01) R.rect(xC0 - 3, Rc, xC1 - xC0 + 3 + fwd(t) - 0.3, lift(t), 'brass', 1);
-      R.text('C', xC0 - 8, 0, { size: 11 });
+      R.text('C', xC0 - 8, -5, { size: 11 });
       // the frame: the screw and spring at A's left end, the throat plate over the teeth
       const xa = xP0 - 18 + fwd(t); R.rect(-46, yA - 4, 3, 8, 'iron', 1); const sp = []; for (let i = 0; i <= 16; i++) sp.push([-43 + (xa - -43) * i / 16, yA + (i % 2 ? 1.6 : -1.6)]); R.polyline(sp, 'ink', 0.9);
       R.rect(xP0 + lenB - 16, yA + 3.2, 30, 1.6, 'iron', 1); R.text('A', xP0 - 10 + fwd(t), yA + 6, { size: 11 });
@@ -60,7 +60,8 @@
     m.touch('A’s lug is kept against C’s face by the spring', mm => { const t = mm.phase(); return (dT + xP0 + 6 + fwd(t)) - (xC1 + fwd(t)); }, 1e-9);
     m.rel('while B rises and falls, A stands still lengthwise', mm => mm.phase(), mm => fwd(mm.phase()), 0, 0.02, mm => { const u = g(mm.phase()); return (u > 0.005 && u < 0.135) || (u > 0.475 && u < 0.575); });
     m.rel('while feeding, the teeth move only lengthwise (held up)', mm => feed(mm.phase())[0], mm => feed(mm.phase())[1], 0, 1e-3, mm => { const u = g(mm.phase()); return u > 0.145 && u < 0.465; });
-    m.measure('Feed', () => F.toFixed(1) + ' mm a stitch; teeth rise ' + (feed(PI)[1] - feed(0)[1]).toFixed(1) + ' mm');
+    const yf = [1e9, -1e9]; for (let i = 0; i < 180; i++) { const y = feed(i / 180 * TAU)[1]; yf[0] = Math.min(yf[0], y); yf[1] = Math.max(yf[1], y); }
+    m.measure('Feed', () => F.toFixed(1) + ' mm a stitch; teeth rise ' + (yf[1] - yf[0]).toFixed(1) + ' mm');
     m.setView(-48, yE - Rc - H - 7, xP0 + lenB + F + 10, yA + 14);
     m.analysis = {
       input: { label: 'Cam C', unit: '°', fn: mm => g(mm.phase()) * 360 }, cycle: TAU,
