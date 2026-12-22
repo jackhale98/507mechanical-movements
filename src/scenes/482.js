@@ -19,7 +19,9 @@
       if (f(0) <= 0) { const o = open0, q = n * kb; return { z: 0, p: pi * o * o / (o * o + q * q), sat: true, n, pi }; }
       let lo = 0, hi = Math.asin(Math.min(1, open0 / b)); for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (f(mid) > 0) lo = mid; else hi = mid; } const z = (lo + hi) / 2; return { z, p: pout(z), sat: false, n, pi }; };
     m.baseSpeed = 1;
-    const xH = -a, xD = b, yRoof = 4, yF = 26, yHg = 12, rH = 8, yH0 = yHg - 5.5, yE = -6, yHgD = -7, rD = 3.6, yD0 = yHgD - imm0;
+    const xH = -a, xD = b, yRoof = 4, rH = 8,
+      need = Math.max(4, a * open0 / b) + 1, dH = need + 3.4, up = Math.max(0, need - 5.8), yHg = 12 + up, yF = 26 + up + Math.max(0, dH - 9), yTop = yF + 8, yH0 = yHg - need,   // H's rim stands need deep in the quicksilver, so it still dips when H is at its highest; dH: H's depth, to clear its tube
+      yE = -6, yHgD = -7, rD = 3.6, yD0 = yHgD - imm0;
     m.drawUnder(R => { const t = m.phase(), s = solve(t), g = R.g;
       // the gas chamber (tinted by the burners' pressure), the inlet pipe (by the main's)
       fillA(R, [[-30, -14], [24, -14], [24, yRoof], [-30, yRoof]], 'accent', 0.1 + 0.12 * s.p);
@@ -27,13 +29,13 @@
       R.poly([[-30, -14], [24, -14], [24, yRoof + 1.5], [-30, yRoof + 1.5]], null, 1.4); R.rect(-30, yRoof, 54, 1.5, 'iron', 1);
       R.rect(xD - 2.2, -22, 0.6, 22 + yE, 'iron', 0.8); R.rect(xD + 1.6, -22, 0.6, 22 + yE, 'iron', 0.8); R.text('E', xD + 4, -19, { size: 10 }); R.text('main', xD + 4, -23, { size: 7.5 });
       // D's quicksilver channel round the pipe
-      R.poly([[xD - rD - 2, yHgD - 3], [xD + rD + 2, yHgD - 3], [xD + rD + 2, yHgD + 1], [xD + rD + 1.4, yHgD + 1], [xD + rD + 1.4, yHgD - 2.4], [xD + 2.2, yHgD - 2.4], [xD + 2.2, yHgD + 1], [xD - 2.2, yHgD + 1], [xD - 2.2, yHgD - 2.4], [xD - rD - 1.4, yHgD - 2.4], [xD - rD - 1.4, yHgD + 1], [xD - rD - 2, yHgD + 1]], 'iron', 0.9);
+      R.poly([[xD + 2.2, yHgD - 3], [xD + rD + 2, yHgD - 3], [xD + rD + 2, yHgD + 1], [xD + rD + 1.4, yHgD + 1], [xD + rD + 1.4, yHgD - 2.4], [xD + 2.2, yHgD - 2.4], [xD + 2.2, yHgD - 3]], 'iron', 0.9); R.poly([[xD - 2.2, yHgD - 3], [xD - 2.2, yHgD - 2.4], [xD - rD - 1.4, yHgD - 2.4], [xD - rD - 1.4, yHgD + 1], [xD - rD - 2, yHgD + 1], [xD - rD - 2, yHgD - 3]], 'iron', 0.9);
       for (const sg of [-1, 1]) fillA(R, [[xD + sg * 2.2, yHgD - 2.4], [xD + sg * (rD + 1.4), yHgD - 2.4], [xD + sg * (rD + 1.4), yHgD], [xD + sg * 2.2, yHgD]], 'steel', 1);
       // the outlet F to the burners
       R.rect(-38, -8, 8, 3, 'iron', 0.9); fillA(R, [[-38, -7.4], [-30, -7.4], [-30, -5.6], [-38, -5.6]], 'accent', 0.1 + 0.12 * s.p); R.text('F', -34, -11, { size: 10 });
       // the dome over the roof, open to the air at its top; H's tube from the chamber and its quicksilver trough
-      R.polyline([[-30, yRoof + 1.5], [-30, 30], [-20, 34], [16, 34], [24, 30], [24, yRoof + 1.5]], 'ink', 1.3); R.rect(-2, 34, 4, 4, 'paper', 1); R.text('to the air', 4, 37, { size: 7.5, align: 'left' });
-      fillA(R, [[xH - 2.4, yRoof], [xH + 2.4, yRoof], [xH + 2.4, yHg + 6], [xH - 2.4, yHg + 6]], 'accent', 0.1 + 0.12 * s.p); R.rect(xH - 3, yRoof + 1.5, 0.6, yHg + 4.5 - yRoof, 'iron', 0.8); R.rect(xH + 2.4, yRoof + 1.5, 0.6, yHg + 4.5 - yRoof, 'iron', 0.8);
+      R.polyline([[-30, yRoof + 1.5], [-30, yTop - 4], [-20, yTop], [16, yTop], [24, yTop - 4], [24, yRoof + 1.5]], 'ink', 1.3); R.rect(-2, yTop, 4, 4, 'paper', 1); R.text('to the air', 4, yTop + 3, { size: 7.5, align: 'left' });
+      fillA(R, [[xH - 2.4, yRoof], [xH + 2.4, yRoof], [xH + 2.4, yHg + 2], [xH - 2.4, yHg + 2]], 'accent', 0.1 + 0.12 * s.p); R.rect(xH - 3, yRoof + 1.5, 0.6, yHg + 0.5 - yRoof, 'iron', 0.8); R.rect(xH + 2.4, yRoof + 1.5, 0.6, yHg + 0.5 - yRoof, 'iron', 0.8);
       R.rect(xH - rH - 2, yRoof + 1.5, 0.8, yHg + 1 - yRoof, 'iron', 0.8); R.rect(xH + rH + 1.2, yRoof + 1.5, 0.8, yHg + 1 - yRoof, 'iron', 0.8);
       for (const sg of [-1, 1]) fillA(R, [[xH + sg * 3, yRoof + 1.5], [xH + sg * (rH + 1.2), yRoof + 1.5], [xH + sg * (rH + 1.2), yHg], [xH + sg * 3, yHg]], 'steel', 1);
       // the seal for D's rod through the roof, and the lever's post
@@ -42,11 +44,11 @@
     });
     m.drawOver(R => { const t = m.phase(), s = solve(t), z = s.z, g = R.g, rise = a * Math.sin(z), drop = b * Math.sin(z), op = openOf(z);
       // H: inverted cup on its rod; the gas inside it
-      const yr = yH0 + rise; fillA(R, [[xH - rH + 0.6, yr], [xH + rH - 0.6, yr], [xH + rH - 0.6, yr + 8], [xH - rH + 0.6, yr + 8]], 'accent', 0.1 + 0.12 * s.p);
-      R.poly([[xH - rH, yr], [xH - rH, yr + 9], [xH + rH, yr + 9], [xH + rH, yr], [xH + rH - 0.6, yr], [xH + rH - 0.6, yr + 8.4], [xH - rH + 0.6, yr + 8.4], [xH - rH + 0.6, yr]], 'iron', 1); R.text('H', xH, yr + 5, { size: 11 });
+      const yr = yH0 + rise; fillA(R, [[xH - rH + 0.6, yHg], [xH + rH - 0.6, yHg], [xH + rH - 0.6, yr + dH - 0.6], [xH - rH + 0.6, yr + dH - 0.6]], 'accent', 0.1 + 0.12 * s.p);
+      R.poly([[xH - rH, yr], [xH - rH, yr + dH], [xH + rH, yr + dH], [xH + rH, yr], [xH + rH - 0.6, yr], [xH + rH - 0.6, yr + dH - 0.6], [xH - rH + 0.6, yr + dH - 0.6], [xH - rH + 0.6, yr]], 'iron', 1); R.text('H', xH + 5, yr + dH - 3, { size: 11 });
       // the lever and its rods
       const L = [xH, yF + rise], Rr = [xD, yF - drop]; R.line(L[0], L[1], Rr[0], Rr[1], 2.6, 'ink'); R.line(L[0], L[1], Rr[0], Rr[1], 1.6, 'steel'); R.pinAt(0, yF);
-      R.line(xH, yr + 9, xH, yF + rise, 1.4); R.line(xD, yD0 - drop + 6, xD, yF - drop, 1.2);
+      R.line(xH, yr + dH, xH, yF + rise, 1.4); R.line(xD, yD0 - drop + 6, xD, yF - drop, 1.2);
       // D: an inverted cup with notches b in its rim, standing in the quicksilver
       const yd = yD0 - drop; R.poly([[xD - rD, yd], [xD - rD, yd + 6], [xD + rD, yd + 6], [xD + rD, yd], [xD + rD - 0.5, yd], [xD + rD - 0.5, yd + 5.5], [xD - rD + 0.5, yd + 5.5], [xD - rD + 0.5, yd]], 'brass', 1);
       for (const sg of [-1, 1]) R.rect(xD + sg * rD - (sg > 0 ? 0.55 : -0.05), yd, 0.5, hn, 'paper', 0.6);
@@ -58,8 +60,9 @@
     m.touch('while it regulates, the burners’ pressure keeps within 10% of its setting', mm => { const s = solve(mm.phase()); return s.sat ? 0 : Math.max(0, Math.abs(s.p - P0) - 0.1); }, 1e-9);
     m.rel('when H rises the valve goes down into the quicksilver, b/a as far', mm => a * Math.sin(solve(mm.phase()).z), mm => -b * Math.sin(solve(mm.phase()).z), -b / a, 1e-6, mm => { const t = mm.phase(); return solve(t + 0.02).z > solve(t).z + 1e-5; });
     m.touch('H’s rim always stays in its quicksilver (no gas escapes round it)', mm => Math.max(0, yH0 + a * Math.sin(solve(mm.phase()).z) - (yHg - 0.2), yRoof + 1.6 - yH0), 1e-9);
+    m.touch('H’s top clears the tube that feeds it', mm => Math.max(0, yHg + 2.4 - (yH0 + dH - 0.6)), 1e-9);
     m.measure('At the burners', () => solve(m.phase()).p.toFixed(3) + ' in of water');
-    m.setView(-40, -30, 26, 40);
+    m.setView(-40, -30, 26, yTop + 6);
     m.analysis = {
       input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, cycle: 60,
       outputs: [{ label: 'Pressure at the burners', unit: 'in water', fn: mm => solve(mm.phase()).p }, { label: 'Pressure in the main', unit: 'in water', fn: mm => solve(mm.phase()).pi }, { label: 'Valve opening (notches clear of the quicksilver)', unit: 'mm', fn: mm => openOf(solve(mm.phase()).z) }],

@@ -44,18 +44,23 @@
       // upstream water up to the leaves' upstream faces; tailwater; through the opening at the bed when open
       const aU = -phU(t), aL = phL(t), Lb = rot([xl - tl / 2, 0], PL, aL), Lt = rot([xl - tl / 2, l1], PL, aL), Ub = rot([-tl / 2, u0], PU, aU), Ut = rot([-tl / 2, u1], PU, aU);
       const onU = y => { const u = (y - Ub[1]) / (Ut[1] - Ub[1]); return Ub[0] + u * (Ut[0] - Ub[0]); };
-      const wp = [[-60, 0], [Lb[0], 0], Lt, Ub]; if (h < Ut[1]) wp.push([onU(h), h]); else { wp.push(Ut); if (!open) wp.push([tl / 2, u1], [tl / 2, h]); else wp.push([Ut[0], h]); } wp.push([-60, h]);
+      const wp = [[-60, 0], [Lb[0], 0], Lt, Ub]; if (h < Ut[1]) wp.push([onU(h), h]); else { // over the top: the water draws down to the edge, and falls clear of the leaf
+        const E = rot([tl / 2, u1], PU, aU), ov = h - Math.max(E[1], Ut[1]), y1 = E[1] + (h - E[1]) * 0.66, jet = (y0, y) => E[0] + 1.5 * Math.sqrt(ov * Math.max(0, y0 - y)), up1 = [], dn1 = [], N = 24;
+        for (let k = 0; k <= N; k++) { const y = y1 + (d - y1) * (k / N) ** 2; up1.push([jet(y1, y) + 0.3 * ov, y]); } for (let k = 0; k <= N; k++) { const y = E[1] + (d - E[1]) * (1 - k / N) ** 2; dn1.push([jet(E[1], y), y]); }
+        wp.push(Ut, E); const top = []; for (let k = 0; k < N; k++) { const u = k / N; top.push([E[0] + 0.3 * ov - (1 - u) * (4 + 2.5 * ov), h - (h - y1) * u * u]); }
+        wp.push(...dn1.reverse(), ...up1.reverse(), ...top.reverse()); }
+      wp.push([-60, h]);
       R.path(wp); g.fillStyle = R.colors.water; g.fill();
-      g.fillRect(2, 0, 58, d + (open ? 4 * Math.min(1, phU(t) / fU) : 0));
+      g.fillRect(xl + tl / 2, 0, 60 - xl - tl / 2, d + (open ? 4 * Math.min(1, phU(t) / fU) : 0));
       if (phU(t) > fC + 0.01) { const Lt2 = rot([xl + tl / 2, l1], PL, aL), Ub2 = rot([tl / 2, u0], PU, aU), k = Math.min(1, (phU(t) - fC) / 0.15); R.path([Lt, Ub, Ub2, [Ub2[0] + 8, d + 1], [Ub2[0] + 16, 0], [Lt2[0] + 2, 0], Lt2]); g.globalAlpha = k; g.fill(); g.globalAlpha = 1; }
-      R.ground(-60, 0, 60, 0); R.line(-60, h, -3, h, 0.7);
+      R.ground(-60, 0, 60, 0); R.line(-60, h, h > u1 ? -6 - 2.5 * (h - u1) : -3, h, 0.7);
       // the silt on the bed, scoured away through the opening
       const sweep = i === 3 ? K.smooth(f) : i > 3 ? 1 : 0; g.fillStyle = R.col('wood');
       for (const [x, y] of silt) { const xx = x + sweep * 90; if (xx > 58 || (i > 3)) continue; g.beginPath(); g.arc(xx, y, 0.9, 0, TAU); g.fill(); }
       // stops and pivots' bearings
       R.rect(-2.5, 0, 1.2, 2, 'iron', 0.8); });
     m.drawOver(R => { const t = m.phase(), h = lev(t), g = R.g, open = phU(t) > 0.02;
-      if (!open && h > notchB) { const q = Math.min(1, (h - notchB) / 2); g.save(); g.strokeStyle = R.colors.water; g.lineWidth = R.lw(1 + 2.4 * q); g.beginPath(); g.moveTo(2, Math.min(h, u1) - 0.5); g.quadraticCurveTo(10, Math.min(h, u1), 14, d); g.stroke(); g.restore(); }
+      if (!open && h > notchB && h < u1 + 0.4) { const q = Math.min(1, (h - notchB) / 2); g.save(); g.strokeStyle = R.colors.water; g.lineWidth = R.lw(1 + 2.4 * q); g.beginPath(); g.moveTo(2, Math.min(h, u1) - 0.5); g.quadraticCurveTo(10, Math.min(h, u1), 14, d); g.stroke(); g.restore(); }
       if (open) { arrow(R, -16, 3, -6, 3); arrow(R, 4, 3, 16, 3); }
       R.pinAt(PU[0], PU[1]); R.pinAt(PL[0], PL[1]);
       const [i] = st(t); R.text(i === 0 ? 'ordinary level: shut, the water passing the notch' : i === 1 ? 'the flood rises' : i === 2 ? 'level reached: the upper leaf turns over' : i === 3 ? 'open at the bed: the silt is scoured away' : i === 4 ? 'flood passed: the leaves are set up again' : '', 0, -10, { size: 9.5 }); });
@@ -68,16 +73,16 @@
     m.touch('as the upper leaf turns over with the stream, the lower turns against it (top upstream)', mm => { const t = mm.phase(), [i] = st(t); if (i !== 2 || phU(t) > fC) return 0; return Math.max(0, phL(t - 1e-3) - phL(t + 1e-3)) + (phU(t + 1e-3) > phU(t - 1e-3) ? 0 : 1); }, 1e-9);
     m.setView(-60, -16, 60, Math.max(hs, u1) + 10);
     m.analysis = {
-      input: { label: 'Upstream level', unit: 'mm', fn: mm => lev(mm.phase()) }, cycle: C,
-      outputs: [{ label: 'Upper leaf turned', unit: '°', fn: mm => phU(mm.phase()) * 180 / PI }, { label: 'Net moment on the upper leaf (+ turns it over)', unit: '', fn: mm => net(lev(mm.phase()), yu, yl) }],
+      input: { label: 'Time', unit: 's', fn: mm => K.mod(mm.phase(), C) }, cycle: C, force: false,
+      outputs: [{ label: 'Upstream level', unit: 'mm', fn: mm => lev(mm.phase()) }, { label: 'Upper leaf turned', unit: '°', fn: mm => phU(mm.phase()) * 180 / PI }, { label: 'Net moment on the upper leaf (+ turns it over), as a volume of water', unit: 'mm³', fn: mm => net(lev(mm.phase()), yu, yl) }],
       keys: ['travel'],
       extra: [{ label: 'Level at which it opens', unit: 'mm', reduce: 'value', fn: () => hs }, { label: 'Top of the upper leaf', unit: 'mm', reduce: 'value', fn: () => u1 }],
       notes: ['Lowering the upper leaf’s pivot, or raising the lower leaf’s, makes the weir open at a lower flood.']
     };
   };
   S[463].params = [
-    { key: 'yu', label: 'Upper leaf’s pivot height (its centre is 29)', min: 22, max: 27, step: 0.25, value: 24.5, unit: 'mm' },
-    { key: 'yl', label: 'Lower leaf’s pivot height (its centre is 8)', min: 6, max: 8, step: 0.25, value: 7.25, unit: 'mm' }
+    { key: 'yu', label: 'Upper leaf’s pivot height (its centre is 29)', min: 22.5, max: 25.5, step: 0.25, value: 24.5, unit: 'mm' },
+    { key: 'yl', label: 'Lower leaf’s pivot height (its centre is 8)', min: 6.5, max: 8, step: 0.25, value: 7.25, unit: 'mm' }
   ];
   S[463].feasible = p => { if (net(h0, p.yu, p.yl) > 0) return 'The weir would not stay shut even at the ordinary level.'; const h = hStar(p.yu, p.yl); return h == null || h > u1 + 12 ? 'The weir would not open until the flood is far over its top.' : null; };
   S[463].note = 'Brown does not say how the leaves are set up again after a flood; here they are shown put back once the water has fallen.';

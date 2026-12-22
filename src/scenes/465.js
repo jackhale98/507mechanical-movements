@@ -58,16 +58,16 @@
     m.rel('left pump delivering: the main gets its bore² × its fall', mm => yP(mm.phase(), -1), mm => delivered(mm.phase()), -Db * Db, 0.01, mm => vP(mm.phase(), -1) < -0.1);
     m.rel('right pump delivering: the main gets its bore² × its fall', mm => yP(mm.phase(), 1), mm => delivered(mm.phase()), -Db * Db, 0.01, mm => vP(mm.phase(), 1) < -0.1);
     m.touch('the plungers stay in their barrels', mm => { let e = 0; for (const sg of [-1, 1]) { const y = yP(mm.phase(), sg); e += Math.max(0, y + 7 - yTopB - 4) + Math.max(0, yBot + 6 - y); } return e; }, 1e-9);
-    m.setView(-62, yBot - 14, 62, Y + 20);
+    m.setView(-62, yBot - 14, 62, Y + 19 + 0.55 * Lb * Math.sin(A));
     m.analysis = {
-      input: { label: 'Beam', unit: '°', fn: mm => be(mm.phase()) * 180 / PI, effort: { value: 700 * 0.55 * Lb / 1000, label: 'A man’s weight, 700 N, on one side at ' + (0.55 * Lb).toFixed(0) + ' mm' } }, cycle: TAU, // the beam's own angle (was the cycle's phase, which is no effort)
+      input: { label: 'Beam', unit: '°', fn: mm => be(mm.phase()) * 180 / PI, effort: { value: Math.round(70 * 0.55 * Lb) / 100, label: 'A man’s weight, 700 N, on one side at ' + (0.55 * Lb).toFixed(0) + ' mm' } }, cycle: TAU, // the beam's own angle (was the cycle's phase, which is no effort)
       outputs: [{ label: 'Left plunger', unit: 'mm', fn: mm => yP(mm.phase(), -1) }, { label: 'Right plunger', unit: 'mm', fn: mm => yP(mm.phase(), 1) }],
       keys: ['travel'],
       notes: ['Each plunger’s figure takes the whole effort as going to it; the two are worked in turn, one forcing while the other draws. The force on a plunger ÷ its area is the pressure it works against.', 'The balls at the beam’s ends add to the swing (a pendulum), so the man has only to keep it going; each pump delivers on its down-stroke, and as they are worked in turn the joined main is always being fed.']
     };
   };
   S[465].params = [
-    { key: 'd', label: 'Beam, pivot to each pump rod', min: 8, max: 20, step: 1, value: 12, unit: 'mm' },
+    { key: 'd', label: 'Beam, pivot to each pump rod', min: 10, max: 20, step: 1, value: 12, unit: 'mm' },
     { key: 'amp', label: 'Beam swing each way', min: 6, max: 18, step: 1, value: 12, unit: '°' },
     { key: 'Db', label: 'Pump bore', min: 5, max: 10, step: 0.5, value: 7, unit: 'mm' }
   ];

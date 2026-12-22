@@ -10,11 +10,13 @@
      scale's inches are drawn half-size (each marked inch of pressure is half an inch of rise); with a wider steam leg the open leg
      takes the greater part of h. The boiler's pressure here rises and falls slowly over the cycle. */
   const U = 4.2, HG = 2.036;                                                          // drawing units per inch; inches of mercury per lb/in²
+  const WM = (() => { let e = 0; for (let i = 0; i <= 3600; i++) { const t = i / 3600 * TAU; e = Math.max(e, (0.5 - 0.5 * Math.cos(t)) * (0.85 + 0.15 * Math.sin(2 * t + 0.4))); } return e; })();
   S[498] = m => {
     const { pmax, ratio } = m.params, ro = 1.6, rc = ro * Math.sqrt(ratio), Ac = ratio, Ao = 1, fo = Ac / (Ac + Ao), fc = Ao / (Ac + Ao);
-    const p = t => pmax * (0.5 - 0.5 * Math.cos(t)) * (0.85 + 0.15 * Math.sin(2 * t + 0.4)) / 1.0, dp = t => (p(t + 1e-4) - p(t - 1e-4)) / 2e-4;
+    const wave = t => (0.5 - 0.5 * Math.cos(t)) * (0.85 + 0.15 * Math.sin(2 * t + 0.4));         // the rise and fall; WM its greatest, so that the pressure just reaches pmax
+    const p = t => pmax * wave(t) / WM, dp = t => (p(t + 1e-4) - p(t - 1e-4)) / 2e-4;
     const h = t => p(t) * HG * U, yo = t => fo * h(t), yc = t => -fc * h(t);           // the levels, from the rest level y = 0
-    const top = pmax * HG * U * fo + 8, bot = -pmax * HG * U * fc - 10, xo = 9, xc = -9, ub = bot - 6;
+    const top = pmax * HG * U * fo + 8, bot = -pmax * HG * U * fc - 10, xo = 9, xc = -9, ub = bot - 6, yCap = ub - (xo + ro - xc + rc) / 2 - 5;
     m.baseSpeed = 0.45;
     m.drawUnder(R => { const t = m.phase(), Lo = yo(t), Lc = yc(t);
       // the mercury: from the steam leg's level down round the bend and up the open leg to its level
@@ -39,14 +41,15 @@
     m.drawOver(R => { const t = m.phase(), Lo = yo(t), Lc = yc(t);
       R.dash(xc - rc - 2, Lc, xo + ro + 2, Lc); R.line(xo + ro + 0.5, Lo, xo + ro + 2, Lo, 0.8, 'accent');
       const xa = (xc + xo) / 2; R.line(xa, Lc, xa, Lo, 0.9, 'accent'); R.poly([[xa, Lo], [xa - 0.8, Lo - 1.6], [xa + 0.8, Lo - 1.6]], 'accent', 0.1); R.text('h', xa + 2, (Lo + Lc) / 2, { size: 9 });
-      R.text('steam ' + p(t).toFixed(2) + ' lb/in² above the air: h = ' + (p(t) * HG).toFixed(2) + ' in of mercury', 0, bot - 14, { size: 8.5 });
+      R.text('steam ' + p(t).toFixed(2) + ' lb/in² above the air: h = ' + (p(t) * HG).toFixed(2) + ' in of mercury', 0, yCap, { size: 8.5 });
       R.text('open', xo, top + 2.5, { size: 8 }); });
     // ---- what must hold
     m.touch('the difference of the levels balances the steam: h = p × 2.036 in of mercury', mm => (yo(mm.phase()) - yc(mm.phase())) / U - p(mm.phase()) * HG, 1e-9);
     m.rel('the mercury goes up the open leg as much (by volume) as it goes down the steam leg', mm => yc(mm.phase()), mm => yo(mm.phase()), -Ac / Ao, 1e-6, mm => dp(mm.phase()) > 0.05);
     m.touch('both levels stay within the tube', mm => Math.max(0, yo(mm.phase()) - top + 1, ub + 1 - yc(mm.phase())), 1e-9);
     m.measure('Scale', () => 'one lb/in² = ' + (HG * fo).toFixed(3) + ' in of rise in the open leg');
-    m.setView(xc - 36, bot - 18, xo + 22, top + 14);
+    m.touch('the pressure reaches the highest set, and no more', () => { let e = 0; for (let i = 0; i <= 720; i++) e = Math.max(e, p(i / 720 * TAU)); return e - pmax; }, 1e-3);
+    m.setView(xc - 36, yCap - 5, xo + 22, top + 14);
     m.analysis = {
       input: { label: 'Cycle', unit: '', fn: mm => mm.phase() / TAU }, cycle: TAU,
       outputs: [{ label: 'Steam pressure above the air', unit: 'lb/in²', fn: mm => p(mm.phase()) }, { label: 'Rise of the open leg', unit: 'in', fn: mm => yo(mm.phase()) / U }],

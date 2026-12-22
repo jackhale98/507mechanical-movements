@@ -726,7 +726,8 @@ S3[51] = (k, scene, prm) => {
 S3[51].params = [{ key: 'b', label: 'Angle between the shafts', min: 0, max: 50, step: 1, value: 40, unit: '°' }];
 // 53: double clutch between two bevel gears on a horizontal shaft
 S3[53] = (k, scene) => { // the upright bevel drives the two loose bevels opposite ways; the double clutch between them, on a feather,
-  // locks the shaft to one or the other. ang is the time, as in the 2D view, and the timing is the same: middle, left, middle, right.
+  // locks the shaft to one or the other. ang is the time, as in the 2D view, and the stages come in the same order: middle, left, middle, right (the
+  // drawing also dwells on the jaws rubbing till they are in line).
   // As Brown draws it, a bell crank on a fixed fulcrum, worked by a rod, shifts the clutch: pins on its fork ride in the clutch's groove.
   const T = k.THREE, z = 18, top = k.bevel(z, 6, 3, Math.PI / 4), L = k.bevel(z, 6, 3, Math.PI / 4), Rr = k.bevel(z, 6, 3, Math.PI / 4);
   const Tg = new T.Group(); Tg.add(top); const ts = k.shaft(16); ts.position.y = -10; top.add(ts); Tg.rotation.z = Math.PI; Tg.position.y = 6; scene.add(Tg);

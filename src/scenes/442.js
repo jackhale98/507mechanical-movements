@@ -21,7 +21,7 @@
     const mouth = (t, k) => { const ip = potAt(t, k, inner); return [ip[0], ip[ip.length - 1]]; };
     const keep = ip => { const y0 = Math.min(ip[0][1], ip[ip.length - 1][1]), c = clipBelow(ip, y0); return c.length > 2 ? area(c) : 0; };
     const N = 1440, tab = (() => { const tb = new Float64Array(N + 1); let w = 0; for (let rep = 0; rep < 2; rep++) for (let i = 0; i <= N; i++) { const t = i / N * TAU, ip = potAt(t, 0, inner), mo = [ip[0], ip[ip.length - 1]];
-      if (Math.max(mo[0][1], mo[1][1]) < yWl) w = capFull; else w = Math.min(w, keep(ip)); if (rep === 1) tb[i] = w; } return tb; })();
+      if (Math.max(mo[0][1], mo[1][1]) < yWl) w = Math.min(capFull, w + capFull / (N / 30)); else w = Math.min(w, keep(ip)); if (rep === 1) tb[i] = w; } return tb; })();
     const water = (t, k) => { const f = K.mod(t + k * TAU / n, TAU) / TAU * N, i = Math.min(N - 1, Math.floor(f)), u = f - i; return tab[i] * (1 - u) + tab[i + 1] * u; };
     // where water leaves a pot: spilt back into the stream as it comes out, or poured at the top
     const pours = [], spills = []; for (let i = 1; i <= N; i++) if (tab[i] < tab[i - 1] - 1e-6) { const t = i / N * TAU, mo = mouth(t, 0), lip = mo[0][1] < mo[1][1] ? mo[0] : mo[1], a = K.mod(th(t, 0), TAU); (a > PI / 4 && a < 1.5 * PI ? pours : spills).push(lip); }
@@ -38,7 +38,7 @@
       // the trough beside the wheel, on its posts
       R.rect(trX[0], trY, trX[1] - trX[0], 3, 'wood', 1.1); R.rect(trX[0] + 0.6, trY + 0.6, trX[1] - trX[0] - 1.2, 1.6, 'water', 0.6);
       R.rect(trX[0] - 12, trY + 0.4, 12, 2.2, 'wood', 0.9); for (const x of [trX[0] - 10, trX[1] - 1]) R.rect(x, -Rw - 6, 1.4, trY + Rw + 6, 'wood', 0.8);
-      R.text('trough (beside the wheel)', trX[0] - 1, trY + 5, { size: 7.5 }); });
+      R.text('the trough stands beside the wheel', 0, -Rw - 10, { size: 8.5 }); });
     m.drawOver(R => { const t = m.phase(), g = R.g;
       fillA(R, [[-Rw - 10, -Rw - 6], [Rw + 10, -Rw - 6], [Rw + 10, yWl], [-Rw - 10, yWl]], 'water', 0.4); R.ground(-Rw - 10, -Rw - 6, Rw + 10, -Rw - 6);
       g.save(); g.strokeStyle = R.col('paper'); g.lineWidth = R.lw(0.8); for (let i = 0; i < 9; i++) { const x = -Rw - 10 + K.mod(i * 9 + t * 6, 2 * Rw + 20), y = yWl - 1.5 - (i % 3) * 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3, y); g.stroke(); } g.restore();
@@ -57,7 +57,7 @@
     m.touch('a pot only spills back into the stream as it comes out of it, never on the way up', () => spills.every(p => p[1] < yWl + 3 * imm) ? 0 : 1, 0.5);
     m.touch('each pot carries up at least a third of its fill', () => Math.max(0, capFull / 3 - carried), 1e-9);
     m.measure('Lift (stream to trough)', () => (trY - yWl).toFixed(0) + ' mm; each pot brings up ' + Math.round(100 * carried / capFull) + '% of what it holds under water');
-    m.setView(-Rw - 12, -Rw - 7, Rw + 12, Rw + 12);
+    m.setView(-Rw - 12, -Rw - 13, Rw + 12, Rw + 12);
     m.analysis = {
       input: { label: 'Wheel', unit: '°', fn: mm => K.mod(mm.phase(), TAU) * 180 / PI },
       outputs: [{ label: 'Water in one pot (÷ full)', unit: '', fn: mm => water(mm.phase(), 0) / capFull }],
@@ -67,7 +67,7 @@
   };
   S[442].params = [
     { key: 'Rw', label: 'Wheel radius', min: 22, max: 34, step: 1, value: 28, unit: 'mm' },
-    { key: 'gam', label: 'Pots’ slant forward from the radius', min: 30, max: 80, step: 1, value: 65, unit: '°' },
+    { key: 'gam', label: 'Pots’ slant forward from the radius', min: 57, max: 80, step: 1, value: 65, unit: '°' },
     { key: 'np', label: 'Pots', min: 6, max: 14, step: 1, value: 10, unit: '' }
   ];
   S[442].note = 'Drawn as a side view instead of Brown’s perspective. The trough stands beside the wheel, placed under where the slanted pots are found to pour; each pot spills part of its water as it comes out of the stream, since a jar can only hold what lies below its lip.';

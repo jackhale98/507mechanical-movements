@@ -39,7 +39,7 @@
       for (let i = 0; i < nd; i++) { const f = K.mod(i * 0.618, 1) * 0.9 + 0.05, se = (0.15 + 0.85 * K.mod(i * 0.381, 1)) * TAU * 0.98; const dt0 = 0.9;
         for (let j = 0; j * dt0 < per + dt0; j++) { const t0 = (Math.floor(t / dt0) - j) * dt0 + K.mod(i * 0.123, 1) * dt0, p = drop(f, se, t0, t); if (!p) continue; g.globalAlpha = Math.max(0, p[2]); g.beginPath(); g.arc(p[0], p[1], 0.45, 0, TAU); g.fill(); } }
       g.globalAlpha = 1;
-      R.text('a', -r2 * 0.8, -r2 * 0.25, { size: 12 }); R.text('b', r2 + Wv * 0.6 + 3, -2, { size: 12 }); R.text('c', rc * 0.45, rc * 0.25, { size: 11 }); R.text('c', -rc * 0.45, -rc * 0.25, { size: 11 });
+      R.text('a', -r2 * 0.8, -r2 * 0.25, { size: 12 }); R.text('b', r2 + gp + Wv * 0.37, -2, { size: 12 }); R.text('c', rc * 0.45, rc * 0.25, { size: 11 }); R.text('c', -rc * 0.45, -rc * 0.25, { size: 11 });
       R.arrowArc(0, 0, r2 + Wv + 6, 0.42 * PI, 0.05 * PI); R.text('escapes downward through c', 0, -r2 - Wv - 8, { size: 8.5 }); });
     // ---- what must hold
     m.rel('the wheel turns clockwise, the way the water goes round the scroll', mm => -mm.phase(), wheel, w, 1e-6);
@@ -48,12 +48,22 @@
     m.touch('a drop held between the radial vanes goes round at the wheel’s speed', mm => { const t = mm.phase(), t0 = t - (Ld / v + PI / wv + Tw * 0.5), p = drop(0.5, PI, t0, t), q = drop(0.5, PI, t0, t + 0.01); if (!p || !q) return 0;
       const a1 = Math.atan2(p[1], p[0]), a2 = Math.atan2(q[1], q[0]); return Math.abs(K.wrap(a2 - a1) / 0.01 + w); }, 1e-6);
     m.measure('Vanes’ speed ÷ water’s speed round', () => kv.toFixed(2));
+    // one drop from the scroll to the buckets c (repeated): first the vanes catch it up to their speed (a shock), then, held between them, it
+    // works inward at the wheel's speed and gives up the moment of momentum it had further out. Its energy: that of its speed in the scroll,
+    // and the pressure that drives it inward against its whirling
+    const cin = wv * r2, u2 = w * r2, H = cin * cin / 2 + (u2 * u2 - (w * rc) ** 2) / 2, sh = 0.1;
+    const drops = mm => Math.floor(mm.phase() / Tw);                                                            // drops gone through already are added up
+    const way = mm => K.mod(mm.phase() / Tw, 1), rAt = f => f < sh ? r2 : r2 - (r2 - rc) * (f - sh) / (1 - sh);
+    const given = f => 100 * (f < sh ? u2 * (cin - u2) * f / sh : u2 * (cin - u2) + u2 * u2 - (w * rAt(f)) ** 2) / H;
+    m.touch('the work, the shock and what is left in the water make up its energy', () => given(0.999999) / 100 + ((cin - u2) ** 2 / 2 + (w * rc) ** 2 / 2) / H - 1, 1e-4);
     m.setView(-Ld - 2, -r2 - Wv - 11, r2 + Wv + 9, r2 + Wv + 7);
     m.analysis = {
-      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
-      input: { label: 'Wheel (clockwise)', unit: '°', fn: mm => w * mm.phase() * 180 / PI }, cycle: TAU / w,
-      outputs: [{ label: 'Wheel', unit: '°', fn: mm => w * mm.phase() * 180 / PI }], keys: ['ratio'],
-      notes: ['The scroll keeps the water acting on every vane at once, not just at one place as in an undershot wheel. The water still leaves at the speed of the inner part of the wheel; the inclined buckets c give it a last push as it escapes.', 'With flat radial vanes the water strikes them with shock; curved vanes, as in the turbines that followed, take it more smoothly.']
+      force: false, // no force block: the water drives the wheel, and its turning moment is worked out from its moment of momentum
+      input: { label: 'Water’s way, from the scroll in to the buckets', unit: '%', fn: mm => 100 * way(mm) }, cycle: Tw,
+      outputs: [{ label: 'Work given to the vanes so far, share of the water’s energy', unit: '%', fn: mm => drops(mm) * given(1) + given(way(mm)) }, { label: 'Water’s way in towards the shaft so far', unit: 'mm', fn: mm => drops(mm) * (r2 - rc) + r2 - rAt(way(mm)) }],
+      keys: [],
+      extra: [{ label: 'Water’s energy given to the vanes (ideal, before the buckets c)', unit: '%', reduce: 'max', fn: mm => given(way(mm)) }, { label: 'Lost in the shock as the vanes catch it', unit: '%', reduce: 'value', fn: () => 50 * (cin - u2) ** 2 / H }, { label: 'Mean arm of the water’s push', unit: 'mm', reduce: 'value', fn: () => (r2 * cin - rc * rc * w) / cin }, { label: 'Water taken per turn, for each mm of depth', unit: 'mm²', reduce: 'value', fn: () => v * Wv * TAU / w }],
+      notes: ['The curves follow one drop from the edge of the wheel in to the buckets c.', 'The scroll keeps the water acting on every vane at once, not just at one place as in an undershot wheel. The water still leaves at the speed of the inner part of the wheel; the inclined buckets c give it a last push as it escapes.', 'With flat radial vanes the water strikes them with shock; curved vanes, as in the turbines that followed, take it more smoothly.']
     };
   };
   S[437].params = [

@@ -60,7 +60,7 @@
       for (const s of [1, -1]) for (const g of parts(t, s)) fillA(R, g.pts, g.kind === 'exhaust' ? 'faint' : 'accent', g.kind === 'steam' ? 0.45 : g.kind === 'carried' ? 0.25 : 0.4);
     });
     m.drawOver(R => { R.arrowArc(CL[0], CL[1], rp * 0.55, 0.35 * PI, 0.75 * PI); R.arrowArc(CR[0], CR[1], rp * 0.55, 0.65 * PI, 0.25 * PI);
-      R.text('steam', 3, yc + 7, { size: 8, align: 'left' }); R.text('exhaust', 3, -yc - 7, { size: 8, align: 'left' }); });
+      R.text('steam', 0, yc + 11.4, { size: 9 }); R.text('exhaust', 0, -yc - 11.8, { size: 9 }); });
     // ---- what must hold
     const foul = t => { let d = 0; for (let i = 0; i < G.oR.length; i += 2) { const q = G.oR[i], a = aR(t), x = CR[0] + q[0] * Math.cos(a) - q[1] * Math.sin(a), y = CR[1] + q[0] * Math.sin(a) + q[1] * Math.cos(a);
       const X = x - CL[0], Y = y - CL[1], r = Math.hypot(X, Y); if (r < Rt) d = Math.max(d, G.fL(Math.atan2(Y, X) - aL(t)) - r); } return d; };
@@ -72,7 +72,7 @@
     m.rel('the left piston turns anticlockwise, carrying steam round its outside from top to bottom', mm => mm.phase(), L, 1, 1e-6);
     m.touch('the lobes’ tips sweep the casing (within the clearance)', mm => Math.max(...[[CL, G.fL, aL(mm.phase())], [CR, G.fR, aR(mm.phase())]].map(([c, f, a]) => Math.max(0, f(0) - Rk, Rk - f(0) - clr))), 1e-6);
     m.measure('Lobes stand out', () => (Rt - rp).toFixed(1) + ' mm beyond the pitch circle');
-    m.setView(-rp - Rk - 5, -yc - 12, rp + Rk + 5, yc + 12);
+    m.setView(-rp - Rk - 5, -yc - 14, rp + Rk + 5, yc + 14);
     m.analysis = {
       input: { label: 'Left piston', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Right piston (clockwise)', unit: '°', fn: mm => -(aR(mm.phase()) - aR(0)) * 180 / PI, reverse: true, effort: { value: 10, label: 'Steam’s turning moment on the right piston' } }],

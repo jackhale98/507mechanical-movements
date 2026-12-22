@@ -33,37 +33,45 @@
     m.draw(ham, R => { R.rect(-5.6, -1.5, 11.2, 3, 'brass', 1.1); R.rect(-1.2, -16, 2.4, 14.5, 'steel', 1); R.rect(-3.5, -22, 7, 6, 'iron', 1.1); R.hatchRect(-3.5, -22, 7, 6, 1.3); });
     m.script(ham, t => ({ x: xH, y: yA(t) + 18, a: 0 }));
     const yCb = yHb + 11 + 18 - 3, yCt = yCb + St + 6;
-    m.drawUnder(R => { const t = m.phase(), g = R.g, e = ecc(t), ya = yA(t) + 18, yp = yPl(t);
+    // the eccentric on E, set back from the crank by the lag; its rod takes the slide valve's stem along the top
+    const ec = 2.5, Le = Math.hypot(xH - 16 - E[0], yCt + 6.4 - E[1]), sl = Math.atan2(E[1] - yCt - 6.4, xH - 16 - E[0]), eC = t => [E[0] + ec * Math.sin(th(t) - Lag + sl), E[1] + ec * Math.cos(th(t) - Lag + sl)],   // (sl: the rod's own slope, allowed for in setting it)
+      stem = t => { const c = eC(t); return c[0] + Math.sqrt(Le * Le - (c[1] - yCt - 6.4) ** 2); };
+    m.drawUnder(R => { const t = m.phase(), g = R.g, e = ecc(t), ce = eC(t), ya = yA(t) + 18, yp = yPl(t);
       // the frame: hollow, the reservoir C; the anvil under the head
       const fr = [[-40, -40], [40, -40], [40, -36], [32, -36], [30, -24], [14, -24], [12, -36], [6, -36], [8, yCt + 6], [-6, yCt + 6], [-6, 30], [-14, 30], [-14, -20], [-40, -20]];
       R.poly(fr, 'iron', 1.1); g.save(); g.globalAlpha = 0.3; R.poly([[-12, -18], [-12, 28], [-8, 28], [-8, -18]], 'steel', 0.6); g.restore(); R.text('C', -10, 6, { size: 11 });
       R.rect(xH - 7, -24, 14, 3, 'iron', 1); R.rect(xH - 5, -21, 10, 2, 'brass', 0.9);
+      R.circle(ce[0], ce[1], 9.6, 'steel', 1); R.circle(ce[0], ce[1], 8.2, 'iron', 1);   // the eccentric in its strap, behind the wheel
+      // brackets carrying the hammer's cylinder on the frame
+      for (const y of [yCb - 2, yCt - 1]) R.rect(5, y, xH - 7.6 - 5, 2.6, 'iron', 1);
       // the air pump D in the base: barrel, suction valve in its foot, delivery passage into the reservoir
-      R.rect(xP - 6.6, -36, 2, 30, 'paper', 1); R.rect(xP + 4.6, -36, 2, 30, 'paper', 1); R.rect(xP - 6.6, -38, 13.2, 2, 'iron', 1);
+      const hD = E[1] + rc - Ld + 37; R.rect(xP - 6.6, -36, 2, hD, 'paper', 1); R.rect(xP + 4.6, -36, 2, hD, 'paper', 1); R.rect(xP - 6.6, -38, 13.2, 2, 'iron', 1);
       g.save(); g.globalAlpha = 0.15 + 0.35 * del(t); R.rect(xP - 4.6, -36, 9.2, yp - 5 + 36, 'steel', 0.1); g.restore();
       R.rect(xP + 6.6, -34, 8, 2.4, 'paper', 0.8);
       // the hammer's cylinder B, the slide valve's chest on top fed from C, the air above or below the piston
       R.rect(xH - 7.6, yCb, 2, yCt - yCb, 'iron', 1); R.rect(xH + 5.6, yCb, 2, yCt - yCb, 'iron', 1); R.rect(xH - 7.6, yCt, 15.2, 2, 'iron', 1); R.rect(xH - 7.6, yCb - 2, 15.2, 2, 'iron', 1);
       g.save(); g.globalAlpha = 0.4; if (e > 0) R.rect(xH - 5.6, yCb, 11.2, ya - 1.5 - yCb, 'accent', 0.1); else R.rect(xH - 5.6, ya + 1.5, 11.2, yCt - ya - 1.5, 'accent', 0.1); g.restore();
-      R.rect(xH - 7, yCt + 2, 14, 6, 'iron', 1); R.rect(-6, yCt + 3, xH - 7 + 6, 3, 'accent', 0.9);
+      R.rect(xH - 7, yCt + 2, 14, 6, 'iron', 1); R.rect(-6, yCt + 2.2, xH - 7 + 6, 2, 'accent', 0.9);
       R.rect(xH + 7.6, yCb + 1, 3, yCt + 4 - yCb - 1, e > 0 ? 'accent' : 'faint', 0.8); R.rect(xH + 5.6, yCb + 1, 2, 2, e > 0 ? 'accent' : 'faint', 0.5);
-      R.text('B', xH + 13, yCt - 4, { size: 11 }); R.text('D', xP - 10, -26, { size: 11 }); R.text('E', E[0] - 10, E[1] + 6, { size: 11 }); });
-    m.drawOver(R => { const t = m.phase(), g = R.g, e = ecc(t), sv = e * 2.5;
+      R.text('B', xH + 13, yCt - 4, { size: 11 }); R.text('D', xP - 10, -26, { size: 11 }); R.text('E', E[0] - 15, E[1] + 6, { size: 11 }); R.text('A', xH - 11, ya + 0.5, { size: 11 }); });
+    m.drawOver(R => { const t = m.phase(), g = R.g, e = ecc(t), xs = stem(t), sv = xs - (xH - 16), ce = eC(t), ux = (xs - ce[0]) / Le, uy = (yCt + 6.4 - ce[1]) / Le;
       // slide valve and its rod along the top to the eccentric on E
-      R.rect(xH - 3 + sv, yCt + 3.5, 6, 3, 'brass', 1); R.line(xH - 3 + sv, yCt + 5, E[0] + 9, E[1] - 2 + 0, 1.2); R.circle(E[0], E[1], 3.4, null, 1);
+      R.rect(xH - 3 + sv, yCt + 3.5, 6, 3, 'brass', 1); R.line(xs, yCt + 6.4, xH - 3 + sv, yCt + 6.4, 1.2); for (const [w, c] of [[3.4, 'ink'], [2, 'steel']]) R.line(ce[0] + 9.6 * ux, ce[1] + 9.6 * uy, xs, yCt + 6.4, w, c); R.circle(xs, yCt + 6.4, 0.9, 'paper', 0.9);
       // pump valves: suction flap in the foot, delivery flap into the reservoir
       g.save(); g.translate(xP - 3, -36); g.rotate(0.9 * suc(t)); R.rect(0, -0.4, 6, 0.8, 'iron', 0.8); g.restore();
       g.save(); g.translate(xP + 6.6, -31.6); g.rotate(-PI / 2 + 0.9 * del(t)); R.rect(0, -0.4, 3, 0.8, 'iron', 0.8); g.restore();
       if (del(t) > 0.3) arrow(R, xP + 6, -33, xP + 14, -33); if (suc(t) > 0.3) arrow(R, xP, -44, xP, -37);
-      arrow(R, 0, yCt + 4.5, xH - 8, yCt + 4.5);
+      arrow(R, 0, yCt + 3.2, xH - 8, yCt + 3.2);
       R.text(e > 0 ? 'air let in below A: the hammer rises' : 'air let in above A: the head is driven down', 0, -48, { size: 9.5 }); });
     // ---- what must hold
     m.touch('the hammer rises only with the air below its piston, and falls only with it above', mm => { const t = mm.phase(), v = vA(t), e = ecc(t); return Math.abs(v) > 0.2 && Math.sign(v) !== Math.sign(e) ? 1 : 0; }, 1e-9);
     m.touch('pump: suction valve shut on the down-stroke, delivery valve shut on the up-stroke', mm => { const t = mm.phase(); return vPl(t) < 0 ? suc(t) : del(t); }, 1e-4);
+    m.touch('the eccentric rod keeps its length, and moves the valve with the eccentric', mm => { const t = mm.phase(), c = eC(t), s = stem(t) - (xH - 16); return Math.max(Math.abs(Math.hypot(stem(t) - c[0], yCt + 6.4 - c[1]) - Le), Math.abs(s - ec / Math.cos(sl) * ecc(t))); }, 0.25);
     m.touch('the pump rod keeps its length', mm => { const t = mm.phase(), p = pin(t); return Math.hypot(p[0] - xP, p[1] - yPl(t)) - Ld; }, 1e-9);
+    m.touch('the pump’s plunger stays in its barrel', mm => { const y = yPl(mm.phase()); return Math.max(0, y - (E[1] + rc - Ld + 1), -36 - (y - 5)); }, 1e-9);
     m.touch('the piston stays in its cylinder', mm => { const y = yA(mm.phase()) + 18; return Math.max(0, yCb + 1.5 - y) + Math.max(0, y + 1.5 - yCt); }, 1e-9);
     m.rel('the valve and the pump are worked from the same shaft: one stroke of each per turn', shaft, mm => th(mm.phase()), -1, 1e-6);
-    m.setView(-48, -52, 44, E[1] + 12);
+    m.setView(-48, -52, 44, E[1] + 16);
     m.analysis = {
       input: { label: 'Shaft E', unit: '°', fn: mm => K.mod(th(mm.phase()), TAU) * 180 / PI },
       outputs: [{ label: 'Hammer', force: false /* the compressed air drives the hammer; the shaft only drives the pump that fills the reservoir */, unit: 'mm', fn: mm => yA(mm.phase()) }, { label: 'Pump plunger', unit: 'mm', fn: mm => yPl(mm.phase()) }],

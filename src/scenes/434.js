@@ -58,26 +58,33 @@
     m.rel('the wheel turns steadily clockwise', mm => -w * mm.phase(), wheel, 1, 1e-6);
     m.touch('the guides throw the water round the way the wheel turns (clockwise)', () => T.ctIn > 0 ? 0 : 1, 0.5);
     m.touch('the water enters the wheel’s vanes without shock (vane angle = angle of its speed relative to the wheel)', () => { const wt = T.ctIn - T.u1, b = Math.atan2(Q / cfg.r1, wt); return Math.abs(b - T.beta1); }, 1e-9);
-    m.touch('work is done on the wheel: the water’s moment of momentum falls through it (u1 c1 − u2 c2 > 0)', () => Math.max(0, -(T.u1 * T.ctIn - T.u2 * T.ct2)), 1e-9);
+    m.touch('work is done on the wheel: the water’s moment of momentum falls through it (u1 c1 − u2 c2 > 0)', () => Math.max(0, -(T.u1 * T.ctIn - T.u2 * T.ct2)), 1e-9).why = 'So fast a wheel, with vanes turned back so little, would throw the water out running round faster than it came in: it would have to be driven, like a pump. Turn it slower, or turn the vanes’ outlets further back.';
+    m.touch('the speeds along the vanes give the work the triangles do', () => ctAt(0) - T.ctIn + ctAt(1) - T.ct2, 1e-6);
     const tr = (a0, t0, t) => { const p = T.where(a0, t0, t); return p ? [p[0] * Math.cos(p[1]), p[0] * Math.sin(p[1])] : null; };
+    // one drop's way through the wheel (0 to 1 of the radial distance, repeated): its speed round there, and the work it has given up so far
+    const tw = Math.abs(cfg.r2 ** 2 - cfg.r1 ** 2) / (2 * Q), way = mm => { const f = K.mod(mm.phase() / tw, 1); return (Math.sqrt(cfg.r1 ** 2 + f * (cfg.r2 ** 2 - cfg.r1 ** 2)) - cfg.r1) / (cfg.r2 - cfg.r1); };
+    const drops = mm => Math.floor(mm.phase() / tw), lost = u => 1 - ctAt(u) / T.ctIn;                          // drops gone through already: their work is added up, the curve starting again for each
+    const ctAt = u => { const r = cfg.r1 + (cfg.r2 - cfg.r1) * u; return w * r + Q / r / Math.tan(T.beta1 + (cfg.beta2 - T.beta1) * u); };
+    const shareAt = k => { const w1 = k * T.ctIn / cfg.r1, c2 = w1 * cfg.r2 + Q / cfg.r2 / Math.tan(cfg.beta2), W = w1 * (cfg.r1 * T.ctIn - cfg.r2 * c2); return W <= 0 ? 0 : W / (W + 0.5 * ((Q / cfg.r2) ** 2 + c2 * c2)); };
+    let kBest = 0.05; for (let k = 0.05; k <= 1.5; k += 0.01) if (shareAt(k) > shareAt(kBest)) kBest = k;
+    const given = u => { const r = cfg.r1 + (cfg.r2 - cfg.r1) * u, W = w * (cfg.r1 * T.ctIn - r * ctAt(u)), Wt = T.u1 * T.ctIn - T.u2 * T.ct2; return 100 * W / (Wt + 0.5 * ((Q / cfg.r2) ** 2 + T.ct2 ** 2)); };
     const eff = (T.u1 * T.ctIn - T.u2 * T.ct2) / (T.u1 * T.ctIn - T.u2 * T.ct2 + 0.5 * ((Q / cfg.r2) ** 2 + T.ct2 ** 2));
     m.measure('Wheel’s speed at its inlet ÷ water’s speed round', () => ku.toFixed(2));
     const Rv = Math.max(cfg.rg0, cfg.rg1, cfg.r1, cfg.r2) + 12;
     m.setView(-Rv, -Rv, Rv, Rv);
     m.analysis = {
-      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
-      input: { label: 'Wheel (clockwise)', unit: '°', fn: mm => w * mm.phase() * 180 / PI }, cycle: TAU / w,
-      outputs: [{ label: 'Wheel', unit: '°', fn: mm => w * mm.phase() * 180 / PI }],
-      keys: ['ratio'],
-      extra: [{ label: 'Wheel vanes’ inlet angle (from the tangent)', unit: '°', reduce: 'value', fn: () => T.beta1 * 180 / PI }, { label: 'Share of the water’s energy given to the wheel (no losses but what leaves)', unit: '%', reduce: 'value', fn: () => 100 * eff }],
-      notes: ['The water comes down the centre, is turned by the fixed guides A to run round the way the wheel goes, passes outward through the wheel B and leaves all round its rim; the wheel takes its moment of momentum (u1·c1 − u2·c2 per unit mass, Euler’s turbine equation).', 'The water’s path in the wheel is drawn as it really goes: along the vanes relative to the wheel, which carries the vanes round meanwhile.']
+      force: false, // no force block: the water drives the wheel, and its turning moment is worked out from its moment of momentum
+      input: { label: 'Water’s way through the wheel', unit: '%', fn: mm => 100 * way(mm) }, cycle: tw,
+      outputs: [{ label: 'Work given to the wheel so far, share of the water’s energy', unit: '%', fn: mm => drops(mm) * given(1) + given(way(mm)) }, { label: 'Speed round the water has lost so far, ÷ its speed round on entering', unit: '×', fn: mm => drops(mm) * lost(1) + lost(way(mm)) }],
+      keys: [],
+      extra: [{ label: 'Wheel vanes’ inlet angle (from the tangent)', unit: '°', reduce: 'value', fn: () => T.beta1 * 180 / PI }, { label: 'Share of the water’s energy given to the wheel (no losses but what leaves)', unit: '%', reduce: 'value', fn: () => 100 * eff }, { label: 'Most they could give, with these vanes', unit: '%', reduce: 'value', fn: () => 100 * shareAt(kBest) }, { label: 'The wheel’s speed ÷ water’s speed that gives it', unit: '', reduce: 'value', fn: () => kBest }],
+      notes: ['The curves follow one drop from the wheel’s inlet to its outlet; the turning moment comes from its loss of moment of momentum on the way.', 'The water comes down the centre, is turned by the fixed guides A to run round the way the wheel goes, passes outward through the wheel B and leaves all round its rim; the wheel takes its moment of momentum (u1·c1 − u2·c2 per unit mass, Euler’s turbine equation).', 'The water’s path in the wheel is drawn as it really goes: along the vanes relative to the wheel, which carries the vanes round meanwhile.']
     };
   };
   S[434].params = [
     { key: 'alphaD', label: 'Guides’ outlet angle (from the tangent)', min: 12, max: 45, step: 1, value: 24, unit: '°' },
-    { key: 'beta2D', label: 'Wheel vanes’ outlet angle (from the direction of turning)', min: 95, max: 170, step: 1, value: 150, unit: '°' },
-    { key: 'ku', label: 'Wheel’s speed at its inlet ÷ the water’s speed round there', min: 0.3, max: 1.2, step: 0.05, value: 0.7, unit: '' }
+    { key: 'beta2D', label: 'Wheel vanes’ outlet angle (from the direction of turning)', min: 140, max: 170, step: 1, value: 160, unit: '°' },
+    { key: 'ku', label: 'Wheel’s speed at its inlet ÷ the water’s speed round there', min: 0.3, max: 0.8, step: 0.05, value: 0.7, unit: '' }
   ];
-  S[434].feasible = p => p.beta2D < 95 ? 'The wheel’s vanes must turn the water back at their outlet (more than 90° from the direction of turning) for it to do work by reaction.' : null;
 
 })();

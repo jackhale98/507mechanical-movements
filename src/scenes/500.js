@@ -69,8 +69,8 @@
     };
   };
   S[500].params = [
-    { key: 'wmax', label: 'Rise of the disk’s centre at full pressure', min: 0.8, max: 2.4, step: 0.1, value: 1.6, unit: 'mm' },
-    { key: 'at', label: 'Sector’s tail, pivot to link', min: 2.2, max: 4, step: 0.1, value: 2.6, unit: 'mm' },
+    { key: 'wmax', label: 'Rise of the disk’s centre at full pressure', min: 0.8, max: 1.8, step: 0.1, value: 1.6, unit: 'mm' },
+    { key: 'at', label: 'Sector’s tail, pivot to link', min: 2.4, max: 4, step: 0.1, value: 2.6, unit: 'mm' },
     { key: 'Rs', label: 'Sector, pitch radius', min: 8, max: 13, step: 0.5, value: 11, unit: 'mm' }
   ];
 })();

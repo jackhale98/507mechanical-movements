@@ -8,9 +8,9 @@
      on up C. The flows are kept consistent: what goes out at C (by weight) is the water drawn up B plus the steam from A. */
   S[475] = m => {
     const { ratio, wC } = m.params, wB = 9, yB0 = -46, yD0 = -18, yD1 = 16, yC1 = 44, T0 = 2.5, T = 10;
-    const ms = 1, mw = ratio * ms;                                         // steam and water by weight, per unit time
-    const vB = mw / wB, vC = (mw + ms) / wC, vA = 6;
-    const noz = [3.5, 2], nozDir = [0, 1];
+    const ms = 9, mw = ratio * ms;                                         // steam and water, per unit time (as volumes of water)
+    const vB = mw / (wB * wB), vC = (mw + ms) / (wC * wC);                 // round pipes: speeds as the flow ÷ the bore squared
+    const noz = [Math.min(3.5, wC / 2 - 1), 2], nozDir = [0, 1];
     const phase = t => K.mod(t, T), lvlB = t => { const u = phase(t); return u < T0 ? yB0 + 8 + (yD0 + 6 - yB0 - 8) * K.smooth(u / T0) : yD0 + 6; };
     const steady = t => phase(t) >= T0;
     const bulge = []; for (let i = 0; i <= 24; i++) { const y = yD0 + (yD1 - yD0) * i / 24, w = Math.max(wB, wC) / 2 + 9 * Math.sin(PI * i / 24) ** 0.8; bulge.push([w, y]); }
@@ -37,17 +37,17 @@
       else { for (let j = 0; j < 5; j++) { const y = yD1 + K.mod(12 * u + j * 6, 28); g.fillStyle = R.colors.faint; g.beginPath(); g.arc(Math.sin(j * 2) * wC * 0.25, y, 0.8, 0, TAU); g.fill(); } }
       R.text(steady(t) ? 'water drawn up B and carried on up C in a steady stream' : 'the jet drives out the air; the water rises up B', 0, yB0 - 20, { size: 9.5 }); });
     // ---- what must hold
-    m.touch('what leaves by C is the water drawn up B and the steam from A, by weight', () => vC * wC - (vB * wB + ms), 1e-9);
+    m.touch('what leaves by C is the water drawn up B and the steam from A, by weight', () => vC * wC * wC - (vB * wB * wB + ms), 1e-9);
     m.touch('the nozzle points straight up C’s bore', () => Math.max(0, Math.abs(noz[0]) - wC / 2 + 1) + Math.abs(nozDir[0]), 1e-9);
     m.touch('the water stands lower in B until the air is out, then flows', mm => { const t = mm.phase(); return steady(t) ? Math.max(0, yD0 + 6 - lvlB(t) - 1e-9) : 0; }, 1e-9);
     m.touch('the water only rises in B while the air is driven out', mm => { const t = mm.phase(); return !steady(t) && phase(t) < T0 - 0.02 && lvlB(t + 0.01) < lvlB(t) - 1e-12 ? 1 : 0; }, 1e-9);
     m.setView(-36, yB0 - 24, 36, yC1 + 6);
     m.analysis = {
       input: { label: 'Time', unit: 's', fn: mm => phase(mm.phase()) }, cycle: T,
-      outputs: [{ label: 'Water level in B', unit: 'mm', fn: mm => lvlB(mm.phase()) }],
-      keys: ['travel'],
-      extra: [{ label: 'Speed up B', unit: 'mm/s', reduce: 'value', fn: () => vB }, { label: 'Speed up C', unit: 'mm/s', reduce: 'value', fn: () => vC }],
-      notes: ['No moving parts: the steam gives up its momentum to the water and condenses in it. Compressed air may be used instead of steam; it does not condense, so it goes up C with the water.']
+      outputs: [{ label: 'Water thrown out so far', unit: 'mm³', fn: mm => { const t = mm.phase(); return PI / 4 * mw * (Math.floor(t / T) * (T - T0) + Math.max(0, phase(t) - T0)); } }],
+      keys: ['travel', 'dwell'],
+      extra: [{ label: 'Speed up C ÷ speed up B', unit: '×', reduce: 'value', fn: () => vC / vB }, { label: 'Steam in what leaves by C, by weight', unit: '%', reduce: 'value', fn: () => 100 / (ratio + 1) }],
+      notes: ['Nothing comes for the first ' + T0 + ' s, while the jet drives out the air and the water climbs B; then the stream is steady. The start is shown again every ' + T + ' s.', 'No moving parts: the steam gives up its momentum to the water and condenses in it. Compressed air may be used instead of steam; it does not condense, so it goes up C with the water.']
     };
   };
   S[475].params = [

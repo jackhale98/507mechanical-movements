@@ -27,12 +27,13 @@
     const slats = (R, C, n, off, fill) => { const p = TAU * Rm / n; for (let k = 0; k < n; k++) { const s0 = K.mod(off + k * p + PI * Rm, TAU * Rm) - PI * Rm; const pts = C.map(([s, y]) => [s0 + s, y]); if (!pts.every(q => near(q[0]))) continue;
       const scr = pts.map(([s, y]) => [X(s), y]); R.polyline(scr, 'ink', 2.2); R.polyline(scr, fill, 1.1); } };
     const ycas = 32, Wc = Rm + 4;
+    const yOut = yW1 - 16, draft = [[-Wc, yW1], [-Wc, yOut], [Wc, yOut], [Wc, yW1]];   // the draft-tube under the wheel, open below
     m.drawUnder(R => { const t = m.phase();
       // the casing: walls, cover, the inlet from the right, the water in it, the draft below
       fillA(R, [[-Wc, yG0], [Wc, yG0], [Wc, ycas - 6], [-Wc, ycas - 6]], 'water', 0.28);
       fillA(R, [[Wc, ycas - 16], [Wc + 14, ycas - 2], [Wc + 14, ycas + 6], [Wc, ycas - 6]], 'water', 0.28);
-      fillA(R, [[-Rm - 2, yW1 - 12], [Rm + 2, yW1 - 12], [Rm + 2, yW1], [-Rm - 2, yW1]], 'water', 0.2);
-      for (const s of [-1, 1]) { R.rect(s > 0 ? Wc : -Wc - 2, s > 0 ? yW1 - 4 : yW1 - 4, 2, s > 0 ? ycas - 16 - (yW1 - 4) : ycas - yW1 + 4, 'iron', 1.1); R.hatchRect(s > 0 ? Wc : -Wc - 2, yW1 - 4, 2, s > 0 ? ycas - 16 - (yW1 - 4) : ycas - yW1 + 4, 1.2); }
+      fillA(R, draft, 'water', 0.2);
+      for (const s of [-1, 1]) { const x0 = s > 0 ? Wc : -Wc - 2, h = (s > 0 ? ycas - 16 : ycas) - yOut; R.rect(x0, yOut, 2, h, 'iron', 1.1); R.hatchRect(x0, yOut, 2, h, 1.2); }
       R.poly([[Wc, ycas - 16], [Wc + 16, ycas], [Wc + 16, ycas + 2], [Wc, ycas - 13.5]], 'iron', 1); R.poly([[Wc, ycas - 6], [Wc + 8, ycas + 2], [Wc + 16, ycas + 10], [Wc + 16, ycas + 12], [Wc + 7, ycas + 3.5], [Wc, ycas - 3.6]], 'iron', 1);
       R.rect(-Wc - 2, ycas - 2, 2 * Wc + 4, 2.4, 'iron', 1.1); R.rect(-Wc - 2, ycas - 6, Wc + 2, 4, 'iron', 1.1); R.rect(Wc - 1, ycas - 6, 3, 4, 'iron', 1);
       // the drum: the shutes' ring (fixed) and the wheel's ring
@@ -40,20 +41,20 @@
       slats(R, gC, ng, 0, 'iron');
       slats(R, wC, nb, u * t, 'brass');
       R.rect(-Wc - 2, yG1 - 0.4, Wc + 2 - Rm - 2 + 0.01, 0.8, 'iron', 0.8); R.rect(Rm + 2, yG1 - 0.4, Wc - Rm - 2 + 2, 0.8, 'iron', 0.8);
-      // under the wheel: the step and the outlet
-      R.poly([[-Wc - 2, yW1 - 4], [-Rm + 2, yW1 - 4], [-Rm + 6, yW1 - 14], [Rm - 6, yW1 - 14], [Rm - 2, yW1 - 4], [Wc + 2, yW1 - 4], [Wc + 2, yW1 - 6], [Rm, yW1 - 6], [Rm - 4, yW1 - 16], [-Rm + 4, yW1 - 16], [-Rm, yW1 - 6], [-Wc - 2, yW1 - 6]], 'iron', 1);
+      // under the wheel: the bridge that carries the step, a narrow bar the water passes on either side of
+      R.poly([[-Wc, yW1 - 5], [-Rm + 4, yW1 - 7], [-4, yW1 - 13], [4, yW1 - 13], [Rm - 4, yW1 - 7], [Wc, yW1 - 5], [Wc, yW1 - 6.6], [Rm - 4, yW1 - 8.6], [4.4, yW1 - 14.8], [-4.4, yW1 - 14.8], [-Rm + 4, yW1 - 8.6], [-Wc, yW1 - 6.6]], 'iron', 1);
     });
     m.drawOver(R => { const t = m.phase(), g = R.g;
       // the shaft, with a collar on the wheel's hub, and a mark turning with it
       R.rect(-1.6, yW1 - 13, 3.2, ycas + 8 - yW1 + 13, 'steel', 1); R.rect(-4, yW1 - 1, 8, 2, 'iron', 0.9); const mk = -1.4 * Math.sin(w * t + 0.5); if (Math.cos(w * t + 0.5) > 0) R.line(mk, yW1 + 2, mk, ycas, 1.1);
-      R.rect(-3, ycas + 0.4, 6, 2.2, 'iron', 1); R.rect(-4.5, ycas + 6, 9, 1.6, 'iron', 1); R.rect(-3, yW1 - 15, 6, 2.2, 'iron', 1);
+      R.rect(-3, ycas + 0.4, 6, 2.2, 'iron', 1); R.rect(-4.5, ycas + 6, 9, 1.6, 'iron', 1); R.rect(-3, yW1 - 13.4, 6, 2, 'iron', 1);
       // the water through the rings, seen on the near side
       g.fillStyle = R.col('water'); const dy = yG0 - yW1 + 10, per = (yG0 + 8 - (yW1 - 10)) / ca, step = 0.25;
       for (let i = 0; i < 40; i++) { const s0 = (i + 0.5) / 40 * TAU * Rm; for (let j = 0; j * step < per; j++) { const t0 = (Math.floor(t / step) - j) * step + K.mod(i * 0.29, 1) * step, y = yG0 + 8 - ca * (t - t0); if (y < yW1 - 10 || y > yG0 + 8) continue;
         let s; if (y >= yG0) s = s0; else if (y >= yG1) s = s0 + sAt(gC, y); else { const sG = s0 + sAt(gC, yG1), tG = t0 + (yG0 + 8 - yG1) / ca; if (y >= yW0) s = sG + ct * (t - tG); else { const tW = t0 + (yG0 + 8 - yW0) / ca, sIn = sG + ct * (tW - tG), rel = sIn + u * tW;
           if (y >= yW1) s = rel + sAt(wC, y) + u * t; else { const tO = t0 + (yG0 + 8 - yW1) / ca; s = rel + sAt(wC, yW1) + u * tO + ct2 * (t - tO); } } }
-        s = K.mod(s + PI * Rm, TAU * Rm) - PI * Rm; if (!near(s)) continue; g.beginPath(); g.arc(X(s), y, 0.42, 0, TAU); g.fill(); } }
-      R.text('b', -Wc + 4, ycas - 12, { size: 12 }); R.text('a', -Wc + 0.5, yG0 + 1.8, { size: 11 }); R.text('c', -Wc + 0.5, yW1 + 1, { size: 11 });
+        s = K.mod(s + PI * Rm, TAU * Rm) - PI * Rm; if (!near(s) ) continue; g.beginPath(); g.arc(X(s), y, 0.42, 0, TAU); g.fill(); } }
+      R.text('b', -Wc + 4, ycas - 12, { size: 12 }); R.line(-Wc - 4.6, (yG0 + yG1) / 2, -Rm - 0.5, (yG0 + yG1) / 2, 0.7); R.text('a', -Wc - 6, (yG0 + yG1) / 2, { size: 12 }); R.line(-Wc - 4.6, (yW0 + yW1) / 2, -Rm - 0.5, (yW0 + yW1) / 2, 0.7); R.text('c', -Wc - 6, (yW0 + yW1) / 2, { size: 12 });
       R.line(Wc + 12, ycas + 3, Wc + 3, ycas - 6, 1.3, 'accent'); R.poly([[Wc + 1.8, ycas - 7.4], [Wc + 4.6, ycas - 6.4], [Wc + 3.4, ycas - 4.6]], 'accent', 0.1);
       R.line(Rm * 0.45, yW1 - 2.2, -Rm * 0.45, yW1 - 2.2, 1.2, 'accent'); R.poly([[-Rm * 0.45 - 2, yW1 - 2.2], [-Rm * 0.45 + 0.4, yW1 - 1.2], [-Rm * 0.45 + 0.4, yW1 - 3.2]], 'accent', 0.1);
       R.text('near side of the wheel moves this way', 0, yW1 - 19, { size: 8.5 }); });
@@ -63,16 +64,18 @@
     m.touch('work is done on the wheel: the water’s speed round falls through it (u (c1 − c2) > 0)', () => Math.max(0, -(u * (ct - ct2))), 1e-9);
     m.touch('there are more buckets than shutes', () => nb > ng ? 0 : 1, 0.5);
     m.rel('the wheel turns steadily (its near side moving left)', mm => mm.phase(), mm => u * mm.phase(), u, 1e-9);
+    // one drop's way down through the wheel (0 to 1, repeated) and its speed round there
+    const way = mm => K.mod(mm.phase() * ca / (yW0 - yW1), 1), ctAt = f => u + ca / Math.tan(b1 + (b2 - b1) * f), drops = mm => Math.floor(mm.phase() * ca / (yW0 - yW1)), lost = f => 1 - ctAt(f) / ct;   // drops gone through already are added up
     const eff = u * (ct - ct2) / (u * (ct - ct2) + 0.5 * (ca * ca + ct2 * ct2));
-    m.measure('Water’s speed round leaving ÷ entering', () => (ct2 / ct).toFixed(2));
-    m.setView(-Wc - 6, yW1 - 21, Wc + 18, ycas + 9);
+    m.measure('Water’s speed round leaving ÷ entering', () => (ct2 / ct).toFixed(2).replace('-', '−'));
+    m.setView(-Wc - 9, yW1 - 21, Wc + 18, ycas + 9);
     m.analysis = {
-      force: false, // no force block: water drives the wheel: the input here is the wheel itself and the output a part of it, carrying no load of its own
-      input: { label: 'Wheel', unit: '°', fn: mm => w * mm.phase() * 180 / PI }, cycle: TAU / w,
-      outputs: [{ label: 'A bucket, across the drawing', unit: 'mm', fn: mm => X(K.mod(u * mm.phase() + PI * Rm, TAU * Rm) - PI * Rm) }],
-      keys: ['travel'],
-      extra: [{ label: 'Buckets’ inlet angle (from the plane of the wheel)', unit: '°', reduce: 'value', fn: () => b1 * 180 / PI }, { label: 'Share of the water’s energy given to the wheel (no losses but what leaves)', unit: '%', reduce: 'value', fn: () => 100 * eff }],
-      notes: ['A parallel-flow (axial) turbine: the water keeps its distance from the shaft, so the work is u (c1 − c2) per unit mass with one speed u, and the wheel may stand above the tail-water with a draft-tube below it.']
+      force: false, // no force block: the water drives the wheel, and its push is worked out from the change of its speed round
+      input: { label: 'Water’s way down through the wheel', unit: '%', fn: mm => 100 * way(mm) }, cycle: (yW0 - yW1) / ca,
+      outputs: [{ label: 'Work given to the wheel so far, share of the water’s energy', unit: '%', fn: mm => 100 * u * ct * (drops(mm) * lost(1) + lost(way(mm))) / (u * (ct - ct2) + 0.5 * (ca * ca + ct2 * ct2)) }, { label: 'Speed round the water has lost so far, ÷ its speed round on entering', unit: '×', fn: mm => drops(mm) * lost(1) + lost(way(mm)) }],
+      keys: [],
+      extra: [{ label: 'Buckets’ inlet angle (from the plane of the wheel)', unit: '°', reduce: 'value', fn: () => b1 * 180 / PI }, { label: 'Share of the water’s energy given to the wheel (no losses but what leaves)', unit: '%', reduce: 'value', fn: () => 100 * eff }, { label: 'Leaves with this much of its speed round', unit: '×', reduce: 'value', fn: () => ct2 / ct }],
+      notes: ['The curves follow one drop from the top of the wheel to the bottom; its push on the buckets is the rate at which it loses its speed round.', 'A parallel-flow (axial) turbine: the water keeps its distance from the shaft, so the work is u (c1 − c2) per unit mass with one speed u, and the wheel may stand above the tail-water with a draft-tube below it.']
     };
   };
   S[436].params = [

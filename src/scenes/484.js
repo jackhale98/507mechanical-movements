@@ -48,7 +48,7 @@
       input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, cycle: p / (V * (1 - s)),
       outputs: [{ label: 'Shaft', unit: '°', fn: mm => -th(mm.phase()) * 180 / PI }],
       keys: ['travel'],
-      extra: [{ label: 'Shaft turns per pitch of stream travel', unit: '', reduce: 'value', fn: () => 1 - s }],
+      extra: [{ label: 'Shaft turns per pitch of stream travel', unit: '×', reduce: 'value', fn: () => 1 - s }, { label: 'Speed of the vane’s edge round ÷ the stream’s', unit: '×', reduce: 'value', fn: () => TAU * Rv * (1 - s) / p }, { label: 'Slope of the vane’s edge to the stream', unit: '°', reduce: 'value', fn: () => Math.atan(TAU * Rv / p) * 180 / PI }, { label: 'Stream’s area that the vane catches', unit: 'mm²', reduce: 'value', fn: () => PI * (Rv * Rv - rc * rc) }],
       notes: ['A fine pitch turns faster for a given stream but presses less round; a coarse one the reverse. The best work is got with a moderate slip, the vane’s pattern going at a good fraction of the stream’s speed.', 'The same vane turned by power becomes a screw propeller or an Archimedean screw pump (Nos. 488, and the water-raising screws).']
     };
   };

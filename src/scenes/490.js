@@ -40,13 +40,13 @@
       // the wheel, edge-on: its rim, spokes' ends and handles
       R.rect(xw - 1.6, -Rw, 3.2, 2 * Rw, 'wood', 1.1);
       for (let k = 0; k < 8; k++) { const b = a + k * TAU / 8, y0 = Rw * Math.sin(b), y1 = (Rw + 5) * Math.sin(b); if (Math.cos(b) > 0) { R.rect(xw - 0.7, Math.min(y0, y1), 1.4, Math.abs(y1 - y0) + 0.01, 'wood', 0.8); R.circle(xw, y1, 1.3, 'wood', 0.9); } }
-      R.text('rudder', Sx + 14, -6, { size: 8.5 }); R.text('wheel', xw, -Rw - 8, { size: 9 });
+      R.text('rudder', Sx + 14, -17, { size: 8.5 }); R.text('wheel', xw, -Rw - 8, { size: 9 });
     });
     m.drawOver(R => { const t = m.phase();
       R.rope(lead1.pts.concat(K.arcPts(Sx, 0, rs + 0.4, g1, fast1(t), 16)), 1.2);
       for (const [G, sg] of [[G1, -1], [G2, 1]]) { R.g.save(); R.g.translate(G[0], G[1]); R.g.rotate(sg * (L1(t) - L1(0)) / rg); R.pulley(rg, 'iron', 0); R.g.restore(); }
       for (const ang of [fast1(t), fast2(t)]) R.circle(Sx + rs * Math.cos(ang), rs * Math.sin(ang), 0.8, 'iron', 0.8);
-      const b = beta(t); R.text(Math.abs(b) < 0.03 ? 'helm amidships' : 'tiller ' + (b * 180 / PI).toFixed(0) + '°', Sx - 4, -h - 10, { size: 9 }); });
+      const b = beta(t); R.text(Math.abs(b) < 0.03 ? 'helm amidships' : 'tiller ' + (b * 180 / PI).toFixed(0) + '°', xc + 8, -h - 10, { size: 9 }); });
     // ---- what must hold
     m.touch('the rope wound on the barrel is exactly what the upper rope’s lead loses', mm => L1(mm.phase()) + rb * psi(mm.phase()) - L1(0), 1e-9);
     m.touch('the rope let off the barrel is exactly what the lower rope’s lead takes (no slack, no stretch)', mm => L2(mm.phase()) - rb * psi(mm.phase()) - L2(0), 1e-9);

@@ -59,7 +59,7 @@
     m.touch('the diaphragm stays clear of the floor and of the suction valve', mm => Math.max(0, fl + 4 - yc(mm.phase())), 1e-9);
     m.setView(P0[0] - 34, fl - 34, xr + 14, P0[1] + 10);
     m.analysis = {
-      input: { label: 'Lever', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI, effort: { value: 6.5, label: 'Hand on the lever, 200 N at 32 mm' } }, cycle: TAU, // the lever's own angle (was the cycle's phase, which is no effort)
+      input: { label: 'Lever', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI, effort: { value: 6.4, label: 'Hand on the lever, 200 N at 32 mm' } }, cycle: TAU, // the lever's own angle (was the cycle's phase, which is no effort)
       outputs: [{ label: 'Diaphragm centre', unit: 'mm', fn: mm => yc(mm.phase()) }],
       keys: ['travel'],
       extra: [{ label: 'Water per stroke (2D section)', unit: 'mm²', reduce: 'value', fn: () => Math.abs(vol(PI / 2) - vol(3 * PI / 2)) }],

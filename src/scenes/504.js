@@ -19,7 +19,7 @@
     const cB = t => [dAB * Math.cos(phi(t)), dAB * Math.sin(phi(t))], cN = t => [La * Math.cos(phi(t)), La * Math.sin(phi(t))];
     m.baseSpeed = 0.5;
     const A = m.kin(0, 0, 0, 1); A.label = 'A (fixed on its stud)';
-    m.draw(A, R => { R.gearBody(outline(zA, r(zA), md), r(zA), md, 'iron', 'holes', 1.4); R.text('A', 0, -r(zA) * 0.5, { size: 11 }); });
+    m.draw(A, R => { R.gearBody(outline(zA, r(zA), md), r(zA), md, 'iron', 'holes', 1.4); });
     m.script(A, () => ({ x: 0, y: 0, a: 0 }));
     const Bp = m.kin(0, 0, 0, 2); Bp.label = 'B (thick idler, on pin M)';
     m.draw(Bp, R => { R.gearBody(outline(zB, r(zB), md), r(zB), md, 'steel', 'holes', 1.4); });
@@ -32,15 +32,18 @@
     const mk = (name, z, fill, len, w, col, alpha, th, zl, off = 0) => { const p = m.kin(0, 0, 0, zl); p.label = name;
       m.draw(p, R => { R.g.globalAlpha = alpha; R.gearBody(outline(z, rN, 2 * rN / z), rN, 2 * rN / z, fill, 'solid', 1.2); R.g.globalAlpha = 1; R.g.rotate(off); idx(R, len, w, col); });
       m.script(p, t => { const c = cN(t); return { x: c[0], y: c[1], a: th(t) }; }); return p; };
-    const G = mk('G (19)', zG, 'iron', rN * 0.55, 1.6, 'ink', 1, thG, 4), F = mk('F (20)', zF, 'steel', rN * 0.78, 1.8, 'accent', 0.85, thF, 5, -F0), E = mk('E (21)', zE, 'brass', rN + 2.5, 1.2, 'ink', 0.35, thE, 6);
+    const G = mk('G (' + zG + ')', zG, 'iron', rN * 0.55, 1.6, 'ink', 1, thG, 4), F = mk('F (' + zF + ')', zF, 'steel', rN * 0.78, 1.8, 'accent', 0.85, thF, 5, -F0), E = mk('E (' + zE + ')', zE, 'brass', rN + 2.5, 1.2, 'ink', 0.35, thE, 6);
     m.drawOver(R => { const t = m.phase(), c = cN(t), g = R.g;
       R.pinAt(0, 0); R.text('M', cB(t)[0], cB(t)[1] - 3.5, { size: 8 }); R.text('N', c[0] + 3, c[1] - 3, { size: 8 });
       g.save(); g.setLineDash([R.lw(3), R.lw(3)]); R.line(c[0], c[1] + rN + 4, c[0], c[1] + rN + 10, 0.8, 'faint'); g.restore();
-      R.text('E (21) turns ' + (kX(zE) > 0 ? 'forward' : 'back') + ', F (20) keeps its direction, G (19) turns back', 0, -V + 1, { size: 9 }); });
+      // each index's letter, upright, by its end
+      const tag = (l, a, len, o) => R.text(l, c[0] - Math.sin(a) * len + o, c[1] + Math.cos(a) * len, { size: 9 });
+      tag('E', thE(t), rN + 6, 3); tag('F', thF(t) - F0, rN * 0.62, -3); tag('G', thG(t), rN * 0.48, 3); R.text('A', -(r(zA) + 5) * Math.cos(phi(t)), -(r(zA) + 5) * Math.sin(phi(t)), { size: 11 }); { const b = cB(t); R.text('B', b[0] - 6.4 * Math.sin(phi(t)), b[1] + 6.4 * Math.cos(phi(t)), { size: 10 }); }
+      R.text('E (' + zE + ') turns forward, F (' + zF + ') keeps its direction, G (' + zG + ') turns back', 0, -V + 1, { size: 9 }); });
     // ---- what must hold
     m.rel('F (as many teeth as A) does not turn at all', arm, F, 0, 1e-6);
-    m.rel('E (one tooth more) turns slowly with the arm: 1/21 of its turn', arm, E, kX(zE), 1e-6);
-    m.rel('G (one tooth less) turns slowly against the arm: 1/19 of its turn', arm, G, kX(zG), 1e-6);
+    m.rel('E (one tooth more) turns slowly with the arm: 1/zE of its turn', arm, E, kX(zE), 1e-6);
+    m.rel('G (one tooth less) turns slowly against the arm: 1/zG of its turn', arm, G, kX(zG), 1e-6);
     m.rel('B, the idler, turns 1 + zA/zB times the arm', arm, Bp, kB, 1e-6);
     const tooth = (thA, zA_, thB_, zB_, ang) => { const f = zA_ * (ang - thA) / TAU + zB_ * (ang + PI - thB_) / TAU - 0.5; return Math.abs(K.mod(f + 0.5, 1) - 0.5); };
     m.touch('teeth interleave: A–B and B–F', mm => { const t = mm.phase(); return Math.max(tooth(0, zA, thB(t), zB, phi(t)), tooth(thB(t), zB, thF(t), zF, phi(t))); }, 1e-6);

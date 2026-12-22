@@ -85,7 +85,7 @@
   };
   S[455].params = [
     { key: 'Rc', label: 'Casing, inside radius', min: 22, max: 29, step: 0.5, value: 28, unit: 'mm' },
-    { key: 'Lf', label: 'Flap length', min: 10, max: 16, step: 0.5, value: 15, unit: 'mm' }
+    { key: 'Lf', label: 'Flap length', min: 14, max: 16, step: 0.5, value: 15, unit: 'mm' }
   ];
   S[455].feasible = p => { if (p.Lf > rh) return 'A flap longer than the drum’s face cannot fold flat on it.'; const G = geom(p.Rc, p.Lf); if (!G || rh + p.Lf < p.Rc + 2) return 'The flaps are too short to stand out to the casing.'; return G.endTip < inl[1] ? 'The abutment would reach over the inlet.' : null; };
   S[455].note = 'The abutment’s two ramps are shaped here to the path the flaps sweep, so each flap is folded and let out again smoothly. As in any such pump, the water caught ahead of a flap as it folds under the abutment can escape only by the clearance.';

@@ -11,7 +11,7 @@
      reaches is constant; for both ends to bear on the casing all the way round, the casing must be the curve r = c0 + c1 sin(theta)
      (touching the drum at E), and the cam the same curve drawn in by the pistons' length: that curve, small, is the heart. */
   S[456] = m => {
-    const { r, c1, q0 } = m.params, c0 = r + c1, kc = c0 - q0, rr = 1.6, wc = 3, pw = 4;
+    const { r, sh, pw } = m.params, c1 = (r - 7.2) / 2 * sh / 100, q0 = (r - 1.2) / 2, c0 = r + c1, kc = c0 - q0, rr = 1.6, wc = 3;   // q0: the cam, midway between the axle and the drum’s rim
     const rho = th => c0 + c1 * Math.sin(th), cam = th => q0 + c1 * Math.sin(th);
     const phi = t => PI / 2 - 0.35 - t;                             // the drum (and the first piston) turn clockwise
     const L = [-128 * PI / 180, -104 * PI / 180], M = [-76 * PI / 180, -52 * PI / 180];
@@ -52,26 +52,28 @@
     const ends = t => { const th = phi(t), o = off(th); return [th, th + PI].map((a, k) => ({ a, end: (k ? -1 : 1) * o + (half - rr) + kc, roll: (k ? -1 : 1) * o + half })); };
     m.touch('both pistons’ outer ends bear on the casing', mm => Math.max(...ends(mm.phase()).map(e => Math.abs(e.end - rho(e.a)))), 1e-9);
     m.touch('both rollers bear on the fixed cam', mm => Math.max(...ends(mm.phase()).map(e => Math.abs(e.roll - rr - cam(e.a)))), 1e-9);
+    m.touch('the cam clears the axle and the drum’s rim', () => Math.max(0, 2.4 - (q0 - c1), q0 + c1 + 2 * rr - (r - 2.2 + 1.2)), 1e-9);
     m.touch('a piston is drawn back flush with the drum as it passes E', () => Math.abs(rho(-PI / 2) - r), 1e-9);
     m.touch('always a piston across the chamber between L and M the long way round', mm => ends(mm.phase()).some(e => { const u = K.mod(e.a - M[1], TAU); return u > 0 && u < K.mod(L[0] - M[1], TAU) && e.end - r > 0.5; }) ? 0 : 1, 1e-9);
     m.rel('the drum turns clockwise, steadily', mm => mm.phase(), drum, -1, 1e-6);
-    const disp = (() => { let s = 0; for (let i = 0; i < 720; i++) { const a = TAU * i / 720; s += (rho(a) ** 2 - r * r) / 2 * TAU / 720; } return s; })();
-    m.measure('Swept per turn (section)', () => disp.toFixed(0) + ' mm²');
+    // the water between the two pistons (less their own thickness) as the hinder one passes the edge of the inlet; twice that each turn
+    const shut = a => { let s = 0; for (let i = 0; i < 360; i++) { const x = a + PI * (i + 0.5) / 360; s += (rho(x) ** 2 - r * r) / 2 * PI / 360; } return s - pw * c1; }, disp = 2 * shut(L[0] - PI);
+    m.touch('the pistons shut off as much water at the inlet as they let go at the outlet', () => shut(L[0] - PI) - shut(M[1]), 1e-6);
+    m.measure('Water carried round each turn (section)', () => disp.toFixed(0) + ' mm²');
     m.setView(-c0 - 8, -r - 30, c0 + 18, c0 + 10);
     m.analysis = {
       force: false, // no force block: the sliding pistons are pushed in and out by the fixed cam; the pumping load is on the drum, carrying them round against the water, not on their sliding
       input: { label: 'Drum angle (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Piston’s reach beyond the drum', unit: 'mm', fn: mm => ends(mm.phase())[0].end - r }],
       keys: ['travel'],
-      extra: [{ label: 'Area swept per turn (section)', unit: 'mm²', reduce: 'value', fn: () => disp }],
-      notes: ['The two pistons are one piece, so the casing is not round but the curve r = c0 + c1·sinθ, which the drum touches at E; the cam is the same curve drawn in by the pistons’ length.']
+      extra: [{ label: 'Water carried round each turn (section)', unit: 'mm²', reduce: 'value', fn: () => disp }],
+      notes: ['Each half-turn the two pistons shut off the water between them as the hinder one passes the edge of the inlet, and carry it round to the outlet.', 'The two pistons are one piece, so the casing is not round but the curve r = c0 + c1·sinθ, which the drum touches at E; the cam is the same curve drawn in by the pistons’ length.']
     };
   };
   S[456].params = [
     { key: 'r', label: 'Drum radius', min: 14, max: 22, step: 0.5, value: 18, unit: 'mm' },
-    { key: 'c1', label: 'Pistons’ stroke ÷ 2', min: 3, max: 9, step: 0.5, value: 5, unit: 'mm' },
-    { key: 'q0', label: 'Cam, mean radius', min: 5, max: 13, step: 0.5, value: 8, unit: 'mm' }
+    { key: 'sh', label: 'Pistons’ stroke, share of the most that fits', min: 30, max: 100, step: 2, value: 92, unit: '%' },
+    { key: 'pw', label: 'Pistons’ thickness', min: 2.5, max: 6, step: 0.5, value: 4, unit: 'mm' }
   ];
-  S[456].feasible = p => p.q0 - p.c1 < 3 ? 'The cam would cut into the axle: make its mean radius larger or the stroke shorter.' : p.q0 + p.c1 + 3.2 > p.r - 1 ? 'The cam would not fit inside the drum.' : null;
   S[456].note = 'Brown does not give the casing’s shape. With the two pistons made one piece, the casing has to be the curve r = c0 + c1·sinθ (nearly a circle set off-centre) for both to bear on it; that is drawn, and the "heart" cam is the same curve, smaller.';
 })();

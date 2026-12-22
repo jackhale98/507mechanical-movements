@@ -64,7 +64,7 @@
   };
   S[478].params = [
     { key: 'L', label: 'Pipe, fixed point to its end', min: 30, max: 60, step: 1, value: 46, unit: 'mm' },
-    { key: 'set', label: 'Plunger’s stop, beyond the cold pipe’s end', min: 0.5, max: 3, step: 0.1, value: 1.8, unit: 'mm' }
+    { key: 'set', label: 'Plunger’s stop, beyond the cold pipe’s end', min: 0.5, max: 2.9, step: 0.1, value: 1.8, unit: 'mm' }
   ];
   S[478].feasible = p => { const g = 3.2 / 60 * p.L / 50 * 60; return p.set >= g ? 'The pipe would never grow far enough to reach the plunger: it would never shut.' : null; };
   S[478].note = 'The pipe’s growth with heat is drawn many times enlarged so it can be seen.';

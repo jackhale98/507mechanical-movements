@@ -22,7 +22,7 @@
   function num(v, digits) {
     if (!isFinite(v)) return '∞';
     const a = Math.abs(v), d = digits ?? (a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3);
-    let s = v.toFixed(d); if (/^-0\.?0*$/.test(s)) s = s.slice(1);
+    let s = (v + Math.sign(v) * a * 1e-12).toFixed(d); if (/^-0\.?0*$/.test(s)) s = s.slice(1);
     return minus(s);
   }
   const withUnit = (s, u) => u ? (u === '°' ? s + '°' : s + ' ' + u) : s;
@@ -277,7 +277,8 @@
     let sm = 0, sw = 0; for (let i = 0; i < n; i++) if (moving[i]) { const w = t.X[i + 1] - t.X[i]; sm += E[i] * w; sw += w; }
     // at a strike or a release the ratio can shoot up for an instant: the figures leave that out, and the panel says so
     let snap = Infinity; if (!rev) for (let i = 0; i < n; i++) if (moving[i] && edge[i] && E[i] < snap) snap = E[i]; if (!(snap < lo * 0.8)) snap = 0;
-    const held = 100 * still.filter(Boolean).length / still.length, idle = 100 * driven.filter((d, i) => !d && !still[i]).length / driven.length; // (a stretch where both stand is counted once, as held)
+    let hs = 0; for (let i = 0; i < n; i++) hs += (t.X[i + 1] - t.X[i]) * (still[i] + still[i + 1]) / 2; // as the ‘At rest’ row counts it
+    const held = 100 * hs / t.span, idle = 100 * driven.filter((d, i) => !d && !still[i]).length / driven.length; // (a stretch where both stand is counted once, as held)
     return { E, mask: moving, over, deadAt, lo: rev && deadAt.length ? 0 : lo, hi: !rev && (deadAt.length || restEnds) ? Infinity : hi, restEnds, cap, eff, uin, uout, ki, ko, same: ki === ko, mlo, mhi, rev,
       mean: rev && sw ? sm / sw : null, weakAt: posAt(t.X[iw], t), ui: t.ui, snap, held, idle, Ein, byCycle: t.byCycle, span: t.span };
   }
@@ -322,8 +323,8 @@
       if (isFinite(F.hi) && F.hi / F.lo > 4) notes.push(`The ${wo} available varies ${sig(F.hi / F.lo)}-fold over the cycle; a steady load is most likely to stall the drive near ${at(F.weakAt)}.`);
     }
     if (F.snap) notes.push(`For an instant, as the parts strike or let go, ${the(o)} ${vb(o, 'move')} much faster and the ${wo} on it drops to about ${fmtE(F.snap, F.uout)}; the figures above are for the steady driving between.`);
-    if (F.held >= 1) notes.push(`Held still for ${sig(F.held)}% of the cycle: then no work passes between ${the(ip)} and ${the(o)}, and a load on it is carried by whatever holds it (a stop, a lock or a dwell).`);
-    if (F.idle >= 5) notes.push(`For ${sig(F.idle)}% of the cycle ${the(o)} ${plural(o) ? 'aren’t' : 'isn’t'} driven through this connection (the input stands or turns back, or the part falls or springs back by itself); those stretches are left out.`);
+    if (F.held >= 1) notes.push(`Held still for ${num(F.held, 0)}% of the cycle: then no work passes between ${the(ip)} and ${the(o)}, and a load on it is carried by whatever holds it (a stop, a lock or a dwell).`);
+    if (F.idle >= 5) notes.push(`For ${num(F.idle, 0)}% of the cycle ${the(o)} ${plural(o) ? 'aren’t' : 'isn’t'} driven through this connection (the input stands or turns back, or the part falls or springs back by itself); those stretches are left out.`);
     if (!F.same && !scaleFree) notes.push(`Lengths are drawing units read as millimetres, so this ${F.rev ? wi : wo} depends on the drawing’s scale: at twice the size every arm doubles, and the ${F.rev ? wi : wo} ${(F.ki === 'ang') === !F.rev ? 'halves' : 'doubles'}.`);
     return { rows, notes };
   }
@@ -476,7 +477,7 @@
       </div>`;
     o.host.after(el);
     const $ = s => el.querySelector(s), msg = $('#tuneMsg');
-    const showVal = k => { const d = D(k), out = $('#to-' + CSS.escape(k)), inp = $('#tp-' + CSS.escape(k)), s = num(params[k], stepDigits(d.step));
+    const showVal = k => { const d = D(k), out = $('#to-' + CSS.escape(k)), inp = $('#tp-' + CSS.escape(k)), s = d.names ? d.names[params[k]] : num(params[k], stepDigits(d.step)); // a choice shows its name
       out.innerHTML = `${s}${d.unit ? `<small>${esc(d.unit)}</small>` : ''}${Math.abs(params[k] - d.value) < 1e-9 ? '<i>Brown</i>' : ''}`; inp.value = params[k]; inp.setAttribute('aria-valuetext', withUnit(s, d.unit)); };
     P.forEach(d => showVal(d.key));
     const say = (error, warns = [], notes = [], keeps) => {
@@ -639,6 +640,7 @@
 /* Opting a scene in (guide for scene authors)
    1. Declare the dimensions after the build function, Brown's proportions as the defaults:
         S[92].params = [{ key: 'r', label: 'Crank radius', min: 4, max: 30, step: 0.5, value: 12, unit: 'mm' }, ...];
+      A choice between a few things is a slider of whole numbers with names: { 1: 'A', 2: 'C' }, shown in their place.
       and read them in the build: const { r, l } = m.params;  (the Player fills in defaults, so m.params is always complete).
       Everything that depends on them must follow: positions, outlines, slot lengths, guides, the view (grow Brown's view, don't shrink it),
       the declared checks (their formulas and tolerances) and the measure() texts.
