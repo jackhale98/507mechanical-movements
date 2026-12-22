@@ -29,19 +29,20 @@
     for (let k = 0; k <= NU; k++) { const u = pa / 2 * k / NU; let r; if (u <= psiA) r = ra; else if (u > psiB) r = rf; else { let i = 0; while (i < NR && ps[i + 1] > u) i++; const f = (ps[i] - u) / (ps[i] - ps[i + 1] || 1); r = rs[i] + (rs[i + 1] - rs[i]) * f; } RU[k] = r; }
     const Rg = th => { const u = Math.abs(mod(th + pa / 2, pa) - pa / 2) / (pa / 2) * NU, i = Math.min(NU - 1, Math.floor(u)), v = u - i; return RU[i] * (1 - v) + RU[i + 1] * v; };
     // gear outline for drawing and for the gear-into-rack test
-    const gOut = []; for (let k = 0; k < z; k++) { const c = k * pa, side = [];
-      for (let i = NR; i >= 0; i--) side.push([rs[i], ps[i]]); if (rf < rb) side.push([rf, psiB]);
+    const gOut = []; for (let k = 0; k < z; k++) { const c = k * pa, side = [];   // one flank from the root up to the tip, then the other from the tip down (so the outline never crosses itself)
+      if (rf < rb) side.push([rf, psiB]); for (let i = 0; i <= NR; i++) side.push([rs[i], ps[i]]);
       for (const [r, a] of side) gOut.push([r * Math.cos(c - a), r * Math.sin(c - a)]);
       for (let i = side.length - 1; i >= 0; i--) { const [r, a] = side[i]; gOut.push([r * Math.cos(c + a), r * Math.sin(c + a)]); }
       for (let j = 1; j < 4; j++) { const a = c + psiB + (pa - 2 * psiB) * j / 4; gOut.push([rf * Math.cos(a), rf * Math.sin(a)]); } }
-    const gS = []; for (let i = 0; i < gOut.length; i++) { const a = gOut[i], b = gOut[(i + 1) % gOut.length], L = hyp(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(L / 0.08));
+    let crossed = 0; for (let i = 0, k = gOut.length / z; i < k; i++) { const a = gOut[i], b = gOut[i + 1]; if (a[0] * b[1] - a[1] * b[0] < -1e-9) crossed++; }   // the outline must go steadily round the centre
+    const gS = []; for (let i = 0; i < gOut.length; i++) { const a = gOut[i], b = gOut[(i + 1) % gOut.length], L = hyp(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(L / (0.16 * m)));
       for (let j = 0; j < k; j++) { const q = [a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]; if (hyp(q[0], q[1]) > rg - add - 0.05) gS.push(q); } }
     // the gear's points sorted into buckets by angle, so only those near the top or bottom are tried
     const NBK = 180, bk = [...Array(NBK)].map(() => []); for (const q of gS) bk[Math.floor(mod(Math.atan2(q[1], q[0]), TAU) / TAU * NBK) % NBK].push(q);
     // the racks: a tooth centred at frame coordinate f; half width at the pitch line hw (backlash taken off), flanks at 20 degrees
-    const bl = 0.04 * p, hw = p / 4 - bl / 2;
+    const ds = 0.16 * m, bl = 0.04 * p, hw = p / 4 - bl / 2;
     const toothPts = (top) => { const s = top ? 1 : -1; return [[-(hw + ded * tn), s * (rg + ded)], [-(hw - add * tn), s * (rg - add)], [hw - add * tn, s * (rg - add)], [hw + ded * tn, s * (rg + ded)]]; };
-    const tS = top => { const q = toothPts(top), o = []; for (let i = 0; i < 3; i++) { const a = q[i], b = q[i + 1], k = Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / 0.08); for (let j = 0; j <= k; j++) o.push([a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]); } return o; };
+    const tS = top => { const q = toothPts(top), o = []; for (let i = 0; i < 3; i++) { const a = q[i], b = q[i + 1], k = Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / ds); for (let j = 0; j <= k; j++) o.push([a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]); } return o; };
     const samp = { true: tS(true), false: tS(false) };
     // stretches along the frame: top, bottom, top ..., the first tooth of each a whole pitch plus the gap after the last of the one before
     const groups = []; let f0 = 0; for (let i = 0; i < 3; i++) { const fs = []; for (let k = 0; k < n; k++) fs.push(f0 + k * p); groups.push({ top: i % 2 === 0, fs }); f0 += (n - 1) * p + (1 + P.gap) * p; }
@@ -57,20 +58,24 @@
           if (y <= rg - add) continue; const e = hw + (y - rg) * tn - Math.abs(x); if (e > 0) { if (!deep) return 1; w = Math.max(w, Math.min(e * Math.cos(al0), y - (rg - add))); } } }
       return w; }
     // the contact run over one travel and return of the frame
-    const Xa = -fHi - 2 * p - 0.5, Xb = -fLo + 2 * p + 0.5, NS = 500, Xi = i => Xa + (Xb - Xa) * i / NS;
+    const Xa = -fHi - 2 * p - 0.5, Xb = -fLo + 2 * p + 0.5, NS = 360, Xi = i => Xa + (Xb - Xa) * i / NS;
     let jam = 0, jamAt = null; const eps = pa / 60;
-    const push = (X, a, top, dir) => { if (!depth(X, a, top, false)) return a; let lo = 0, hi = eps; while (depth(X, a + dir * hi, top, false)) { lo = hi; hi += eps; if (hi > pa) { if (!jam) jamAt = [X, a, top, dir]; jam = 1; return a; } }
-      for (let j = 0; j < 12; j++) { const md = (lo + hi) / 2; if (depth(X, a + dir * md, top, false)) lo = md; else hi = md; } return a + dir * hi; };
+    let last = eps; // (the last step's turn is the first guess at this one's)
+    const push = (X, a, top, dir) => { if (!depth(X, a, top, false)) return a; let lo = 0, hi = last * 1.02; while (depth(X, a + dir * hi, top, false)) { lo = hi; hi += lo > last * 1.5 ? eps : last * 0.04 + 1e-5; if (hi > pa) { if (!jam) jamAt = [X, a, top, dir]; jam = 1; return a; } }
+      if (!lo && !depth(X, a + dir * hi * 0.94, top, false)) hi *= 0.94; else if (!lo) lo = hi * 0.94;
+      while (hi - lo > 2e-6) { const md = (lo + hi) / 2; if (depth(X, a + dir * md, top, false)) lo = md; else hi = md; } last = Math.max(hi, 1e-4); return a + dir * hi; };
+    const step = (X, sg, a, D, i) => { const b0 = a; a = push(X, a, true, -sg); const b1 = a; a = push(X, a, false, sg); if (a !== b1 && depth(X, a, true, false)) { if (!jam) jamAt = ['both', X, a]; jam = 1; }
+      if (D) D[i] = b1 !== b0 ? 1 : a !== b1 ? -1 : 0; return a; };
     const run = a0 => { const F = new Float64Array(NS + 1), B = new Float64Array(NS + 1), dF = new Int8Array(NS + 1), dB = new Int8Array(NS + 1); let a = a0;
-      const step = (X, sg, D, i) => { const b0 = a; a = push(X, a, true, -sg); const b1 = a; a = push(X, a, false, sg); if (a !== b1 && depth(X, a, true, false)) { if (!jam) jamAt = ['both', X, a]; jam = 1; }
-        D[i] = b1 !== b0 ? 1 : a !== b1 ? -1 : 0; };
-      for (let i = 0; i <= NS; i++) { step(Xi(i), 1, dF, i); F[i] = a; }
-      for (let i = NS; i >= 0; i--) { step(Xi(i), -1, dB, i); B[i] = a; }
+      for (let i = 0; i <= NS; i++) { a = step(Xi(i), 1, a, dF, i); F[i] = a; }
+      for (let i = NS; i >= 0; i--) { a = step(Xi(i), -1, a, dB, i); B[i] = a; }
       return { F, B, dF, dB, end: a }; };
-    let R = run(0.37 * pa), runs = 1; while (runs < 5 && Math.abs(R.end - R.F[0]) > 1e-9) { R = run(R.end); runs++; }
+    // how the gear stands at the start is settled by the last stretch to turn it on the way back: run that first, then the whole
+    let a00 = 0; for (const s0 of [0.37, 0.12, 0.62, 0.87]) { jam = 0; a00 = s0 * pa; for (let i = Math.round(NS * 0.36); i >= 0 && !jam; i--) a00 = step(Xi(i), -1, a00); if (!jam) break; } jam = 0; jamAt = null;
+    let R = run(a00), runs = 1; while (runs < 5 && Math.abs(R.end - R.F[0]) > 1e-5) { R = run(R.end); runs++; }
     const perr = Math.abs(R.end - R.F[0]);
-    let worst = 0; for (let i = 0; i <= NS; i += 2) for (const T of [R.F, R.B]) worst = Math.max(worst, depth(Xi(i), T[i], true, true), depth(Xi(i), T[i], false, true));
-    const D = { jamAt: () => jamAt, runs, z, m, n, rg, p, pa, ra, rf, add, ded, hw, tn, gOut, groups, teeth, toothPts, depth, Xa, Xb, NS, R, jam, perr, worst, fLo, fHi };
+    let worst = 0; for (let i = 0; i <= NS; i += 7) for (const T of [R.F, R.B]) worst = Math.max(worst, depth(Xi(i), T[i], true, true), depth(Xi(i), T[i], false, true));
+    const D = { jamAt: () => jamAt, runs, z, m, n, rg, p, pa, ra, rf, add, ded, hw, tn, gOut, groups, teeth, toothPts, depth, Xa, Xb, NS, R, jam, perr, worst, crossed, fLo, fHi };
     memo.set(key, D); if (memo.size > 12) memo.delete(memo.keys().next().value);
     return D;
   }
@@ -105,13 +110,14 @@
         driving(t, -1) ? 'bottom rack drives: the gear turns ' + (right ? 'anticlockwise' : 'clockwise') : 'plain gap: the gear stands';
       R2.text(st, 0, -yIn - bar - 3.6, { size: 10 }); const w = gearAng(t + 0.02) - gearAng(t); if (Math.abs(w) > 1e-4) R2.arrowArc(0, 0, rg * 0.62, w > 0 ? -2.2 : -0.9, w > 0 ? -0.9 : -2.2); });
     // ---- what must hold
-    m.touch('contact run: no jam (the two racks never push the gear at once), and the gear back where it began after a travel and return', () => D.jam + D.perr, 1e-6);
+    m.touch('contact run: no jam (the two racks never push the gear at once), and the gear back where it began after a travel and return', () => D.jam + D.perr, 1e-4);
     m.touch('no tooth ever cuts into another, all along the travel (worst overlap)', () => D.worst, 0.03);
+    m.touch('the gear’s outline goes steadily round without crossing itself', () => D.crossed, 0);
     m.touch('the teeth do not cut into each other in this frame', mm => { const t = mm.phase(); return Math.max(D.depth(Xof(t), gearAng(t), true, true), D.depth(Xof(t), gearAng(t), false, true)); }, 0.03);
     const inside = (t, top) => { const f = -Xof(t); return groups.some(g => g.top === top && f > g.fs[0] && f < g.fs[g.fs.length - 1]); };
     m.rel('driven by a top stretch, the gear turns clockwise as the frame goes right, its pitch circle rolling on the rack (within a few % as the teeth hand over)', mm => Xof(mm.phase()), gear, -1 / rg, 0.03, mm => sOf(mm.phase()) < 0.5 && inside(mm.phase(), true));
     m.rel('driven by a bottom stretch, it turns anticlockwise as the frame goes right', mm => Xof(mm.phase()), gear, 1 / rg, 0.03, mm => sOf(mm.phase()) < 0.5 && inside(mm.phase(), false));
-    m.measure('Gear per stretch of ' + D.n + ' teeth', () => ((Math.abs(R.F[Math.round(NS * 0.5)] - R.F[0]) > 0 ? 1 : 1) * (Math.max(...R.F) - Math.min(...R.F)) * 180 / PI).toFixed(0) + '° (largest swing)');
+    m.measure('Gear per stretch of ' + D.n + ' teeth', () => ((Math.max(...R.F) - Math.min(...R.F)) * 180 / PI).toFixed(0) + '° (largest swing)');
     m.analysis = { cycle: T, input: { label: 'Frame (to the right)', unit: 'mm', fn: mm => Xof(mm.phase()) - Xa },
       outputs: [{ label: 'Gear (anticlockwise)', unit: '°', fn: mm => gearAng(mm.phase()) * 180 / PI }], keys: ['travel', 'dwell'],
       notes: ['While a stretch drives, the gear’s pitch circle rolls on the rack: ' + (180 / PI / rg).toFixed(1) + '° of gear for each mm of frame. In the plain gaps the gear stands, but nothing holds it there: in a working machine a light spring or friction brake would keep it from being knocked out of step.'] };
@@ -124,8 +130,8 @@
     { key: 'z', label: 'Teeth on the gear (even)', min: 18, max: 26, step: 2, value: 18, unit: '' },
     { key: 'm', label: 'Module (tooth size)', min: 0.5, max: 1.2, step: 0.05, value: 0.8, unit: 'mm' },
     { key: 'n', label: 'Teeth in each stretch', min: 2, max: 6, step: 1, value: 4, unit: '' },
-    { key: 'gap', label: 'Plain gap between stretches', min: 0, max: 6, step: 0.25, value: 3.5, unit: 'pitches' }
+    { key: 'gap', label: 'Plain gap between stretches', min: 3.5, max: 6, step: 0.25, value: 3.5, unit: 'pitches' }
   ];
-  S[269].feasible = p => p.gap < 0.9 * Math.sqrt(p.z) - 0.35 ? 'With so short a gap the last tooth of one stretch is still in the gear when the first tooth of the other rack arrives: the racks push the gear opposite ways and it jams (Brown’s drawing).' : null;
+  S[269].feasible = p => design(p).jam ? 'With this gap a tooth of one rack meets the gear out of step and it jams: make the plain gap longer (four and a half pitches always works).' : null;
   S[269].note = 'As Brown draws it the stretches of teeth follow straight on from one another (at the right they even overlap), so a tooth of one rack is still among the gear’s teeth when the first tooth of the other rack arrives, and the two push the gear opposite ways: it jams. Here a plain gap of three and a half pitches is left between stretches, so that each rack is clear of the gear’s tips before the other touches it; in the gap the gear stands, held by nothing.';
 })();

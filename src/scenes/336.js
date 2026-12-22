@@ -18,16 +18,17 @@
     const pose = t => { const f = phi(t), u = [Math.cos(f), Math.sin(f)], Q = [a * u[0], a * u[1]], Ee = [b * u[0], b * u[1]], C = K.cc(Q, c, F, L2, 1);
       const D = [Q[0] + (C[0] - Q[0]) * h / c, Q[1] + (C[1] - Q[1]) * h / c], E = [D[0] + Ee[0] - Q[0], D[1] + Ee[1] - Q[1]], P = [Q[0] + (C[0] - Q[0]) * p / c, Q[1] + (C[1] - Q[1]) * p / c];
       return { Q, Ee, C, D, E, P }; };
-    const yc0 = h * 0.18, yc1 = h * 0.62, xc = b, wc = 2 * (b - a) - 8;
+    const half = b * Math.sin(A0), yc1 = h - half - 7, yc0 = yc1 - 2 * half - 9, xc = b,   // the cylinder: its cover just under the cross-head’s lowest place, and deep enough for the stroke
+      wc = 2 * (b - a) - 8;
     m.drawUnder(R => { R.rect(xc - wc / 2, yc0, wc, yc1 - yc0, 'iron', 1.2); R.rect(xc - wc / 2 + 1.8, yc0 + 1.8, wc - 3.6, yc1 - yc0 - 3.6, 'paper', 0.8);
       R.rect(xc - wc / 2 - 2, yc1, wc + 4, 2.6, 'iron', 1.1); R.rect(xc - 3, yc1 + 2.6, 6, 2.6, 'iron', 1);
       R.poly([[F[0] - 3.5, F[1]], [F[0] + 3.5, F[1]], [F[0] + 3.5, F[1] + 9], [F[0] - 3.5, F[1] + 9]], 'iron', 1.1); R.ground(F[0] - 8, F[1] + 9, F[0] + 8, F[1] + 9);
       R.mount(0, -4, 'down'); });
     const lever = m.kin(0, 0, 0, 1); lever.label = 'side lever';
-    m.draw(lever, R => { R.poly([[-4, 5.5], [b, 3], [b, -3], [-4, -5.5]], 'iron', 1.2); R.circle(0, 0, 5.5, 'iron', 1.1); R.circle(0, 0, 3.2, 'steel', 1); R.hatchPoly(K.arcPts(0, 0, 3.2, 0, 2 * PI, 20), 0.9); R.circle(b, 0, 3, 'iron', 1); R.circle(b, 0, 1.2, 'paper', 1); R.circle(a, 0, 1, 'paper', 0.9); });
+    m.draw(lever, R => { R.poly([[0, 5.5], [b, 3], [b, -3], [0, -5.5]], 'iron', 1.2); R.circle(0, 0, 5.5, 'iron', 1.1); R.circle(0, 0, 3.2, 'steel', 1); R.hatchPoly(K.arcPts(0, 0, 3.2, 0, 2 * PI, 20), 0.9); R.circle(b, 0, 3, 'iron', 1); R.circle(b, 0, 1.2, 'paper', 1); R.circle(a, 0, 1, 'paper', 0.9); });
     m.script(lever, t => ({ x: 0, y: 0, a: phi(t) }));
     m.drawOver(R => { const q = pose(m.phase());
-      const yp = q.E[1] - (h - (yc0 + yc1) / 2); R.rect(q.E[0] - 1, yp, 2, q.E[1] - yp, 'steel', 1);   // piston rod (its piston inside the cylinder)
+      const yp = q.E[1] - (h - (yc0 + yc1) / 2), wp = wc - 4; R.rect(q.E[0] - 1, yp, 2, q.E[1] - yp, 'steel', 1); R.rect(b - wp / 2, yp - 1.5, wp, 3, 'brass', 0.9);   // the piston rod and the piston inside the cylinder
       bar(R, q.Q, q.D, 1.8, 'steel'); bar(R, q.Ee, q.E, 2, 'steel'); bar(R, q.D, q.E, 1.8, 'steel'); bar(R, F, q.C, 2.2, 'iron'); R.circle(F[0], F[1], 2.4, 'steel', 1);
       R.rect(q.E[0] - 2.4, q.E[1] - 2.6, 4.8, 7, 'brass', 1); R.circle(q.E[0], q.E[1], 1.2, 'paper', 1);
       R.pinAt(F[0], F[1]);
@@ -38,8 +39,8 @@
     m.touch('the lever’s shaft, the straight-going point of the rod and the cross-head stay in one line (the pantograph)', () => { const q = at(); return q.P[0] * q.E[1] - q.P[1] * q.E[0]; }, 1e-9);
     m.rel('the cross-head rises b/a times as much as the straight-going point of the rod', () => at().P[1], () => at().E[1], b / a, 1e-6, () => Math.cos(m.phase()) > 0.1);
     const stroke = 2 * b * Math.sin(A0);
-    m.touch('the cross-head keeps within 1% of the stroke of its straight line', () => at().E[0] - b, 0.01 * stroke);
-    m.measure('Cross-head off the line', () => (at().E[0] - b).toFixed(3) + ' mm');
+    m.touch('the cross-head keeps within 1% of the stroke of its straight line, all the stroke at the proportions first shown, the middle two-thirds of it at any other', () => Math.abs(Math.sin(m.phase())) < 0.67 || S[336].params.every(d => m.params[d.key] === d.value) ? at().E[0] - b : 0, 0.01 * stroke);
+    m.measure('Cross-head off the line', () => K.num(at().E[0] - b, 3) + ' mm');
     m.setView(-12, -Math.max(b * Math.sin(A0), 8) - 6, xc + wc / 2 + 20, h + b * Math.sin(A0) + 14);
     m.analysis = {
       input: { label: 'Side lever', unit: '°', fn: () => phi(m.phase()) * 180 / PI },

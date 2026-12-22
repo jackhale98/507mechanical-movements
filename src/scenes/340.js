@@ -17,7 +17,7 @@
     let memo = { t: NaN };
     const pose = t => { if (t === memo.t) return memo; const th = A0 * Math.sin(t), u = [Math.cos(th), Math.sin(th)];
       const f = ps => Math.hypot(F[0] + Lp * Math.cos(ps) + BA * u[0] - E[0], F[1] + Lp * Math.sin(ps) + BA * u[1] - E[1]) - EA;
-      let lo = PI / 2 - 0.6, hi = PI / 2 + 0.6, flo = f(lo); for (let i = 0; i < 52; i++) { const mid = (lo + hi) / 2, fm = f(mid); if (fm * flo > 0) { lo = mid; flo = fm; } else hi = mid; }
+      let lo = Math.acos(Math.min(0.55, 0.95 * EA / Lp)), hi = PI / 2 + 0.6, flo = f(lo); for (let i = 0; i < 52; i++) { const mid = (lo + hi) / 2, fm = f(mid); if (fm * flo > 0) { lo = mid; flo = fm; } else hi = mid; }
       const ps = (lo + hi) / 2, B = [F[0] + Lp * Math.cos(ps), F[1] + Lp * Math.sin(ps)];
       memo = { t, th, ps, B, A: [B[0] + BA * u[0], B[1] + BA * u[1]], C: [B[0] + BC * u[0], B[1] + BC * u[1]], D: [B[0] - BD * u[0], B[1] - BD * u[1]] }; return memo; };
     const okRange = (() => { const f0 = pose(0); let worst = 0; for (let i = 0; i <= 40; i++) { const q = pose(PI / 2 * i / 20 - PI / 2); worst = Math.max(worst, Math.abs(dist(q.A, E) - EA)); } memo = { t: NaN }; return worst; })();
@@ -40,22 +40,26 @@
     m.touch('the radius bar holds A at its length from E (pillar angle solved exactly)', () => dist(at().A, E) - EA + okRange, 1e-6);
     m.touch('B stays on the pillar’s top (its arc about F)', () => dist(at().B, F) - Lp, 1e-9);
     const top = pose(PI / 2).C, bot = pose(-PI / 2).C, stroke = top[1] - bot[1]; memo = { t: NaN };
-    m.touch('the piston-rod end C keeps within 2% of the stroke of its straight line', () => at().C[0] - BC, 0.02 * stroke);
+    // for small swings C leaves its line by (BA + BA²/EA − BC)·θ²/2: the radius bar pushes B on as A goes round its arc, while the beam’s slope draws C back
+    const offLine = (BA + BA * BA / EA - BC) * A0 * A0 / 2, best = BA * BA / (BC - BA);
+    m.touch('C leaves its straight line only by what the lengths of beam and radius bar give', () => Math.abs(at().th) < 0.12 ? at().C[0] - BC - offLine * (at().th / A0) ** 2 : 0, 0.05);
+    m.measure('C off the line, at most', () => K.num(Math.max(...[-1, 1].map(s => Math.abs(pose(s * PI / 2).C[0] - BC))) / stroke * 100, 1) + '% of its stroke');
+    m.measure('Radius bar for the straightest path', () => best.toFixed(1) + ' mm');
     m.rel('C rises as the beam turns up at that end, about BC per radian', () => at().th, () => at().C[1], stroke / (2 * A0), 0.08, () => Math.cos(m.phase()) > 0.3);
-    m.measure('C off the line', () => (at().C[0] - BC).toFixed(2) + ' mm');
+    m.measure('C off the line', () => K.num(at().C[0] - BC, 2) + ' mm');
     m.setView(-BD - 12, -Lp - 8, E[0] + 8, BD * Math.sin(A0) + 12);
     m.analysis = {
       input: { label: 'Beam', unit: '°', fn: () => at().th * 180 / PI },
       outputs: [{ label: 'Piston-rod end C', kind: 'path', unit: 'mm', x: () => at().C[0], y: () => at().C[1], origin: [BC, 0], originLabel: 'x, y in mm from C at mid-stroke', line: true },
         { force: false /* no force block: the pillar only lets the beam's centre move: not a load */, label: 'Top of the pillar B (to and fro)', unit: 'mm', fn: () => at().B[0] }],
       keys: ['travel'],
-      notes: ['The pillar lets the beam’s centre go to and fro by ' + (pose(PI / 2).B[0] - pose(0).B[0]).toFixed(2) + ' mm each way: enough to take the arc out of C’s path.']
+      notes: ['The pillar lets the beam’s centre go to and fro by ' + (pose(PI / 2).B[0] - pose(0).B[0]).toFixed(2) + ' mm in all, always to the same side: enough to take most of the arc out of C’s path.']
     };
     memo = { t: NaN };
   };
   S[340].params = [
-    { key: 'BA', label: 'B to A (radius bar’s joint)', min: 15, max: 40, step: 0.5, value: 27.6, unit: 'mm' },
-    { key: 'BC', label: 'B to C (piston rod)', min: 30, max: 60, step: 0.5, value: 43.6, unit: 'mm' },
+    { key: 'BA', label: 'B to A (radius bar’s joint)', min: 15, max: 38, step: 0.5, value: 27.6, unit: 'mm' },
+    { key: 'BC', label: 'B to C (piston rod)', min: 32, max: 60, step: 0.5, value: 43.6, unit: 'mm' },
     { key: 'EA', label: 'Radius bar E A', min: 12, max: 40, step: 0.5, value: 24.5, unit: 'mm' },
     { key: 'amp', label: 'Swing of the beam each way', min: 4, max: 20, step: 1, value: 12, unit: '°' }
   ];

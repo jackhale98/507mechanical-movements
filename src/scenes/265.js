@@ -51,6 +51,7 @@
     { key: 'R1', label: 'Drum, small end radius', min: 3.8, max: 9, step: 0.1, value: 5.3, unit: 'mm' },
     { key: 'rr', label: 'Roller radius', min: 2, max: 6, step: 0.1, value: 4.5, unit: 'mm' }
   ];
-  S[265].feasible = p => p.R1 >= p.R0 - 2 ? 'The drum must be much larger at one end than the other.' : null;
+  S[265].feasible = p => p.R1 >= p.R0 - 2 ? 'The drum must be much larger at one end than the other.'
+    : p.rr > p.R1 + (p.R0 - p.R1) * Math.pow(5.2 / 33, 1.4) ? 'The roller is larger than the small end of the drum: make it smaller, or that end larger.' : null;
   S[265].note = 'Brown’s spindle is straight and the drum’s outline curved, so the roller could not stay on the drum along its whole length; here the spindle is pivoted at its far end and tilts as the roller is slid along it. The roller is drawn smaller than Brown’s so that it bears on the drum properly at the small end too.';
 })();

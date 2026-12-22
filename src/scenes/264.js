@@ -10,7 +10,7 @@
      small dial beside shows both pointers face on, and the angle gained so far. */
   const fn = (o = {}) => m => {
     const P = Object.assign({}, m.params, o), z1 = Math.round(P.z1), z2 = z1 + Math.round(P.dz), R = 24, rw = 6.2, wW = 5, gap = 3, x1 = -(gap + wW) / 2, x2 = -x1, sp = o.speed ?? 2;
-    const phi = t => TAU * sp * t, th1 = t => -phi(t) / z1, th2 = t => -phi(t) / z2, gain = t => th1(t) - th2(t);
+    const cyc = 10 / sp, phi = t => TAU * sp * t, th1 = t => -phi(t) / z1, th2 = t => -phi(t) / z2, gain = t => th1(t) - th2(t);
     const D = [21, 22], rD = 7.5;
     m.baseSpeed = 1;
     const worm = m.kin(0, R + rw, 0, 2); worm.label = 'worm';
@@ -34,8 +34,9 @@
     m.touch('the worm meets both wheels at their pitch circles', () => Math.abs(worm.body.getPosition().y - (R + rw)), 1e-9);
     m.touch('one wheel gains a whole turn on the other in z1 × z2 / (z2 − z1) turns of the worm', () => Math.abs(z1 * z2 / (z2 - z1) * (1 / z1 - 1 / z2) - 1), 1e-9);
     m.measure('Worm turns so far', () => (phi(m.phase()) / TAU).toFixed(0) + '; gain ' + (Math.abs(gain(m.phase())) / TAU * 360).toFixed(2) + '°');
-    m.analysis = { force: false /* no force block: the gain of one wheel on the other is a count, not a load */, input: { label: 'Worm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Gain of one wheel on the other', unit: '°', fn: mm => Math.abs(gain(mm.phase())) * 180 / PI }], keys: ['ratio'],
-      extra: [{ label: 'Worm turns for one turn gained', unit: '', reduce: 'value', fn: () => z1 * z2 / (z2 - z1) }] };
+    m.analysis = { force: false /* no force block: the gain of one wheel on the other is a count, not a load */, cycle: cyc, input: { label: 'Worm', unit: 'turns', fn: mm => phi(mm.phase()) / TAU }, outputs: [{ label: 'Gain of one wheel on the other', unit: '°', fn: mm => -gain(mm.phase()) * 180 / PI }], keys: ['travel'],
+      // (the ratio, 1 in 10,100 for Brown’s wheels, is too small to quote as a decimal: it is given as turns of the worm for one gained)
+      extra: [{ label: 'Gained per turn of the worm', unit: '°', digits: 4, reduce: 'value', fn: () => 360 * (z2 - z1) / (z1 * z2) }, { label: 'Worm turns for one turn gained', unit: '', reduce: 'value', fn: () => z1 * z2 / (z2 - z1) }] };
     m.setView(...(o.view || [-14, -R - 5, 30, R + 2 * rw + 2]));
   };
   S[264] = fn();

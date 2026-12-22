@@ -45,19 +45,19 @@
     m.touch('the right roller bears on the cam', mm => gap(mm, 1), 0.005);
     m.touch('the left roller bears on the cam at the same time (constant breadth: no spring needed)', mm => gap(mm, -1), 0.005);
     m.rel('passing mid stroke (cam at 30°, 150°, 270°) the rod moves 3a per radian, to the left', mm => m.angleOf(cam), mm => rod.body.getPosition().x, -3 * a, 0.03, mm => { const f = (m.angleOf(cam) % (TAU / 3) + TAU / 3) % (TAU / 3); return Math.abs(f - PI / 6) < 0.05; });
-    m.measure('Rod position', () => xRod(cam.body.getAngle()).toFixed(2) + ' mm from mid stroke');
+    m.measure('Rod position', () => window.SceneKit.num(xRod(cam.body.getAngle()), 2) + ' mm from mid stroke');
     m.setView(-c - 40, -c - a - 10, c + 26, c + a + 10);
     m.analysis = {
       input: { label: 'Cam angle', unit: '°', fn: () => m.angleOf(cam) * 180 / PI },
       outputs: [{ label: 'Rod', unit: 'mm', fn: () => rod.body.getPosition().x }],
       keys: ['travel', 'quickReturn', 'dwell', 'accel'],
       extra: [{ label: 'Pressure angle, greatest', unit: '°', reduce: 'max', fn: () => { const th = cam.body.getAngle(), f = -th, r = rho(f), dr = -3 * a * Math.sin(3 * f); return Math.abs(Math.atan2(dr, r)) * 180 / PI; },
-        warn: v => v > 35 ? `The cam’s flank meets the rollers at up to ${v.toFixed(0)}° from the line of the rod: heavy side thrust and wear.` : null }],
+        warn: v => v > 40 ? `The cam’s flank meets the rollers at up to ${v.toFixed(0)}° from the line of the rod: heavy side thrust and wear.` : null }],
       notes: ['Three strokes each way per turn, simple harmonic in the cam angle (rho = c + a cos 3φ). The breadth across the rollers is the same in every position, so the rod is held both ways.']
     };
   };
   S[276].params = [
-    { key: 'c', label: 'Mean radius to the roller centres', min: 8, max: 20, step: 0.5, value: 13, unit: 'mm' },
+    { key: 'c', label: 'Mean radius to the roller centres', min: 10, max: 20, step: 0.5, value: 13, unit: 'mm' },
     { key: 'a', label: 'Stroke each way (lobe height)', min: 0.5, max: 4.5, step: 0.1, value: 3, unit: 'mm' },
     { key: 'rr', label: 'Roller radius', min: 1.5, max: 5, step: 0.1, value: 3, unit: 'mm' }
   ];

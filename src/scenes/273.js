@@ -55,9 +55,9 @@
     };
   };
   S[273].params = [
-    { key: 'l', label: 'Link length', min: 10, max: 30, step: 0.5, value: 18, unit: 'mm' },
-    { key: 'x0', label: 'Mid half-width A–B', min: 4, max: 25, step: 0.5, value: 12.5, unit: 'mm' },
-    { key: 'a', label: 'Stroke of A and B, each way', min: 0.5, max: 10, step: 0.5, value: 4, unit: 'mm' }
+    { key: 'l', label: 'Link length', min: 16, max: 30, step: 0.5, value: 18, unit: 'mm' },
+    { key: 'x0', label: 'Mid half-width A–B', min: 5, max: 14, step: 0.5, value: 12.5, unit: 'mm' },
+    { key: 'a', label: 'Stroke of A and B, each way', min: 0.5, max: 5, step: 0.5, value: 4, unit: 'mm' }
   ];
   S[273].feasible = p => p.x0 + p.a >= p.l * 0.97 ? 'At full spread A and B would pull the lozenge flat: the links are too short for that width.' : p.x0 - p.a < 1.5 ? 'A and B would meet in the middle.' : null;
 })();

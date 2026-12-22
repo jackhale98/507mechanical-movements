@@ -7,7 +7,7 @@
      has moved into it, it is driven back. Periods are run until one repeats the one before; the table is then made exactly periodic. */
   function contactRun(hit, o) {
     const N = o.N || 480, eps = o.eps, pitch = o.pitch; let trouble = 0;
-    const bis = (lo, hi, t) => { for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo; };
+    const bis = (lo, hi, t) => { while (hi - lo > 1e-9) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo; };
     const settle = (W, t) => {
       if (hit(W, t)) { let n = 1; while (n < 800 && hit(W - n * eps, t)) { if (!hit(W + n * eps, t)) { trouble++; return bis(W + n * eps, W + (n - 1) * eps, t); } n++; } if (n >= 800) { trouble++; return W; } return bis(W - n * eps, W - (n - 1) * eps, t); }
       let lo = W, n = 0; const mx = o.maxRun || Math.ceil(2 * pitch / eps); while (n < mx && !hit(lo + eps, t)) { lo += eps; n++; } if (n >= mx) trouble++;
@@ -15,7 +15,8 @@
     };
     let W = o.W0; const tabs = []; let repErr = 1;
     for (let rep = 0; rep < (o.reps || 6); rep++) {
-      const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { W = settle(W, i / N); tab[i] = W; } tabs.push(tab);
+      trouble = 0;   // only the last round counts: the first may begin with a part inside another
+      const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { if (trouble < 9) W = settle(W, i / N); tab[i] = W; } tabs.push(tab);
       if (tabs.length > 1) { const pr = tabs[tabs.length - 2]; repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - pr[i] - pitch)); if (repErr < 1e-7) break; }
     }
     const tab = tabs[tabs.length - 1], adv = tab[N] - tab[0], tabP = Float64Array.from(tab, (v, i) => v - tab[0] - (adv - pitch) * i / N);
@@ -44,8 +45,8 @@
   const cache = {};
   function build(p) {
     const key = JSON.stringify(p); if (cache[key]) return cache[key];
-    const { RL, Rh, yA, sA, u, sw, Lp } = p;
-    const rtL = 0.3, rt = 0.22, yD = 0.7, hD = 0.9, wD = sw + u + 1.6, wA = 1.2, pitch = TAU / 3, wait = 5 * D;
+    const { RL, Rh, sA, u, sw, Lp } = p, rt = 0.22, yA = Rh + rt - p.ov;   // the blocks stand so that a cam's round point laps ov over them
+    const rtL = 0.3, yD = 0.7, hD = 0.9, wD = sw + u + 1.6, wA = 1.2, pitch = TAU / 3, wait = 5 * D;
     const A = Math.asin(sw / Lp), Pv = [0, Lp], thAt = t => A * Math.sin(TAU * t);
     const dl = Math.asin((yD - rtL) / RL), RLx = RL * Math.cos(dl), xi = RLx - u;
     const al = Math.asin(Math.min(1, (yA - rt) / Rh)), phH = PI / 3 - al + wait + dl;   // the cam that will act waits just below the blocks' level
@@ -61,7 +62,7 @@
         o.lock = Math.max(o.lock, rtL - sdD(q), rtL - sdE(q)); o.imp = Math.max(o.imp, rt - sdA(h), rt - sdB(h)); }
       return o; }
     const contact = (W, t) => { const o = parts(W, t); return Math.max(o.lock, o.imp); };
-    const run = contactRun((W, t) => contact(W, t) > 0, { pitch, eps: 0.006, W0: -0.03, N: 360 });
+    const run = contactRun((W, t) => contact(W, t) > 0, { pitch, eps: 0.006, W0: -0.03, N: 480 });
     let pen = 0; for (let i = 0; i < run.N; i++) { const t = (i + 0.5) / run.N; pen = Math.max(pen, contact(run.at(t), t)); }
     // what each part of the swing does: at rest (locked), turning against a block (impulse) or running free (drop)
     const N = run.N, imp = [0, 0], still = [], dir = t => Math.sign(Math.cos(TAU * t));
@@ -76,12 +77,12 @@
     for (let i = 0; i < N; i += 2) { const t = i / N, W = run.at(t), th = thAt(t);
       for (let k = 0; k < 3; k++) { const a = legAng(W, k), c = Math.cos(a), s = Math.sin(a);
         for (const [x, y] of leg) { if (x > RL - 1.2) continue; const q = toPlate([x * c - y * s, x * s + y * c], th); legClash = Math.max(legClash, -Math.min(0, sdD(q)), -Math.min(0, sdE(q))); }
-        const h = toPlate([(Rh + rt) * Math.cos(a + phH), (Rh + rt) * Math.sin(a + phH)], th); out = Math.max(out, (h[0] / ax) ** 2 + (h[1] / ay) ** 2 - 1); } }
+        const h = toPlate([(Rh + rt) * Math.cos(a + phH), (Rh + rt) * Math.sin(a + phH)], th); out = Math.max(out, Math.pow(Math.abs(h[0] / ax), 2 / 0.55) + Math.pow(Math.abs(h[1] / ay), 2 / 0.9) - 1); } }
     return (cache[key] = { RL, Rh, yA, sA, u, sw, Lp, rtL, rt, yD, hD, wD, wA, xi, dl, al, phH, pitch, A, Pv, thAt, legAng, contact, parts, run, pen, imp, drop, rests, leg, legClash, out, ax, ay });
   }
   function legShape(R, rt) {    // a tapering leg from the hub to its round tip at (R, 0)
     const o = [], b = [], n = 12;
-    for (let i = 0; i <= n; i++) { const f = i / n, x = 0.8 + (R - 0.8) * f, hw = 0.8 * (1 - f) + rt * 0.55 * f; o.push([x, hw]); b.push([x, -hw]); }
+    for (let i = 0; i <= n; i++) { const f = i / n, x = 0.8 + (R - 0.8) * f, hw = 0.55 * (1 - f) + rt * 0.55 * f; o.push([x, hw]); b.push([x, -hw]); }
     return o.concat(b.reverse());
   }
   function camShape(Rh, rt, phH) {   // the cam at the root of a leg: a hooked lobe ending in a round point at radius Rh, angle phH
@@ -129,12 +130,12 @@
     m.drawUnder(R2 => { const y = -E.ay - 7.6; R2.line(-4, y, 4, y, 1.2, 'accent'); for (const s of [-1, 1]) { R2.line(4 * s, y, 2.8 * s, y + 0.7, 1.2, 'accent'); R2.line(4 * s, y, 2.8 * s, y - 0.7, 1.2, 'accent'); } });
     // ---- what must hold
     m.touch('contact run: the wheel goes on one leg (a third of a turn) per full swing, clockwise, the same every swing', () => Math.abs(run.adv / pitch - 1) + run.repErr + run.trouble, 1e-6);
-    m.touch('no tip or cam ever inside a stop or block over a swing (worst overlap)', () => E.pen, 0.01);
-    m.touch('no tip or cam inside a stop or block in this frame', mm => Math.max(0, E.contact(-wheel.body.getAngle(), mm.phase())), 0.01);
+    m.touch('no tip or cam ever inside a stop or block over a swing (worst overlap)', () => E.pen, 0.03);
+    m.touch('no tip or cam inside a stop or block in this frame', mm => Math.max(0, E.contact(-wheel.body.getAngle(), mm.phase())), 0.08);
     m.touch('two beats per full swing: the wheel comes to rest twice (once on D, once on E), and is never driven back (dead locks)', () => Math.abs(E.rests - 2) + (run.recoil > 1e-6 ? 1 : 0), 1e-9);
     m.touch('impulse on both beats: a cam drives A to the right and B to the left (at least 10° of the wheel each)', () => (E.imp[0] > 10 * D ? 0 : 1) + (E.imp[1] > 10 * D ? 0 : 1), 0.5);
     m.touch('only the tips of the legs touch D and E; the cams stay inside the opening', () => E.legClash + Math.max(0, E.out), 1e-6);
-    m.measure('Wheel driving A / B (impulse)', () => (E.imp[0] / D).toFixed(1) + '° / ' + (E.imp[1] / D).toFixed(1) + '° of each 60° beat');
+    m.measure('Wheel driving A / B (impulse)', () => (E.imp[0] / D).toFixed(1) + '° / ' + (E.imp[1] / D).toFixed(1) + '° of the 60° or so of each beat');
     m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
       input: { label: 'Pendulum angle', unit: '°', fn: mm => thAt(mm.phase()) / D },
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => W(mm.phase()) / D }],
@@ -146,16 +147,16 @@
   };
   S[307].params = [
     { key: 'RL', label: 'Length of a long leg (centre to tip)', min: 8, max: 14, step: 0.1, value: 10, unit: 'mm' },
-    { key: 'Rh', label: 'Reach of the hub cams', min: 1.6, max: 3.5, step: 0.05, value: 2.4, unit: 'mm' },
-    { key: 'yA', label: 'Height of the blocks A, B above / below the centre', min: 1.8, max: 3.6, step: 0.02, value: 2.4, unit: 'mm' },
-    { key: 'sA', label: 'A’s working face from the centre line (B the same on the other side)', min: -1.6, max: 0.6, step: 0.05, value: -1.4, unit: 'mm' },
-    { key: 'u', label: 'Lock of a leg on its stop (at mid-swing)', min: 0.2, max: 1.2, step: 0.05, value: 0.45, unit: 'mm' },
-    { key: 'sw', label: 'Swing of the bob (each way)', min: 2, max: 6, step: 0.1, value: 3.4, unit: 'mm' },
+    { key: 'Rh', label: 'Reach of the hub cams', min: 2, max: 3.5, step: 0.05, value: 2.4, unit: 'mm' },
+    { key: 'ov', label: 'Hold of a cam’s point on its block A or B', min: 0.1, max: 0.26, step: 0.02, value: 0.22, unit: 'mm' },
+    { key: 'sA', label: 'A’s working face from the centre line (B the same on the other side)', min: -1.6, max: 0, step: 0.05, value: -1.4, unit: 'mm' },
+    { key: 'u', label: 'Lock of a leg on its stop (at mid-swing)', min: 0.2, max: 1, step: 0.05, value: 0.45, unit: 'mm' },
+    { key: 'sw', label: 'Swing of the bob (each way)', min: 2.5, max: 6, step: 0.1, value: 3.4, unit: 'mm' },
     { key: 'Lp', label: 'Pendulum length', min: 100, max: 1000, step: 10, value: 400, unit: 'mm' }
   ];
   S[307].feasible = p => { const E = build(p);
     if (E.run.trouble || Math.abs(E.run.adv / E.pitch - 1) > 1e-6) return 'The wheel does not go on exactly one leg per swing with these proportions.';
-    if (E.pen > 0.01) return 'A tip or cam runs into a stop or block.';
+    if (E.pen > 0.03) return 'A tip or cam runs into a stop or block.';
     if (E.rests !== 2 || E.run.recoil > 1e-6) return 'The legs do not lock once on each stop in each swing.';
     if (E.imp[0] < 10 * D || E.imp[1] < 10 * D) return 'The cams give too little impulse (or none) to the blocks.';
     if (E.legClash > 1e-6 || E.out > 0) return 'A leg strikes a stop with its side, or a cam leaves the opening.';

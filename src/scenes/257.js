@@ -63,10 +63,10 @@
   S[257] = fn();
   S[257].params = [
     { key: 'R', label: 'Pulley radius', min: 12, max: 30, step: 0.5, value: 26.5, unit: 'mm' },
-    { key: 'fw', label: 'Rim width', min: 8, max: 24, step: 0.5, value: 13.5, unit: 'mm' },
-    { key: 'rg', label: 'Groove radius', min: 1.5, max: 7, step: 0.1, value: 4, unit: 'mm' },
-    { key: 'dg', label: 'Groove depth', min: 1, max: 6, step: 0.1, value: 3.6, unit: 'mm' },
-    { key: 'rb', label: 'Band radius', min: 1, max: 6, step: 0.1, value: 2.8, unit: 'mm' }
+    { key: 'fw', label: 'Rim width', min: 9, max: 24, step: 0.5, value: 13.5, unit: 'mm' },
+    { key: 'rg', label: 'Groove radius', min: 3.4, max: 7, step: 0.1, value: 4, unit: 'mm' },
+    { key: 'dg', label: 'Groove depth', min: 1, max: 4.2, step: 0.1, value: 3.6, unit: 'mm' },
+    { key: 'rb', label: 'Band radius', min: 1, max: 4.4, step: 0.1, value: 2.8, unit: 'mm' }
   ];
   S[257].feasible = p => p.rb > p.rg ? 'The band is larger than the groove: it would ride on its edges.' : p.dg > p.rg ? 'A round groove can be no deeper than its radius.' : 2 * Math.sqrt(Math.max(0, p.rg * p.rg - (p.rg - p.dg) ** 2)) > p.fw - 0.8 ? 'The groove is wider than the rim.' : null;
   S[257].note = 'Brown draws only the edge view (on the right); a face view is added beside it so that the turning and the band\u2019s run can be seen.';

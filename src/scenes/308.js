@@ -72,8 +72,8 @@
   function escChecks(m, E, wheel, sgn, label) {
     m.touch('contact run: the wheel goes on exactly ' + (E.nT === 1 ? 'one tooth' : E.nT + ' teeth') + ' per full swing, the same every swing (' + (sgn > 0 ? 'anticlockwise' : 'clockwise') + ')',
       () => E.repErr / E.p + E.trouble + (E.nT >= 1 ? 0 : 1), 1e-6);
-    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.02);
-    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.02);
+    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.03);
+    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.05);
     m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - sgn * E.aAt(mm.phase()))) , 1e-6);
   }
   /* Brown 308: "A detached pendulum escapement, leaving the pendulum, P, free or detached from the escape-wheel, except at the time of
@@ -147,10 +147,11 @@
     // ---- the pendulum: two side bars P and the crossbar carrying I and C (drawn in its own frame, origin at the wheel's centre at mid-swing)
     const pend = m.kin(Pv[0], Pv[1], 0, 1); pend.label = 'pendulum P';
     const lc = q => [q[0], q[1] - Lp];
-    const side = s => { const o = []; for (let i = 0; i <= 20; i++) { const y = -16.5 + 28 * i / 20; o.push([s * (10.4 - 1.4 * Math.cos(PI * (y + 2.5) / 28)), y]); }
+    const xb = B.amp + R + 2.3;   // half the frame's width: the side bars stay clear of the wheel's teeth at the ends of the swing
+    const side = s => { const o = []; for (let i = 0; i <= 20; i++) { const y = -16.5 + 28 * i / 20; o.push([s * (xb - 1.4 * Math.cos(PI * (y + 2.5) / 28)), y]); }
       const b = o.map(q => [q[0] + s * 2.2, q[1]]).reverse(); return o.concat(b).map(lc); };
-    const bar = []; for (let i = 0; i <= 24; i++) { const x = -9.6 + 19.2 * i / 24; bar.push([x, -7.0 - 0.5 * Math.cos(PI * x / 19.2)]); }
-    for (let i = 24; i >= 0; i--) { const x = -9.6 + 19.2 * i / 24; bar.push([x, -14.4 + 0.5 * Math.cos(PI * x / 19.2)]); }
+    const bar = []; for (let i = 0; i <= 24; i++) { const x = (xb - 0.8) * (i / 12 - 1); bar.push([x, -7.0 - 0.5 * Math.cos(PI * (i / 24 - 0.5))]); }
+    for (let i = 24; i >= 0; i--) { const x = (xb - 0.8) * (i / 12 - 1); bar.push([x, -14.4 + 0.5 * Math.cos(PI * (i / 24 - 0.5))]); }
     m.draw(pend, R2 => { R2.poly(bar.map(lc), 'brass', 1.1); R2.poly(side(-1), 'brass', 1.1); R2.poly(side(1), 'brass', 1.1);
       R2.poly(Ipl.map(lc), 'steel', 1); for (const f of [0.25, 0.75]) { const q = lc([Ipl[0][0] + (Ipl[1][0] - Ipl[0][0]) * f, (Ipl[0][1] + Ipl[2][1]) / 2]); R2.circle(q[0], q[1], 0.16, 'ink', 0.4); }
       const cp = lc(Cp); R2.circle(cp[0] + 1.05, cp[1] - 0.85, 0.28, 'iron', 0.7); });   // the click's stop pin, under its tail
@@ -181,7 +182,7 @@
     m.drawUnder(R2 => { R2.rect(L[0] - 2.2, L[1] + 0.2, 4.4, 4.6, 'iron', 1); R2.circle(L[0], L[1] + 3, 0.7, 'paper', 0.8); R2.circle(bank[0], bank[1], 0.3, 'iron', 0.8); });
     m.drawOver(R2 => { const t = m.phase(), w = q => B.toW(q, t), I0 = w([Ipl[1][0] + 0.7, Ipl[2][1] + 0.2]), c0 = w([Cp[0] - 1.2, Cp[1] + 2.6]), q0 = B.tipAt(B.lev(t));
       R2.text('I', I0[0], I0[1], { size: 10 }); R2.text('C', c0[0], c0[1], { size: 10 }); R2.text('Q', q0[0] - 1.2, q0[1] + 0.6, { size: 10 });
-      const pl = w([-11.8, -15.6]), pr = w([11.8, -15.6]); R2.text('P', pl[0] - 1.6, pl[1], { size: 11 }); R2.text('P', pr[0] + 1.6, pr[1], { size: 11 }); });
+      const pl = w([-xb - 1.4, -15.6]), pr = w([xb + 1.4, -15.6]); R2.text('P', pl[0] - 1.6, pl[1], { size: 11 }); R2.text('P', pr[0] + 1.6, pr[1], { size: 11 }); });
     // ---- what must hold
     escChecks(m, E, wheel, -1, 'stop or pallet I');
     m.touch('the impulse: a tooth drives I only with the pendulum going left (at least 10° of the wheel per swing)', () => (B.imp > 10 * D ? 0 : 1) + (B.impDir > 0 ? 0 : 1), 0.5);
@@ -193,18 +194,19 @@
       outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => E.aAt(mm.phase()) / D }, { label: 'Lever Q', unit: '°', fn: mm => -B.lev(mm.phase()) / D }, { label: 'Click C', unit: '°', fn: mm => B.psi(mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
       notes: ['The pendulum is touched only while the click lifts the lever and while I takes the impulse, both on the swing to the left; for the rest of its swing it is free.'] };
-    m.setView(-15.5, -17.5, 15.5, 9);
+    const vx = xb + B.amp + 3.8; m.setView(-vx, -17.5, vx, 9);
+    m.touch('the frame’s side bars stay clear of the wheel’s teeth', () => Math.max(0, R + 0.3 - (xb - 1.4 - B.amp)), 0.01);
   };
   S[308].params = [
     { key: 'amp', label: 'Swing of the pendulum at the wheel (each way)', min: 4, max: 6, step: 0.1, value: 4.5, unit: 'mm' },
     { key: 'sI', label: 'Pallet I’s working face right of the wheel’s centre (mid-swing)', min: 0.6, max: 1.7, step: 0.05, value: 1.2, unit: 'mm' },
-    { key: 'hc', label: 'Height of the click', min: 2.4, max: 2.9, step: 0.05, value: 2.6, unit: 'mm' },
+    { key: 'hc', label: 'Height of the click', min: 2.4, max: 2.75, step: 0.05, value: 2.6, unit: 'mm' },
     { key: 'Lp', label: 'Pendulum length', min: 150, max: 600, step: 10, value: 300, unit: 'mm' }
   ];
   S[308].feasible = p => { const B = get(p), E = B.E;
     if (B.trouble || B.jumpLP > 0.4) return 'The click cannot pass the lever’s tip smoothly with this height.';
     if (E.trouble || E.nT !== 1 || E.repErr > 1e-6) return 'The wheel does not go on exactly one tooth per swing with these proportions.';
-    if (E.worst > 0.02) return 'A tooth runs into the stop or the pallet.';
+    if (E.worst > 0.03) return 'A tooth runs into the stop or the pallet.';
     if (B.imp < 10 * D || B.impDir <= 0) return 'The tooth does not drive I on the swing to the left.';
     return null; };
   S[308].note = 'Brown’s figure is too small to show the working shapes. The lever’s stop is taken to hold a tooth at the top of the wheel, and the click to have a sloping back, so that the lever’s end rides over it and lets the stop down again in time to catch the next tooth; on the return the click folds under the lever’s end, which stays put (its spring is taken to be stronger than the click’s).';

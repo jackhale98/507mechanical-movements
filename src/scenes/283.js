@@ -25,7 +25,7 @@
         R.rect(s * (rp + 16) - 3.5, yBase, 7, 30, 'iron', 1.1); R.rect(s * (rp + 16) - 4.5, yBase + 30, 9, 5, 'iron', 1); R.rect(s * (rp + 16) - 1, yBase + 35, 2, 3, 'steel', 0.8);
       }
       R.rect(-rp - 18, yc - 1.5, 2 * rp + 36, 3, null, 0.6);
-      for (const s of [-1, 1]) for (const y of [yc + rp + 4, yc - rp - 10]) R.rect(s > 0 ? rp + 4.6 : -rp - 7.6, y, 3, 6, 'iron', 1);   // rack guides, on the racks' backs
+      for (const s of [-1, 1]) for (const y of [yc + rp + 4, yc - rp - 10]) R.rect(s > 0 ? rp + 4.6 : -rp - 13, y, 8.4, 6, 'iron', 1);   // rack guides, on the racks' backs, brought out from the posts
     });
     const racks = [-1, 1].map(s => { // left rack (teeth to the right) goes down as the pinion turns anticlockwise
       const rk = m.kin(s * rp, yc, 0, 1); rk.label = s < 0 ? 'left rack (piston rod)' : 'right rack (piston rod)';

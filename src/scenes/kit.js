@@ -17,6 +17,8 @@
     const mx = c1[0] + a * dx / d, my = c1[1] + a * dy / d;
     return [mx - side * h * dy / d, my + side * h * dx / d];
   }
+  // a changing number for a readout: true minus sign, and never “-0.0”
+  const num = (v, d) => (+v.toFixed(d) || 0).toFixed(d).replace('-', '−');
   // four-bar: ground pivots A (crank) and D (rocker), lengths crank a, coupler b, rocker c. returns rocker angle at crank angle phi
   function fourBar(A, D, a, b, c, phi, side = 1) {
     const B = [A[0] + a * Math.cos(phi), A[1] + a * Math.sin(phi)];
@@ -599,10 +601,21 @@
   // a toothed wheel edge on, with its front surface moving down for positive turning about the shaft line
   const gearEdge = (R, x, y, r, a, fill) => drumSide(R, x, y, 4, 2 * r + 2, -a, { r: r + 1, fill, teeth: true, pitch: 1.8, shaft: false });
 
+  // several outlines drawn as one piece: all are inked first and then filled, so no line is left where they join (and an outline that crosses itself leaves no hole)
+  const onePiece = (R, polys, fill = 'steel', w = 1.05) => { for (const q of polys) R.poly(q, fill, 2 * w); const g = R.g; g.fillStyle = R.col(fill); g.strokeStyle = R.col(fill); g.lineWidth = R.lw(0.4); for (const q of polys) { R.path(q); g.fill('nonzero'); g.stroke(); } };
+
+  // a scene run on a machine of its own, to learn whether a set of dimensions works; and why an escapement worked out by contact does not
+  const probe = (scene, p) => { const m = new window.MechKit.Mech(p); scene(m, window.MechKit); return m; };
+  const escWhy = (E, n = 1) => E.trouble ? 'At these settings the wheel jams or runs away: go back towards the first ones.'
+    : E.nT < n ? 'At these settings a pallet never comes clear, so the wheel stays locked: go back towards the first ones.'
+    : E.nT > n ? 'At these settings the wheel slips past the pallets (' + E.nT + ' teeth in a swing instead of ' + n + '): go back towards the first ones.'
+    : E.repErr / E.p > 1e-6 ? 'At these settings the swings are not all alike: go back towards the first ones.'
+    : E.worst > 0.03 ? 'At these settings a tooth would cut into the piece it works against: go back towards the first ones.' : null;
+
   /* reuse: movements drawn from the same mechanism */
 
   window.SCENES = S;
   // helpers shared with the other scene files (js/scenes-*.js), which add to or replace entries in window.SCENES
   window.SCENES3D = [25, 26, 28, 29, 31, 42, 43, 50, 51, 53, 95, 204, 219, 226, 234, 237, 272, 298, 299, 300, 301]; // movements with a 3D view (js/view3d.js)
-  window.SceneKit = Object.assign(window.SceneKit || {}, { S, CEIL, MechKit_rot, PI, TAU, anchorEscapement, arcPts, band, bellCrank, beltPair, bevelElev, bevelPair, bevelTrio, cc, clamp, clutch, clutchTiming, cones, deg, drumSide, escapementScene, fourBar, gearEdge, geneva, jawFace, loopPath, mod, pairSide, pawl, piecewise, pointIn, pulleyAt, ratchetOutline, ratchetScene, rollingGears, rollingTable, ropes, sawR, shiftScene, smooth, stages, tangentLine, thirdSystem, toothed, waterWheel, wheelLabel, wrap, below, bucketLoad, levelFor, polyArea });
+  window.SceneKit = Object.assign(window.SceneKit || {}, { S, CEIL, MechKit_rot, PI, TAU, anchorEscapement, arcPts, band, bellCrank, beltPair, bevelElev, bevelPair, bevelTrio, cc, clamp, clutch, clutchTiming, cones, deg, drumSide, escapementScene, fourBar, gearEdge, geneva, jawFace, loopPath, mod, pairSide, pawl, piecewise, pointIn, pulleyAt, ratchetOutline, ratchetScene, rollingGears, rollingTable, ropes, sawR, shiftScene, smooth, stages, tangentLine, thirdSystem, toothed, waterWheel, wheelLabel, wrap, below, bucketLoad, levelFor, polyArea, num, onePiece, probe, escWhy });
 })();

@@ -27,13 +27,13 @@
       R.rect(xU0, -2.8, xU1 - xU0, 8.3, 'wood', 1.1);
       R.rect(xN0 - 4.5 + d, -10, xN1 - xN0 + 9, 1.6, 'wood', 1); R.poly([[xN0 + d, -8.4], [xN1 + d, -8.4], [xN1 + d, 5.5], [xN0 + d, 5.5]], 'wood', 1.1); R.poly([[xN0 - 1.5 + d, -8.4], [xN0 + d, -6.5], [xN0 + d, -8.4]], 'wood', 0.8); R.poly([[xN1 + 1.5 + d, -8.4], [xN1 + d, -6.5], [xN1 + d, -8.4]], 'wood', 0.8);
       R.text('fixed bearing', (xU0 + xU1) / 2, 8, { size: 9 }); R.text('movable bearing', (xN0 + xN1) / 2 + d, 8, { size: 9 });
-      R.text('pitch ' + p1.toFixed(1), (cA[0] + cA[1]) / 2 + s + 4, -4.6, { size: 8 }); R.text('pitch ' + p2.toFixed(1), (cB[0] + cB[1]) / 2 + s + 5, -4.6, { size: 8 });
+      R.text('pitch ' + p1.toFixed(1), 10, -4.6, { size: 8 }); R.text('pitch ' + p2.toFixed(1), (cB[0] + cB[1]) / 2 + s + 7, -4.6, { size: 8 });
     });
     const fwd = mm => mod(mm.phase(), T) < T / 2; // the handle goes three turns and back: checked on the way out (over a whole cycle the turns sum to nothing)
     m.rel('the shaft goes along one coarse pitch per turn', mm => th(mm.phase()) / TAU, mm => sh(mm.phase()), p1, 1e-6, fwd);
     m.rel('the movable bearing goes along the difference of the pitches per turn', mm => th(mm.phase()) / TAU, mm => nut(mm.phase()), p1 - p2, 1e-6, fwd);
     m.touch('both screws stay in their nuts', mm => { const t = mm.phase(), s = sh(t), d = nut(t); return Math.max(0, cA[0] + s - xU0, xU1 - (cA[1] + s), cB[0] + s - (xN0 + d), xN1 + d - (cB[1] + s)); }, 1e-9);
-    m.measure('Movable bearing', () => 'goes ' + (p1 - p2).toFixed(2) + ' per turn (' + nut(m.phase()).toFixed(2) + ' so far)');
+    m.measure('Movable bearing', () => 'goes ' + window.SceneKit.num(p1 - p2, 2) + ' mm per turn (' + window.SceneKit.num(nut(m.phase()), 2) + ' mm so far)');
     // efficiency of the differential screw, both threads at radius rs as drawn, μ ≈ 0.1: for a thrust F on the movable bearing the torque is
     // F·rs·(tan(λ1 ± φ) − tan(λ2 ∓ φ)) (the coarse thread driving, the fine one driven back), against F·(p1 − p2)/2π without friction
     const fr = Math.atan(0.1), l1 = Math.atan(p1 / (TAU * rs)), l2 = Math.atan(p2 / (TAU * rs)), sg = Math.sign(p1 - p2) || 1;

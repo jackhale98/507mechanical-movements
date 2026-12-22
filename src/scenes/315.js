@@ -12,7 +12,7 @@
      Brown: the rod hangs from a bracket by a short round wire; its lower end is carried round in a circle by an arm fixed on the top of an
      upright spindle (which has a disc and, below, the bevel wheel that drives it). The rod sweeps a cone. Side view, as Brown's. */
   S[315] = m => {
-    const Sp = [0, 46], L = 72, rho = 14, yE = Sp[1] - Math.sqrt(L * L - rho * rho), fb = 0.7, w = 1.2;
+    const { L, rho } = m.params, Sp = [0, 46], yE = Sp[1] - Math.sqrt(L * L - rho * rho), fb = 0.7, w = 1.2, half = Math.asin(rho / L);   // half: the angle the rod keeps with the upright
     const phi = t => w * t;
     const end3 = t => [rho * Math.cos(phi(t)), yE, rho * Math.sin(phi(t))]; // x, y, z (z toward the viewer)
     m.baseSpeed = 1;
@@ -39,6 +39,18 @@
     m.touch('the rod end stays in the arm’s eye, at radius ρ on the arm', mm2 => { const t = mm2.phase(), E = end3(t), f = phi(t), u = [Math.cos(f), 0, Math.sin(f)], r = [E[0], E[1] - yE, E[2]], d = dot3(r, u);
       return Math.hypot(r[0] - d * u[0], r[1] - d * u[1], r[2] - d * u[2]) + Math.abs(d - rho); }, 0.01);
     m.touch('the rod keeps its length (sweeps a cone about the hanging point)', mm2 => { const E = end3(mm2.phase()); return Math.hypot(E[0] - Sp[0], E[1] - Sp[1], E[2]) - L; }, 0.01);
+    // left to itself the rod would go round its cone once in 2 pi sqrt(h / g), h being how far the bob hangs below the bracket
+    const hb = fb * L * Math.cos(half), T = TAU * Math.sqrt(hb / 9810);
+    m.measure('Rod from the upright', () => (half * 180 / PI).toFixed(1) + '° all the way round');
+    m.measure('Swinging freely it would go round in', () => T.toFixed(3) + ' s (bob ' + hb.toFixed(1) + ' mm below the bracket)');
+    m.analysis = { input: { label: 'Spindle', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, cycle: TAU / w, force: false /* nothing is lifted or driven: the arm only keeps the pendulum going */,
+      outputs: [{ label: 'Rod’s end, across', unit: 'mm', fn: mm => end3(mm.phase())[0] }, { label: 'Rod’s end, towards you', unit: 'mm', fn: mm => end3(mm.phase())[2] }],
+      keys: ['travel'],
+      notes: ['Seen from the side the rod swings to and fro, but its end goes round a circle at an even speed and never stops, which is why this pendulum suits clocks that must move without a beat.'] };
     m.setView(-40, -56, 40, 54);
   };
+  S[315].params = [
+    { key: 'rho', label: 'Radius of the circle at the arm', min: 6, max: 20, step: 0.5, value: 14, unit: 'mm' },
+    { key: 'L', label: 'Length from the bracket to the arm', min: 60, max: 74, step: 1, value: 72, unit: 'mm' }
+  ];
 })();

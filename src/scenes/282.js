@@ -10,7 +10,8 @@
   const memo = new Map();
   S[282] = m => {
     const { r, e, z } = m.params, MK = window.MechKit, mm = 1.2, rs = mm * z / 2;
-    const O = [0, 10], Pv = [0, O[1] - e], Lb = 40 + e, Pu = [27, 47], rho = 3.6;
+    const O = [0, 10], Pv = [0, O[1] - e], Lb = 40 + e, rho = 3.6, beta = Math.asin(r / e);   // beta: the bar's swing either way
+    const Pu = [Math.max(27, Lb * Math.sin(beta) + 1.9 + rho + 0.6), 47];                       // the pulley clear of the bar's top at its farthest
     const pinAt = th => [O[0] + r * Math.cos(th), O[1] + r * Math.sin(th)];
     const alpha = th => { const p = pinAt(th); return Math.atan2(p[1] - Pv[1], p[0] - Pv[0]); };
     const delta = th => alpha(th) - PI / 2, p = TAU / z, sig0 = -PI / 2 + p / 2;
@@ -28,12 +29,13 @@
     // the frame
     m.drawUnder(R => {
       R.ground(-40, -30, 46, -30);
-      for (const x of [-26, 22]) R.rect(x, -30, 4, 66, 'wood', 1);
+      const ga = Math.max(Math.asin(24 / (Lb - 2)), beta + 0.07), xP = (Lb - 2) * Math.sin(ga) - 1, yP = Pv[1] + Math.sqrt((Lb - 4) ** 2 - xP ** 2);   // the guide stands on the posts
+      for (const s of [-1, 1]) R.rect(s * xP - 2, -30, 4, yP + 30, 'wood', 1);
+      R.poly([[xP, yP - 6], [Pu[0] + 1, Pu[1] - 1.2], [Pu[0] + 1, Pu[1] + 1.2], [xP - 1, yP - 1]], 'wood', 1);   // the pulley's bracket
       const arc = (rad, a0, a1) => K.arcPts(Pv[0], Pv[1], rad, a0, a1, 30);
-      const ga = Math.asin(24 / (Lb - 2)), band = arc(Lb - 4.5, PI / 2 - ga, PI / 2 + ga).concat(arc(Lb + 0.5, PI / 2 + ga, PI / 2 - ga));
+      const band = arc(Lb - 4.5, PI / 2 - ga, PI / 2 + ga).concat(arc(Lb + 0.5, PI / 2 + ga, PI / 2 - ga));
       R.poly(band, 'wood', 1); R.polyline(arc(Lb - 2, PI / 2 - ga + 0.04, PI / 2 + ga - 0.04), 'ink', 2.2); R.polyline(arc(Lb - 2, PI / 2 - ga + 0.04, PI / 2 + ga - 0.04), 'paper', 1.2);
       R.rect(-30, -30, 60, 3, 'wood', 1);
-      R.rect(23, Pu[1] - 1, 6, 2, 'wood', 1);
       for (const x of [-30, 25]) R.rect(x, Pv[1] - rs - 1.25 * mm - 5.6, 6, 4, 'iron', 1);   // rack guides
     });
     const disk = m.body(O[0], O[1], 0, 'dynamic', { z: 0 }); disk.label = 'disk';
@@ -70,20 +72,21 @@
     m.rel('the rack moves with the sector’s pitch circle (sector radius × bar angle)', mm2 => sector.body.getAngle(), mm2 => rack.body.getPosition().x, rs, 1e-3, () => { const th = disk.body.getAngle(); return delta(th + 0.01) > delta(th); });   // while the bar swings one way
     m.touch('sector and rack teeth stay in step (a tooth gap of the sector over each rack tooth)', () => { const a = sector.body.getAngle() - sig0, x = rack.body.getPosition().x; return x - rs * a; }, 1e-9);
     m.touch('the cord keeps its length (the weight hangs on it)', () => { const c = cord(disk.body.getAngle()); return c.len + (Pu[1] - wt.body.getPosition().y) - Lc; }, 1e-9);
+    m.touch('the bar’s top swings clear of the pulley', () => { const c = top(disk.body.getAngle()); return Math.max(0, rho + 1.9 - Math.hypot(c[0] - Pu[0], c[1] - Pu[1])); }, 1e-9);
     m.measure('Rack travel', () => (2 * rs * Math.asin(r / e)).toFixed(1) + ' mm');
-    m.setView(-40, -34, 46, 54);
+    m.setView(Math.min(-40, -(Lb - 2) * Math.sin(beta + 0.07) - 6), Math.min(-34, Pv[1] - rs - 14), Pu[0] + rho + 12, 54);
     m.analysis = {
       input: { label: 'Disk angle', unit: '°', fn: () => m.angleOf(disk) * 180 / PI },
       outputs: [{ label: 'Rack', unit: 'mm', fn: () => rack.body.getPosition().x }, { label: 'Weight', unit: 'mm', fn: () => wt.body.getPosition().y }, { force: false /* no force block: an intermediate part: the rack and the weight are the outputs */, label: 'Bar angle', unit: '°', fn: () => (bar.body.getAngle() - PI / 2) * 180 / PI }],
       keys: ['travel', 'quickReturn', 'accel'],
-      notes: ['The rack and the weight are worked at once: each figure is for that one taking the whole of the disk’s torque; with both loaded it is shared between them.', 'The bar swings through 2·asin(r/e) either way of upright: equal times out and back, since the bar’s centre is on the line through the disk’s centre.']
+      notes: ['The rack and the weight are worked at once: each figure is for that one taking the whole of the disk’s torque; with both loaded it is shared between them.', 'The bar swings asin(r/e) = ' + (beta * 180 / PI).toFixed(1) + '° either way of upright. It goes one way while the pin passes over the top, the far side from the bar’s centre (' + (180 + 2 * beta * 180 / PI).toFixed(0) + '° of the disk), and comes back quicker while the pin passes underneath (' + (180 - 2 * beta * 180 / PI).toFixed(0) + '°).']
     };
   };
   S[282].note = 'Brown’s figure is small at the top: the bar’s upper end is taken to swing in the curved guide and to work the weight by a cord passing over the pulley at the top right.';
   S[282].params = [
-    { key: 'r', label: 'Crank pin radius', min: 4, max: 12, step: 0.5, value: 8, unit: 'mm' },
+    { key: 'r', label: 'Crank pin radius', min: 4, max: 11, step: 0.5, value: 8, unit: 'mm' },
     { key: 'e', label: 'Disk centre above the bar’s centre', min: 14, max: 30, step: 0.5, value: 22, unit: 'mm' },
     { key: 'z', label: 'Teeth of the full circle of the sector', min: 10, max: 24, step: 1, value: 14, unit: '' }
   ];
-  S[282].feasible = p => p.r >= p.e - 6 ? 'The pin would come too near the bar’s centre: the slot would run into the sector.' : null;
+  S[282].feasible = p => 2 * (40 + p.e) * p.r / p.e > 64 ? 'The bar’s top would swing so far that the weight came down on the floor: a shorter crank, or the disk further above the bar’s centre.' : p.r >= p.e - 6 ? 'The pin would come too near the bar’s centre: the slot would run into the sector.' : null;
 })();

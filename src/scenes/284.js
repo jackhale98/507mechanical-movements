@@ -66,7 +66,7 @@
       // the carriage with its rack below, endless (ends out of view), moving with the pinion's pitch circle
       const x = -rpn * at(E, th()).W, pitch = 2 * PI * rpn / 12, hw = pitch / 4, tw = hw * 0.62, rw = hw * 1.22, pts = [[-40, yRack + 9]];
       for (let c = x + Math.ceil((-40 - x) / pitch) * pitch; c < 60; c += pitch) pts.push([c - rw, yRack + 1.25 * 0.6], [c - hw, yRack], [c - tw, yRack - 0.6], [c + tw, yRack - 0.6], [c + hw, yRack], [c + rw, yRack + 1.25 * 0.6]);
-      pts.push([60, yRack + 9]); R2.poly(pts, 'wood', 1); R2.text('carriage', -15, yRack + 5.5, { size: 10 });
+      pts.push([60, yRack + 9]); R2.poly(pts, 'wood', 1); R2.text('carriage', 17, yRack + 3.6, { size: 10 });
       for (let c = x + Math.ceil((-40 - x) / 12) * 12; c < 60; c += 12) R2.circle(c, yRack + 7, 0.6, 'paper', 0.7);
     });
     const wheel = m.kin(0, 0, 0, 2); wheel.label = 'ratchet-wheel';
@@ -115,8 +115,9 @@
     };
   };
   S[284].params = [
-    { key: 'Lh', label: 'Rod’s hold on the bell-crank (the feed screw)', min: 16, max: 34, step: 0.5, value: 24, unit: 'mm' },
-    { key: 'z', label: 'Ratchet teeth', min: 20, max: 48, step: 1, value: 32, unit: '' }
+    { key: 'Lh', label: 'Rod’s hold on the bell-crank (the feed screw)', min: 16, max: 33.5, step: 0.5, value: 24, unit: 'mm' },
+    { key: 'z', label: 'Ratchet teeth', min: 23, max: 48, step: 1, value: 32, unit: '' }
   ];
+  S[284].feasible = p => (E => E.nT < 1 || E.repErr > 1e-6)(build(p)) ? 'With so small a swing the catch does not reach the next tooth: move the rod’s hold in along the arm, or use finer teeth.' : null;
   S[284].note = 'The pinion on the ratchet’s shaft is behind the wheel and is shown dotted; the carriage is shown endless. The feed screw is taken to set where the rod takes hold of the bell-crank’s horizontal arm.';
 })();

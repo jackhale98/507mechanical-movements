@@ -49,7 +49,7 @@
     m.touch('piston-rod end D keeps to a straight vertical line (within ' + (dev + 0.02).toFixed(2) + ' over a ' + (2 * OA * Math.sin(amp)).toFixed(0) + ' stroke)', mm2 => wp(rod)[0] - D0[0], dev + 0.02);
     m.touch('A, B, C, D stay a parallelogram (links equal and parallel)', mm2 => { const q = pose(mm2.phase()), a = wp(lA, h), c = wp(lB, h); return dist(a, q.D) + dist(c, q.C) + Math.abs(dist(q.D, q.C) - (OA - OB)); }, 0.01);
     m.touch('P (on BC), the beam centre O and D in one line: the parallelogram enlarges P’s path', mm2 => { const q = pose(mm2.phase()); return ((q.P[0] - O[0]) * (q.D[1] - O[1]) - (q.P[1] - O[1]) * (q.D[0] - O[0])) / dist(q.D, O); }, 0.01);
-    m.measure('Sideways wander of D', () => dev.toFixed(2) + ' in a stroke of ' + (2 * OA * Math.sin(amp)).toFixed(0));
+    m.measure('Sideways wander of D', () => dev.toFixed(2) + ' mm in a stroke of ' + (2 * OA * Math.sin(amp)).toFixed(0) + ' mm');
     m.setView(Math.min(-62, F[0] - 8, D0[0] - 14), Math.min(-50, D0[1] - OA * Math.sin(amp) - 12), 46, Math.max(40, O[1] + OA * Math.sin(amp) + 8));
     m.analysis = { notes: ['In the engine the piston drives the beam: the force block for the piston rod takes the thrust on it and gives the torque on the beam, the steam taken as pushing on both strokes (double-acting, as in Watt’s rotative engines).'],
       input: { label: 'Beam', unit: '°', fn: mm2 => pose(mm2.phase()).b * 180 / PI },

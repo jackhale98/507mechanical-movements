@@ -16,15 +16,21 @@
     // the segment: the gear's outline over the arc it covers (memoised: it depends only on z)
     const a0 = PI - 0.5, a1 = PI + 0.3;
     if (!memo.has(z)) { const full = window.MechKit.gearOutline(z, r, mm), seg = full.filter(q => { const a = K.mod(Math.atan2(q[1], q[0]), TAU); return a > a0 && a < a1; });
+      // both ends cut at the root of a tooth, not through one
+      const root = Math.min(...seg.map(q => Math.hypot(q[0], q[1]))) + 0.02, isR = q => Math.hypot(q[0], q[1]) < root; while (seg.length && !isR(seg[0])) seg.shift(); while (seg.length && !isR(seg[seg.length - 1])) seg.pop();
       memo.set(z, seg); }
     const seg = memo.get(z);
     const beam = m.kin(0, 0, 0, 2); beam.label = 'beam, with the segment C and the head D';
     m.draw(beam, R => {
-      R.poly([[0, 6], [r * Math.cos(a0) * 0.97, r * Math.sin(a0) * 0.97], [r * Math.cos(a0) * 0.82, r * Math.sin(a0) * 0.82], [0, -6]], 'wood', 1.2);
-      R.poly([[0, -6], [r * Math.cos(a1) * 0.97, r * Math.sin(a1) * 0.97], [r * 0.6 * Math.cos(a1), r * 0.6 * Math.sin(a1)]], 'wood', 1.1);
-      R.poly(seg.concat(K.arcPts(0, 0, r - 4, a1, a0, 30).slice(1, -1)), 'brass', 1.1);
+      // the beam in one piece from its tail to the middle of the segment, a strut from it to the segment's foot, and the segment's rim over both
+      const ab = PI - 0.16, ux = Math.cos(ab), uy = Math.sin(ab), at = (d, w) => [ux * d - uy * w, uy * d + ux * w], ri = r - 6.5;
+      const foot = [(ri + 2) * Math.cos(a1 - 0.05), (ri + 2) * Math.sin(a1 - 0.05)], st = at(r * 0.42, 0), sl = Math.hypot(foot[0] - st[0], foot[1] - st[1]), nx = -(foot[1] - st[1]) / sl * 1.7, ny = (foot[0] - st[0]) / sl * 1.7;
+      R.poly([[st[0] + nx, st[1] + ny], [foot[0] + nx, foot[1] + ny], [foot[0] - nx, foot[1] - ny], [st[0] - nx, st[1] - ny]], 'wood', 1.1);
+      const head = [(ri + 2) * Math.cos(a0 + 0.05), (ri + 2) * Math.sin(a0 + 0.05)], hs = at(r * 0.62, 0), hl = Math.hypot(head[0] - hs[0], head[1] - hs[1]), hx = -(head[1] - hs[1]) / hl * 1.7, hy = (head[0] - hs[0]) / hl * 1.7;
+      R.poly([[hs[0] + hx, hs[1] + hy], [head[0] + hx, head[1] + hy], [head[0] - hx, head[1] - hy], [hs[0] - hx, hs[1] - hy]], 'wood', 1.1);
+      R.poly([at(ri + 2, 4.6), at(ri + 2, -4.6), [0, 6], [26, 4], [26, -4], [0, -6]], 'wood', 1.2);
+      R.poly(seg.concat(K.arcPts(0, 0, ri, a1, a0, 30).slice(1, -1)), 'brass', 1.1);
       R.poly(K.arcPts(0, 0, Rd + 1.6, PI - 0.55, PI + 0.4, 24).concat(K.arcPts(0, 0, Rd - 1.6, PI + 0.4, PI - 0.55, 24)), 'iron', 1.1);
-      R.poly([[0, 6], [26, 4], [26, -4], [0, -6]], 'wood', 1.2);
       R.circle(0, 0, 3.4, 'steel', 1.1); R.circle(0, 0, 1.2, 'paper', 1); });
     m.script(beam, t => ({ x: 0, y: 0, a: phi(t) }));
     // the rack (on the piston rod): teeth to the right; a space level with F when the beam is level
@@ -46,7 +52,7 @@
       const top = PI - 0.55 + f, ch = K.arcPts(0, 0, Rd, top, PI, 14); ch.push([-Rd, yD - 6]);
       R.polyline(ch, 'ink', 1.6); R.polyline(ch, 'steel', 0.9);
       R.rect(-Rd - 0.9, yD - 30, 1.8, 24, 'steel', 1);
-      R.text('A', xA - rA - 2.6, yA + rA + 1.5, { size: 11 }); R.text('B', xr + 4, -r * f - H - 3, { size: 11 }); R.text('C', (r - 8) * Math.cos(a0 + 0.12 + f), (r - 8) * Math.sin(a0 + 0.12 + f), { size: 11 });
+      R.text('A', xA - rA - 2.6, yA + rA + 1.5, { size: 11 }); R.text('B', xr + 4, -r * f - H - 3, { size: 11 }); R.text('C', (r - 10) * Math.cos(a0 + 0.2 + f), (r - 10) * Math.sin(a0 + 0.2 + f), { size: 11 });
       R.text('D', (Rd + 5) * Math.cos(PI - 0.4 + f), (Rd + 5) * Math.sin(PI - 0.4 + f), { size: 11 }); R.text('F', 6, -6, { size: 11 }); });
     // ---- what must hold
     m.rel('the rack goes down the segment’s pitch radius per radian the beam turns (they roll on their pitch lines)', beam, () => rack.body.getPosition().y, -r, 1e-6, () => Math.cos(m.phase()) > 0.1);
@@ -55,7 +61,7 @@
     m.touch('the teeth interleave: a space of the rack meets the segment’s tooth at the pitch point', () => { const y = rack.body.getPosition().y, w = beam.body.getAngle(); const s = K.mod(-y / p, 1), g = K.mod(r * w / p, 1); return Math.min(Math.abs(s - g), 1 - Math.abs(s - g)); }, 1e-6);
     m.touch('the roller bears on the rack’s back', () => (xb) - (xA + rA), 1e-9);
     m.touch('the rack stays in gear with the segment through the stroke', () => Math.max(0, r * A0 + 1.5 * p - H), 1e-9);
-    m.setView(xA - rA - 6, -r * 0.75, 30, r * 0.62);
+    m.setView(xA - rA - 6, -Math.max(r * Math.sin(0.3 + A0) + 5, Rd * A0 + 34), 30, r * Math.sin(0.5 + A0) + 5);
     m.analysis = {
       input: { label: 'Beam', unit: '°', fn: () => phi(m.phase()) * 180 / PI },
       outputs: [{ label: 'Piston rod (rack)', unit: 'mm', fn: () => rack.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' }, driven: mm => Math.cos(mm.phase()) > 0 }, { force: false /* the pump rod hung from the head D: the load, not the driver */, label: 'Rod from the head D', unit: 'mm', fn: () => -Rd * phi(m.phase()) }],

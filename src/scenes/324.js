@@ -39,10 +39,10 @@
     m.setView(-Lr / 2 - 4, -d1 - H / 2 - 4, Lr / 2 + 4, H / 2 + 4);
   };
   S[324].params = [
-    { key: 'Lr', label: 'Length of the rulers', min: 40, max: 120, step: 1, value: 80, unit: 'mm' },
-    { key: 'L', label: 'Length of an arm (pivot to pin)', min: 20, max: 100, step: 1, value: 58, unit: 'mm' },
-    { key: 'd0', label: 'Least opening (pivot lines)', min: 6, max: 40, step: 0.5, value: 10, unit: 'mm' },
-    { key: 'd1', label: 'Greatest opening', min: 8, max: 60, step: 0.5, value: 26, unit: 'mm' }
+    { key: 'Lr', label: 'Length of the rulers', min: 66, max: 120, step: 1, value: 80, unit: 'mm' },
+    { key: 'L', label: 'Length of an arm (pivot to pin)', min: 30, max: 76, step: 1, value: 58, unit: 'mm' },
+    { key: 'd0', label: 'Least opening (pivot lines)', min: 7, max: 26, step: 0.5, value: 10, unit: 'mm' },
+    { key: 'd1', label: 'Greatest opening', min: 12, max: 54, step: 0.5, value: 26, unit: 'mm' }
   ];
   S[324].feasible = p => p.d1 <= p.d0 ? 'The greatest opening must exceed the least.' : p.d1 >= p.L * 0.95 ? 'The arms are too short for that opening.' :
     (p.Lr / 2 - 4) - Math.sqrt(p.L * p.L - p.d0 * p.d0) < -p.Lr / 2 + 2 ? 'The arms are too long: at the least opening the pins run off the left ends of the rulers.' : p.d0 < 7 ? 'The rulers would overlap: the opening must exceed their width.' : null;

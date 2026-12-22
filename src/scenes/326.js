@@ -40,7 +40,7 @@
     m.touch('the slide keeps to the slot’s line', () => Math.abs(sl.body.getPosition().x) + Math.abs(sl.body.getAngle()), 1e-9);
     m.touch('the rod keeps its length between crank pin and slide', mm => { const p = pin(c.body.getAngle()), q = sl.body.getPosition(); return Math.hypot(p[0] - q.x, p[1] - q.y) - L; }, 1e-6);
     m.touch('the slide stays within the slot', () => { const y = sl.body.getPosition().y; return Math.max(0, s0 - (y - bh / 2), (y + bh / 2) - s1); }, 1e-9);
-    m.measure('Stroke', () => (2 * r).toFixed(1) + ' (twice the crank)');
+    m.measure('Stroke', () => (2 * r).toFixed(1) + ' mm (twice the crank)');
     m.analysis = { notes: ['In the engine the piston drives the crank: the force block takes the thrust on the slide (from the piston rod) and gives the torque on the crank. Taken as double-acting, the steam pushing on both strokes.'],
       input: { label: 'Crank angle', unit: '°', fn: () => c.body.getAngle() * deg },
       outputs: [{ label: 'Slide A', unit: 'mm', fn: () => sl.body.getPosition().y, reverse: true, effort: { value: 1000, label: 'Thrust on the piston rod' } }],

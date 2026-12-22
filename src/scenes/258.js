@@ -64,8 +64,8 @@
   S[258].params = [
     { key: 'R', label: 'Pulley radius', min: 12, max: 30, step: 0.5, value: 26.5, unit: 'mm' },
     { key: 'fw', label: 'Rim width', min: 8, max: 24, step: 0.5, value: 13.5, unit: 'mm' },
-    { key: 'gamma', label: 'Groove: half-angle of the V', min: 15, max: 45, step: 0.5, value: 30, unit: '\u00b0' },
-    { key: 'dv', label: 'Groove depth', min: 2, max: 8, step: 0.1, value: 6, unit: 'mm' },
+    { key: 'gamma', label: 'Groove: half-angle of the V', min: 20, max: 45, step: 0.5, value: 30, unit: '\u00b0' },
+    { key: 'dv', label: 'Groove depth', min: 4, max: 8, step: 0.1, value: 6, unit: 'mm' },
     { key: 'rb', label: 'Band radius', min: 1, max: 4, step: 0.1, value: 2.4, unit: 'mm' }
   ];
   S[258].feasible = p => { const g = p.gamma * Math.PI / 180, hv = p.dv * Math.tan(g); return hv > p.fw / 2 - 0.4 ? 'The groove is wider than the rim.' : p.rb * Math.cos(g) > hv ? 'The band is too large for the groove: it would ride on its edges.' : null; };

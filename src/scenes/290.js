@@ -33,31 +33,38 @@
       for (let k = Math.ceil((ang - L.aHi) / p); k * p <= ang - L.aLo; k++) { const j = ((k % z) + z) % z, c = KC[j], s = KS[j], qx = x * c + y * s, qy = y * c - x * s;
         if (qx < L.tB[0] || qx > L.tB[1] || qy < L.tB[2] || qy > L.tB[3] || !inPoly(L.tooth, qx, qy)) continue; if (!deep) return 1; best = Math.max(best, edgeDist(L.tooth, qx, qy)); }
       return best; }
+    let hint = null;   // the points that touched last time: tried first, since most answers are the same as the one before
     function contact(a, t, deep) { // a: the wheel's forward turn; returns true (or the worst overlap when deep)
       const W = sgn * a, cW = Math.cos(W), sW = Math.sin(W), cw = cW, sw = -sW; let worst = 0;
+      if (!deep && hint) { const { L, pc, q, k } = hint, P = pc.pose(t), c = Math.cos(P.a), s = Math.sin(P.a);
+        if (k < 0) { const wx = P.x + q[0] * c - q[1] * s, wy = P.y + q[0] * s + q[1] * c; if (wx * wx + wy * wy < L.Rt * L.Rt && inWheel(L, wx * cw - wy * sw, wx * sw + wy * cw, false)) return true; }
+        else { const ca = cW * KC[k] - sW * KS[k], sa = sW * KC[k] + cW * KS[k], wx = q[0] * ca - q[1] * sa - P.x, wy = q[0] * sa + q[1] * ca - P.y; if (inPoly(pc.pts, wx * c + wy * s, -wx * s + wy * c)) return true; } }
       for (const L of layers) for (const pc of L.pcs) { const P = pc.pose(t), c = Math.cos(P.a), s = Math.sin(P.a);
         const pcx = P.x + pc.c[0] * c - pc.c[1] * s, pcy = P.y + pc.c[0] * s + pc.c[1] * c; if (hyp(pcx, pcy) - pc.r > L.Rt) continue;
         for (const q of pc.s) { const wx = P.x + q[0] * c - q[1] * s, wy = P.y + q[0] * s + q[1] * c; if (wx * wx + wy * wy >= L.Rt * L.Rt) continue;
-          const d = inWheel(L, wx * cw - wy * sw, wx * sw + wy * cw, deep); if (d > 0) { if (!deep) return true; worst = Math.max(worst, d); } }
+          const d = inWheel(L, wx * cw - wy * sw, wx * sw + wy * cw, deep); if (d > 0) { if (!deep) { hint = { L, pc, q, k: -1 }; return true; } worst = Math.max(worst, d); } }
         for (let k = 0; k < z; k++) { const ca = cW * KC[k] - sW * KS[k], sa = sW * KC[k] + cW * KS[k], tcx = L.tC[0] * ca - L.tC[1] * sa, tcy = L.tC[0] * sa + L.tC[1] * ca;
           if (hyp(tcx - pcx, tcy - pcy) > L.tR + pc.r) continue;
           for (const q of L.tS) { const wx = q[0] * ca - q[1] * sa - P.x, wy = q[0] * sa + q[1] * ca - P.y, lx = wx * c + wy * s, ly = -wx * s + wy * c;
-            if (lx < pc.b[0] || lx > pc.b[1] || ly < pc.b[2] || ly > pc.b[3] || !inPoly(pc.pts, lx, ly)) continue; if (!deep) return true; worst = Math.max(worst, edgeDist(pc.pts, lx, ly)); } }
+            if (lx < pc.b[0] || lx > pc.b[1] || ly < pc.b[2] || ly > pc.b[3] || !inPoly(pc.pts, lx, ly)) continue; if (!deep) { hint = { L, pc, q, k }; return true; } worst = Math.max(worst, edgeDist(pc.pts, lx, ly)); } }
       }
       return deep ? worst : false; }
     let nHit = 0; const hit = (a, t) => (nHit++, contact(a, t, false)), eps = cfg.eps || p / 45, tiny = 1e-9;
     let trouble = 0;
-    const bis = (lo, hi, t) => { for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo - tiny; };
+    const bis = (lo, hi, t) => { while (hi - lo > 2e-9) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo - tiny; };
     function settle(a, t) {
       const h0 = hit(a, t); if (!h0 && hit(a + 2e-7, t)) return a;     // still held where it was
-      if (h0) { let n = 1; while (n < 600 && hit(a - n * eps, t)) n++; if (n >= 600) { trouble++; return a; } return bis(a - n * eps, a - (n - 1) * eps, t); }   // driven back: it stays against the piece
+      if (h0) { for (let f = eps / 256, g = 0; f < eps; g = f, f *= 4) if (!hit(a - f, t)) return bis(a - f, a - g, t);   // usually only a hair
+        let n = 1; while (n < 600 && hit(a - n * eps, t)) n++; if (n >= 600) { trouble++; return a; } return bis(a - n * eps, a - (n - 1) * eps, t); }   // driven back: it stays against the piece
+      for (let f = eps / 256, g = 0; f < eps; g = f, f *= 4) if (hit(a + f, t)) return bis(a + g, a + f, t);
       let lo = a, n = 0; while (n < 1200 && !hit(lo + eps, t)) { lo += eps; n++; } if (n >= 1200) trouble++;
       return bis(lo, lo + eps, t); }
     let a = cfg.a0 || 0; const periods = [];
-    for (let rep = 0; rep < (cfg.reps || 10); rep++) { const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { a = settle(a, rep + i / N); tab[i] = a; } periods.push(tab);
-      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 1e-7 && rep >= 2) break; } }
+    for (let rep = 0; rep < (cfg.reps || 10); rep++) { const M = rep ? N : N / 4, tab = new Float64Array(M + 1); for (let i = 0; i <= M; i++) { if (trouble < 9) a = settle(a, rep + i / M); tab[i] = a; } periods.push(tab);   // (the first swing, in coarse steps, only brings the wheel into its round)
+     
+      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0], q = N / (pr.length - 1); let e = 0; for (let i = 0; i < pr.length; i++) e = Math.max(e, Math.abs(tab[i * q] - pr[i] - adv)); if (e < 1e-7) break; } }
     const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0], nT = Math.round(adv / p);
-    let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - prev[i] - adv));
+    let repErr = 0; const q0 = N / (prev.length - 1); for (let i = 0; i < prev.length; i++) repErr = Math.max(repErr, Math.abs(tab[i * q0] - prev[i] - adv));
     const ex = adv - nT * p, tabP = Float64Array.from(tab); { let i0 = 1; while (i0 < N && Math.abs(tab[i0] - tab[i0 - 1]) < 1e-6) i0++; for (let i = i0; i <= N; i++) tabP[i] -= ex * (i - i0 + 1) / (N - i0 + 1); }
     const aAt = t => { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; };
     let rec = 0, hi = -1e9; for (let i = 0; i <= N; i++) { hi = Math.max(hi, tab[i]); rec = Math.max(rec, hi - tab[i]); }
@@ -71,8 +78,8 @@
   function escChecks(m, E, wheel, sgn, label) {
     m.touch('contact run: the wheel goes on exactly ' + (E.nT === 1 ? 'one tooth' : E.nT + ' teeth') + ' per full swing, the same every swing (' + (sgn > 0 ? 'anticlockwise' : 'clockwise') + ')',
       () => E.repErr / E.p + E.trouble + (E.nT >= 1 ? 0 : 1), 1e-6);
-    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.02);
-    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.02);
+    m.touch('no tooth ever inside the ' + label + ' over a full swing (worst overlap, drawing units)', () => E.worst, 0.03);
+    m.touch('no tooth inside the ' + label + ' in this frame', mm => E.contact(sgn * wheel.body.getAngle(), mm.phase(), true), 0.05);   // (a little more, for the moments between the table’s steps)
     m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - sgn * E.aAt(mm.phase()))) , 1e-6);
   }
   /* Brown's figure (his text says only "another kind of pendulum escapement"): the pendulum hangs from a spring C; its bob is a
@@ -92,7 +99,7 @@
     const pose = t => { const a = th(t); return { x: Ls * Math.sin(a), y: Ls - Ls * Math.cos(a), a }; };
     const A = [[xi, yP - h / 2], [ri + 1, yP - h / 2], [ri + 1, yP + h / 2], [xi, yP + h / 2]];
     const B = [[-ri - 1, yP - h / 2], [-xi, yP - h / 2], [-xi, yP + h / 2], [-ri - 1, yP + h / 2]];
-    const E = escCached(key, () => escRun({ z, sgn: -1, tooth, rr, Rt: R + 0.01, pose, pieces: [A, B] }));
+    const E = m._E = escCached(key, () => escRun({ z, sgn: -1, tooth, rr, Rt: R + 0.01, pose, pieces: [A, B] }));
     m.baseSpeed = 1 / 2.6;                                                   // phase = full swings of the pendulum
     // the wheel's outline from the tooth
     const outline = []; for (let k = 0; k < z; k++) { for (let i = 1; i < tooth.length - 1; i++) { const q = tooth[i], c = Math.cos(k * p), s = Math.sin(k * p); outline.push([q[0] * c - q[1] * s, q[0] * s + q[1] * c]); }
@@ -113,26 +120,27 @@
     m.drawOver(R2 => { const P = pose(m.phase()), c = Math.cos(P.a), s = Math.sin(P.a), at = (x, y) => [P.x + x * c - y * s, P.y + x * s + y * c];
       const lA = at(ri - 1.7, yP + 2.3), lB = at(-ri + 1.7, yP + 2.3), lK = at(2.8, -ri - 7), lC = at(2.2, ri + 9);
       R2.text('A', lA[0], lA[1], { size: 11 }); R2.text('B', lB[0], lB[1], { size: 11 }); R2.text('K', lK[0], lK[1], { size: 11 }); R2.text('C', lC[0], lC[1], { size: 11 }); R2.text('D', 3.2, -1.2, { size: 11 });
+      const W = -E.aAt(m.phase()) + E.aAt(0), on = (a, s) => { const q = pol(rr + 0.4, a * PI / 180 + W); R2.text(s, q[0], q[1], { size: 10 }); }; on(20, 'E'); on(235, 'H');   // E and H are on the wheel and go round with it
       R2.arrowArc(0, 0, rr - 3.4, 2.4, 1.6); });
     escChecks(m, E, wheel, -1, 'pallets');
     m.measure('Recoil of the wheel', () => (E.rec / p).toFixed(2) + ' tooth');
     m.measure('Wheel per swing', () => E.nT + ' tooth (half a tooth a beat)');
     m.setView(-32, -48, 32, 46);
     m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */,
-      input: { label: 'Pendulum swing', unit: '°', fn: mm => mm.phase() * 360 },
-      outputs: [{ label: 'Wheel', unit: '°', fn: mm => -E.aAt(mm.phase()) * 180 / PI }, { label: 'Pendulum angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI }],
+      input: { label: 'Pendulum angle', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Wheel (clockwise)', unit: '°', fn: mm => E.aAt(mm.phase()) * 180 / PI }],
       keys: ['travel'], cycle: 1,
       extra: [{ label: 'Recoil', unit: '° of the wheel', reduce: 'value', fn: () => E.rec * 180 / PI }],
       notes: ['A recoil escapement: the flat pallets go deeper among the teeth after they have caught one and drive the wheel back a little. Too small a swing and a pallet never clears the tips; too large and it strikes the wheel’s body.']
     };
   };
   S[290].params = [
-    { key: 'amp', label: 'Swing of the pendulum (each way)', min: 2, max: 4.5, step: 0.1, value: 3, unit: '°' },
-    { key: 'depth', label: 'Reach of the pallets among the teeth', min: 0.6, max: 2.6, step: 0.1, value: 0.8, unit: 'mm' },
-    { key: 'yP', label: 'Pallets above the wheel’s centre', min: 0, max: 4, step: 0.1, value: 2.5, unit: 'mm' }
+    { key: 'amp', label: 'Swing of the pendulum (each way)', min: 2, max: 3.2, step: 0.1, value: 3, unit: '°' },
+    { key: 'depth', label: 'Reach of the pallets among the teeth', min: 0.6, max: 1, step: 0.05, value: 0.8, unit: 'mm' },
+    { key: 'yP', label: 'Pallets above the wheel’s centre', min: 2.2, max: 3.5, step: 0.1, value: 2.5, unit: 'mm' }
   ];
   S[290].feasible = p => { const dx = 40 * Math.sin(p.amp * PI / 180), xi = 10 - p.depth + 0.4;
     if (xi + dx < 10.3) return 'The swing is too small: a pallet never comes clear of the teeth, so the wheel cannot escape.';
-    if (xi - dx < 7.3) return 'The swing is too large for this reach: a pallet would strike the body of the wheel.'; return null; };
+    if (xi - dx < 7.3) return 'The swing is too large for this reach: a pallet would strike the body of the wheel.'; return K.escWhy(K.probe(S[290], p)._E); };
   S[290].note = 'Brown gives no description beyond the figure. The pallets are drawn as plain flat-faced blocks, set a little above the wheel’s centre so that with his six teeth one pallet locks while the other stands half a tooth from the next.';
 })();

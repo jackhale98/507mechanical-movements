@@ -63,8 +63,8 @@
   S[256] = fn();
   S[256].params = [
     { key: 'R', label: 'Pulley radius', min: 12, max: 30, step: 0.5, value: 26.5, unit: 'mm' },
-    { key: 'fw', label: 'Face width', min: 8, max: 24, step: 0.5, value: 15, unit: 'mm' },
-    { key: 'bw', label: 'Belt width', min: 4, max: 22, step: 0.5, value: 12, unit: 'mm' }
+    { key: 'fw', label: 'Face width', min: 10, max: 24, step: 0.5, value: 15, unit: 'mm' },
+    { key: 'bw', label: 'Belt width', min: 4, max: 16, step: 0.5, value: 12, unit: 'mm' }
   ];
   S[256].feasible = p => p.bw > p.fw ? 'The belt is wider than the pulley\u2019s face.' : null;
   S[256].note = 'Brown draws only the edge view (on the right); a face view is added beside it so that the turning and the band\u2019s run can be seen.';

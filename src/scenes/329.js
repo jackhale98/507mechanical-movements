@@ -3,7 +3,7 @@
   'use strict';
   const { S, PI } = window.SceneKit;
   S[329] = m => { // wheel B rolls inside a fixed ring of twice its size; the wrist on its rim moves straight up and down
-    const { zb, mo } = m.params, rb = mo * zb / 2, off = 2 * rb - 28.8; // Brown's: B of 24 teeth, module 1.2 (pitch radius 14.4); D of 48
+    const { zb, mo } = m.params, rb = mo * zb / 2; // Brown's: B of 24 teeth, module 1.2 (pitch radius 14.4); D of 48
     const ring = m.gear({ x: 0, y: 0, z: 2 * zb, m: mo, internal: true, ro: 2 * rb + 5.2, fixed: true, fill: 'iron' });
     m.fixJoint(ring);
     const arm = m.crank({ x: 0, y: 0, r: rb, w: 3, fill: 'iron', noMount: true, a: PI / 2 }); arm.z = 3;
@@ -16,16 +16,25 @@
     const w = p.body.getLocalPoint({ x: 0, y: 2 * rb });
     m.draw(p, R => R.circle(w.x, w.y, 1.4, 'accent', 1));
     m.trail(p, w.x, w.y, { max: 400 });
-    m.drawUnder(R => { R.dash(0, -40 - off, 0, 64 + off); R.guide(-3.4, 44 + off, -3.4, 62 + off, -1); R.guide(3.4, 44 + off, 3.4, 62 + off, 1); });
-    m.drawOver(R => { const q = p.body.getWorldPoint(w); R.rect(-1.6, q.y, 3.2, 66 + off - q.y, 'steel', 1.1); R.rect(-3.2, q.y - 1.5, 6.4, 3, 'steel', 1); R.circle(q.x, q.y, R.lw(3.2), 'paper', 1); });
+    // as Brown draws it: the fly-wheel behind on the same shaft as the plate, the ring D held on two legs, the rod going down to the cylinder
+    const Ro = 2 * rb + 5.2, Rf = 1.75 * Ro, yc = -Ro - 7, yB = -Rf - 4, Lr = 2 * rb - yc + 3;   // yc: the cylinder’s cover; the rod is long enough to keep the piston under it at the top of the stroke
+    m.drawUnder(R => { const g = R.g; g.save(); g.rotate(arm.body.getAngle()); R.circle(0, 0, Rf, 'iron', 1.2); R.circle(0, 0, Rf - 4, 'paper', 0.9);
+      for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * PI / 3); R.rect(4, -1.4, Rf - 7.5, 2.8, 'iron', 0.8); g.restore(); } g.restore();
+      for (const s of [-1, 1]) { R.poly([[s * (Ro - 3), 0], [s * (Ro + 1.5), 0], [s * (Ro + 15), yB], [s * (Ro + 9), yB]], 'wood', 1); }
+      R.rect(-11, yB, 22, yc - yB, 'iron', 1.1); R.rect(-9.5, yB, 19, yc - yB, 'paper', 0.8); R.rect(-15, yc, 30, 2.2, 'iron', 1.1); });
+    m.drawOver(R => { const q = p.body.getWorldPoint(w), e = q.y - Lr, a = arm.body.getAngle(), c = p.body.getPosition();
+      R.rect(-1.6, Math.max(yB, e), 3.2, q.y - Math.max(yB, e), 'steel', 1.1); if (e > yB + 3) R.rect(-9.4, e - 3, 18.8, 3, 'brass', 1);   // (the cylinder is broken off short, as in his figure)
+      R.rect(-3.4, yc + 2.2, 6.8, 2.6, 'brass', 1); R.circle(q.x, q.y, 2.4, 'steel', 1); R.circle(q.x, q.y, R.lw(3.2), 'paper', 1);
+      R.text('A', 4, q.y - 4.5, { size: 11 }); R.text('B', c.x + 0.6 * rb * Math.cos(a + 0.9), c.y + 0.6 * rb * Math.sin(a + 0.9), { size: 11 });
+      R.text('C', -4.6 * Math.cos(a) + 3.2 * Math.sin(a), -4.6 * Math.sin(a) - 3.2 * Math.cos(a), { size: 11 }); R.text('D', (Ro - 2) * Math.SQRT1_2, -(Ro - 2) * Math.SQRT1_2, { size: 11 }); });
     arm.label = 'plate C'; p.label = 'wheel B';
     // checks: B rolls inside D (twice its size), so it turns backwards as fast as the plate carries it round, and the wrist on its pitch
     // circle runs on a straight line through the centre: the piston rod is kept upright
     m.rel('B turns back as fast as the plate carries it (1 - 48/24)', arm, p, -1);
     m.touch('wrist moves in a straight line', () => p.body.getWorldPoint(w).x, 0.05);
     m.touch('B in mesh with D: centres R - r apart', () => Math.hypot(p.body.getPosition().x, p.body.getPosition().y) - (ring.r - p.r), 0.05);
-    const xm = Math.max(46, 2 * rb + 17.2);
-    m.setView(-xm, Math.min(-38, -2 * rb - 9.2), xm, Math.max(66, 66 + off));
+    m.touch('the piston rod keeps the piston below the cylinder’s cover', () => Math.max(0, p.body.getWorldPoint(w).y - Lr - yc), 0.01);
+    m.setView(-Rf - 3, yB, Rf + 3, Rf + 3);
     const wr = () => p.body.getWorldPoint(w);
     m.analysis = { notes: ['In the engine the piston drives the plate C and its shaft: the force block takes the thrust on the piston rod and gives the torque on the plate, the steam taken as pushing on both strokes (double-acting). With no rod angularity the torque is the thrust × the ring’s pitch radius × |cos| of the plate’s angle from upright.'],
       input: { label: 'Plate C', unit: '°', fn: () => arm.body.getAngle() * 180 / PI },

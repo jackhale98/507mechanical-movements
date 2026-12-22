@@ -107,23 +107,24 @@
     m.touch('each pawl keeps its length from its pin on the lever to its tip', mm => { const t = mm.phase(), s = at(E, t), P = E.pins(t); return Math.max(...[0, 1].map(j => Math.abs(Math.hypot(s.tips[j][0] - P[j][0], s.tips[j][1] - P[j][1]) - E.L[j]))); }, 0.03);
     m.touch('the bar goes on in both strokes of the lever (each stroke gives at least a quarter of the swing’s travel)', () => Math.max(0, 0.25 - Math.min(E.half, E.half2) / (-E.adv)), 1e-9);
     m.measure('Bar travel per swing', () => E.nT + ' teeth (' + E.adv.toFixed(1) + ' mm)');
-    m.measure('Bar moving', () => (E.moving * 100).toFixed(0) + '% of the time');
+    m.measure('Bar standing still', () => ((1 - E.moving) * 100).toFixed(0) + '% of the time');
     m.analysis = {
       input: { label: 'Lever', unit: '°', fn: mm => (E.lam(mm.phase()) - rad(35)) * 180 / PI, effort: { force: 200, radius: 20, label: 'Hand on the lever’s handle' } }, // the lever's own angle (not the phase)
       outputs: [{ label: 'Bar travel (to the left)', unit: 'mm', fn: mm => -at(E, mm.phase()).b }, { force: false /* no force block: the lever is the input itself */, label: 'Lever angle', unit: '°', fn: mm => (E.lam(mm.phase()) - rad(35)) * 180 / PI }],
-      keys: ['travel', 'dwell'], cycle: 1,
-      extra: [{ label: 'Time the bar stands still', unit: '%', reduce: 'value', fn: () => (1 - E.moving) * 100, warn: v => v > 40 ? 'The bar stands still for much of the swing: the pawls give more of an intermittent than a continuous feed.' : null }],
+      keys: ['travel'], cycle: 1,
+      extra: [{ label: 'Time the bar stands still', unit: '%', digits: 0, reduce: 'value', fn: () => (1 - E.moving) * 100, warn: v => v > 40 ? 'The bar stands still for much of the swing: the pawls give more of an intermittent than a continuous feed.' : null }],
       notes: ['Each pawl pushes while its pin moves left; the other drops into a fresh notch on its way back. The lost motion at the start of each stroke is the distance from where a pawl drops in to the face it then meets.']
     };
     m.setView(-50, -24, 60, 40);
   };
   S[271].params = [
-    { key: 'pitch', label: 'Tooth pitch', min: 2, max: 6, step: 0.1, value: 2.4, unit: 'mm' },
-    { key: 'h', label: 'Tooth depth', min: 0.6, max: 3, step: 0.1, value: 1.2, unit: 'mm' },
-    { key: 'A', label: 'Lever swing each way', min: 8, max: 30, step: 0.5, value: 22, unit: '°' },
-    { key: 'e', label: 'Pawl pins from the pivot', min: 2, max: 6, step: 0.1, value: 3.8, unit: 'mm' },
+    { key: 'pitch', label: 'Tooth pitch', min: 1.6, max: 2.8, step: 0.1, value: 2.4, unit: 'mm' },
+    { key: 'h', label: 'Tooth depth', min: 0.6, max: 1.9, step: 0.1, value: 1.2, unit: 'mm' },
+    { key: 'A', label: 'Lever swing each way', min: 18, max: 30, step: 0.5, value: 22, unit: '°' },
+    { key: 'e', label: 'Pawl pins from the pivot', min: 3.3, max: 6, step: 0.1, value: 3.8, unit: 'mm' },
     { key: 'l2', label: 'Lower pawl', min: 30, max: 40, step: 0.1, value: 37.4, unit: 'mm' }
   ];
   S[271].note = 'The bar is shown endless (its ends are out of view), and the lever is drawn with a short cross-arm carrying the two pawl pins, one above and one below its pivot; the pawl lengths are chosen so that each pawl drops into a notch just before its stroke begins, which gives the nearly continuous feed Brown describes.';
-  S[271].feasible = p => 2 * p.e * Math.sin(p.A * PI / 180) < p.pitch ? 'The stroke of each pawl is shorter than a tooth: a pawl could not reach the next notch on its own way back, and the bar may stall.' : null;
+  S[271].feasible = p => 2 * p.e * Math.sin(p.A * PI / 180) < p.pitch ? 'The stroke of each pawl is shorter than a tooth: a pawl could not reach the next notch on its own way back, and the bar may stall.'
+    : (E => E.nT < 1 || E.repErr > 1e-6)(build(p)) ? 'With this swing the pawls do not drop in regularly, so the bar’s feed is not the same at every swing: change the swing or the pitch a little.' : null;
 })();

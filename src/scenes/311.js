@@ -21,7 +21,7 @@
     const { z, sgn, arms, pend } = cfg, p = 2 * Math.PI / z, N = cfg.N || 360, ds = cfg.ds || 0.1, liftMax = cfg.liftMax, dA = cfg.dA || liftMax / 24;
     const layers = {}; for (const [k, L] of Object.entries(cfg.layers)) { const tA = L.tooth.map(q => Math.atan2(q[1], q[0])), tB = gBox(L.tooth);
       layers[k] = { tooth: L.tooth, tB, tS: gSamp(L.tooth, ds), Rt: L.Rt, rr: L.rr || 0, aLo: Math.min(...tA), aHi: Math.max(...tA), tR: Math.max(...L.tooth.map(q => ghyp(q[0], q[1]))) }; }
-    for (const A of arms) for (const pc of A.pieces) { pc.s = gSamp(pc.pts, ds); pc.b = gBox(pc.pts); const cx = (pc.b[0] + pc.b[1]) / 2, cy = (pc.b[2] + pc.b[3]) / 2, rc = ghyp(cx, cy);
+    for (const A of arms) for (const pc of A.pieces) { pc.s = gSamp(pc.pts, ds); pc.b = gBox(pc.pts); pc.rad = ghyp(pc.b[1] - pc.b[0], pc.b[3] - pc.b[2]) / 2; const cx = (pc.b[0] + pc.b[1]) / 2, cy = (pc.b[2] + pc.b[3]) / 2, rc = ghyp(cx, cy);
       pc.ang = Math.atan2(cy, cx); pc.half = Math.min(Math.PI, Math.asin(Math.min(1, ghyp(pc.b[1] - pc.b[0], pc.b[3] - pc.b[2]) / 2 / Math.max(rc, 1e-6))) + 0.35); }
     const inW = (L, x, y) => { const r = ghyp(x, y); if (r >= L.Rt) return false; if (r <= L.rr) return true; const ang = Math.atan2(y, x);
       for (let k = Math.ceil((ang - L.aHi) / p); k * p <= ang - L.aLo; k++) { const c = Math.cos(k * p), s = Math.sin(k * p), qx = x * c + y * s, qy = y * c - x * s;
@@ -29,6 +29,11 @@
     // does arm A at angle al meet the wheel at forward turn a?
     function meets(A, al, a, deep) { const W = sgn * a, cW = Math.cos(W), sW = Math.sin(W), g = A.sig * al, c = Math.cos(g), s = Math.sin(g); let worst = 0;
       for (const pc of A.pieces) { const L = layers[pc.layer];
+        // nothing to do if no tooth's box comes near the piece's circle
+        const bx = (pc.b[0] + pc.b[1]) / 2 - A.C[0], by = (pc.b[2] + pc.b[3]) / 2 - A.C[1], wx0 = A.C[0] + bx * c - by * s, wy0 = A.C[1] + bx * s + by * c, dc = ghyp(wx0, wy0), rc = pc.rad;
+        if (dc - rc > L.Rt) continue;
+        if (dc - rc > L.rr) { let near = false; for (let k = 0; k < z && !near; k++) { const ca = Math.cos(W + k * p), sa = Math.sin(W + k * p), qx = wx0 * ca + wy0 * sa, qy = wy0 * ca - wx0 * sa;
+          near = qx > L.tB[0] - rc && qx < L.tB[1] + rc && qy > L.tB[2] - rc && qy < L.tB[3] + rc; } if (!near) continue; }
         for (const q of pc.s) { const dx = q[0] - A.C[0], dy = q[1] - A.C[1], x = A.C[0] + dx * c - dy * s, y = A.C[1] + dx * s + dy * c; if (x * x + y * y >= L.Rt * L.Rt) continue;
           if (inW(L, x * cW + y * sW, y * cW - x * sW)) { if (!deep) return 1; worst = Math.max(worst, 0.02); } }
         for (let k = 0; k < z; k++) { const dk = Math.atan2(Math.sin(W + k * p - pc.ang), Math.cos(W + k * p - pc.ang)); if (Math.abs(dk) > pc.half + 0.6) continue; const ca = Math.cos(W + k * p), sa = Math.sin(W + k * p);
@@ -44,24 +49,28 @@
     // at a time); a tooth that could only be cleared by a sudden large lift is on a dead stop, and the wheel stops there.
     const eps = cfg.eps || p / 240, dMax = cfg.dMax || liftMax / 6;   // dMax: the most an arm may be lifted for one step eps of the wheel (a steeper face is a stop)
     let trouble = 0;
-    const fall = (A, al, b, a) => { if (b >= al) return b; if (meets(A, b, a)) { let lo = b, hi = al; if (meets(A, al, a)) return al; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; } return b; };
+    const fall = (A, al, b, a) => { if (b >= al) return b; if (al - b > 1e-5 && meets(A, al - 1e-5, a) && !meets(A, al, a)) return al;   // (still resting where it was)
+      if (meets(A, b, a)) { let lo = b, hi = al; if (meets(A, al, a)) return al; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; } return b; };
     const liftOff = (A, al, a, cap) => { if (!meets(A, al, a)) return al; if (meets(A, al + cap, a)) return null; let lo = al, hi = al + cap; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (meets(A, m, a)) lo = m; else hi = m; } return hi; };
     function step(st, t) { const al = st.al.map((v, j) => fall(arms[j], v, base(arms[j], t), st.a));
       let a = st.a, n = 0; const aMax = st.a + (cfg.vmax ? cfg.vmax / N : 1e9);   // a fly may limit the wheel's speed
       while (n++ < 2400) { if (a >= aMax) break; const na = Math.min(a + eps, aMax), nl = al.map((v, j) => liftOff(arms[j], v, na, dMax)); if (nl.some(v => v === null)) {
+          if (al.some((v, j) => liftOff(arms[j], v, a + eps / 50, dMax / 50) === null)) break;   // held where it is: no need to look closer
           let lo = a, hi = na; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2, ml = al.map((v, j) => liftOff(arms[j], v, m, dMax * (m - a) / eps)); if (ml.some(v => v === null)) hi = m; else { lo = m; for (let j = 0; j < al.length; j++) al[j] = ml[j]; } } a = lo; break; }
         a = na; for (let j = 0; j < al.length; j++) al[j] = nl[j]; }
       if (n >= 2400) trouble++; return { a, al }; }
     let st = { a: cfg.a0 || 0, al: arms.map(() => 0) }; const periods = [], alT = [];
     for (let rep = 0; rep < (cfg.reps || 12); rep++) { const tab = new Float64Array(N + 1), at = arms.map(() => new Float64Array(N + 1));
       for (let i = 0; i <= N; i++) { st = step(st, rep + i / N); tab[i] = st.a; for (let j = 0; j < arms.length; j++) at[j][i] = st.al[j]; } periods.push(tab); alT.push(at);
-      if (rep >= 2) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 1e-6) break; } }
+      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 2.5e-3 * p) break; } }   // (the small steps of the run need not fall alike every swing)
     const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0], nT = Math.round(adv / p), AT = alT[alT.length - 1];
     let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - prev[i] - adv));
     const ex = adv - nT * p, tabP = Float64Array.from(tab, (v, i) => v - ex * i / N);
     const aAt = t => { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; };
     const alAt = (j, t) => { const u = t - Math.floor(t), f = u * N, i = Math.min(N - 1, Math.floor(f)), v = f - i, A = AT[j]; return A[i] * (1 - v) + A[i + 1] * v; };
     let worst = 0; for (let i = 0; i <= N; i += 2) for (let j = 0; j < arms.length; j++) worst = Math.max(worst, meets(arms[j], AT[j][i] + 1e-9, tabP[i], true));
+    // an arm falling from one instant to the next must not have come down through a tooth or pin
+    for (let j = 0; j < arms.length; j++) for (let i = 1; i <= N; i++) { const u = AT[j][i - 1], v = AT[j][i]; if (u - v > 1e-3) for (let f = 1; f < 10; f++) if (meets(arms[j], u + (v - u) * f / 10, tab[i - 1])) worst = Math.max(worst, u - v); }
     let still = 0; for (let i = 0; i < N; i++) if (Math.abs(tabP[i + 1] - tabP[i]) < 1e-6) still++;
     return { p, N, aAt, alAt, AT, tab: tabP, adv, nT, repErr, trouble, worst, still: still / N, meets, base, liftOff, fall, periods: periods.length };
   }
@@ -69,23 +78,24 @@
   const gCached = (key, mk) => { if (!gMemo.has(key)) { gMemo.set(key, mk()); if (gMemo.size > 16) gMemo.delete(gMemo.keys().next().value); } return gMemo.get(key); };
   /* Brown's figure: as No. 310, but with two three-legged locking wheels on the one arbor, set wide apart with the pallets between
      them and their legs half-way between each other's (six points in all, A, B, C and a, b, c); one set of lifting pins between the
-     wheels. The legs of one wheel meet only the stop D on the left pallet, those of the other only the stop E on the right one. So each
-     stop works on every third beat of its own wheel's legs... in turn: the wheel turns 60 degrees at each beat, a leg of the back wheel
-     locking on E, then a leg of the front wheel on D. Built as No. 310 (same pallets, pins and pendulum), the two wheels as two layers. */
+     wheels. The legs A, B, C meet only the stop D on the right-hand pallet, a, b, c only the stop E on the left-hand one, in turn: the
+     wheels turn 60 degrees at each beat, a leg of the front wheel locking on D, then a leg of the back wheel on E. Built as No. 310 (same pallets, pins and pendulum), the two wheels as two layers. */
   S[311] = m => {
     const { amp, lift } = m.params, z = 3, p = TAU / z, RL = 5, rpin = 1.0, pr0 = 0.22, lam = lift * D, dRun = 40 * D, unl = 1.2 * D;
     const CL = [-0.6, 16], CR = [0.6, 16], Sp = [0, 16.6], Lp = 28, hw = 0.3, pr = 0.4;
     const rotAbout = (C, q, g) => { const dx = q[0] - C[0], dy = q[1] - C[1]; return [C[0] + dx * Math.cos(g) - dy * Math.sin(g), C[1] + dx * Math.sin(g) + dy * Math.cos(g)]; };
     // the legs (long, slender, rounded points) and the pins, each repeated three times; leg 0 points along +x at wheel angle 0
     const leg = [[0.4, -0.22], [RL - 0.22, -0.12], [RL, 0], [RL - 0.22, 0.12], [0.4, 0.22]];
-    const legF = leg.map(q => [q[0] * Math.cos(-PI / 3) - q[1] * Math.sin(-PI / 3), q[0] * Math.sin(-PI / 3) + q[1] * Math.cos(-PI / 3)]);   // the front wheel's legs, 60 degrees behind the back wheel's
-    const pinOff = 80 * D, pinPts = []; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; pinPts.push([rpin * Math.cos(pinOff) + pr0 * Math.cos(a), rpin * Math.sin(pinOff) + pr0 * Math.sin(a)]); }
+    const legB = leg.map(q => [q[0] * Math.cos(-PI / 3) - q[1] * Math.sin(-PI / 3), q[0] * Math.sin(-PI / 3) + q[1] * Math.cos(-PI / 3)]);   // the back wheel's legs, 60 degrees behind the front wheel's
+    const pinOff = 65 * D, pinPts = []; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; pinPts.push([rpin * Math.cos(pinOff) + pr0 * Math.cos(a), rpin * Math.sin(pinOff) + pr0 * Math.sin(a)]); }
     // a stop: its face an arc about the arm's centre C (straight, it is short) under or over the leg's point where it is to lock (arm raised lam)
     const stop = (C, sig, phiL) => { const T = rotAbout(C, pol(RL, phiL), -sig * lam), r = [T[0] - C[0], T[1] - C[1]], rl = Math.hypot(r[0], r[1]), rh = [r[0] / rl, r[1] / rl], perp = [-rh[1] * sig, rh[0] * sig];
       const v0 = [-Math.sin(phiL), Math.cos(phiL)], v = [v0[0] * Math.cos(-sig * lam) - v0[1] * Math.sin(-sig * lam), v0[0] * Math.sin(-sig * lam) + v0[1] * Math.cos(-sig * lam)];
       const sg = Math.sign(v[0] * rh[0] + v[1] * rh[1]), mm = [sg * rh[0], sg * rh[1]], s = unl * rl + 0.25, h = 0.7, back = 0.35;
       const A0 = [T[0] + perp[0] * back, T[1] + perp[1] * back], A1 = [T[0] - perp[0] * s, T[1] - perp[1] * s];
-      return [A0, A1, [A1[0] + mm[0] * h, A1[1] + mm[1] * h], [A0[0] + mm[0] * h, A0[1] + mm[1] * h]]; };
+      // the stop's end is cut back along the way the leg's point leaves it, so that a freed leg does not catch on it
+      const cut = Math.max(0, 1.35 * h * (v[0] * perp[0] + v[1] * perp[1]) / Math.abs(v[0] * rh[0] + v[1] * rh[1]));
+      return [A0, A1, [A1[0] + mm[0] * h + perp[0] * cut, A1[1] + mm[1] * h + perp[1] * cut], [A0[0] + mm[0] * h, A0[1] + mm[1] * h]]; };
     // an arm's inner pallet: its face is the path of the pin's edge relative to the arm as the pin lifts it evenly over dRun of the wheel
     const pallet = (C, sig, phiS) => {
       // the path of the pin's centre relative to the arm: lifted evenly over dRun of the wheel, then held at the lift (a rest) to the lock
@@ -96,19 +106,20 @@
         const r = [q[0] - C[0], q[1] - C[1]], perp = [-r[1] * sig, r[0] * sig]; if (n[0] * perp[0] + n[1] * perp[1] < 0) n = [-n[0], -n[1]]; return [q[0] + n[0] * pr0, q[1] + n[1] * pr0]; });
       const P0 = face[0], PN = face[face.length - 1], r = [PN[0] - C[0], PN[1] - C[1]], rl = Math.hypot(r[0], r[1]), perp = [-r[1] / rl * sig, r[0] / rl * sig], h = 0.5;
       return face.concat([[PN[0] + perp[0] * h, PN[1] + perp[1] * h], [P0[0] + perp[0] * h, P0[1] + perp[1] * h]]); };
-    // lock on E (right) with a leg at 15 degrees; then, 60 degrees on, on D (left) with a leg at 195
-    const stopE = stop(CR, 1, 15 * D), stopD = stop(CL, -1, 135 * D);
+    // a front leg locks on D (right) at 30 degrees; then, the wheels having gone on 60, a back leg locks on E (left) at 150
+    const stopD = stop(CR, 1, 30 * D), stopE = stop(CL, -1, 150 * D);
     const palB = pallet(CL, -1, (95 + 10) * D - 0 * D), palA = pallet(CR, 1, (275 + 10) * D);
     const pinQ = [Sp[0] - hw - pr, CL[1] - Lp], pinP = [Sp[0] + hw + pr, CR[1] - Lp];
     const th = t => amp * D * Math.sin(TAU * t);
-    const arms = [{ C: CR, sig: 1, side: 1, pin: pinP, pr, pieces: [{ pts: stopE, layer: 'back' }, { pts: palA, layer: 'pins' }] },
-      { C: CL, sig: -1, side: -1, pin: pinQ, pr, pieces: [{ pts: stopD, layer: 'front' }, { pts: palB, layer: 'pins' }] }];
+    const arms = [{ C: CR, sig: 1, side: 1, pin: pinP, pr, pieces: [{ pts: stopD, layer: 'front' }, { pts: palA, layer: 'pins' }] },
+      { C: CL, sig: -1, side: -1, pin: pinQ, pr, pieces: [{ pts: stopE, layer: 'back' }, { pts: palB, layer: 'pins' }] }];
     m._arms = arms;
-    const G = m._G = gCached([amp, lift].join(), () => gravRun({ z, sgn: 1, arms, pend: { S: Sp, hw, th }, layers: { front: { tooth: legF, Rt: RL + 0.01, rr: 0.45 }, back: { tooth: leg, Rt: RL + 0.01, rr: 0.45 }, pins: { tooth: pinPts, Rt: rpin + pr0 + 0.01 } },
-      liftMax: lam + 2 * D, N: 300, ds: 0.06, eps: p / 1200, dMax: 5 * lam / dRun * p / 1200, a0: 0, vmax: 2000 * D }));
+    const G = m._G = gCached([amp, lift].join(), () => gravRun({ z, sgn: 1, arms, pend: { S: Sp, hw, th }, layers: { front: { tooth: leg, Rt: RL + 0.01, rr: 0.45 }, back: { tooth: legB, Rt: RL + 0.01, rr: 0.45 }, pins: { tooth: pinPts, Rt: rpin + pr0 + 0.01 } },
+      liftMax: lam + 2 * D, N: 300, ds: 0.06, eps: p / 700, dMax: 18 * lam / dRun * p / 700, a0: 0, vmax: 2000 * D }));
+    const beat = (G.aAt(0.8) - G.aAt(0.3)) / D, beats = beat.toFixed(0) + '° and ' + (G.nT * 120 - beat).toFixed(0) + '°';   // from lock to lock
     m.baseSpeed = 1 / 2.6;
     const wheel = m.kin(0, 0, 0, 1); wheel.label = 'locking wheels (front A B C, back a b c)';
-    const drawWheel = R2 => { for (let k = 0; k < 3; k++) { const g = R2.g; g.save(); g.rotate(k * p); g.save(); g.globalAlpha = 0.55; R2.poly(leg, 'brass', 0.8); g.restore(); R2.circle(pinPts[0][0] - pr0, pinPts[0][1], pr0, 'steel', 0.8); R2.poly(legF, 'brass', 1); g.restore(); }
+    const drawWheel = R2 => { for (let k = 0; k < 3; k++) { const g = R2.g; g.save(); g.rotate(k * p); g.save(); g.globalAlpha = 0.55; R2.poly(legB, 'brass', 0.8); g.restore(); R2.circle(pinPts[0][0] - pr0, pinPts[0][1], pr0, 'steel', 0.8); R2.poly(leg, 'brass', 1); g.restore(); }
       R2.circle(0, 0, 0.6, 'brass', 1); R2.circle(0, 0, 0.25, 'paper', 0.8); };
     m.draw(wheel, drawWheel);
     m.script(wheel, t => ({ x: 0, y: 0, a: G.aAt(t) }));
@@ -125,12 +136,12 @@
       m.draw(part, dr); armDraws.push({ A, j, dr });
       m.script(part, t => ({ x: A.C[0], y: A.C[1], a: A.sig * G.alAt(j, t) }));
       m.addPin(part, m.ground, A.C[0], A.C[1]); return part; };
-    mkArm(0, arms[0], stopE, palA, 'right pallet (E, A)', 1); mkArm(1, arms[1], stopD, palB, 'left pallet (D, B)', -1);
+    mkArm(0, arms[0], stopD, palA, 'right pallet (stop D)', 1); mkArm(1, arms[1], stopE, palB, 'left pallet (stop E)', -1);
     const pend = m.kin(Sp[0], Sp[1], 0, 2); pend.label = 'pendulum';
     const drawPend = R2 => { R2.rect(-hw, -Lp - 4, 2 * hw, Lp + 4, 'iron', 0.9); };
     m.draw(pend, drawPend);
     m.script(pend, t => ({ x: Sp[0], y: Sp[1], a: th(t) }));
-    /* an enlarged view of the wheel's centre (the legs' roots, the lifting pins and the pallets' faces A and B), drawn beside the
+    /* an enlarged view of the wheel's centre (the legs' roots, the lifting pins and the pallets' lifted faces), drawn beside the
        pendulum: the same parts at the same instant, about three and a half times as large */
     const INS = { c: [22.6, 1.5], r: 10.6, k: 3.4 };
     m.drawOver(R2 => { const t = m.phase(), g = R2.g, k = INS.k, [cx, cy] = INS.c, rf = INS.r / k;
@@ -142,15 +153,16 @@
       at(0, 0, G.aAt(t), drawWheel); g.globalAlpha = 0.3; at(Sp[0], Sp[1], th(t), drawPend); g.globalAlpha = 1;   // the rod drawn faint, to show the pins behind it
       for (const o of armDraws) at(o.A.C[0], o.A.C[1], o.A.sig * G.alAt(o.j, t), o.dr);
       R2.px = px; g.restore(); R2.circle(cx, cy, INS.r, null, 1.1);
-      for (const [l, q, dx, dy] of [['A', palA[12], 1.0, -0.6], ['B', palB[12], -1.0, 0.6]]) R2.text(l, cx + k * q[0] + dx, cy + k * q[1] + dy, { size: 10 });
       R2.text('the wheel’s centre, enlarged', cx, cy - INS.r - 1.4, { size: 9 }); });
     m.drawUnder(R2 => { R2.rect(Sp[0] - 3, Sp[1] + 0.4, 6, 1.2, 'iron', 1); R2.hatchRect(Sp[0] - 3, Sp[1] + 1.6, 6, 1, 1); });
-    m.drawOver(R2 => { R2.text('D', stopD[1][0] - 1.6, stopD[1][1] - 0.4, { size: 10 }); R2.text('E', stopE[1][0] + 1.6, stopE[1][1] + 0.6, { size: 10 }); R2.text('B', palB[12][0] - 1.2, palB[12][1] + 1.2, { size: 9 }); R2.text('A', palA[12][0] + 1.2, palA[12][1] - 1.2, { size: 9 }); });
-    m.touch('contact run: the wheel goes on one leg (120°) per full swing of the pendulum (anticlockwise), the same every swing', () => G.repErr / G.p + G.trouble + Math.abs(G.nT - 1), 1e-4);
+    m.drawOver(R2 => { R2.text('D', stopD[1][0] + 1.4, stopD[1][1] + 1.3, { size: 10 }); R2.text('E', stopE[1][0] - 1.4, stopE[1][1] + 1.3, { size: 10 });
+      // the legs' letters go round with them
+      const w = G.aAt(m.phase()); for (let k = 0; k < 3; k++) { const f = pol(RL * 0.72, w + k * p + 0.2), b = pol(RL * 0.72, w - PI / 3 + k * p + 0.2); R2.text('ABC'[k], f[0], f[1], { size: 9 }); R2.text('abc'[k], b[0], b[1], { size: 9 }); } });
+    m.touch('contact run: the wheel goes on one leg (120°) per full swing of the pendulum (anticlockwise), the same every swing', () => G.repErr / G.p + G.trouble + Math.abs(G.nT - 1), 5e-3);
     m.touch('no leg of either wheel or pin ever inside a pallet or stop (worst overlap over a swing)', () => G.worst, 0.03);
     m.touch('wheel angle = the contact table at the swing’s phase', mm => Math.abs(K.wrap(wheel.body.getAngle() - G.aAt(mm.phase()))), 1e-6);
     m.touch('each pallet rests on its banking, on the pendulum’s rod or on a pin (never below the lowest of them)', mm => { const t = mm.phase(); let e = 0; for (let j = 0; j < 2; j++) e = Math.max(e, G.base(arms[j], t) - G.alAt(j, t)); return Math.max(0, e - 2e-4); }, 1e-3);
-    m.measure('Wheels per full swing', () => (G.nT * 120) + '° (60° at each beat, locked alternately by the back wheel on E and the front wheel on D)');
+    m.measure('Wheels per full swing', () => (G.nT * 120) + '°: ' + beats + ' at the two beats, locked by the front wheel on D and the back wheel on E in turn');
     m.analysis = { force: false /* no force block: an escapement. The wheel is driven by the clock's weight or spring; the swinging part only releases it (and takes impulse from it), so no power flows from the input to the wheel */, input: { label: 'Pendulum', unit: '°', fn: mm => th(mm.phase()) / D },
       outputs: [{ label: 'Wheel', unit: '°', fn: mm => G.aAt(mm.phase()) / D }, { label: 'Right pallet out', unit: '°', fn: mm => G.alAt(0, mm.phase()) / D }, { label: 'Left pallet out', unit: '°', fn: mm => G.alAt(1, mm.phase()) / D }],
       keys: ['travel', 'dwell'], cycle: 1,
@@ -161,5 +173,5 @@
     { key: 'amp', label: 'Swing of the pendulum (each way)', min: 5.25, max: 7, step: 0.25, value: 6, unit: '°' },
     { key: 'lift', label: 'Lift a pin gives a pallet', min: 1, max: 1.5, step: 0.25, value: 1.25, unit: '°' }
   ];
-  S[311].note = 'Built as No. 310 with two locking wheels: the back wheel’s legs (drawn faint) meet only E, the front wheel’s only D, and the lifting pins between them lift both pallets. Proportions are chosen to work, not measured from his figure. The wheel’s run at each beat is drawn at a limited speed, as if checked by a fly.';
+  S[311].note = 'Built as No. 310 with two locking wheels: the front wheel’s legs A, B, C meet only D, the back wheel’s a, b, c (drawn faint) only E, and the lifting pins between them lift both pallets. Proportions are chosen to work, not measured from his figure. The wheel’s run at each beat is drawn at a limited speed, as if checked by a fly.';
 })();

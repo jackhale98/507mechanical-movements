@@ -35,10 +35,10 @@
   };
   S[325].params = [
     { key: 'Lr', label: 'Length of the rulers', min: 40, max: 120, step: 1, value: 78, unit: 'mm' },
-    { key: 'c', label: 'Length of the arms C (between pivots)', min: 12, max: 50, step: 0.5, value: 30, unit: 'mm' },
+    { key: 'c', label: 'Length of the arms C (between pivots)', min: 19, max: 50, step: 0.5, value: 30, unit: 'mm' },
     { key: 'sp', label: 'Spacing of the pivots along a ruler', min: 10, max: 60, step: 0.5, value: 30, unit: 'mm' },
-    { key: 'a0', label: 'Arm angle, rulers closest', min: 10, max: 60, step: 1, value: 25, unit: '°' },
-    { key: 'a1', label: 'Arm angle, rulers widest', min: 20, max: 85, step: 1, value: 55, unit: '°' }
+    { key: 'a0', label: 'Arm angle, rulers closest', min: 16, max: 50, step: 1, value: 25, unit: '°' },
+    { key: 'a1', label: 'Arm angle, rulers widest', min: 26, max: 85, step: 1, value: 55, unit: '°' }
   ];
   S[325].feasible = p => p.a1 <= p.a0 ? 'The widest setting must be steeper than the closest.' : p.c * Math.sin(p.a0 * PI / 180) < 8 ? 'At the closest setting the rulers would overlap: the arms must hold them at least a ruler’s width apart.' : p.sp + 8 > p.Lr ? 'The pivots must lie on the rulers.' : null;
 })();
