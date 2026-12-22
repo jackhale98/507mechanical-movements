@@ -22,9 +22,8 @@
       return { out, kR, kL };
     };
     // the pulley: a disc with six pointed teeth standing where the edge links are (between joints 2i+1 and 2i+2)
-    const Rb = Rp * Math.cos(PI / nJ) - 1.6, Rt = Rp + (q.tip ?? 7), wt = step * 0.55, pul = [];
+    const Rt = Rp + (q.tip ?? 7), wt = step * 0.55, Rb = (Rp * Math.cos(PI / nJ) - 2.3) / Math.cos(step - wt), pul = []; // straight flats between the teeth, on which the flat links (half as wide: 2.3) lie
     for (let i = 0; i < nT; i++) { const at = c0 + (2 * i + 1.5) * step;
-      for (let j = 0; j <= 6; j++) { const a = at - step * 2 + (step * 2 - wt) * j / 6 + 0; pul.push([Rb * Math.cos(a), Rb * Math.sin(a)]); }
       for (let j = 0; j <= 8; j++) { const u = j / 8, a = at - wt + wt * u * 1, r = Rb + (Rt - Rb) * Math.pow(u, 1.6); pul.push([r * Math.cos(a), r * Math.sin(a)]); } // concave flank up to the point
       for (let j = 1; j <= 8; j++) { const u = 1 - j / 8, a = at + wt - wt * u, r = Rb + (Rt - Rb) * Math.pow(u, 1.6); pul.push([r * Math.cos(a), r * Math.sin(a)]); } }
     const wh = m.kin(0, 0, 0, 0); wh.label = 'chain pulley';
@@ -49,6 +48,7 @@
     const yOf = (th, k) => { const r = pins(th).out.find(q => q.k === k); return r ? r.y : NaN; };
     m.touch('turning anticlockwise the left run descends, the right run rises', mm => { const th = mm.phase(), P = pins(th), kL = P.kL + 2, kR = P.kR - 2, h = 1e-4;
       return Math.max(0, yOf(th + h, kL) - yOf(th - h, kL)) + Math.max(0, yOf(th - h, kR) - yOf(th + h, kR)); }, 1e-12);
+    m.touch('the pulley’s outline never doubles back on itself', () => pul.some((q, i) => { const u = pul[(i + 1) % pul.length]; return q[0] * u[1] - q[1] * u[0] < -1e-9; }) ? 1 : 0, 0);
     m.measure('Chain travel per turn', () => nJ + ' links (' + (nJ * p).toFixed(0) + ')');
     // the left run's descent, for the analysis: a joint that hangs on the left throughout the turn
     const k0 = pins(0).kL + 1, yL = th => { const kL = Math.round((PI - th - c0) / step); return Rp * Math.sin(vAng(th, kL)) - (k0 - kL) * p; };

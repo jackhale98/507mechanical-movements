@@ -37,7 +37,7 @@
     const rot = (q, a) => [q[0] * Math.cos(a) - q[1] * Math.sin(a), q[0] * Math.sin(a) + q[1] * Math.cos(a)];
     const pts = [];
     for (let i = 0; i < z; i++) {
-      const ai = i * step, aj = ai + dir * step, aF = aj + phF;
+      const ai = dir * i * step, aj = ai + dir * step, aF = aj + phF;
       for (let k = 0; k < 7; k++) { const u = k / 7, a = ai + (aF - ai) * u, r = rc + h * Math.pow(u, 0.8); pts.push([r * Math.cos(a), r * Math.sin(a)]); }
       for (let k = sub.length - 1; k >= 1; k--) pts.push(rot(sub[k], aj));
     }

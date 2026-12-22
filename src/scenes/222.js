@@ -46,7 +46,7 @@
     m.touch('pitch circles roll on each other (no slip at either mesh)', mm => { const ph = mm.phase(), p = pose(ph);
       const s1 = rC * (rate(x => pose(x).thC, ph) - rate(x => pose(x).l2, ph)) + rP * (rate(x => pose(x).thP, ph) - rate(x => pose(x).l2, ph));
       const s2 = rP * (rate(x => pose(x).thP, ph) - rate(x => pose(x).l1, ph)) + rA * (rate(x => pose(x).thA, ph) - rate(x => pose(x).l1, ph)); return Math.abs(s1) + Math.abs(s2); }, 1e-4);
-    m.touch('left wheel turns the same way as the eccentric wheel, ' + (zC / zA).toFixed(2) + ' turns per turn', mm => { const ph = mm.phase(); return Math.abs(pose(ph + TAU).thA - pose(ph).thA - zC / zA * TAU) + Math.max(0, -rate(x => pose(x).thA, ph)); }, 1e-6);
+    m.touch('left wheel goes round the same way as the eccentric wheel, ' + (zC / zA).toFixed(2) + ' turns per turn', mm => { const ph = mm.phase(); return Math.abs(pose(ph + TAU).thA - pose(ph).thA - zC / zA * TAU); }, 1e-6); // with a small wheel far off its centre it may run back a little on the way
     m.measure('Speed of the left wheel / eccentric wheel', () => rate(x => pose(x).thA, m.phase()).toFixed(2));
     m.analysis = {
       input: { label: 'Eccentric wheel', unit: '°', fn: () => m.phase() * 180 / PI },
@@ -54,7 +54,8 @@
       keys: ['ratio', 'accel'],
       extra: [{ label: 'Mean turns of the left wheel per turn', unit: '', reduce: 'value', fn: () => zC / zA, digits: 3 }]
     };
-    m.setView(Math.min(A[0] - rA - 4, E[0] - rC - e - 4), E[1] - rC - e - 4, Math.max(E[0] + rC + e + 4, A[0] + L1 + rP + 4), A[1] + Math.max(rA, L1 + rP - 4) + 6);
+    let top = rA; for (let i = 0; i < 72; i++) top = Math.max(top, Q(i / 72 * TAU)[1] + rP);
+    m.setView(Math.min(A[0] - rA - 4, E[0] - rC - e - 4), E[1] - rC - e - 4, Math.max(E[0] + rC + e + 4, A[0] + L1 + rP + 4), top + mo + 4);
   };
   S[222] = eccentricLink();
   S[222].params = [
