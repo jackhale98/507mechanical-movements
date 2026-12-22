@@ -23,9 +23,10 @@
       el['P' + i] = Object.assign({ x, y, r }, i === n ? { hangLoad: true, weight: [12, 8] } : {}); el['k' + i] = { x: x - r, y: CEIL, fixed: true };
       rp.push(i === 1 ? ['k1', 'P1:l', 'A:l', 'h'] : ['k' + i, 'P' + i + ':l', 'P' + (i - 1)]); }
     const yLow = 16 - 12 * (n - 1) - r - 22;
-    ropes(m, { ceilings: [[Math.min(-16, 4 - 6 * (n - 1) - r - 4), 2, CEIL], [6, 18, CEIL]], ceiling: true, load: 'P' + n, view: [Math.min(-26, 4 - 6 * (n - 1) - 14), Math.min(-40, yLow), 26, 44], amp: 18, el, ropes: rp });
+    const { lengths } = ropes(m, { ceilings: [[Math.min(-16, 4 - 6 * (n - 1) - r - 4), 2, CEIL], [6, 18, CEIL]], ceiling: true, load: 'P' + n, view: [Math.min(-26, 4 - 6 * (n - 1) - 14), Math.min(-40, yLow), 26, 44], amp: 18, el, ropes: rp });
     ropeCheck(m, 18, 2 ** n, 'Brown: 2 multiplied by itself once for each of the ' + n + ' movable pulleys');
     ropeAnalysis(m, 18);
+    m.analysis.extra.push({ label: 'Cord needed in all, load at its lowest', unit: 'mm', reduce: 'value', fn: () => lengths.reduce((a, b) => a + b, 0), digits: 0 });
     // force: about 95% at the fixed pulley and at each movable one: the load is pull × e(1 + e)^n (2^n without friction)
     { const e = 0.95, eff = e * (1 + e) ** n / 2 ** n;
       m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' }; m.analysis.eff = eff;

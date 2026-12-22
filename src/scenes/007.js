@@ -32,7 +32,7 @@
       drumSide(R, 24, yDr, 36, 2 * rDr, -t, { r: rDr, shaft: false }); R.rect(4, yDr - 1, 2, 2, 'steel', 1); R.rect(42, yDr - 1, 4, 2, 'steel', 1); // the belt drives the pulley it is on at rDr / rp of the drum's speed
       const bx = k === 1 ? 12 : k === 0 ? 24 : 36; R.rect(bx - 3, y0 + rp, 6, yDr - rDr - (y0 + rp), 'band', 1);
       const gg = R.g; gg.save(); gg.setLineDash([R.lw(2), R.lw(7)]); gg.lineDashOffset = t * rDr; R.line(bx, y0 + rp, bx, yDr - rDr, 0.8, 'paper'); gg.restore();
-      R.text('A', -36, y0 + 9, { size: 11 }); R.text('B', -12, y0 + 9, { size: 11 }); R.text('C', -19, y0 + 18, { size: 11 }); R.text('a', 44, y0 - 5, { size: 10 }); R.text('b', 2, y0 - 6, { size: 10 });
+      R.text('A', -39.5, y0 + 9, { size: 11 }); R.text('B', -8.5, y0 + 9, { size: 11 }); R.text('C', -19, y0 + 18, { size: 11 }); R.text('a', 44, y0 - 5, { size: 10 }); R.text('b', 2, y0 - 6, { size: 10 });
       R.text(k === 0 ? 'belt on the loose pulley: C stands' : k === 1 ? 'belt on the left pulley: B drives, C turns one way' : 'belt on the right pulley: A drives, C turns back', 6, -30, { size: 10.5 });
     });
     // checks: with the belt on a fast pulley that pulley runs with the drum (equal radii, open belt); B drives C one way, A the other;

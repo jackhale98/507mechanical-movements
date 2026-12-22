@@ -21,13 +21,14 @@
   // proportion to the speeds of the strands, so every groove of a block turns at the same rate and nothing slips (Brown: three grooves each)
   S[15] = m => { const { n, u } = m.params, top = 30, bot = -6, el = {}, rope = ['k'];
     for (let i = 1; i <= n; i++) { el['t' + i] = Object.assign({ x: 0, y: top, r: 2 * i * u, fixed: true }, i === n ? { hook: CEIL } : {});
-      el['b' + i] = Object.assign({ x: 0, y: bot, r: (2 * i - 1) * u, grp: 'L' }, i === 1 ? { hangLoad: true, weight: [12, 8] } : {});
+      el['b' + i] = Object.assign({ x: 0, y: bot, r: (2 * i - 1) * u, grp: 'L' }, i === n ? { hangLoad: true, weight: [12, 8] } : {});
       rope.push('b' + i + ':l', 't' + i + ':r'); }
     el.k = { x: -u, y: top, fixed: true }; el.h = { x: -2 * n * u - 6, y: -20, hand: true }; rope.push('h');
     const R = 2 * n * u, w = Math.max(26, R + 12);
-    ropes(m, { ceiling: [-Math.max(14, R + 2), Math.max(14, R + 2), CEIL], amp: 12, load: 'b1', view: [-w, Math.min(-40, bot - (2 * n - 1) * u - 22), Math.max(24, R + 6), 44], el, ropes: [rope] });
+    const { lengths } = ropes(m, { ceiling: [-Math.max(14, R + 2), Math.max(14, R + 2), CEIL], amp: 12, load: 'b1', view: [-w, Math.min(-40, bot - (2 * n - 1) * u - 22), Math.max(24, R + 6), 44], el, ropes: [rope] });
     ropeCheck(m, 12, 2 * n, 2 * n + ' strands hold the lower block');
     ropeAnalysis(m, 12);
+    m.analysis.extra.push({ label: 'Largest groove, across', unit: 'mm', reduce: 'value', fn: () => 4 * n * u }, { label: 'Rope in the tackle, load at its lowest', unit: 'mm', reduce: 'value', fn: () => lengths[0], digits: 0 });
     m.analysis.input.effort = { value: 200, label: 'Hand pull on the rope' };
     m.analysis.notes.push('Each block turns as one piece on a single pin, so it loses less than a common tackle of six sheaves; no friction is allowed for here.');
   };
