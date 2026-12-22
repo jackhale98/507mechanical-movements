@@ -63,7 +63,8 @@
       const yN = yC + rC + 5, top = yV + Hd * sc; g2.save(); g2.strokeStyle = R.col('water'); g2.lineWidth = R.lw(1.6); g2.beginPath(); g2.moveTo(xC, yN); g2.lineTo(xC, top); g2.stroke();
       g2.fillStyle = R.col('water'); for (let i = 0; i < 14; i++) { const f = K.mod(i * 0.17 + t * 1.3, 1), s = i % 2 ? 1 : -1; g2.beginPath(); g2.arc(xC + s * 5 * f, top - 8 * f * f + 2 * f, 0.4, 0, TAU); g2.fill(); } g2.restore();
       R.text(st === 0 ? 'waste-valve open: the column gathers speed' : st === 1 ? 'waste-valve shut: the column drives into the chamber' : 'recoil: delivery-valve shut, waste-valve falls open', 0, yV - 12, { size: 9 });
-      R.text('H', -24, (yS + yV) / 2, { size: 10 }); });
+      R.text('H', -24, (yS + yV) / 2, { size: 10 });
+      const xh = xC - rC - 5; R.line(xh, yV, xh, top, 0.7, 'faint'); for (const y of [yV, top]) R.line(xh - 1, y, xh + 1, y, 0.9); R.line(xh + 1.5, top, xC - 1, top, 0.5, 'faint'); R.text('Hd', xh - 2, yV + Hd * 0.6, { size: 10, align: 'right' }); });
     // ---- what must hold
     m.touch('never both valves open at once', mm => wOpenF(mm.phase()) * dOpenF(mm.phase()), 1e-9);
     m.touch('the delivery-valve opens only while the column is moving on (forced by its momentum)', mm => stage(mm.phase()) === 1 && vel(mm.phase()) < -1e-9 ? 1 : 0, 0.5);

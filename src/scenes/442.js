@@ -67,7 +67,7 @@
   };
   S[442].params = [
     { key: 'Rw', label: 'Wheel radius', min: 22, max: 34, step: 1, value: 28, unit: 'mm' },
-    { key: 'gam', label: 'Pots’ slant forward from the radius', min: 30, max: 80, step: 1, value: 65, unit: '°' },
+    { key: 'gam', label: 'Pots’ slant forward from the radius', min: 57, max: 80, step: 1, value: 65, unit: '°' },
     { key: 'np', label: 'Pots', min: 6, max: 14, step: 1, value: 10, unit: '' }
   ];
   S[442].note = 'Drawn as a side view instead of Brown’s perspective. The trough stands beside the wheel, placed under where the slanted pots are found to pour; each pot spills part of its water as it comes out of the stream, since a jar can only hold what lies below its lip.';

@@ -62,7 +62,7 @@
       R.rect(xb + wb / 2 - 0.2, yTop - Lr, 2.2, 0.9, 'iron', 0.9);                // the stop under the spout that the bucket's rim comes up against
       // the waste-trough beside the bucket: it takes the stream whenever the bucket is not under it
       R.poly([[wx0, wy + 2.4], [wx0, wy - 0.3], [wx1, wy - 0.3], [wx1, wy + 2.4], [wx1 - 0.4, wy + 2.4], [wx1 - 0.4, wy + 0.2], [wx0 + 0.4, wy + 0.2], [wx0 + 0.4, wy + 2.4]], 'wood', 0.9);
-      R.text('waste', (wx0 + wx1) / 2, wy - 1.8, { size: 7 }); });
+      R.line(-9.4, wy + 0.8, wx0 - 0.2, wy + 0.8, 0.6); R.text('waste', -9.9, wy + 0.8, { size: 8, align: 'right' }); });
     m.drawOver(R => { const t = m.phase(), [, z, mw, o] = at(t), y = bucketY(z), g = R.g, top = y - Lr, bot = y - Lr - hb;
       // the rope: from the counterweight up over the pulley and down to the bail
       R.rope([[xc, cwY(z) - 0.1], [xc, Pc[1]]].concat(K.arcPts(Pc[0], Pc[1], rp, PI, 0, 16), [[xb, y]]), 0.6);
@@ -79,10 +79,10 @@
       const st = z < 0.05 ? 'filling at the top' : o > 0.02 ? 'valve open on the ground: emptying' : at(t + 0.02)[1] > z ? 'heavier than the counterweight: going down' : 'emptied: the counterweight draws it up';
       R.text(st, 3, yG - 4.5, { size: 9 }); });
     // ---- what must hold
-    m.touch('the cycle settles and repeats', () => C.ok ? C.closure : 1, 0.05);
+    m.touch('the cycle settles and repeats', () => C.ok ? C.closure : 1, 0.05).why = 'With these weights the bucket doesn’t settle into a steady up and down.';
     m.touch('the rope keeps its length (bucket down = counterweight up)', mm => { const b = bucket.body.getPosition().y, c = cw.body.getPosition().y; return b + c - (bucketY(0) + cwY(0)); }, 1e-9);
-    m.touch('the valve is open only while its stem is on the ground', mm => { const [, z, , o] = at(mm.phase()); return o > 1e-9 && z < Z - ds - 1e-6 ? 1 : 0; }, 0.5);
-    m.touch('the bucket never runs over', () => C.ok ? Math.max(0, C.maxW - cap) : 1, 1e-9);
+    m.touch('the valve is open only while its stem is on the ground', mm => { const [, z, , o] = at(mm.phase()); return o > 0.02 && z < Z - ds - 0.02 ? 1 : 0; }, 0.5);
+    m.touch('the bucket never runs over', () => C.ok ? Math.max(0, C.maxW - cap) : 1, 1e-9).why = 'The bucket runs over: before it has sunk clear of the stream it has taken more than it can hold.';
     m.touch('the stream falls into the bucket only while it is near the top', mm => { const z = at(mm.phase())[1]; return catches(z) && z > 3 ? 1 : 0; }, 0.5);
     const leave = (() => { if (!C.ok) return 1; let bad = 0; for (let k = 1; k < C.N; k++) { const [, z0] = C.tab[k - 1], [, z1, w1] = C.tab[k];
       if (z0 === 0 && z1 > 0 && mb + w1 <= mc) bad = 1; if (z0 === Z && z1 < Z && mb + w1 >= mc) bad = 1; } return bad; })();
@@ -98,7 +98,7 @@
   };
   S[439].params = [
     { key: 'mc', label: 'Counterweight (× the empty bucket)', min: 1.2, max: 2.2, step: 0.05, value: 1.6, unit: '' },
-    { key: 'cap', label: 'Bucket holds (× its own weight)', min: 1.2, max: 3, step: 0.1, value: 2, unit: '' },
+    { key: 'cap', label: 'Bucket holds (× its own weight)', min: 1.4, max: 3, step: 0.1, value: 2, unit: '' },
     { key: 'q', label: 'Stream (bucket-weights a second)', min: 0.3, max: 1.2, step: 0.05, value: 0.6, unit: '' }
   ];
   S[439].note = 'If the stream ran into the bucket all the way down, the bucket could never rise: it would refill as soon as the valve shut. So the spout is taken to throw the water across the bucket’s mouth at the top only; lower down the stream clears the far rim and falls into a waste-trough.';

@@ -11,12 +11,12 @@
      the trough's, which fixes how much water each tip passes. The partition's ridge passes under the stream as it tips, so the
      stream changes sides; the half now lowered empties out at its open end. */
   S[440] = m => {
-    const { alD, L, hb } = m.params, al = alD * PI / 180, Hd = 7, Hw = 4.5, mt = 150, q = 40, Tt = 0.45;
+    const { alD, L, hb } = m.params, al = alD * PI / 180, Hw = 4.5, mt = 150, q = 40, Tt = 0.45;
     // the water held against the partition in the raised half: run l along the floor, depth d = l tan(al) up the partition
     const pool = l => ({ A: l * l * Math.tan(al) / 2, mom: (l * l * Math.tan(al) / 2) * ((l / 3) * Math.cos(al) - (hb + l * Math.tan(al) / 3) * Math.sin(al)) });
     const hold = mt * (hb + Hw / 2) * Math.sin(al);                      // the trough's own moment towards the lowered side
     let lo = 0, hi = L * 3; for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (pool(mid).mom < hold) lo = mid; else hi = mid; }
-    const lS = hi, AS = pool(lS).A, dS = lS * Math.tan(al);
+    const lS = hi, AS = pool(lS).A, dS = lS * Math.tan(al), Hd = Math.max(7, dS + 1.2);   // the partition stands clear above the water
     const tCross = Tt * Math.SQRT1_2, Tf = Math.max(0.2, AS / q - (Tt - tCross)), Th = Tf + Tt;
     // the state in one half-cycle (raised side +1: the right side is raised; it alternates)
     const st = t => { const n = Math.floor(t / Th), f = t - n * Th, side = n % 2 === 0 ? 1 : -1; let phi, Ar, Ad;
@@ -51,7 +51,7 @@
       R.text('tips so far: ' + (2 * Math.floor(t / (2 * Th)) + (K.mod(t, 2 * Th) >= Th ? 1 : 0)) + ' × ' + AS.toFixed(0) + ' mm² of water', 0, -23, { size: 9 }); });
     // ---- what must hold
     m.touch('the trough tips when the water’s moment about the axis just exceeds the trough’s own', () => Math.abs(pool(lS).mom - hold) / hold, 1e-6);
-    m.touch('the raised half holds the water till then: it neither runs out at the open end nor over the partition', () => Math.max(0, lS - (L - 0.5), dS - (Hd - 0.6)), 1e-9);
+    m.touch('the raised half holds the water till then: it neither runs out at the open end nor over the partition', () => Math.max(0, lS - (L - 0.5), dS - (Hd - 0.6)), 1e-9).why = 'The raised half would run over at its open end before its water outweighed the trough.';
     m.touch('the stream always falls into the raised half (the partition’s ridge passes under it only while tipping)', mm => { const s = st(mm.phase()); if (s.f >= Tf) return 0; const pk = rot([0, hb + Hd], s.phi); return (xs - pk[0]) * s.side > 0 ? 0 : 1; }, 0.5);
     m.rel('the trough rocks only while tipping (between, it rests on a stop)', mm => mm.phase(), trough, 0, 1e-9, mm => st(mm.phase()).f < Tf - 0.01);
     m.measure('Water passed each tip', () => AS.toFixed(0) + ' mm² (section)');

@@ -14,7 +14,7 @@
      stream, is carried up, and at the top its side meets a fixed pin: held back below while carried on above, it tips and
      pours into a trough. Its tilt is found from that contact, and what it keeps is what lies below its lower lip. */
   S[441] = m => {
-    const { Rw, imm, pinX } = m.params, n = 6, rh = Rw * 0.2, yWl = -Rw + imm, wbk = 5.4, hbk = 6.4, dB = 2.2;
+    const { Rw, imm, pinX } = m.params, n = 6, rh = Rw * 0.2, yWl = -Rw + imm, wbk = 5.4, hbk = 6.4, dB = 2.2, bed = -Rw - dB - hbk - 1.6;   // the bed, clear of the lowest bucket
     const th = (t, k) => 0.3 + t + k * TAU / n;                          // a float's end (anticlockwise)
     const tipP = (t, k) => [Rw * Math.cos(th(t, k)), Rw * Math.sin(th(t, k))];
     const sweep = 0.95;                                                  // the end leads the root by this angle
@@ -50,7 +50,7 @@
       m.script(b, t => { const P = tipP(t, k); return { x: P[0], y: P[1], a: tiltAt(t, k) }; }); }
     m.drawUnder(R => { const t = m.phase(), g = R.g;
       // the stream, running to the right
-      fillA(R, [[-Rw - 10, -Rw - 6], [Rw + 10, -Rw - 6], [Rw + 10, yWl], [-Rw - 10, yWl]], 'water', 0.45); R.ground(-Rw - 10, -Rw - 6, Rw + 10, -Rw - 6);
+      fillA(R, [[-Rw - 10, bed], [Rw + 10, bed], [Rw + 10, yWl], [-Rw - 10, yWl]], 'water', 0.45); R.ground(-Rw - 10, bed, Rw + 10, bed);
       g.save(); g.strokeStyle = R.col('paper'); g.lineWidth = R.lw(0.8); for (let i = 0; i < 9; i++) { const x = -Rw - 10 + K.mod(i * 9 + t * 6, 2 * Rw + 20), y = yWl - 1.5 - (i % 3) * 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3, y); g.stroke(); } g.restore();
       // the trough at the top, and the post that carries the pin
       R.poly([[trX[0], trY + 3], [trX[0], trY], [trX[1], trY], [trX[1], trY + 3], [trX[1] - 0.6, trY + 3], [trX[1] - 0.6, trY + 0.6], [trX[0] + 0.6, trY + 0.6], [trX[0] + 0.6, trY + 3]], 'wood', 1);
@@ -68,7 +68,7 @@
         for (let j = 0; j < 3; j++) { const u = K.clamp(1 - f * 1.15 - j * 0.07, 0, 1), r = rh + (Rw - rh) * u, ang = th(t, k) - sweep * (1 - u) * (1 - 0.35 * u) + 0.06; if (u <= 0) continue; g.beginPath(); g.arc(r * Math.cos(ang), r * Math.sin(ang), 0.7, 0, TAU); g.fill(); } }
       g.restore();
       R.arrowArc(0, 0, Rw + 3.5, 0.75 * PI, 1.15 * PI);
-      R.text('into the hollow shaft', 0, -rh - 3.6, { size: 7.5 }); });
+      R.text('the floats’ water runs down into the hollow shaft', 0, bed - 4, { size: 8.5 }); });
     // ---- what must hold
     m.rel('the wheel turns anticlockwise: its foot goes with the stream', mm => mm.phase(), wheel, 1, 1e-6);
     m.touch('the pin never goes into a bucket (depth; the slip off its corner is sampled)', mm => { const t = mm.phase(); let d = 0; for (let k = 0; k < n; k++) { const P = tipP(t, k), psi = tiltAt(t, k); if (pinIn(P, psi)) { const o = place(outlineL, P, psi); let e = 1e9; for (let i = 0; i < 4; i++) { const a = o[i], b = o[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((Q[0] - a[0]) * dx + (Q[1] - a[1]) * dy) / (dx * dx + dy * dy))); e = Math.min(e, Math.hypot(Q[0] - a[0] - u * dx, Q[1] - a[1] - u * dy)); } d = Math.max(d, e); } } return d; }, 0.12);
@@ -78,10 +78,11 @@
       if (w1 > w0 + 1e-6 && place(outlineL, P, psi)[0][1] >= yWl) fillsDry = 1; if (P[1] > 0 && P[0] < Q[0] - 3) emptied = Math.min(emptied, w1); }
     m.touch('a bucket fills only where its mouth is under the stream', () => fillsDry, 0.5);
     m.touch('every bucket pours out over the trough', () => pours.length && pours.every(x => x > trX[0] - 1 && x < trX[1] + 1) ? 0 : 1, 0.5);
+    m.touch('the lowest bucket clears the bed', mm => { let y = 1e9; for (let k = 0; k < n; k++) for (const p of place(outlineL, tipP(mm.phase(), k), tiltAt(mm.phase(), k))) y = Math.min(y, p[1]); return Math.max(0, bed - y); }, 1e-6);
     m.touch('the buckets clear the trough', mm => { const t = mm.phase(); for (let k = 0; k < n; k++) { const o = place(outlineL, tipP(t, k), tiltAt(t, k)); for (const p of o) if (p[0] > trX[0] && p[0] < trX[1] && p[1] > trY - 0.2 && p[1] < trY + 3) return 1; } return 0; }, 0.5);
     m.touch('the pin tips each bucket nearly empty (less than a sixth left)', () => Math.max(0, emptied - capFull / 6), 1e-9);
     m.measure('Lift (stream to trough)', () => (trY - yWl).toFixed(0) + ' mm, ' + n + ' bucketfuls a turn');
-    m.setView(-Rw - 10, -Rw - 7, Rw + 10, Rw + 12);
+    m.setView(-Rw - 10, bed - 6, Rw + 10, Rw + 12);
     m.analysis = {
       input: { label: 'Wheel', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Water in one bucket (÷ full)', unit: '', fn: mm => water(mm.phase(), 0) / capFull }],
@@ -92,7 +93,7 @@
   S[441].params = [
     { key: 'Rw', label: 'Wheel radius', min: 22, max: 34, step: 1, value: 28, unit: 'mm' },
     { key: 'imm', label: 'Depth of the wheel in the stream', min: 6, max: 14, step: 0.5, value: 9, unit: 'mm' },
-    { key: 'pinX', label: 'Pin, left of the top', min: -8, max: 0, step: 0.25, value: -4, unit: 'mm' }
+    { key: 'pinX', label: 'Pin, left of the top', min: -6, max: -2, step: 0.25, value: -4, unit: 'mm' }
   ];
   S[441].note = 'Brown shows no trough; one is drawn beside the wheel at the top where the tipped buckets pour. A bucket tipped by the pin swings back to hang upright as the pin slips off it.';
 })();
