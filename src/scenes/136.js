@@ -38,7 +38,7 @@
     m.rel('rod moves out h n / PI per radian on a rising flank', mm => th(mm.phase()), mm => rod.body.getPosition().x, h * n / PI, 0.01, rising);
     m.rel('and back as fast on a falling flank', mm => th(mm.phase()), mm => rod.body.getPosition().x, -h * n / PI, 0.01, falling);
     m.touch('the rod\'s end bears on the face at the front', mm => rod.body.getPosition().x - f(th(mm.phase())), 0.01);
-    m.measure('Rod strokes per turn', () => String(n) + ', each ' + h);
+    m.measure('Rod strokes per turn', () => String(n) + ', each ' + h + ' mm');
     m.setView(-30, -Rw - 8, 72, Rw + 12);
     m.analysis = {
       input: { label: 'Cam-wheel', unit: '°', fn: mm => th(mm.phase()) * 180 / PI },

@@ -105,7 +105,7 @@
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[108] = rlThread();
   S[108].params = [
-    { key: 'H', label: 'Traverse (stroke)', min: 16, max: 70, step: 1, value: 44, unit: 'mm' },
+    { key: 'H', label: 'Traverse, before the reversals are rounded', min: 16, max: 70, step: 1, value: 44, unit: 'mm' },
     { key: 'revs', label: 'Turns of the cylinder per traverse', min: 1, max: 7, step: 0.5, value: 3.5, unit: '' },
     { key: 'R', label: 'Cylinder radius', min: 5, max: 18, step: 0.5, value: 10, unit: 'mm' }
   ];

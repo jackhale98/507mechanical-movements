@@ -22,13 +22,13 @@
       outputs: [{ label: 'Blade', unit: 'mm', fn: blade }, { label: 'Upper pulley', unit: '°', fn: () => b.body.getAngle() * 180 / PI, force: false /* no force block: the upper pulley is carried round by the blade; it is not a load */ }],
       keys: ['ratio', 'travel'],
       extra: [{ label: 'Length of the band', unit: 'mm', reduce: 'value', fn: () => 2 * c + TAU * r },
-        { label: 'Blade speed per turn of the pulleys', unit: 'mm', reduce: 'value', fn: () => TAU * r }],
+        { label: 'Blade travel per turn of the pulleys', unit: 'mm', reduce: 'value', fn: () => TAU * r }],
       notes: r < 10 ? ['A small pulley bends the blade sharply every turn: band saw blades break by fatigue, so pulleys are made as large as the frame allows.'] : []
     };
   };
   S[141].params = [
-    { key: 'r', label: 'Pulley radius', min: 5, max: 20, step: 0.5, value: 13, unit: 'mm' },
-    { key: 'c', label: 'Between the pulley centres', min: 30, max: 80, step: 1, value: 48, unit: 'mm' }
+    { key: 'r', label: 'Pulley radius', min: 5, max: 16.5, step: 0.5, value: 13, unit: 'mm' },
+    { key: 'c', label: 'Between the pulley centres', min: 36, max: 80, step: 1, value: 48, unit: 'mm' }
   ];
   S[141].feasible = p => {
     if (-22 + p.r + 1 > -4) return 'The lower pulley would come up through the table: keep its radius under 17 mm.';

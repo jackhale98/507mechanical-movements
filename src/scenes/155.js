@@ -46,22 +46,22 @@
     // where the pawl sits on the root circle, for each lever angle (a table: it depends on the lever's angle only)
     const NS = 160, seatTab = new Float64Array(NS + 1); for (let i = 0; i <= NS; i++) { const L = -1.02 * A + 2.04 * A * i / NS; seatTab[i] = lowest(x => hitsRoot(L, x), thHi, thLo); }
     const seatOf = L => { const f = Math.max(0, Math.min(NS, (L + 1.02 * A) / (2.04 * A) * NS)), i = Math.min(NS - 1, Math.floor(f)), u = f - i; return seatTab[i] * (1 - u) + seatTab[i + 1] * u; };
-    // one full cycle: strokes on the right, a cycle to throw the pawl over, strokes on the left, a cycle to throw it back
-    const C = 2 * strokes + 2, Tper = C * TAU, N = 240 * C;
+    // one full cycle: so many feeds on the right, the pawl thrown over, as many feeds on the left (the first in the same turn as the throw), and thrown back
+    const C = 2 * strokes + 1, Tper = C * TAU, N = 180 * C;
     // which side the pawl works on; the throws are timed so that it comes down on the teeth while the lever moves back for that side
     const mode = t => { const tt = mod(t, Tper), c = Math.min(C - 1, Math.floor(tt / TAU)), u = tt / TAU - c;
       const thr = (src, dst, v) => ({ throwing: true, src, dst, v, to: v < 0.47 ? src : dst, flip: src * (1 - 2 * smooth((v - 0.35) / 0.25)) });
       if (c < strokes) return { to: 1, flip: 1 };
       if (c === strokes) return u < 0.45 ? thr(1, -1, u / 0.45) : { to: -1, flip: -1 };
-      if (c < 2 * strokes + 1) return { to: -1, flip: -1 };
+      if (c < 2 * strokes) return { to: -1, flip: -1 };
       return u < 0.5 ? { to: -1, flip: -1 } : u < 0.95 ? thr(-1, 1, (u - 0.5) / 0.45) : { to: 1, flip: 1 }; };
     const sweep = () => { let throwFrom = th0;
     const tW = new Float64Array(N + 1), tTh = new Float64Array(N + 1), tPush = new Uint8Array(N + 1);
     let W = 0.5 * p + 0.3, om = 0, net = 0, seatPrev = -Infinity; const acc = o.fall ?? 40;
-    let th = PI - th0; // (the first pass only settles the state: it starts two cycles before the end, with the pawl on the left)
+    let th = PI - th0; // (the first pass only settles the state: it starts a turn and a half before the end, with the pawl on the left)
     for (let rep = 0; rep < 2; rep++) {
       const Wstart = W;
-      for (let i = rep ? 0 : N - 2 * N / C; i <= N; i++) {
+      for (let i = rep ? 0 : N - 270; i <= N; i++) {
         const t = i / N * Tper, dt = Tper / N, lam = lamAt(t), lamPrev = lamAt(t - dt), md = mode(t), to = md.to;
         // canonical quantities: the left-hand pawl is worked out as the mirror image of a right-hand one
         const L = to * lam, dL = to * (lam - lamPrev), Wc = to * W; let thc = to > 0 ? th : PI - th, pushed = false;
@@ -119,20 +119,21 @@
     const state = t => { const to = mode(t).to, th = Th(t); return { L: to * lamAt(t), Wc: to * Wt(t), thc: to > 0 ? th : PI - th }; };
     m.touch('the pawl never cuts into the teeth', mm => { const t = mm.phase(); if (Math.abs(flipY(t)) < 1) return 0; const q = state(t); return hits(q.L, q.Wc, q.thc, 0.08) ? 1 : 0; }, 0.5);
     m.touch('while feeding, the pawl bears on a tooth', mm => { const t = mm.phase(); if (!pushing(t) || !pushing(t - 0.02)) return 0; const q = state(t); return hits(q.L, q.Wc + 0.004, q.thc) ? 0 : 1; }, 0.5);
-    m.rel('while feeding, the wheel turns with the lever', mm => lamAt(mm.phase()), wheel, 1, 0.02, mm => pushing(mm.phase()) && pushing(mm.phase() - 0.03));
-    m.rel('the wheel stands while the pawl rides back', mm => lamAt(mm.phase()), wheel, 0, 0.02, mm => { const t = mm.phase(); return !pushing(t) && !pushing(t - 0.05) && !pushing(t + 0.05); });
+    for (const s of [1, -1]) m.rel('while feeding ' + (s > 0 ? 'clockwise' : 'anticlockwise') + ', the wheel turns with the lever', mm => lamAt(mm.phase()), wheel, 1, 0.02, mm => mode(mm.phase()).to === s && pushing(mm.phase()) && pushing(mm.phase() - 0.03));
+    for (const s of [1, -1]) m.rel('the wheel stands while the pawl rides back', mm => lamAt(mm.phase()), wheel, 0, 0.02, mm => { const t = mm.phase(); return Math.sin(t) * s < 0 && !pushing(t) && !pushing(t - 0.05) && !pushing(t + 0.05); });
     const per = n => (Wt(n * TAU) - Wt((n - 1) * TAU)) / p;
-    m.measure('Feed per stroke', () => { const c = Math.floor(m.phase() / TAU), v = per(c); return Math.abs(v).toFixed(2) + ' tooth ' + (v < -0.01 ? '(clockwise)' : v > 0.01 ? '(anticlockwise)' : ''); });
+    m.measure('Feed per stroke', () => { const c = Math.floor(m.phase() / TAU), v = Math.abs(per(c)) > 0.01 ? per(c) : per(c - 1); return Math.abs(v).toFixed(2) + ' tooth, ' + (v < 0 ? 'clockwise' : 'anticlockwise'); }); // the last feed made
+    m.touch('as many teeth are fed one way as the other: the wheel comes back to where it began', () => net / p, 0.02);
     m.analysis = {
       force: false, // no force block: the input is the cycle (one turn of it is a stroke down and up of the rod, with the pawl thrown over between), not the rod’s own travel
  input: { label: 'Rod (one turn = one stroke down and up)', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Toothed wheel', unit: '°', fn: mm => Wt(mm.phase()) * 180 / PI }], keys: ['dwell', 'travel'], cycle: Tper,
-      notes: ['The whole cycle: strokes with the pawl on the right, the pawl thrown over, strokes on the left, thrown back.'] };
+      notes: ['The whole cycle: ' + strokes + (strokes > 1 ? ' feeds' : ' feed') + ' with the pawl on the right, the pawl thrown over, as many on the left, thrown back. On a planing machine the pawl is left on one side for the whole of a cut.'] };
     m.setView(-Rt - 4, -Rt - 10, La + 8, Rp + 10);
   };
   S[155] = m => pawlLever(m.params)(m);
   S[155].params = [
     { key: 'z', label: 'Teeth on the wheel', min: 20, max: 28, step: 1, value: 24, unit: '' },
     { key: 'swing', label: 'Lever swing, in teeth', min: 1.15, max: 1.45, step: 0.05, value: 1.25, unit: '' },
-    { key: 'strokes', label: 'Strokes each way before the pawl is thrown over', min: 1, max: 4, step: 1, value: 3, unit: '' }
+    { key: 'strokes', label: 'Feeds each way before the pawl is thrown over', min: 1, max: 4, step: 1, value: 3, unit: '' }
   ];
 })();

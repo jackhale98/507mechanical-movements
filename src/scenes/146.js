@@ -35,7 +35,7 @@
     const k = u * 2 * e / PI;
     if (u === 1) { m.rel('the yoke rises 2e/PI per radian, steadily', disk, mm => yoke.body.getPosition().y, k, 0.01, up); m.rel('and falls as steadily', disk, mm => yoke.body.getPosition().y, -k, 0.01, down); }
     m.touch('the crank-pin stays on the groove\'s centre line', mm => { const q = disk.body.getWorldPoint({ x: e, y: 0 }), p = yoke.body.getPosition(), Q = [q.x - p.x, q.y - p.y]; let d = 1e9; for (let i = 0; i < 360; i++) d = Math.min(d, segD(Q, groove[i], groove[i + 1])); return d; }, 0.02);
-    m.measure('Stroke', () => (2 * e).toFixed(0) + (u === 1 ? ', at uniform speed' : ''));
+    m.measure('Stroke', () => (2 * e).toFixed(0) + ' mm' + (u === 1 ? ', at uniform speed' : ''));
     if (u < 1) m.rel('the yoke follows the groove: (1 - u) e sin + u x the uniform law', mm => Y(mm.phase()), mm => yoke.body.getPosition().y, 1, 0.01, mm => Math.cos(mm.phase()) > 0.05);
     m.setView(Math.min(-yw - 14, -45), -yh - 2 * e - 16, Math.max(yw + 14, 45), yh + 2 * e + 16);
     m.analysis = {

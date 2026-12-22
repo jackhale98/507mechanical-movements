@@ -33,10 +33,10 @@
     const sample = pts => { const o = []; for (let i = 0; i < pts.length; i++) { const A = pts[i], B = pts[(i + 1) % pts.length]; for (let k = 0; k < 6; k++) o.push([A[0] + (B[0] - A[0]) * k / 6, A[1] + (B[1] - A[1]) * k / 6]); } return o; };
     const clkS = sample(clk);
     // how far into the teeth the click reaches (positive = into metal) with its point at radius r
-    const depth = (P, w, r) => { const q = cc(P, L, [0, 0], r, 1), a = Math.atan2(q[1] - P[1], q[0] - P[0]); let worst = -1e9;
+    const depth = (P, w, r) => { const q = cc(P, L, [0, 0], r, 1), a = Math.atan2(q[1] - P[1], q[0] - P[0]), kq = Math.round((Math.atan2(q[1], q[0]) - w) / p); let worst = -1e9; // kq: the tooth nearest the nose
       for (const [x, y] of toWorld(P, a, clkS)) worst = Math.max(worst, rW(Math.atan2(y, x) - w) - Math.hypot(x, y));
       const nw = toWorld(P, a, nose); // tooth corners against the nose: signed distance, positive inside
-      for (let k = 0; k < z; k++) for (const f of [0, 0.4]) { const ps = w + (k + f) * p, X = Rt * Math.cos(ps), Y = Rt * Math.sin(ps);
+      for (let k = kq - 3; k <= kq + 3; k++) for (const f of [0, 0.4]) { const ps = w + (k + f) * p, X = Rt * Math.cos(ps), Y = Rt * Math.sin(ps);
         if (Math.hypot(X - q[0], Y - q[1]) > 7) continue; let dmin = 1e9;
         for (let i = 0; i < nw.length; i++) dmin = Math.min(dmin, segDist([X, Y], nw[i], nw[(i + 1) % nw.length]));
         worst = Math.max(worst, K.pointIn(nw, X, Y) ? dmin : -dmin); }
@@ -45,8 +45,8 @@
     let tipT = NaN, tipV = null; // the last answer: the checks and the drawing ask for the same moment
     const tip = t => tipT === t ? tipV : (tipT = t, tipV = tip0(t));
     const tip0 = t => { const P = rot(P0, D(t)), w = W(t), clear = r => depth(P, w, r) <= 1e-4;
-      let lo = Rt + 0.6; while (lo > Rr && clear(lo - 0.2)) lo -= 0.2; let hi = lo; lo = Math.max(Rr, lo - 0.2);
-      if (clear(lo)) hi = lo; else for (let k = 0; k < 26; k++) { const mid = (lo + hi) / 2; if (clear(mid)) hi = mid; else lo = mid; }
+      let lo = Rt + 0.6; while (lo > Rr && clear(lo - 0.4)) lo -= 0.4; let hi = lo; lo = Math.max(Rr, lo - 0.4);
+      if (clear(lo)) hi = lo; else for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; if (clear(mid)) hi = mid; else lo = mid; }
       const q = cc(P, L, [0, 0], hi, 1); return { P, q, r: hi, gap: depth(P, w, hi) }; };
     m.baseSpeed = 1.1;
 
@@ -81,13 +81,13 @@
     m.rel('while the rod rises, the cog-wheel stands', disk, wheel, 0, 0.02, mm => returning(mm.phase()));
     m.touch('the click rests on the teeth (no gap, no overlap)', mm => { const { gap } = tip(mm.phase()); return Math.abs(gap) < 0.05 ? 0 : gap; }, 0.05);
     m.touch('while pushing, the nose bears at the root against a tooth face', mm => { const t = mm.phase(); if (!pushing(t)) return 0; const { q } = tip(t); return Math.hypot(q[0], q[1]) - Rr; }, 0.05);
-    m.measure('Feed per stroke', () => (swing - 0.5).toFixed(1) + ' tooth of ' + z);
+    m.measure('Feed per stroke', () => nf + (nf === 1 ? ' tooth' : ' teeth') + ' of ' + z);
     m.setView(-Rd - 6, -Rd - 12, Rd + 10, Rd + 16);
     m.analysis = {
       input: { label: 'Disk', unit: '°', fn: () => disk.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Cog-wheel', unit: '°', fn: () => wheel.body.getAngle() * 180 / PI }],
       keys: ['travel', 'dwell'],
-      extra: [{ label: 'Feed per stroke, in teeth', unit: '', reduce: 'value', fn: () => swing - 0.5, digits: 2 },
+      extra: [{ label: 'Feed per stroke, in teeth', unit: '', reduce: 'value', fn: () => nf, digits: 0 },
         { label: 'Feed per stroke', unit: '°', reduce: 'value', fn: () => (swing - 0.5) * 360 / z, digits: 1 }]
     };
   };

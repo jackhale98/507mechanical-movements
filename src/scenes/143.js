@@ -43,7 +43,7 @@
     m.rel('the wheel turns one tooth per turn of the worm (clockwise as drawn)', mm => psi(mm.phase()), wheel, -1 / zg, 0.01);
     m.touch('the rod keeps its length from the fixed frame to the wrist', mm => { const q = wp(wheel, c, 0); return Math.hypot(q[0] - F[0], q[1] - F[1]) - L; }, 0.01);
     m.touch('the wheel stays under the worm (it rides on the traversing frame)', mm => wheel.body.getPosition().x - car.body.getPosition().x, 0.001);
-    m.measure('Traverse', () => (2 * c).toFixed(1) + ' each way per turn of the wheel (' + zg + ' turns of the worm)');
+    m.measure('Traverse', () => (2 * c).toFixed(1) + ' mm each way per turn of the wheel (' + zg + ' turns of the worm)');
     m.setView(-57, -16, 52, ys + 12);
     m.analysis = {
       input: { label: 'Worm-shaft', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI },

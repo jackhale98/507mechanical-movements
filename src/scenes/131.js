@@ -42,7 +42,7 @@
     m.drawOver(R => { const q = pin(m.phase()), a = th(m.phase()); R.g.save(); R.g.translate(q[0], q[1]); R.g.rotate(a); R.rect(-2.6, -1.5, 5.2, 3, 'brass', 0.9); R.g.restore(); R.circle(q[0], q[1], R.lw(3.2), 'paper', 1); });
     m.touch('the crank-pin stays in the slot', mm2 => { const q = wp(disk, e, 0), a = arm.body.getAngle(), d = Math.hypot(q[0], q[1]); return (-q[0] * Math.sin(a) + q[1] * Math.cos(a)) + (d < 12 || d > 59 ? 9 : 0); }, 0.01);
     m.rel('the rack moves rs per radian of the arm (pitch circle rolls on the rack)', arm, mm2 => rack.body.getPosition().x, rs, 0.01, mm2 => Math.sin(mm2.phase() - Math.atan2(D[1], D[0])) < -0.05); // one stroke: to and fro sum to nothing
-    m.measure('Rack stroke', () => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 90; i++) { const x = X(i / 90 * TAU); lo = Math.min(lo, x); hi = Math.max(hi, x); } return (hi - lo).toFixed(1); });
+    m.measure('Rack stroke', () => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 90; i++) { const x = X(i / 90 * TAU); lo = Math.min(lo, x); hi = Math.max(hi, x); } return (hi - lo).toFixed(1) + ' mm'; });
     m.setView(-84, -rs - 15, 84, D[1] + Math.max(28, Rk + 3));
     m.analysis = {
       input: { label: 'Disk', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },

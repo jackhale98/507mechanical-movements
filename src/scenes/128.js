@@ -37,15 +37,16 @@
       R.circle(0, 0, 6, 'iron', 1.2); R.circle(0, 0, 3.2, 'paper', 1); R.hatchPoly(window.MechKit.circlePts(3.2, 20), 0.9); });
     m.script(shaft, t => ({ x: 0, y: 0, a: -t }));
     m.addPin(shaft, m.ground, 0, 0);
-    const W = rho + rr + (xmax - xmin) / 2 + 4, H = rho + rr + 4, T = 5; // inner half-width and half-height, wall thickness
+    const W = rho + rr + (xmax - xmin) / 2 + 4, H = rho + rr + 4, T = 5, half = (xmax - xmin) / 2, g0 = W + T + half + 1, Lt = 2 * half + 9; // inner half-width and half-height, wall thickness; the guides start clear of the frame, and its tongues never leave them
     const frame = m.kin(0, 0, 0, 1); frame.label = 'frame';
     m.draw(frame, R => { const x0 = -xc; // in the frame's own coordinates the faces are at x = a and x = -b; its walls centre on the middle of its travel
       const outer = [[x0 - W - T, -H - T], [x0 + W + T, -H - T], [x0 + W + T, H + T], [x0 - W - T, H + T]];
       const inner = [[x0 - W, -H], [-b - 7, -H], [-b - 7, yb], [-b, yb], [-b, -H], [x0 + W, -H], [x0 + W, yt], [a, yt], [a, H], [x0 - W, H]];
       const g = R.g; R.path(outer); g.moveTo(inner[0][0], inner[0][1]); for (const p of inner) g.lineTo(p[0], p[1]); g.closePath(); R.fillStroke('iron', 1.3);
-      for (const s of [-1, 1]) R.rect(s > 0 ? x0 + W + T : x0 - W - T - 7, -4, 7, 8, 'iron', 1.2); });
+      for (const s of [-1, 1]) R.rect(s > 0 ? x0 + W + T : x0 - W - T - Lt, -4, Lt, 8, 'iron', 1.2); });
     m.script(frame, t => ({ x: Xof(t), y: 0, a: 0 }));
-    m.drawUnder(R => { const xr = W + T + 7; for (const s of [-1, 1]) { R.guide(xr - 2, s * 4.6, xr + 16, s * 4.6, s); R.guide(-xr - 16, s * 4.6, -xr + 2, s * 4.6, s); } });
+    m.drawUnder(R => { for (const s of [-1, 1]) { R.guide(g0, s * 4.6, g0 + 14, s * 4.6, -s); R.guide(-g0 - 14, s * 4.6, -g0, s * 4.6, -s); } });
+    m.touch('each tongue stays in its guide', mm => Math.max(0, g0 + 5 - (W + T + Lt - Math.abs(Xof(mm.phase()) - xc))), 0.01);
     m.drawOver(R => { R.arrowArc(0, 0, 11, deg(150), deg(100)); });
     // which roller is on a face (not a corner), and its centre
     const onFace = (t, k) => { const [cx, cy] = C(t, k), X = Xof(t); return (cy > yt + 0.05 && Math.abs(cx + rr - (X + a)) < 1e-3) || (cy < yb - 0.05 && Math.abs(cx - rr - (X - b)) < 1e-3); };
@@ -53,8 +54,8 @@
     // the top face and the bottom face each on their own: over a whole cycle the two strokes sum to nothing
     for (const top of [true, false]) m.rel('a roller on a face carries the frame with it (top: rightward, bottom: leftward)' + (top ? '' : ', bottom'), mm => { const k = facing(mm.phase()); return C(mm.phase(), Math.max(0, k))[0]; }, mm => Xof(mm.phase()), 1, 0.02, mm => { const t = mm.phase(), k = facing(t); return k >= 0 && facing(t - 0.02) === k && (C(t, k)[1] > 0) === top; });
     m.touch('no roller ever inside the frame (and no jam)', mm => { const t = mm.phase(), X = Xof(t); return Math.max(0, lowerB(t, X) - X - 1e-3, X - upperB(t, X) - 1e-3, worstJam); }, 0.02);
-    m.measure('Frame stroke', () => (xmax - xmin).toFixed(1) + ' each way, three times a turn');
-    m.setView(-W - T - 24, -H - T - 6, W + T + 24, H + T + 6);
+    m.measure('Frame stroke', () => (xmax - xmin).toFixed(1) + ' mm each way, three times a turn');
+    { const xv = Math.max(W + T + 24, W + T + Lt + half + 3, g0 + 16); m.setView(-xv, -H - T - 6, xv, H + T + 6); }
     m.analysis = {
       input: { label: 'Wiper shaft (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Frame', unit: 'mm', fn: mm => Xof(mm.phase()) }],
@@ -72,7 +73,7 @@
     return null;
   };
   S[128].params = [
-    { key: 'rho', label: 'Reach of the wipers (shaft to roller centre)', min: 14, max: 24, step: 0.5, value: 20, unit: 'mm' },
+    { key: 'rho', label: 'Reach of the wipers (shaft to roller centre)', min: 15, max: 23, step: 0.5, value: 20, unit: 'mm' },
     { key: 'rr', label: 'Roller radius', min: 2, max: 6, step: 0.5, value: 4, unit: 'mm' }
   ];
 })();

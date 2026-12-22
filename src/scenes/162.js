@@ -27,12 +27,13 @@
     const upIn = t => pinY(t) + pr > yU, dnIn = t => pinY(t) - pr < yL;
     // the gate shaft's angle gam (the side bevel of bevelTrio): upper bevel at -gam + π/z, lower at gam - π/z about the spindle's +y.
     // a stud is at angle kU on the upper bevel, kL on the lower; the pin (on the spindle) pushes a stud when it comes round to it.
-    const kU = 0.4, kL = 2.9, N = 3000, tab = new Float64Array(N + 1), tabE = new Int8Array(N + 1);
+    const kU = 0.4, kL = 5.3, N = 3000, tab = new Float64Array(N + 1), tabE = new Int8Array(N + 1);
     let gam = 0, net = 0; const dStep = 1.6 * w0 * (1 + eps) * Tsp / N; // the most the spindle turns in one step of the sweep
-    for (let rep = 0; rep < 2; rep++) { const g0 = gam; for (let i = 0; i <= N; i++) { const t = i / N * Tsp, f = phi(t); let en = 0;
-        if (upIn(t)) { const stud = -gam + PI / z + kU; let d = f - stud; d = d - TAU * Math.floor(d / TAU + 1e-9); if (d < dStep && d >= 0) { gam = PI / z + kU - f; en = 1; } } // carried round
-        else if (dnIn(t)) { const stud = gam - PI / z + kL; let d = f - stud; d = d - TAU * Math.floor(d / TAU + 1e-9); if (d < dStep && d >= 0) { gam = f - kL + PI / z; en = -1; } }
-        if (rep === 1) { tab[i] = gam; tabE[i] = en; } } net = gam - g0; }
+    for (let rep = 0; rep < 3; rep++) { const g0 = gam; for (let i = 0; i <= N; i++) { const t = i / N * Tsp, f = phi(t); let en = 0;
+        if (upIn(t)) { const stud = -gam + PI / z + kU; let d = f - stud; d = d - TAU * Math.floor(d / TAU + 1e-9); if (d < dStep && d >= 0) { gam -= d; en = 1; } } // carried round
+        else if (dnIn(t)) { const stud = gam - PI / z + kL; let d = f - stud; d = d - TAU * Math.floor(d / TAU + 1e-9); if (d < dStep && d >= 0) { gam += d; en = -1; } }
+        if (rep === 2) { tab[i] = gam; tabE[i] = en; } } net = gam - g0; }
+    let raise = 0, lower = 0; for (let i = 0; i < N; i++) { const d = tab[i + 1] - tab[i]; if (d < 0) raise -= d; else lower += d; }
     const look = t => { const f = mod(t, Tsp) / Tsp * N, i = Math.min(N - 1, Math.floor(f)), u = f - i; return tab[i] * (1 - u) + tab[i + 1] * u + net * Math.floor(t / Tsp); };
     const eng = t => tabE[Math.round(mod(t, Tsp) / Tsp * N)];
     m.baseSpeed = 1;
@@ -72,8 +73,10 @@
     m.touch('the balls ride where the speed puts them: ω²·r = g·tanθ', mm => { const t = mm.phase(), th = theta(t); return om(t) ** 2 * (e + Lb * Math.sin(th)) / (g * Math.tan(th)) - 1; }, 0.005);
     m.touch('when the pin carries a stud it is level with it and at its face', mm => { const t = mm.phase(), en = eng(t); if (!en || eng(t - 0.05) !== en || eng(t + 0.05) !== en) return 0; return (en > 0 ? !upIn(t) : !dnIn(t)) ? 1 : 0; }, 0.5);
     m.measure('Speed', () => (om(m.phase()) / w0 * 100).toFixed(0) + '% of the right speed');
+    m.touch('the gate is lowered as far as it was raised, to within a turn of the shaft', () => net / TAU, 1.01);
     m.analysis = { input: { label: 'Spindle', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }, outputs: [{ label: 'Gate shaft', unit: '°', fn: mm => look(mm.phase()) * 180 / PI }, { label: 'Speed', unit: '%', fn: mm => om(mm.phase()) / w0 * 100 }], keys: ['dwell', 'travel'], cycle: Tsp,
-      notes: ['One slow wander of the speed, over which the spindle makes ' + Nrev + ' turns.'] };
+      extra: [{ label: 'Gate shaft turns, raising the gate', unit: '', reduce: 'value', fn: () => raise / TAU, digits: 2 }, { label: 'Gate shaft turns, lowering it', unit: '', reduce: 'value', fn: () => lower / TAU, digits: 2 }],
+      notes: ['One slow wander of the speed, over which the spindle makes ' + Nrev + ' turns. The gate shaft turns only while the pin has hold of a stud: it raises the gate while the speed is too high and lowers it while it is too low.'].concat(Math.abs(net) > 0.1 ? ['The pin can only take hold when it comes round to a stud, so up to a turn may be lost at either end: here one more turn is made one way than the other.'] : []) };
     m.setView(-44, -12, 40, yTop + 6);
   };
   S[162] = m => bevelGovernor(m.params)(m);

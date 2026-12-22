@@ -50,15 +50,16 @@
     m.touch('the link joins the pitman’s end to the main crank’s pin', () => { const p = at(pit, 0), b = at(main, r1), l0 = at(link, 0), l1 = at(link, Lk); return Math.max(Math.hypot(b[0] - l0[0], b[1] - l0[1]), Math.hypot(p[0] - l1[0], p[1] - l1[1])); }, 1e-3);
     m.touch('the pitman is pinned to the intermediate crank and to the cross-head', () => { const c = at(crank2, r2), p = at(pit, d1), q = at(pit, d1 + d2), h = head.body.getPosition(); return Math.max(Math.hypot(c[0] - p[0], c[1] - p[1]), Math.hypot(q[0] - h.x, q[1] - h.y)); }, 1e-3);
     m.touch('the main crank always turns the same way, once per turn of the other', mm => { const ph = mm.phase(); let d = th1(ph + 0.01) - th1(ph); d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.max(0, -d); }, 1e-9);
-    m.measure('Pitman end’s distance from the main shaft', () => { const q = Pl(m.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]).toFixed(1) + ' (from ' + rMin.toFixed(1) + ' to ' + rMax.toFixed(1) + ')'; });
+    m.measure('Pitman end’s distance from the main shaft', () => { const q = Pl(m.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]).toFixed(1) + ' (from ' + rMin.toFixed(1) + ' to ' + rMax.toFixed(1) + ' mm)'; });
     m.analysis = {
       // against the main crank, which the engine drives (the intermediate crank only guides the pitman)
-      input: { label: 'Main crank', unit: '°', fn: mm => th1(mm.phase()) * 180 / PI }, outputs: [
+      input: { label: 'Main crank, from the opening position', unit: '°', fn: mm => th1(mm.phase()) * 180 / PI }, outputs: [
       { label: 'Pitman’s end', kind: 'path', unit: 'mm', x: mm => Pl(mm.phase())[0], y: mm => Pl(mm.phase())[1], origin: C1, originLabel: 'x, y in mm from the main shaft' },
       { label: 'Cross-head', unit: 'mm', fn: mm => Pr(mm.phase())[0] - (xr0 + xr1) / 2, reverse: true, effort: { value: 1000, label: 'Thrust on the cross-head' } },
       { label: 'Intermediate crank', force: false /* it only guides the pitman: no work passes through it */, unit: '°', fn: mm => mm.phase() * 180 / PI },
       { label: 'Pitman’s end from the main shaft', force: false /* a length, not a load */, unit: 'mm', fn: mm => { const q = Pl(mm.phase()); return Math.hypot(q[0] - C1[0], q[1] - C1[1]); } }], keys: ['travel', 'quickReturn', 'ratio', 'accel'],
-      notes: ['The engine’s cross-head drives the main crank through the pitman, on both strokes; the intermediate crank only guides the pitman. The force block for the cross-head takes the thrust on it and gives the torque on the main crank.'] };
+      notes: ['The engine’s cross-head drives the main crank through the pitman, on both strokes; the intermediate crank only guides the pitman. The force block for the cross-head takes the thrust on it and gives the torque on the main crank.',
+        'Angles of the main crank are counted from where it stands in the opening picture, ' + mod(th1(0) * 180 / PI, 360).toFixed(0) + '° round from pointing to the right.'] };
     m.setView(xr0 - 36, Math.min(y0, C1[1] - r1) - 8, C1[0] + Math.max(r1, x1 - C1[0]) + 10, Math.max(y1, C1[1] + r1) + 8);
   };
   S[169] = m => linkedEllipticCrank(m.params)(m);

@@ -28,7 +28,7 @@
     const cam = m.body(C[0], C[1], 0); m.hitCircle(cam, R0 + lift / 2, 0, 0); m.pivot(cam, C[0], C[1]); cam.label = 'heart cam';
     m.draw(cam, R => { R.poly(prof, 'iron'); R.circle(0, 0, 2, 'paper', 1); });
     const yOf = phi => C[1] + R0 + lift * uOf(-phi); // the roller sits straight above the shaft: cam-frame angle t = -phi
-    const stem = lift + 16, g0 = C[1] + R0 + lift + 15.4; // Brown's: stem 34, guides 38 to 48
+    const g0 = C[1] + R0 + lift + rr + 3, stem = lift + rr + 15; // the guides start clear of the roller at the top of its rise; the stem still passes right through them at the bottom
     const fol = m.kin(0, yOf(0), 0, 3); fol.label = 'follower';
     m.draw(fol, R => { R.rect(-2, 0, 4, stem, 'steel', 1.2); R.circle(0, 0, rr, 'brass', 1.1); R.circle(0, 0, 0.8, 'ink', 0.4); });
     m.script(fol, phi => ({ x: 0, y: yOf(phi), a: 0 }));
@@ -50,8 +50,9 @@
     const k = lift / PI, standoff = Math.max(0, gap(0, -(R0 + lift)));
     m.touch('roller touches the cam', mm => { const a = cam.body.getAngle(), q = fol.body.getPosition(), dx = q.x - C[0], dy = q.y - C[1], c = Math.cos(-a), s = Math.sin(-a);
       return gap(dx * c - dy * s, dx * s + dy * c); }, Math.max(0.06, standoff + 0.02));
+    m.touch('the stem never leaves its guides', () => Math.max(0, g0 + 10 - (fol.body.getPosition().y + stem)), 0.001);
     const ext = R0 + lift + rr + 4;
-    m.setView(Math.min(-36, -ext), Math.min(-34, C[1] - ext), Math.max(36, ext), Math.max(54, g0 + 14));
+    m.setView(Math.min(-36, -ext), Math.min(-34, C[1] - ext), Math.max(36, ext), Math.max(54, C[1] + R0 + lift + stem + 3));
     m.measure('Follower motion', () => 'uniform speed both ways');
     m.analysis = {
       input: { label: 'Cam angle', unit: '°', fn: () => cam.body.getAngle() * deg },

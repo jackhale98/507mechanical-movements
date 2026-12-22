@@ -67,7 +67,7 @@
     m.rel('on the bottom teeth it moves +r per radian', pin, mm2 => st(mm2).x, r, 0.01, mm2 => { const u = mod(mm2.phase(), per); return u > T1 + T2 + 0.02 && u < 2 * T1 + T2 - 0.02; });
     m.touch('pinion pitch circle touches the rack\'s pitch track', mm2 => { const p = rack.body.getPosition(), x = -p.x, y = -p.y, dc = Math.hypot(Math.max(0, Math.abs(x) - Ls / 2), y); return (h - dc) - r; }, 0.01);
     m.touch('teeth in phase all round (the contact\'s place on the rack matches the pinion\'s turn)', mm2 => { const q = st(mm2), v = (q.s - (C0 - (q.ca - mm2.phase()) * r)) / Ltrack; return Math.abs(v - Math.round(v)) * Ltrack; }, 0.01);
-    m.measure('Frame stroke', () => (Ls + 2 * e).toFixed(1) + ' (pinion turns ' + (per / TAU).toFixed(2) + ' times per double stroke)');
+    m.measure('Frame stroke', () => (Ls + 2 * e).toFixed(1) + ' mm (pinion turns ' + (per / TAU).toFixed(2) + ' times per double stroke)');
     m.setView(-FW - 46, Yr - rw - 8, FW + 46, FH + 32);
     m.analysis = {
       input: { label: 'Pinion', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },

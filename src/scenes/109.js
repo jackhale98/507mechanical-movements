@@ -58,13 +58,17 @@
   // The leading screw (left) turns in the frame without moving endways; the cross-head's nut on it carries a cutter against the blank
   // (right). The blank is turned from the leading screw by the change wheels at the foot, so the cutter traces a thread of pitch
   // lead x z2 / z1, of the opposite hand (the wheels gear directly). Cut, withdraw the cutter, run back, a fresh blank, feed in.
+  // the angle of something turned through each stage of a repeating cycle (stage lengths D[i], mean speeds w[i], nothing over the whole
+  // cycle), gathering speed over the first eighth of the stage and losing it over the last, so that it starts and stops without a jerk
+  const eased = (t, D, w) => { const r = 0.125, E = u => u < r ? u * u / (2 * r * (1 - r)) : u > 1 - r ? 1 - (1 - u) * (1 - u) / (2 * r * (1 - r)) : (u - r / 2) / (1 - r);
+    let v = mod(t, D.reduce((a, b) => a + b, 0)), A = 0; for (let i = 0; i < D.length; i++) { if (v < D[i]) return A + D[i] * w[i] * E(v / D[i]); A += D[i] * w[i]; v -= D[i]; } return A; };
   const threadFrame = (o = {}) => m => {
     const P = m.params, L1 = P.lead ?? o.lead ?? 4, h1 = o.hand ?? 1, z1 = P.z1 ?? o.z1 ?? 20, z2 = P.z2 ?? o.z2 ?? 28, mm = o.module ?? 1.1, r1 = o.r1 ?? 3.2, rb = o.rb ?? 3.8, dep = 1.3;
     const d = mm * (z1 + z2) / 2, xL = -d / 2, xB = d / 2, yG = -30, yT = 34, yS = 22, turns = (o.turns ?? 6.5) * 4 / L1; // the cut is 26 long whatever the lead
     const Lb = L1 * z2 / z1, hb = -h1;
     m.baseSpeed = 1;
     const D = [7, 0.7, 3.5, 1.4, 0.7], w = turns * TAU / 7;
-    const th = t => K.piecewise(t, D, [w, 0, -2 * w, 0, 0]);
+    const th = t => eased(t, D, [w, 0, -2 * w, 0, 0]);
     const st = t => K.stages(t, D);
     const yc = t => yS - h1 * L1 * th(t) / TAU;      // the cross-head (cutter height)
     const thB = t => -th(t) * z1 / z2;                  // the blank, geared from the leading screw
@@ -105,7 +109,7 @@
       // root at the blank's left edge (local top in the upright view) must pass through the cutter point
       const top = xr - hb * Lb * thB(t) / TAU, root = top + Lb / 2, e = mod(cut.body.getPosition().y - root + Lb / 2, Lb) - Lb / 2;
       return Math.abs(e) + Math.abs(cut.body.getPosition().x + 6 + dep - (xB - rb + dep)); }, 0.01);
-    m.measure('Pitch cut', () => (Lb).toFixed(2) + ' = lead × ' + z2 + '/' + z1 + (hb < 0 ? ' (left-hand)' : ''));
+    m.measure('Pitch cut', () => (Lb).toFixed(2) + ' mm = lead × ' + z2 + '/' + z1 + (hb < 0 ? ' (left-hand)' : ''));
     m.setView(xL - 12, yG - 12, xB + 12, yT + 11);
     const cyc = D.reduce((a, b) => a + b, 0);
     m.analysis = {
@@ -115,9 +119,8 @@
       outputs: [{ label: 'Cutter (cross-head)', unit: 'mm', fn: cy }, { label: 'Blank', unit: '°', fn: mm2 => thB(tt(mm2)) * 180 / PI }, { label: 'Leading screw', unit: '°', fn: mm2 => th(tt(mm2)) * 180 / PI }],
       keys: ['travel', 'dwell'],
       cycle: cyc,
-      extra: [{ label: 'Pitch cut (lead × z2 ÷ z1)', unit: 'mm', reduce: 'value', fn: () => Lb, digits: 3 },
-        { label: 'Hand of the thread cut', unit: '', reduce: 'value', fn: () => hb, digits: 0 }],
-      notes: ['The wheels gear directly, so the thread cut is of the other hand from the leading screw (−1 means left-hand). An idler wheel between them would cut the same hand.']
+      extra: [{ label: 'Pitch cut (lead × z2 ÷ z1)', unit: 'mm', reduce: 'value', fn: () => Lb, digits: 3 }],
+      notes: ['The wheels gear directly, so the thread cut is of the other hand from the leading screw: ' + (hb < 0 ? 'left-hand here, from a right-hand screw' : 'right-hand here, from a left-hand screw') + '. An idler wheel between them would cut the same hand.']
     };
   };
   /* ---------- racks and oblong frames ---------- */

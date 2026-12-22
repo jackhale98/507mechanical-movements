@@ -42,7 +42,7 @@
     m.touch('the rod is carried by the short arm: its top is at Lo·sin(ψ + δ)', () => P[1] + Lo * Math.sin(lever.body.getAngle() + del) - rodTop()[1], 1e-6);
     m.touch('the rod hangs from the short arm’s end', () => { const e = rodTop(), a = lever.body.getAngle() + del; return Math.hypot(e[0] - P[0] - Lo * Math.cos(a), e[1] - P[1] - Lo * Math.sin(a)); }, 1e-3);
     let lo = Infinity, hi = -Infinity, wl = Infinity, wh = -Infinity; for (let i = 0; i < 720; i++) { const ph = i / 720 * 2 * PI, y = end(ph)[1], w = psi(ph); lo = Math.min(lo, y); hi = Math.max(hi, y); wl = Math.min(wl, w); wh = Math.max(wh, w); }
-    m.measure('Lever swing / rod stroke', () => ((wh - wl) * 180 / PI).toFixed(0) + '° / ' + (hi - lo).toFixed(1) + ' units');
+    m.measure('Lever swing / rod stroke', () => ((wh - wl) * 180 / PI).toFixed(0) + '° / ' + (hi - lo).toFixed(1) + ' mm');
     m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Rod', unit: 'mm', fn: mm => end(mm.phase())[1] }, { label: 'Elbow lever', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI, force: false /* no force block: the lever carries the crank’s drive to the rod; the load is on the rod */ }], keys: ['travel', 'quickReturn', 'accel'] };
     m.setView(-Rd - 14, ey0 - Lrod - 3, P[0] + Lo + 10, P[1] + Ls + 6);
   };

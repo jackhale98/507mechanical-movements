@@ -50,9 +50,21 @@
       R.arrowArc(0, 0, rW, PI / 2 + 0.25, PI / 2 - 0.35, 'accent');
       g.save(); g.setLineDash([R.lw(4), R.lw(3)]); for (const b of [lo, hi]) R.line(Pv[0], Pv[1], Pv[0] + (Lk + 3) * Math.cos(b), Pv[1] + (Lk + 3) * Math.sin(b), 0.9, 'accent'); g.restore();
       const rS = Lk + 6, bm = (lo + hi) / 2; R.arrowArc(Pv[0], Pv[1], rS, bm, lo - 0.01, 'accent'); R.arrowArc(Pv[0], Pv[1], rS, bm, hi + 0.01, 'accent');
-      R.text('pinion (driver)', Cp[0], -rp - mm - 5, { size: 10 }); R.text('crank', Pv[0] - 13, Pv[1] + 8.5, { size: 10 }); });
-    m.measure('Crank swing', () => ((hi - lo) * 180 / PI).toFixed(1) + ' degrees, twice per turn of the wheel');
+      R.text('pinion (driver)', Cp[0] - 7, -rp - mm - 10, { size: 10 }); R.text('crank', Pv[0], Pv[1] + 17, { size: 10 }); R.line(Pv[0] - 5, Pv[1] + 14.5, Pv[0] - 12, Pv[1] + 4.5, 0.8, 'faint'); });
+    m.measure('Crank swing', () => ((hi - lo) * 180 / PI).toFixed(1) + '°, twice per turn of the wheel');
     m.setView(-rw - 2 * rp - 12, -rw - 8, Pv[0] + 12, rw + 8);
+    m.analysis = {
+      input: { label: 'Large gear', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
+      outputs: [{ label: 'Crank', unit: '°', fn: () => cr.body.getAngle() * 180 / PI }],
+      keys: ['travel', 'quickReturn', 'ratio', 'accel'], cycle: PI,
+      extra: [{ label: 'Turns of the pinion for one swing of the crank, over and back', unit: '', reduce: 'value', fn: () => zw / zp / 2, digits: 2 }],
+      notes: ['The curves run over half a turn of the large gear: its groove is an oval, so the crank swings over and back twice in each turn.']
+    };
   };
-  S[148] = grooveCrank();
+  S[148] = m => grooveCrank(m.params)(m);
+  S[148].params = [
+    { key: 'a', label: 'Groove, in and out from its mean circle', min: 3, max: 11, step: 0.5, value: 9, unit: 'mm' },
+    { key: 'Lk', label: 'Crank, pivot to roller', min: 76, max: 94, step: 1, value: 85, unit: 'mm' },
+    { key: 'zp', label: 'Teeth on the pinion', min: 8, max: 18, step: 1, value: 12, unit: '' }
+  ];
 })();

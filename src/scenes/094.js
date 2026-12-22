@@ -65,7 +65,7 @@
     m.touch('bolt stays in the spiral groove', mm => { const a = back.body.getAngle(); return distPoly(rotP(bolt(), -a), spiral, false); }, 0.03);
     m.touch('bolt stays within the slot ends', mm => { const r = Math.hypot(...bolt()); return Math.max(0, sIn - r, r - sOut); }, 0.01);
     m.rel('turning the spiral plate anticlockwise draws the bolt in (pitch / turn)', back, mm => Math.hypot(...bolt()), -k, 0.01, mm => Math.cos(mm.phase()) > 0.05); // one way of the swing: over both ways it sums to nothing
-    m.measure('Throw of the crank', () => Math.hypot(...bolt()).toFixed(1));
+    m.measure('Throw of the crank', () => Math.hypot(...bolt()).toFixed(1) + ' mm');
     m.setView(-Rp - 8, -Rp - 4, Rp + 8, Rp + 4);
     m.analysis = {
       force: false, // no force block: turning the spiral plate sets the crank’s throw: an adjustment, not a drive
@@ -99,8 +99,8 @@
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[94] = variableCrank();
   S[94].params = [
-    { key: 'R', label: 'Plate radius', min: 18, max: 40, step: 0.5, value: 27, unit: 'mm' },
-    { key: 'pitch', label: 'Pitch of the spiral (change of throw per turn)', min: 2, max: 7, step: 0.1, value: 4.6, unit: 'mm' },
+    { key: 'R', label: 'Plate radius', min: 22, max: 40, step: 0.5, value: 27, unit: 'mm' },
+    { key: 'pitch', label: 'Pitch of the spiral (change of throw per turn)', min: 2, max: 6, step: 0.1, value: 4.6, unit: 'mm' },
     { key: 'slots', label: 'Radial slots', min: 2, max: 10, step: 1, value: 6, unit: '' }
   ];
   S[94].feasible = p => {

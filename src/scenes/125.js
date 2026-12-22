@@ -71,7 +71,7 @@
     // the guides: the upright rod's, and (added) the one the lower beam's middle joint runs in
     m.drawUnder(R => { const y0 = g.yN0 + 20; for (const s of [-1, 1]) R.guide(xN + s * 1.6, y0, xN + s * 1.6, y0 + 14, -s);
       R.rect(xM - 2.2, g.yM0 - 12, 4.4, 24, 'paper', 1); R.hatchRect(xM + 2.2, g.yM0 - 12, 2.4, 24, 1.4); R.hatchRect(xM - 4.6, g.yM0 - 12, 2.4, 24, 1.4);
-      R.text('guide', xM + 9, g.yM0 - 9, { size: 8.5 }); });
+      R.line(xM + 4.6, g.yM0 + 11, xM + 22, g.yM0 + 16, 0.6, 'faint'); R.text('guide', xM + 23, g.yM0 + 17, { size: 9, align: 'left' }); });
     m.drawOver(R => { const Q = P(m.phase()); for (const q of [Q.A, Q.lo.A, Q.lo.B, Q.lo.E[0], Q.lo.E[1], Q.M, Q.F[0], Q.F[1], [xN, Q.y]]) R.circle(q[0], q[1], R.lw(3.4), 'paper', 1); });
     // ---- what must hold
     m.rel('the middle gear turns against the left, as z1 : z2', g1, g2, -g.z1 / g.z2, 0.01);
@@ -84,12 +84,12 @@
     m.touch('the lower beam’s middle stays in its guide', () => wp(lb, hl, 0)[0] - xM, 0.02);
     m.touch('the upright rod is jointed to the middle of the upper beam', () => g.d(wp(ub, hu, 0), wp(out)), 0.02);
     const span = {}; m.measure('Rod traverse in this turn of the left gear', mm => { const k = Math.floor(mm.phase() / TAU);
-      if (!(k in span)) { let lo = 1e9, hi = -1e9; for (let i = 0; i <= 72; i++) { const y = g.pose((k + i / 72) * TAU).y; lo = Math.min(lo, y); hi = Math.max(hi, y); } span[k] = (hi - lo).toFixed(1); } return span[k]; });
+      if (!(k in span)) { let lo = 1e9, hi = -1e9; for (let i = 0; i <= 72; i++) { const y = g.pose((k + i / 72) * TAU).y; lo = Math.min(lo, y); hi = Math.max(hi, y); } span[k] = (hi - lo).toFixed(1) + ' mm'; } return span[k]; });
     m.setView(-g.R1 - 6, -Math.max(g.R1, g.R2, g.R3) - 6, Math.max(O3[0] + g.R3 + 6, 100), g.yN0 + 38);
     m.analysis = {
       input: { label: 'Left gear', unit: '°', fn: () => g1.body.getAngle() * 180 / PI },
       outputs: [{ label: 'Upright rod', unit: 'mm', fn: () => out.body.getPosition().y - g.yN0 }, { label: 'Lower beam’s middle', unit: 'mm', fn: () => wp(lb, hl, 0)[1] - g.yM0, force: false /* no force block: a joint inside the linkage; the load is on the upright rod */ }],
-      keys: ['travel', 'accel'], cycle: g.turns * TAU,
+      keys: ['travel', 'accel'], cycle: g.turns * TAU, samples: Math.min(9000, 90 * g.turns),
       extra: [{ label: 'Turns of the left gear before the motion repeats', unit: '', reduce: 'value', fn: () => g.turns, digits: 0 }],
       notes: ['The curves run over the whole pattern: ' + g.turns + ' turns of the left gear, after which all three wrists are back where they began.']
     };
@@ -98,14 +98,14 @@
   S[125].params = [
     { key: 'z1', label: 'Teeth on the left gear', min: 12, max: 24, step: 1, value: 15, unit: '' },
     { key: 'z2', label: 'Teeth on the middle gear', min: 14, max: 28, step: 1, value: 20, unit: '' },
-    { key: 'z3', label: 'Teeth on the right gear', min: 16, max: 32, step: 1, value: 24, unit: '' },
+    { key: 'z3', label: 'Teeth on the right gear', min: 17, max: 28, step: 1, value: 24, unit: '' },
     { key: 'r1', label: 'Wrist radius, left gear', min: 3, max: 12, step: 0.5, value: 8, unit: 'mm' },
-    { key: 'r2', label: 'Wrist radius, middle gear', min: 3, max: 16, step: 0.5, value: 10, unit: 'mm' },
-    { key: 'r3', label: 'Wrist radius, right gear', min: 3, max: 20, step: 0.5, value: 11, unit: 'mm' }
+    { key: 'r2', label: 'Wrist radius, middle gear', min: 3, max: 14, step: 0.5, value: 10, unit: 'mm' },
+    { key: 'r3', label: 'Wrist radius, right gear', min: 3, max: 15, step: 0.5, value: 11, unit: 'mm' }
   ];
   S[125].feasible = p => {
     if (p.r1 > p.z1 - 3 || p.r2 > p.z2 - 3 || p.r3 > p.z3 - 3) return 'Each wrist must sit on its gear’s face, inside the teeth.';
-    const t = lcm(lcm(p.z1, p.z2), p.z3) / p.z1; if (t > 12) return 'With these numbers of teeth the pattern only repeats after ' + t + ' turns of the left gear: choose numbers with larger common factors.';
+    const t = lcm(lcm(p.z1, p.z2), p.z3) / p.z1; if (t > 200) return 'With these numbers of teeth the pattern only repeats after ' + t + ' turns of the left gear, too many to show: choose numbers with larger common factors.';
     if (!works(geom(p))) return 'The rods can’t follow the wrists all the way round: a beam would be thrown over. Use smaller wrist radii.';
     return null;
   };

@@ -46,7 +46,7 @@
     const t = mm => mod(-mm.phase(), TAU), away = (a, b) => mm => { const u = t(mm); return u > a && u < b; };
     m.rel('follower moves out uniformly (lift per half turn)', mm => mm.phase(), fx, lift / PI, 0.01, away(PI + 0.05, TAU - 0.05));
     m.rel('follower returns uniformly', mm => mm.phase(), fx, -lift / PI, 0.01, away(0.05, PI - 0.05));
-    m.measure('Follower', () => 'uniform speed out and back, stroke ' + lift);
+    m.measure('Follower', () => 'uniform speed out and back, stroke ' + lift + ' mm');
     m.setView(-Rd - 3, -Rd - 3, Rd + 17, Rd + 3);
     m.analysis = {
       input: { label: 'Cam', unit: '°', fn: () => cam.body.getAngle() * 180 / PI },
@@ -79,10 +79,10 @@
     return a < tw ? mm : a < hw ? mm * (hw - a) / (hw - tw) : a < rw ? -1.25 * mm * (a - hw) / (rw - hw) : -1.25 * mm; };
   S[97] = groovedHeart();
   S[97].params = [
-    { key: 'r0', label: 'Least radius of the groove', min: 7.5, max: 20, step: 0.5, value: 8.5, unit: 'mm' },
-    { key: 'lift', label: 'Lift (stroke)', min: 3, max: 30, step: 0.5, value: 15, unit: 'mm' },
-    { key: 'rho', label: 'Roller radius', min: 1, max: 4, step: 0.1, value: 1.9, unit: 'mm' },
-    { key: 'R', label: 'Cam plate radius', min: 20, max: 48, step: 0.5, value: 31, unit: 'mm' }
+    { key: 'r0', label: 'Least radius of the groove', min: 7.5, max: 14, step: 0.5, value: 8.5, unit: 'mm' },
+    { key: 'lift', label: 'Lift (stroke)', min: 3, max: 21, step: 0.5, value: 15, unit: 'mm' },
+    { key: 'rho', label: 'Roller radius', min: 1, max: 3.5, step: 0.1, value: 1.9, unit: 'mm' },
+    { key: 'R', label: 'Cam plate radius', min: 26, max: 48, step: 0.5, value: 31, unit: 'mm' }
   ];
   S[97].feasible = p => {
     if (p.r0 + p.lift + p.rho + 2 > p.R) return 'The groove runs off the edge of the plate: make the plate larger, or the lift or least radius smaller.';

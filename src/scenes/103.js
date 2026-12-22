@@ -79,7 +79,7 @@
     m.rel('slide moves one lead per turn, to the left for a positive turn of the right-hand screw', drv, sx, -hand * pt / TAU, 0.01);
     m.touch('slide stays on the bed', mm => slide.body.getPosition().y, 0.001);
     m.touch('nut stays on the threaded length', mm => Math.max(0, xl + 6 - sx(mm), sx(mm) - (xe - 6)), 0.01);
-    m.measure('Slide travel per turn', () => pt + ' (one lead)');
+    m.measure('Slide travel per turn', () => pt + ' mm (one lead)');
     m.setView(xl - 18, -20, xe + 6, Ys + rs + 8);
     const helix = Math.atan(pt / (TAU * (rs - dth / 2))) * 180 / PI; // at the mean radius of the thread
     m.analysis = {
@@ -87,13 +87,13 @@
       outputs: [{ label: 'Slide', unit: 'mm', fn: sx }],
       keys: ['ratio'],
       extra: [{ label: 'Travel per turn (the lead)', unit: 'mm', reduce: 'value', fn: () => pt },
-        { label: 'Helix angle of the thread', unit: '°', reduce: 'value', fn: () => helix, digits: 1,
-          warn: v => v > 7 ? 'A thread this steep no longer holds by friction: a push on the slide can turn the screw back.' : null }]
+        { label: 'Helix angle of the thread', unit: '°', reduce: 'value', fn: () => helix, digits: 1 }]
     };
     { const lam = helix * PI / 180, phi = Math.atan(0.1 / Math.cos(PI / 6)), ef = Math.tan(lam) / Math.tan(lam + phi); // V-thread, μ ≈ 0.1
       m.analysis.eff = ef;
       m.analysis.notes = [`Efficiency allowed for: ${Math.round(100 * ef)}%, the thread’s alone, from its helix angle at the mean radius with a friction coefficient of about 0.1 on a 60° V-thread (μ ÷ cos 30°): tan λ ÷ tan(λ + φ′).`];
-      if (lam <= phi) m.analysis.warns = ['Self-locking: the thread is flatter than the angle of friction, so a push on the slide cannot turn the screw back, and under half the effort reaches the slide.']; }
+      m.analysis.warns = [lam <= phi ? 'Self-locking: the thread is flatter than the angle of friction, so a push on the slide cannot turn the screw back, and under half the effort reaches the slide.'
+        : 'A thread this steep no longer holds by friction: a push on the slide can turn the screw back.']; }
   };
   /* ---------- grooved drums: uniform travel with short rounded reversals ---------- */
   // triangle wave of period 1 in u, between -A and A, with parabolic reversals of half-width e (in u); value and slope

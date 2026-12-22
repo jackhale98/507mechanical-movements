@@ -51,7 +51,7 @@
     m.touch('back bar keeps its length (3D)', mm => len3(mm.phase(), 1), 0.01);
     m.touch('platen moves down whenever the bars come toward upright', mm => { const t = mm.phase(), e = 1e-3, dY = Yb(t + e) - Yb(t), dD = Dl(t + e) - Dl(t); return dY * dD < -1e-12 ? 1 : 0; }, 0.01);
     const hD = D => Math.sqrt(L * L - 2 * rho * rho * (1 - Math.cos(D)));
-    m.measure('Platen stroke', () => (hD(D1) - hD(D0)).toFixed(1) + ' for ' + Math.round((D0 - D1) * 180 / PI) + ' degrees of the lever');
+    m.measure('Platen stroke', () => (hD(D1) - hD(D0)).toFixed(1) + ' mm for ' + Math.round((D0 - D1) * 180 / PI) + '° of the lever');
     m.setView(-62, -56, 62, 46);
     m.analysis = {
       input: { label: 'Top disk', unit: '°', fn: mm => ph(mm.phase()) * 180 / PI },

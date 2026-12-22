@@ -114,7 +114,7 @@
     m.touch('never both half-nuts in at once', mm => aIn(tt(mm)) && bIn(tt(mm)) ? 1 : 0, 0.001);
     m.touch('the nut that is in sits in its thread (and finds it on going in)', mm => { const t = tt(mm), x = sx(mm);
       if (aIn(t)) return mod(x + p * th(t) / TAU - cA + p / 2, p) - p / 2; if (bIn(t)) return mod(x - p * th(t) / TAU - cB + p / 2, p) - p / 2; return 0; }, 0.005);
-    m.measure('Traverse', () => travel.toFixed(1) + ' each way');
+    m.measure('Traverse', () => travel.toFixed(1) + ' mm each way');
     m.setView(-X - 10, ey - 18, 62, yR + r + 6 + 9);
     const cyc = 2 * TE + 2 * Ts;
     m.analysis = {

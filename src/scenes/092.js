@@ -18,7 +18,7 @@
     m.script(sl, ph => ({ x: xOf(ph), y: e, a: 0 }));
     m.addPin(rod, c, pinAt(0)[0], pinAt(0)[1]); m.addPin(sl, rod, xOf(0), e);
     const xMin = O[0] + Math.sqrt(Math.max(0, (l - r) ** 2 - e * e)), xMax = O[0] + Math.sqrt((l + r) ** 2 - e * e);
-    m.drawUnder(R => { for (const s of [-1, 1]) R.guide(xMin - w / 2 - 4, e + s * (h / 2 + 0.6), xMax + w / 2 + 4, e + s * (h / 2 + 0.6), s); });
+    m.drawUnder(R => { for (const s of [-1, 1]) R.guide(xMin - w / 2 - 4, e + s * (h / 2 + 0.6), xMax + w / 2 + 4, e + s * (h / 2 + 0.6), -s); });
     m.drive(c, 1.6); c.label = 'crank'; rod.label = 'connecting rod'; sl.label = 'crosshead';
     // checks: the crosshead is where crank radius r and rod l put it; the rod keeps its length between the crank pin and the crosshead pin
     m.touch('crosshead at the crank-and-rod position', () => { const a = c.body.getAngle(), p = pinAt(a); return sl.body.getPosition().x - (p[0] + Math.sqrt(l * l - (e - p[1]) ** 2)); }, 0.05);
@@ -27,7 +27,7 @@
     m.drawUnder(R => R.centre(O[0], O[1], r + 8));
     const ym = Math.max(22, r + 7, Math.abs(e) + h + 4);
     m.setView(Math.min(-50, O[0] - r - 8), -ym, Math.max(46, xMax + w / 2 + 8), ym);
-    m.measure('Crank : rod', () => `${r} : ${l}`);
+    m.measure('Crank : rod', () => `${r} mm : ${l} mm`);
     m.analysis = {
       input: { label: 'Crank angle', unit: '°', fn: () => c.body.getAngle() * deg },
       outputs: [{ label: 'Crosshead', unit: 'mm', fn: () => sl.body.getPosition().x - O[0] }],

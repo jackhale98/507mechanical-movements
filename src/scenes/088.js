@@ -646,14 +646,31 @@
     m.touch('the rack never rises above its stroke nor sinks below its start', mm => { const v = y(mm.phase()); return v < -1e-9 ? v : v > r * nT * p + 1e-9 ? 1 : 0; }, 1e-6);
     m.setView(-30, -46, 30, 40);
   }
+  const STOP = { rs: 12, w: 1.5, rc: 6, RB: 17.5, N: 1440 };   // the stops' circle on B and half their width, A's body, B's rim, steps to a turn
+  const stopLug = rl => { const { rc } = STOP; return [[rc - 0.5, 0], [rl, 0]].concat(arcPts(0, 0, rl, -0.02, -0.16, 4), [[rc + 1, -0.75], [rc - 0.3, -0.9]]); };   // the radial face leads (A turns clockwise)
+  // does A, turned to al, cut into either stop with B turned to b?
+  function stopHit(e, rl, lug, b, al) {
+    const { rs, w, rc } = STOP, ca = Math.cos(al), sa = Math.sin(al);
+    for (const s of [1, -1]) {
+      const cb = s * Math.cos(b), sb = s * Math.sin(b), X = e + rs * cb, Y = rs * sb;
+      if (Math.hypot(X, Y) > rl + w * 1.5) continue;   // this stop is out of the lug's reach
+      for (const u of [-w, w]) for (const v of [-w, w]) { const x = X + u * cb - v * sb, y = Y + u * sb + v * cb; if (Math.hypot(x, y) < rc || K.pointIn(lug, x * ca + y * sa, -x * sa + y * ca)) return true; }
+      for (const q of lug) { const x = q[0] * ca - q[1] * sa - X, y = q[0] * sa + q[1] * ca - Y; if (Math.abs(x * cb + y * sb) < w && Math.abs(-x * sb + y * cb) < w) return true; }
+    }
+    return false;
+  }
+  // B's angle through one turn of A: A pushes it on by just as much as it must (kept for each setting)
   const stopTabs = new Map();
+  function stopTable(e, rl) {
+    const key = e + ',' + rl; if (stopTabs.has(key)) return stopTabs.get(key);
+    const { N } = STOP, lug = stopLug(rl), tab = []; let b = PI;
+    for (let i = 0; i <= 2 * N; i++) { const al = -i / N * TAU + 0.4; if (stopHit(e, rl, lug, b, al)) b -= bis(x => !stopHit(e, rl, lug, b - x, al), 0, 1); if (i >= N) tab.push([b]); }
+    stopTabs.set(key, tab); return tab;
+  }
   function stopWheel(m, o = {}) {
-    const Ac = [0, 0], e = o.ecc ?? 4, Bc = [e, 0], rs = 12, w = 1.5, rc = 6, rl = 12.5, RB = 17.5, RBi = 4;
-    const lug = [[rc - 0.5, 0], [rl, 0]].concat(arcPts(0, 0, rl, -0.02, -0.16, 4), [[rc + 1, -0.75], [rc - 0.3, -0.9]]); // the radial face leads (A turns clockwise)
-    const cam = arcPts(0, 0, rc, 0, -TAU + 0.01, 60);
+    const Ac = [0, 0], e = o.ecc ?? 4, rl = o.rl ?? 12.5, Bc = [e, 0], { rs, w, rc, RB } = STOP, lug = stopLug(rl);
     const stops = b => [0, PI].map(k => { const a = b + k, c = [Bc[0] + rs * Math.cos(a), Bc[1] + rs * Math.sin(a)]; return xf([[-w, -w], [w, -w], [w, w], [-w, w]], c, a); });
-    const hit = (b, al) => { const L = xf(lug, Ac, al), Cm = xf(cam, Ac, al); return stops(b).some(sq => sq.some(q => K.pointIn(L, q[0], q[1]) || K.pointIn(Cm, q[0], q[1])) || L.some(q => K.pointIn(sq, q[0], q[1]))); };
-    const tab = stopTabs.get(e) || stopTabs.set(e, tabulate(TAU, 2400, { b: PI }, (st, ph) => { const al = -ph + 0.4; let b = st.b; if (hit(b, al)) b -= bis(x => !hit(b - x, al), 0, 1); return { b }; }, st => [st.b], 2)).get(e); // worked out once (it is slow)
+    const hit = (b, al) => stopHit(e, rl, lug, b, al), tab = stopTable(e, rl);
     const drift = tab[tab.length - 1][0] - tab[0][0], beta = ph => lookup(tab, TAU, ph, 0, drift);
     m.baseSpeed = o.speed ?? 0.8;
     m.drawOver(R => { const ph = m.phase(), b = beta(ph), al = -ph + 0.4, G = R.g;
@@ -838,5 +855,15 @@
      carries B round half a turn; on the far side the stop stands further from A's centre than the lug reaches, so it is freed and B
      rests until the lug comes round to the other stop. Worked out by contact (the least turning of B that keeps the stops clear of
      the lug), tabulated over one turn of A. */
-  S[88] = m => stopWheel(m); // no dimensions to tune: the lug and stops are placed for Brown's offset, and others let the lug strike a stop
+  S[88] = m => stopWheel(m, m.params);
+  S[88].params = [
+    { key: 'ecc', label: 'Offset of B’s centre from A’s', min: 2.5, max: 4.5, step: 0.25, value: 4, unit: 'mm' },
+    { key: 'rl', label: 'Reach of A’s lug', min: 11, max: 14, step: 0.25, value: 12.5, unit: 'mm' }
+  ];
+  S[88].feasible = p => {
+    const t = stopTable(p.ecc, p.rl), turns = (t[0][0] - t[t.length - 1][0]) / PI;
+    if (Math.abs(turns - 1) < 1e-6) return null;
+    return turns < 1 ? 'The lug is too short to carry a stop right round to where it can slip past: B would not make its half turn. Give the lug more reach.'
+      : 'The lug reaches so far that it can’t get past the stop it has moved, and would carry B round with it. Shorten the lug, or set the centres further apart.';
+  };
 })();

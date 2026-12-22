@@ -7,7 +7,9 @@
     m.drive(shaft, 1.3);
     const tilt = deg(m.params.tilt), { Rd, rx } = m.params;
     m.drawUnder(R => { R.rect(-3, -46, 6, 30, 'steel', 1.1); R.rect(-7, -46, 14, 4, 'iron', 1); R.dash(0, -50, 0, 40); });
-    const rod = m.kin(rx, 0, 0, 3); m.draw(rod, R => { R.rect(-1.8, 0, 3.6, 30, 'steel', 1.1); R.circle(0, 0, 1.8, 'brass', 1); });
+    // the guides stand clear above the plate's rim, and the rod reaches up through them at the bottom of its stroke
+    const rise = rx * Math.tan(tilt), g0 = Math.max(8, -16 + Rd * Math.sin(tilt) + 5, -16 + rise + 3.6 / Math.cos(tilt) + 4), Lr = g0 + 12 + 16 + rise - 3.6 / Math.cos(tilt);
+    const rod = m.kin(rx, 0, 0, 3); m.draw(rod, R => { R.rect(-1.8, 0, 3.6, Lr, 'steel', 1.1); R.circle(0, 0, 1.8, 'brass', 1); });
     // the plate's mid-surface rises rx tan(tilt) cos(phi) at the rod (seen from the side its edge has slope k = tan(tilt) cos(phi)). The plate's
     // true tilt never changes, so its half thickness 1.8, and the rod's ball end (radius 1.8), add a constant 1.8 / cos(tilt) each, vertically
     const slope = phi => Math.cos(phi) * Math.tan(tilt), top = phi => -16 + rx * slope(phi) + 1.8 / Math.cos(tilt);
@@ -19,14 +21,15 @@
       const k = slope(phi);
       const hv = 1.8 / Math.cos(tilt), xe = Rd / Math.sqrt(1 + k * k);
       R.poly([[-xe, -16 - k * xe - hv], [xe, -16 + k * xe - hv], [xe, -16 + k * xe + hv], [-xe, -16 - k * xe + hv]], 'brass', 1.2);
-      R.guide(rx - 3.2, 24, rx - 3.2, 34, -1); R.guide(rx + 3.2, 24, rx + 3.2, 34, 1);
+      for (const s of [-1, 1]) R.guide(rx + s * 2.2, g0, rx + s * 2.2, g0 + 10, s);
     });
     rod.label = 'rod';
     // checks: the rod rises and falls rx tan(tilt) cos(phi), once up and once down per turn; its end stays on the plate (distance from the
     // ball's centre to the plate's mid-plane line = ball radius + half thickness)
     m.rel('rod moves rx tan(tilt) x d(cos phi)', mm => Math.cos(mm.phase()), mm => rod.body.getPosition().y, rx * Math.tan(tilt), 0.03, mm => Math.sin(mm.phase()) > 0.05); // over the falling half: over a whole turn both sum to nothing
     m.touch('rod end rests on the plate', mm => { const k = slope(mm.phase()), q = rod.body.getPosition(); return (q.y - (-16 + k * q.x)) * Math.cos(tilt) - 3.6; }, 0.01); // measured square to the plate in 3D
-    const rodTop = -16 + rx * Math.tan(tilt) + 3.6 / Math.cos(tilt) + 30, xr = Math.max(Rd, rx + 4);
+    m.touch('the rod stays through its guides', () => Math.max(0, g0 + 10 - (rod.body.getPosition().y + Lr)), 0.001);
+    const rodTop = -16 + rx * Math.tan(tilt) + 3.6 / Math.cos(tilt) + Lr, xr = Math.max(Rd, rx + 4);
     m.setView(Math.min(-40, -xr - 6), Math.min(-50, -16 - Rd * Math.sin(tilt) - 8), Math.max(40, xr + 6), Math.max(40, rodTop + 4));
     m.analysis = {
       input: { label: 'Shaft', unit: '°', fn: mm => mm.phase() * 180 / PI },

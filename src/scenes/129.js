@@ -7,7 +7,7 @@
   // large barrel while the small one pays it out, so the pulley rises by half the difference of the two circumferences per turn: a very slow,
   // powerful lift from a short crank. Turning back lowers it the same way.
   const windlass = (o = {}) => m => {
-    const { R: rL, r: rS } = m.params, d = 1.3, crank = 14, yD = 22, L0 = -20, L1 = -4, S0 = 5, S1 = 15;
+    const { R: rL, r: rS, h: crank } = m.params, d = 1.3, yD = 22, L0 = -20, L1 = -4, S0 = 5, S1 = 15;
     const lift = ph => ph * (rL - rS) / 2;           // pulley rise per radian of the crank
     const coil = ph => d * ph / TAU;                 // the rope's leaving point moves one rope's width along each barrel per turn
     const xL = ph => clamp(-12 + coil(ph), L0 + 1, L1 - 1), xS = ph => clamp(9 + coil(ph), S0 + 1, S1 - 1);
@@ -37,11 +37,12 @@
     m.rel('the pulley rises half the difference of the radii per radian', mm => mm.phase(), mm => y0 + lift(mm.phase()), (rL - rS) / 2);
     m.analysis = { input: { label: 'Crank angle', unit: '°', fn: () => m.phase() * 180 / Math.PI, effort: { force: 200, radius: crank, label: 'Hand on the crank handle' } }, outputs: [{ label: 'Load height', unit: 'mm', fn: () => lift(m.phase()) }],
       keys: ['travel', 'ratio'] }; // (load ÷ force at the handle is in the force block)
-    m.setView(-36, -44, 40, 36);
-    m.measure('Rise per turn of the crank', () => (Math.PI * (rL - rS)).toFixed(1) + ' (π × (R − r))');
+    m.setView(-36, -44, 40, Math.max(36, yD + crank + 4));
+    m.measure('Rise per turn of the crank', () => (Math.PI * (rL - rS)).toFixed(1) + ' mm (π × (R − r))');
   };
   S[129] = windlass();
   S[129].params = [{ key: 'R', label: 'Large barrel radius', min: 6, max: 10, step: 0.5, value: 9, unit: 'mm' },
-    { key: 'r', label: 'Small barrel radius', min: 3, max: 9.5, step: 0.5, value: 6, unit: 'mm' }];
+    { key: 'r', label: 'Small barrel radius', min: 3, max: 9.5, step: 0.5, value: 6, unit: 'mm' },
+    { key: 'h', label: 'Crank, shaft to handle', min: 8, max: 24, step: 0.5, value: 14, unit: 'mm' }];
   S[129].feasible = p => p.r >= p.R ? 'The small barrel must be smaller than the large one, or the load would not rise.' : null;
 })();

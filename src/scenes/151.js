@@ -16,8 +16,9 @@
      The right half is cut right-handed, the left half left-handed: as the screw turns, both nuts move the same distance in opposite ways,
      p per turn. The worm runs one way then the other, so the nuts close and open. Parameters: z wheel teeth, p thread pitch, Rw wheel pitch radius. */
   const rlScrew = (o = {}) => m => {
-    const z = o.z ?? 14, p = o.p ?? 3, Rw = o.Rw ?? 12, rw = o.rw ?? 4, turns = o.turns ?? 1.5, T = o.T ?? 16, L = o.L ?? 34, rs = o.rs ?? 3.4, x0 = o.x0 ?? 22;
+    const z = o.z ?? 14, p = o.p ?? 3, Rw = o.Rw ?? 12, turns = o.turns ?? 1.5, T = o.T ?? 16, L = o.L ?? 34, rs = o.rs ?? 3.4, x0 = o.x0 ?? 22;
     const mo = TAU * Rw / z / PI; // module: the worm's axial pitch equals the wheel's circular pitch
+    const rw = Math.max(4, 1.25 * mo + 1.8), ws = Math.min(2.2, rw - 1.25 * mo - 0.3); // the worm's pitch radius: enough to leave its shaft whole under a coarse thread
     const yW = Rw + rw; // worm centre above the screw axis: pitch circles touch
     m.baseSpeed = 1;
     const psi = t => -turns * TAU * swingPos(t, T, 1.6); // the screw (and wheel) angle about +x
@@ -53,9 +54,9 @@
       // the worm end-on, its shaft cut through; the thread's end shows it turning
       R.circle(0, yW, rw + mo, 'steel', 1.2); R.circle(0, yW, rw - 1.25 * mo, null, 0.7);
       g.save(); g.translate(0, yW); g.rotate(f); R.poly([[rw - 1.25 * mo, -0.9], [rw + mo, -0.9], [rw + mo, 0.9], [rw - 1.25 * mo, 0.9]], 'ink', 0.5); g.restore();
-      shaftSection(R, 0, yW, 2.2);
+      shaftSection(R, 0, yW, ws);
       const v = psi(t + 0.01) - ps;
-      R.text(Math.abs(v) < 1e-4 ? '' : v < 0 ? 'worm one way: the nuts move apart' : 'worm the other way: the nuts close', 0, -20, { size: 11 });
+      R.text(Math.abs(v) < 1e-4 ? '' : v < 0 ? 'worm one way: the nuts move apart' : 'worm the other way: the nuts close', 0, -Math.max(20, Rw + mo + 5), { size: 11 });
     });
     const dPsi = mm => Math.abs(psi(mm.phase() + 0.01) - psi(mm.phase())) > 1e-4;
     m.rel('the worm-wheel and screw turn 1/' + z + ' of the worm (right-handed worm)', mm => phi(mm.phase()), mm => psi(mm.phase()), -1 / z, 0.01, dPsi);
@@ -63,10 +64,11 @@
     m.rel('the nuts move equal distances in opposite ways', mm => nR.body.getPosition().x, mm => nL.body.getPosition().x, -1, 0.01, dPsi);
     m.touch('worm and wheel pitch circles touch', () => yW - (Rw + rw), 1e-9);
     m.touch('each nut stays on its own thread', () => { const a = nR.body.getPosition().x, b = nL.body.getPosition().x; return Math.max(0, 5 + nutW / 2 - a, a + nutW / 2 - L, 5 + nutW / 2 + b, -b + nutW / 2 - L); }, 1e-6);
-    m.measure('Nut travel per worm turn', () => (p / z).toFixed(3) + ' (each nut)');
+    m.measure('Nut travel per worm turn', () => (p / z).toFixed(3) + ' mm (each nut)');
     m.analysis = { input: { label: 'Worm', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Right-hand nut', unit: 'mm', fn: mm => xR(mm.phase()) }, { label: 'Left-hand nut', unit: 'mm', fn: mm => xL(mm.phase()) }, { label: 'Screw', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI, force: false /* no force block: the screw carries the wheel’s turn to the nuts; the load is on the nuts */ }],
-      keys: ['ratio', 'travel'], cycle: T / 2, notes: ['One stroke of the worm one way: the nuts close (or open) by p/z each per turn of the worm.'] };
+      keys: ['ratio', 'travel'], cycle: T / 2,
+      extra: [{ label: 'Travel of each nut per turn of the worm (pitch ÷ teeth)', unit: 'mm', reduce: 'value', fn: () => p / z, digits: 3 }], notes: ['One stroke of the worm one way: the nuts close (or open) by p/z each per turn of the worm.'] };
     { // two screw pairs in series: the worm (single, axial pitch 2π Rw ÷ z, on pitch radius rw) and the nuts' V-threads (pitch p, outside
       // radius rs, mean radius about rs − 0.3 p); μ ≈ 0.1, ×1 ÷ cos 30° on the V-thread
       const phi = Math.atan(0.1), phiV = Math.atan(0.1 / Math.cos(PI / 6)), lw = Math.atan(Rw / (z * rw)), ls = Math.atan(p / (TAU * (rs - 0.3 * p)));
@@ -74,7 +76,8 @@
       m.analysis.eff = ew * es;
       m.analysis.notes.push(`Efficiency allowed for: ${Math.round(100 * ew * es)}%: the worm ${Math.round(100 * ew)}% (lead angle ${(lw * 180 / PI).toFixed(1)}°) times the nuts’ threads ${Math.round(100 * es)}% (${(ls * 180 / PI).toFixed(1)}°), each tan λ ÷ tan(λ + φ) with a friction coefficient of about 0.1.`,
         'The force shown for each nut is with the other free; when both bear on the work, as in a clamp, the effort is shared and each gets half.'); }
-    m.setView(-L - 9, -24, L + 9, yW + 9);
+    m.touch('the worm’s thread leaves its shaft whole', () => Math.max(0, ws - (rw - 1.25 * mo)), 1e-9);
+    m.setView(-L - 9, -Math.max(24, Rw + mo + 7), L + 9, yW + Math.max(9, rw + mo + 2));
   };
   S[151] = m => rlScrew(m.params)(m);
   S[151].params = [
