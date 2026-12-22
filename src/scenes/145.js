@@ -29,7 +29,7 @@
     const rod = kbar(m, Lc, 2.6, 'steel', 5); rod.label = 'connecting-rod';
     m.script(rod, t => { const q = pose(t); return between(q.E, q.M); });
     const beam = m.kin(B[0], B[1], 0, 3); beam.label = 'beam';
-    m.draw(beam, R => { const g = R.g; g.beginPath(); g.arc(0, 0, 6, -PI / 2, PI / 2); g.lineTo(Lb, 2.4); g.arc(Lb, 0, 2.4, PI / 2, -PI / 2, true); g.closePath(); R.fillStroke('iron', 1.2); R.circle(0, 0, 3.4, 'paper', 1); R.hatchPoly(window.MechKit.circlePts(3.4, 20), 0.8); R.circle(0, 0, 3.4, null, 1); });
+    m.draw(beam, R => { const g = R.g; g.beginPath(); g.arc(0, 0, 6, -PI / 2, PI / 2, true); g.lineTo(Lb, 2.4); g.arc(Lb, 0, 2.4, PI / 2, -PI / 2, true); g.closePath(); R.fillStroke('iron', 1.2); R.circle(0, 0, 3.4, 'paper', 1); R.hatchPoly(window.MechKit.circlePts(3.4, 20), 0.8); R.circle(0, 0, 3.4, null, 1); });
     m.script(beam, t => { const q = pose(t); return { x: B[0], y: B[1], a: Math.atan2(q.E[1] - B[1], q.E[0] - B[0]) }; });
     const std = m.kin(0, 0, 0, 2); std.label = 'sliding standard';
     m.draw(std, R => { R.poly([[-7, -13], [7, -13], [7, -10], [2.2, -8], [1.6, 0], [-1.6, 0], [-2.2, -8], [-7, -10]], 'iron', 1.1); });
@@ -41,8 +41,8 @@
     m.touch('the lever spans crank-pin to standard', mm => { const a = wp(fly, e, 0), b = std.body.getPosition(); return Math.hypot(b.x - a[0], b.y - a[1]) - Ll; }, 0.01);
     m.touch('the rod spans beam end to lever', mm => { const a = wp(beam, Lb, 0), b = wp(lever, lam * Ll, 0); return Math.hypot(b[0] - a[0], b[1] - a[1]) - Lc; }, 0.01);
     m.touch('the standard stays on its slide', mm => std.body.getPosition().y, 0.001);
-    let lo = 1e9, hi = -1e9, blo = 1e9, bhi = -1e9; for (let i = 0; i < 360; i++) { const q = pose(i / 360 * TAU); lo = Math.min(lo, q.Sp[0]); hi = Math.max(hi, q.Sp[0]); const b = Math.atan2(q.E[1] - B[1], q.E[0] - B[0]); blo = Math.min(blo, b); bhi = Math.max(bhi, b); }
-    m.measure('Standard travel / beam swing', () => (hi - lo).toFixed(1) + ' / ' + ((bhi - blo) * 180 / PI).toFixed(0) + ' degrees');
+    let lo = 1e9, hi = -1e9, blo = 1e9, bhi = -1e9; for (let i = 0; i < 360; i++) { const q = pose(i / 360 * TAU); lo = Math.min(lo, q.Sp[0]); hi = Math.max(hi, q.Sp[0]); const b = Math.atan2(B[1] - q.E[1], B[0] - q.E[0]); blo = Math.min(blo, b); bhi = Math.max(bhi, b); }
+    m.measure('Standard travel / beam swing', () => (hi - lo).toFixed(1) + ' mm / ' + ((bhi - blo) * 180 / PI).toFixed(1) + '°');
     m.setView(Math.min(-36, -Rf - 8), -32, Math.max(68, hi + 10), 60);
     m.analysis = {
       input: { label: 'Fly-wheel (crank)', unit: '°', fn: mm => mm.phase() * 180 / PI },

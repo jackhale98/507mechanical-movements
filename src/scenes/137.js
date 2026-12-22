@@ -73,7 +73,7 @@
     m.drawOver(R => { const th = m.phase(), a = psi(th), dl = lev(th), w = q => [Ps[0] + q[0] * Math.cos(a) - q[1] * Math.sin(a), Ps[1] + q[0] * Math.sin(a) + q[1] * Math.cos(a)];
       const A = w([Dz.LP[0] + 4.4, c + 6.2]), lv0 = [Dz.LP[0] + 0.55 * Dz.Lr * Math.cos(Dz.a0 + dl), Dz.LP[1] + 0.55 * Dz.Lr * Math.sin(Dz.a0 + dl)], B = w(lv0), pts = [];
       for (let i = 0; i <= 12; i++) { const u = i / 12, x = A[0] + (B[0] - A[0]) * u, y = A[1] + (B[1] - A[1]) * u, nx = -(B[1] - A[1]), ny = B[0] - A[0], L = Math.hypot(nx, ny), o = (i % 2 ? 0.8 : -0.8) * (i > 0 && i < 12 ? 1 : 0); pts.push([x + nx / L * o, y + ny / L * o]); }
-      R.polyline(pts, 'ink', 1.1); R.text('spring', A[0] + 5, A[1] + 1.5, { size: 8.5 }); });
+      R.polyline(pts, 'ink', 1.1); R.text('spring', A[0] + 5, A[1] + 3.6, { size: 8.5 }); });
     // the pivot's bracket, and the valve-rod from the lower roller's pin down to the valve spindle's guide
     const lv = 20, yG = -c - lv;
     const lowPin = th => Dz.rollers(th)[1];
@@ -85,7 +85,7 @@
     m.draw(spn, R => { R.rect(-1.6, -2, 3.2, 4, 'steel', 1); R.rect(-0.9, -12, 1.8, 10, 'steel', 1); });
     m.script(spn, th => { const sp = spAt(th); return { x: 0, y: sp[1], a: 0 }; });
     m.drawUnder(R => { R.rect(Ps[0] - 3, Ps[1] - 3, 6, 6, 'iron', 1.1); R.rect(Ps[0] - 1.6, Ps[1] - 16, 3.2, 13, 'iron', 1.1); R.hatchRect(Ps[0] - 4, Ps[1] - 18, 8, 2, 1.3);
-      for (const s of [-1, 1]) R.guide(s * 1.8, yG - 14, s * 1.8, yG - 4, -s); });
+      for (const s of [-1, 1]) R.guide(s * 1.8, yG - 14, s * 1.8, yG - 4, s); });
     m.drawOver(R => { const th = m.phase(), q = lowPin(th), sp = spAt(th); R.circle(sp[0], sp[1], R.lw(3.2), 'paper', 1); R.arrowArc(0, 0, 8, PI * 0.1, PI * 0.45); });
     // ---- what must hold
     m.touch('the lower roller (the follower) bears on the cam', mm => { const th = mm.phase(); return Dz.gap(Dz.camFrame(Dz.rollers(th)[1], th)); }, 0.03);
@@ -94,7 +94,7 @@
     m.touch('the valve-rod keeps its length', mm => { const th = mm.phase(), q = lowPin(th), sp = spn.body.getPosition(); return Math.hypot(sp.x - q[0], sp.y - q[1]) - lv; }, 1e-6);
     m.rel('the spindle stands during each dwell', cam, () => spn.body.getPosition().y, 0, 1e-6, mm => { const g = mod(mm.phase() + p.dw * PI / 360, PI); return g > 0.02 && g < p.dw * PI / 180 - 0.02; });
     m.measure('Valve spindle', () => (spn.body.getPosition().y - yG).toFixed(2) + ' mm');
-    m.setView(-c - rr - 10, yG - 16, Ps[0] + 6, c + 12);
+    m.setView(-c - rr - 10, yG - 16, Ps[0] + 6, c + 14);
     m.analysis = {
       input: { label: 'Crank-shaft', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Valve spindle', unit: 'mm', fn: () => spn.body.getPosition().y - yG }],

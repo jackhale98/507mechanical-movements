@@ -5,7 +5,7 @@
   S[140] = m => { // toggle-joint punch: the hand lever on the right pulls the joint straight through a horizontal link
     // Exact: the hand lever is swung to and fro (between -0.32 and 0.1 rad, as Brown's swing); the toggle joint is where the link from the
     // lever and the upper toggle link meet, and the punch hangs below it on the lower link.
-    const { L, dl } = m.params, J0 = [4, 30 - L], Lt = Math.hypot(J0[0], L), Q = [36, J0[1] - dl], hl = dl + 20, Lk = 32, dz = -2 * (L - 22);
+    const { L, dl, he } = m.params, J0 = [4, 30 - L], Lt = Math.hypot(J0[0], L), Q = [36, J0[1] - dl], hl = dl + he, Lk = 32, dz = -2 * (L - 22);
     const lam0 = -0.11, lamA = 0.21, lamPh = Math.asin(0.11 / 0.21);
     const lam = t => lam0 + lamA * Math.sin(t + lamPh); // 0 at the start, swinging between -0.32 and 0.1
     m.baseSpeed = 3;
@@ -38,7 +38,7 @@
     m.touch('joint moving toward straight drives the punch down (and back up)', () => { const j = Math.abs(joint()[0]), y = punch.body.getPosition().y, pv = prev; prev = [j, y];
       return pv ? Math.max(0, -(j - pv[0]) * (y - pv[1])) * 100 : 0; }, 0.01);
     m.touch('the link keeps its length between the joint and the lever', mm => { const J = joint(), P = Pl(lam(mm.phase())); return Math.hypot(P[0] - J[0], P[1] - J[1]) - Lk; }, 0.02);
-    m.setView(-30, Math.min(-44, -44 + dz), 52, Math.max(36, Q[1] + hl + 4));
+    m.setView(-30, Math.min(-44, -44 + dz), 52, Math.max(41, Q[1] + hl + 4));
     m.analysis = {
       input: { label: 'Hand lever', unit: '°', fn: mm => lam(mm.phase()) * 180 / PI, effort: { force: 200, radius: hl, label: 'Hand at the lever’s end' } },
       outputs: [{ label: 'Punch', unit: 'mm', fn: () => punch.body.getPosition().y }, { label: 'Toggle joint, off the straight line', unit: 'mm', fn: () => joint()[0], force: false /* no force block: where the knee stands; it carries no load of its own */ }],
@@ -50,6 +50,7 @@
   };
   S[140].params = [
     { key: 'L', label: 'Toggle links, height of each', min: 12, max: 30, step: 0.5, value: 22, unit: 'mm' },
-    { key: 'dl', label: 'Lever, pivot to the link', min: 10, max: 34, step: 0.5, value: 20, unit: 'mm' }
+    { key: 'dl', label: 'Lever, pivot to the link', min: 10, max: 34, step: 0.5, value: 20, unit: 'mm' },
+    { key: 'he', label: 'Lever, from the link to the hand', min: 8, max: 40, step: 1, value: 20, unit: 'mm' }
   ];
 })();

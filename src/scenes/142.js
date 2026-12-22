@@ -39,11 +39,11 @@
     const yGuide = -a - c - L - 4;
     m.drawUnder(R => { for (const s of [-1, 1]) R.guide(s * 2.8, yGuide - 4, s * 2.8, yGuide + 4, s); });
     const span = {}; const stroke = k => { if (!(k in span)) { let lo = 1e9, hi = -1e9; for (let i = 0; i <= 120; i++) { const y = yBar((k + i / 120) * TAU); lo = Math.min(lo, y); hi = Math.max(hi, y); } span[k] = hi - lo; } return span[k]; };
-    m.drawOver(R => { const q = pinOf(m.phase()); R.circle(q[0], q[1], R.lw(3.2), 'paper', 1); R.text('traverse this turn: ' + stroke(Math.floor(m.phase() / TAU)).toFixed(1), 24, yGuide + 6, { size: 10.5, align: 'left' }); });
+    m.drawOver(R => { const q = pinOf(m.phase()); R.circle(q[0], q[1], R.lw(3.2), 'paper', 1); R.text('traverse this turn: ' + stroke(Math.floor(m.phase() / TAU)).toFixed(1) + ' mm', 24, yGuide + 6, { size: 10.5, align: 'left' }); });
     m.rel('the spur-gear turns 1 + zp/zs times as fast as the disk (fixed pinion)', disk, sp, 1 + zp / zs, 0.01);
     m.touch('spur-gear stays in mesh with the fixed pinion', mm2 => { const p = sp.body.getPosition(); return Math.hypot(p.x, p.y) - a; }, 0.01);
     m.touch('rod keeps its length', mm2 => { const q = wp(sp, c * Math.cos(-th0 + k0), c * Math.sin(-th0 + k0)), b = bar.body.getPosition(); return Math.hypot(q[0] - b.x, q[1] - b.y) - L; }, 0.01);
-    m.measure('Traverse varies over', () => (zs / zp) + ' turns of the disk');
+    m.measure('Traverse varies over', () => +(zs / zp).toFixed(2) + ' turns of the disk');
     const xm = Math.max(62, Rd + 6);
     m.setView(-xm, yGuide - 10, xm, Rd + 6);
     const gcd = (p, q) => q ? gcd(q, p % q) : p, turns = zs / gcd(zp, zs);
@@ -51,7 +51,7 @@
       input: { label: 'Disk', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },
       outputs: [{ label: 'Guide-bar', unit: 'mm', fn: () => bar.body.getPosition().y - (-L) }],
       keys: ['travel', 'ratio', 'accel'],
-      cycle: turns * TAU,
+      cycle: turns * TAU, samples: Math.max(360, 160 * turns),
       extra: [{ label: 'Turns of the disk before the pattern repeats', unit: '', reduce: 'value', fn: () => turns, digits: 0 },
         { label: 'Longest traverse, about (crank pointing out)', unit: 'mm', reduce: 'value', fn: () => 2 * (a + c) }, { label: 'Shortest traverse, about (crank pointing in)', unit: 'mm', reduce: 'value', fn: () => 2 * Math.abs(a - c) }],
       notes: ['The curves run over the whole pattern (' + turns + ' turns of the disk): the traverse shrinks and grows again as the crank on the spur-gear turns toward and away from the centre.']
@@ -60,16 +60,15 @@
   S[142] = silkTraverse();
   S[142].params = [
     { key: 'zp', label: 'Teeth on the fixed pinion', min: 6, max: 20, step: 1, value: 8, unit: '' },
-    { key: 'zs', label: 'Teeth on the spur-gear', min: 12, max: 40, step: 1, value: 24, unit: '' },
-    { key: 'mm', label: 'Module (pitch diameter ÷ teeth)', min: 1, max: 2, step: 0.05, value: 1.5, unit: 'mm' },
-    { key: 'c', label: 'Crank on the spur-gear', min: 3, max: 24, step: 0.5, value: 12, unit: 'mm' },
-    { key: 'L', label: 'Connecting-rod', min: 30, max: 90, step: 1, value: 60, unit: 'mm' }
+    { key: 'zs', label: 'Teeth on the spur-gear', min: 20, max: 40, step: 1, value: 24, unit: '' },
+    { key: 'mm', label: 'Module (pitch diameter ÷ teeth)', min: 1.2, max: 2, step: 0.05, value: 1.5, unit: 'mm' },
+    { key: 'c', label: 'Crank on the spur-gear', min: 3, max: 16, step: 0.5, value: 12, unit: 'mm' },
+    { key: 'L', label: 'Connecting-rod', min: 44, max: 90, step: 1, value: 60, unit: 'mm' }
   ];
   S[142].feasible = p => {
-    const rp = p.mm * p.zp / 2, rs = p.mm * p.zs / 2, gcd = (x, y) => y ? gcd(y, x % y) : x;
+    const rp = p.mm * p.zp / 2, rs = p.mm * p.zs / 2;
     if (p.c > rs - 2) return 'The crank must be bolted on the spur-gear’s face, inside its teeth.';
     if (p.L < rp + rs + p.c + 6) return 'The rod is too short to reach the guide-bar from the crank at its furthest out.';
-    if (p.zs / gcd(p.zp, p.zs) > 12) return 'With these numbers of teeth the pattern only repeats after more than 12 turns of the disk: choose numbers with a larger common factor.';
     return null;
   };
 })();
