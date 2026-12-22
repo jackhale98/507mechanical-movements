@@ -38,7 +38,7 @@
       g.save(); g.setLineDash([R.lw(3), R.lw(3)]); R.line(c[0], c[1] + rN + 4, c[0], c[1] + rN + 10, 0.8, 'faint'); g.restore();
       // each index's letter, upright, by its end
       const tag = (l, a, len, o) => R.text(l, c[0] - Math.sin(a) * len + o, c[1] + Math.cos(a) * len, { size: 9 });
-      tag('E', thE(t), rN + 6, 3); tag('F', thF(t) - F0, rN * 0.62, -3); tag('G', thG(t), rN * 0.48, 3); R.text('A', -r(zA) - 5, 0, { size: 11 }); { const b = cB(t); R.text('B', b[0] - 6.4 * Math.sin(phi(t)), b[1] + 6.4 * Math.cos(phi(t)), { size: 10 }); }
+      tag('E', thE(t), rN + 6, 3); tag('F', thF(t) - F0, rN * 0.62, -3); tag('G', thG(t), rN * 0.48, 3); R.text('A', -(r(zA) + 5) * Math.cos(phi(t)), -(r(zA) + 5) * Math.sin(phi(t)), { size: 11 }); { const b = cB(t); R.text('B', b[0] - 6.4 * Math.sin(phi(t)), b[1] + 6.4 * Math.cos(phi(t)), { size: 10 }); }
       R.text('E (' + zE + ') turns forward, F (' + zF + ') keeps its direction, G (' + zG + ') turns back', 0, -V + 1, { size: 9 }); });
     // ---- what must hold
     m.rel('F (as many teeth as A) does not turn at all', arm, F, 0, 1e-6);

@@ -39,7 +39,7 @@
     m.measure('Arms’ speed at the nozzles ÷ speed due to the head', () => ku.toFixed(2));
     m.setView(-La - 12, -22, La + 15, H + 16);
     // one drop's way from the funnel down the shaft and out along an arm (repeated): the pressure it is under
-    const way = mm => mod(mm.phase() / 4, 1), fD = H / (H + La), head = f => f < fD ? H * f / fD : H * (1 + (ku * (f - fD) / (1 - fD)) ** 2);
+    const way = mm => mod(mm.phase() / 4, 1), fD = H / (H + La), fN = 0.95, head = f => f < fD ? H * f / fD : f < fN ? H * (1 + (ku * (f - fD) / (fN - fD)) ** 2) : H * (1 + ku * ku) * (1 - ((f - fN) / (1 - fN)) ** 2);   // down the pipe, out along the arm, and through the nozzle, where the pressure is spent in giving the jet its speed
     m.analysis = {
       force: false, // no force block: the reaction of the jets is the effort, worked out in the figures and notes
       input: { label: 'Water’s way, from the funnel to a nozzle', unit: '%', fn: mm => 100 * way(mm) }, cycle: 4,

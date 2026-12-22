@@ -31,10 +31,10 @@
     m.measure('Turns for one of the arm', () => (sunHeld ? 'C ' + kC.toFixed(3) : 'A ' + kA.toFixed(3)) + ', B ' + kB.toFixed(3).replace('-', '−'));
     m.setView(-Rarm - 7, -Rarm - 13, Rarm + 7, Rarm + 7);
     // efficiency with one wheel held, driven by the arm: x = the held wheel's teeth over the driven one's, 0.98 a mesh with the arm held
-    const x = sunHeld ? zA / zC : zC / zA, eff = (1 + x) / (1 + x / 0.96), deg = p => p.body.getAngle() * 180 / PI, out = sunHeld ? ring : sun, o0 = deg(out), b0 = deg(pl);
+    const x = sunHeld ? zA / zC : zC / zA, eff = (1 + x) / (1 + x / 0.96), deg = k => mm => k * mm.phase() * 180 / PI;
     m.analysis = {
-      input: { label: 'Arm D', unit: '°', fn: () => deg(arm) },
-      outputs: [{ label: sunHeld ? 'C (annular wheel)' : 'A (spur wheel)', unit: '°', eff, fn: () => deg(out) - o0 }, { label: 'B on its pin', unit: '°', force: false /* a planet: an intermediate wheel of the train */, fn: () => deg(pl) - b0 }],
+      input: { label: 'Arm D', unit: '°', fn: deg(1) },
+      outputs: [{ label: sunHeld ? 'C (annular wheel)' : 'A (spur wheel)', unit: '°', eff, fn: deg(sunHeld ? kC : kA) }, { label: 'B on its pin', unit: '°', force: false /* a planet: an intermediate wheel of the train */, fn: deg(kB) }],
       keys: ['ratio'],
       extra: [{ label: 'Teeth on C (A + twice B)', unit: '', reduce: 'value', fn: () => zC }],
       notes: ['Relative to the arm, A and C turn opposite ways as their numbers of teeth; hold one and the other goes the arm’s way and faster than it: C 1 + zA/zC turns with A held, A 1 + zC/zA turns with C held.', 'B only carries the motion across: its size settles C’s, but the turns depend on A and C alone.', 'Driven the other way, from A or C, the same train makes the arm go slower than its driver; with C held it is the usual reducing gear.', 'Friction allowed for: 98% a mesh, two meshes with the arm held; that gives ' + (100 * eff).toFixed(0) + '%.']

@@ -64,6 +64,7 @@
     const tr = (a0, t0, t) => { const p = T.where(a0, t0, t); return p ? [p[0] * Math.cos(p[1]), p[0] * Math.sin(p[1])] : null; };
     // one drop's way through the wheel (0 to 1 of the radial distance, repeated): its speed round there, and the work it has given up so far
     const tw = Math.abs(cfg.r2 ** 2 - cfg.r1 ** 2) / (2 * Q), way = mm => { const f = K.mod(mm.phase() / tw, 1); return (Math.sqrt(cfg.r1 ** 2 + f * (cfg.r2 ** 2 - cfg.r1 ** 2)) - cfg.r1) / (cfg.r2 - cfg.r1); };
+    const drops = mm => Math.floor(mm.phase() / tw), lost = u => 1 - ctAt(u) / T.ctIn;                          // drops gone through already: their work is added up, the curve starting again for each
     const ctAt = u => { const r = cfg.r1 + (cfg.r2 - cfg.r1) * u; return w * r + Q / r / Math.tan(T.beta1 + (cfg.beta2 - T.beta1) * u); };
     const shareAt = k => { const w1 = k * T.ctIn / cfg.r1, c2 = w1 * cfg.r2 + Q / cfg.r2 / Math.tan(cfg.beta2), W = w1 * (cfg.r1 * T.ctIn - cfg.r2 * c2); return W <= 0 ? 0 : W / (W + 0.5 * ((Q / cfg.r2) ** 2 + c2 * c2)); };
     let kBest = 0.05; for (let k = 0.05; k <= 1.5; k += 0.01) if (shareAt(k) > shareAt(kBest)) kBest = k;
@@ -75,7 +76,7 @@
     m.analysis = {
       force: false, // no force block: the water drives the wheel, and its turning moment is worked out from its moment of momentum
       input: { label: 'Water’s way through the wheel', unit: '%', fn: mm => 100 * way(mm) }, cycle: tw,
-      outputs: [{ label: 'Work given to the wheel so far, share of the water’s energy', unit: '%', fn: mm => given(way(mm)) }, { label: 'Water’s speed round, ÷ its speed round on entering', unit: '×', fn: mm => ctAt(way(mm)) / T.ctIn }],
+      outputs: [{ label: 'Work given to the wheel so far, share of the water’s energy', unit: '%', fn: mm => drops(mm) * given(1) + given(way(mm)) }, { label: 'Speed round the water has lost so far, ÷ its speed round on entering', unit: '×', fn: mm => drops(mm) * lost(1) + lost(way(mm)) }],
       keys: [],
       extra: [{ label: 'Wheel vanes’ inlet angle (from the tangent)', unit: '°', reduce: 'value', fn: () => T.beta1 * 180 / PI }, { label: 'Share of the water’s energy given to the wheel (no losses but what leaves)', unit: '%', reduce: 'value', fn: () => 100 * eff }, { label: 'Most they could give, with these vanes', unit: '%', reduce: 'value', fn: () => 100 * shareAt(kBest) }, { label: 'The wheel’s speed ÷ water’s speed that gives it', unit: '', reduce: 'value', fn: () => kBest }],
       notes: ['The curves follow one drop from the wheel’s inlet to its outlet; the turning moment comes from its loss of moment of momentum on the way.', 'Warren’s wheel works the other way round from Fourneyron’s: the water enters at the outside through the fixed guides a and passes inward through the wheel b, leaving at the centre (and so downward). It gives up moment of momentum on the way in: u1·c1 − u2·c2 per unit mass.', 'The water’s path in the wheel is drawn as it really goes: along the vanes relative to the wheel, which carries the vanes round meanwhile.']

@@ -65,14 +65,14 @@
     m.touch('there are more buckets than shutes', () => nb > ng ? 0 : 1, 0.5);
     m.rel('the wheel turns steadily (its near side moving left)', mm => mm.phase(), mm => u * mm.phase(), u, 1e-9);
     // one drop's way down through the wheel (0 to 1, repeated) and its speed round there
-    const way = mm => K.mod(mm.phase() * ca / (yW0 - yW1), 1), ctAt = f => u + ca / Math.tan(b1 + (b2 - b1) * f);
+    const way = mm => K.mod(mm.phase() * ca / (yW0 - yW1), 1), ctAt = f => u + ca / Math.tan(b1 + (b2 - b1) * f), drops = mm => Math.floor(mm.phase() * ca / (yW0 - yW1)), lost = f => 1 - ctAt(f) / ct;   // drops gone through already are added up
     const eff = u * (ct - ct2) / (u * (ct - ct2) + 0.5 * (ca * ca + ct2 * ct2));
     m.measure('Water’s speed round leaving ÷ entering', () => (ct2 / ct).toFixed(2).replace('-', '−'));
     m.setView(-Wc - 9, yW1 - 21, Wc + 18, ycas + 9);
     m.analysis = {
       force: false, // no force block: the water drives the wheel, and its push is worked out from the change of its speed round
       input: { label: 'Water’s way down through the wheel', unit: '%', fn: mm => 100 * way(mm) }, cycle: (yW0 - yW1) / ca,
-      outputs: [{ label: 'Work given to the wheel so far, share of the water’s energy', unit: '%', fn: mm => 100 * u * (ct - ctAt(way(mm))) / (u * (ct - ct2) + 0.5 * (ca * ca + ct2 * ct2)) }, { label: 'Water’s speed round, ÷ its speed round on entering', unit: '×', fn: mm => ctAt(way(mm)) / ct }],
+      outputs: [{ label: 'Work given to the wheel so far, share of the water’s energy', unit: '%', fn: mm => 100 * u * ct * (drops(mm) * lost(1) + lost(way(mm))) / (u * (ct - ct2) + 0.5 * (ca * ca + ct2 * ct2)) }, { label: 'Speed round the water has lost so far, ÷ its speed round on entering', unit: '×', fn: mm => drops(mm) * lost(1) + lost(way(mm)) }],
       keys: [],
       extra: [{ label: 'Buckets’ inlet angle (from the plane of the wheel)', unit: '°', reduce: 'value', fn: () => b1 * 180 / PI }, { label: 'Share of the water’s energy given to the wheel (no losses but what leaves)', unit: '%', reduce: 'value', fn: () => 100 * eff }, { label: 'Leaves with this much of its speed round', unit: '×', reduce: 'value', fn: () => ct2 / ct }],
       notes: ['The curves follow one drop from the top of the wheel to the bottom; its push on the buckets is the rate at which it loses its speed round.', 'A parallel-flow (axial) turbine: the water keeps its distance from the shaft, so the work is u (c1 − c2) per unit mass with one speed u, and the wheel may stand above the tail-water with a draft-tube below it.']

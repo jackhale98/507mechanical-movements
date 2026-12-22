@@ -33,9 +33,9 @@
         psi = c; if (rep === 1) tab[i] = psi; } return tab; })();
     const tiltAt = (t, k) => { const f = K.mod(t + k * TAU / n, TAU) / TAU * N, i = Math.min(N - 1, Math.floor(f)), u = f - i; return psiTab[i] * (1 - u) + psiTab[i + 1] * u; };
     const keep = (P, psi) => { const ip = place(inner, P, psi), lips = [ip[0], ip[1]], y0 = Math.min(lips[0][1], lips[1][1]); const c = clipBelow(ip, y0); return c.length > 2 ? area(c) : 0; };
-    // each bucket's water over a turn, worked out once by stepping round (it fills under water, keeps what lies below its lip)
+    // each bucket's water over a turn, worked out once by stepping round (it fills under water, in 12° of the wheel's turn, keeps what lies below its lip)
     const fillTab = (() => { const tab = new Float64Array(N + 1); let w = 0; for (let rep = 0; rep < 2; rep++) for (let i = 0; i <= N; i++) { const t = i / N * TAU, P = tipP(t, 0), psi = psiTab[i];
-      const mouthY = place(outlineL, P, psi)[0][1]; if (mouthY < yWl) w = capFull; else w = Math.min(w, keep(P, psi)); if (rep === 1) tab[i] = w; } return tab; })();
+      const mouthY = place(outlineL, P, psi)[0][1]; if (mouthY < yWl) w = Math.min(capFull, w + capFull / (N / 30)); else w = Math.min(w, keep(P, psi)); if (rep === 1) tab[i] = w; } return tab; })();
     const water = (t, k) => { const f = K.mod(t + k * TAU / n, TAU) / TAU * N, i = Math.min(N - 1, Math.floor(f)), u = f - i; return fillTab[i] * (1 - u) + fillTab[i + 1] * u; };
     const trX = [Q[0] - 7, Q[0] + 2.6], trY = Q[1] - 10;                  // the trough at the top on the left, under where the buckets pour (beside the wheel)
     m.baseSpeed = 0.45;
