@@ -59,8 +59,8 @@
       R.ground(-16, -6, 16, -6); });
     m.drawOver(R => { const top = yB + bT, t = m.phase(), y = Yc(t);
       const beamL = [[-15, yB], [-sw0, yB], [-sw1, top], [-15, top]], beamR = beamL.map(([x, yy]) => [-x, yy]); R.poly(beamL, 'wood', 1.1); R.poly(beamR, 'wood', 1.1);
-      R.line(0, top + 6, 0, y + 12.8, 1.6); R.text('B', 4.6, top - 2.5, { size: 11 });
-      R.text('A', -9.6, y + 12, { size: 10 }); R.text('A', 9.6, y + 12, { size: 10 });
+      R.line(0, top + 6, 0, y + 12.8, 1.6); R.text('B', 2, top + 1.9, { size: 11 });
+      R.text('A', -5, y + 12.6, { size: 10 }); R.text('A', 5, y + 12.6, { size: 10 });
       const u = mod(t, T); R.text(u <= 0.5 ? 'the jaws have closed under the head' : u < tr ? 'hoisting W' : u < tLand ? 'released: W falls' : u < 5.5 ? 'W has struck the pile' : u < 9.9 ? 'hooks lowered onto the head' : 'the jaws have closed under the head', 0, -9.5, { size: 10 });
     });
     // checks
@@ -82,7 +82,7 @@
   S[251].note = "Brown's slot B is narrower at its mouth than the hooks' horns stand apart; it is widened there so the horns enter it. The springs that close the hooks are not drawn.";
   S[251].params = [
     { key: 'horn', label: 'Hooks: pivot to horn tip (height)', min: 12, max: 22, step: 0.5, value: 18.3, unit: 'mm' },
-    { key: 'flange', label: 'Head of W, half-width', min: 1.6, max: 2.7, step: 0.05, value: 2.3, unit: 'mm' },
+    { key: 'flange', label: 'Head of W, half-width', min: 1.6, max: 2.65, step: 0.05, value: 2.3, unit: 'mm' },
     { key: 'lift', label: 'Hoist before the horns meet B', min: 6, max: 20, step: 0.5, value: 14, unit: 'mm' }
   ];
 })();

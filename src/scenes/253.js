@@ -14,8 +14,9 @@
      Then the drum is backed off by hand, the hooks fall in, and it runs on at its working speed. */
   const fn = (o = {}) => m => {
     const P = Object.assign({}, m.params, o), RA = 30, RD = P.RD, rs = 2.2, RB = 12.5, rp = 9.5, L = P.L, hw = 0.9, beta0 = 28 * PI / 180, psiMax = P.psi * PI / 180;
+    let T = o.period ?? 13;
     const studs = [140, 20, 260].map(d => [RD * Math.cos(d * PI / 180), RD * Math.sin(d * PI / 180)]), n3 = TAU / 3;
-    const w0 = o.w0 ?? 0.6, acc = o.acc ?? 1.2, wc = o.wc ?? 1.5, T = o.period ?? 13, back = 0.35, tBack = 9, tFold = 10, tRun = 10.8;
+    const w0 = o.w0 ?? 0.6, acc = o.acc ?? 1.2, wc = o.wc ?? 1.5, back = 0.35, tBack = 9, tFold = 10, tRun = 10.8;
     const hook = [[0, hw], [L, hw], [L + 0.4, 0], [L + 0.2, -2.6], [L - 1.0, -2.8], [L - 1.0, -hw], [0, -hw]];   // its beak stands out on the outer side (-y)
     const hookAt = (k, phi, psi) => { const th = phi + k * n3, piv = [rp * Math.cos(th + PI / 2), rp * Math.sin(th + PI / 2)], dir = th + PI / 2 + PI / 2 + beta0 - psi;
       return { piv, dir, pts: hook.map(q => { const r = rotP(q, dir); return [piv[0] + r[0], piv[1] + r[1]]; }) }; };
@@ -30,11 +31,13 @@
       if (lo < 0) return null; let a = lo - 6 / 600, b = lo; for (let i = 0; i < 26; i++) { const mid = (a + b) / 2; if (gapAt(pf(mid), psiRun(mid)) < 0) b = mid; else a = mid; }
       return { tc: a, pc: pf(a), pf }; };
     // choose the starting angle so that the cycle repeats: the angle gained in a cycle must be a whole number of thirds of a turn
-    const cEnd = -back + w0 * (T - tRun), gain = ph => { const r = run(ph); return r ? r.pc + cEnd - ph : NaN; }, wr = x => x - n3 * Math.round(x / n3);
+    let cEnd = -back + w0 * (T - tRun); const gain = ph => { const r = run(ph); return r ? r.pc + cEnd - ph : NaN; }, wr = x => x - n3 * Math.round(x / n3);
     let phi0 = 0, R1 = null; { const N = 16, v = []; for (let i = 0; i <= N; i++) v.push(wr(gain(i / N * n3)));
       for (let i = 0; i < N && !R1; i++) { const a0 = v[i], b0 = v[i + 1]; if (!(a0 <= 0 && b0 >= 0 || a0 >= 0 && b0 <= 0) || Math.abs(a0 - b0) > n3 / 2) continue;
         let lo = i / N * n3, hi = (i + 1) / N * n3, flo = a0; for (let k = 0; k < 26; k++) { const mid = (lo + hi) / 2, fm = wr(gain(mid)); if ((fm <= 0) === (flo <= 0)) { lo = mid; flo = fm; } else hi = mid; }
-        phi0 = (lo + hi) / 2; R1 = run(phi0); } }
+        phi0 = (lo + hi) / 2; if (Math.abs(wr(gain(phi0))) < 1e-6) R1 = run(phi0); }
+      // where no starting angle does it (the catch jumps from one stud to the next), the drum runs on a little longer before the next runaway
+      if (!R1) { let best = 9; for (let i = 0; i < N; i++) { const short = mod(-v[i], n3); if (short < best) { best = short; phi0 = i / N * n3; } } if (best < 9) { R1 = run(phi0); T += best / w0; cEnd += best; } } }
     const ok = !!R1;
     const tc = R1 ? R1.tc : 4, pc = R1 ? R1.pc : 0, pEnd = pc + cEnd, drift = pEnd - phi0, cyc = Math.round(drift / n3), psiC = psiRun(tc);
     const phiCyc = u => { if (u <= tc) return R1 ? R1.pf(u) : 0; if (u < tBack) return pc; if (u < tRun) return pc - back * smooth((u - tBack) / (tFold - tBack)); return pc - back + w0 * (u - tRun); };
@@ -55,7 +58,7 @@
       g.save(); R.path(pts, false); g.setLineDash([0.5, 2.5]); g.lineDashOffset = a * rb; g.strokeStyle = R.colors.ink; g.lineWidth = R.lw(2.6); g.stroke(); g.restore();
       for (let k = 0; k < 3; k++) { const q = hookAt(k, a, psiMax), sp = rotP([2.2, -hw - 0.7], q.dir); R.circle(q.piv[0] + sp[0], q.piv[1] + sp[1], 0.6, 'iron', 0.8); }   // the stops
       R.text('B', 0, -8.5, { size: 11 });
-      const u = mod(t, T); R.text(u < 3 ? 'working speed: the hooks lie in' : u < tc ? 'running away: the hooks fly out' : u < tBack ? 'a hook has caught a stud: the drum is stopped' : u < tRun ? 'backed off: the hooks fall in' : 'working speed again', 0, -RA - 3.5, { size: 10 });
+      const u = mod(t, T); R.text(u < 3 ? 'working speed: the hooks lie in' : u < tc ? 'running away: the hooks fly out' : u < tBack ? 'a hook has caught a stud: the drum is stopped' : u < tRun ? 'backed off: the hooks fall in' : 'working speed again', 0, RA + 3.6, { size: 10 });
     });
     // checks
     m.touch('contact run: a hook catches a stud, and the cycle repeats (a whole number of thirds of a turn)', () => (ok && R1 ? 0 : 1) + Math.abs(drift - cyc * n3), 1e-6);
@@ -67,7 +70,7 @@
     m.measure('Drum speed', () => { const u = mod(m.phase(), T); return (u <= tc ? wOf(u) : 0).toFixed(2) + ' rad/s'; });
     m.analysis = { cycle: T, input: { label: 'Time in the cycle', unit: 's', fn: mm => mod(mm.phase(), T) }, outputs: [{ label: 'Hooks flown out', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI }, { label: 'Drum', unit: '°', fn: mm => phi(mm.phase()) * 180 / PI }], keys: ['travel', 'dwell'],
       extra: [{ label: 'Speed at the catch', unit: 'rad/s', reduce: 'value', fn: () => wOf(tc) }] };
-    m.setView(...(o.view || [-RA - 3, -RA - 6, RA + 3, RA + 2]));
+    m.setView(...(o.view || [-RA - 3, -RA - 3, RA + 3, RA + 7]));
   };
   S[253] = fn();
   S[253].note = "The drum is stopped dead when a hook catches, then backed off by hand to begin again; the spring Brown recommends to soften the shock is not drawn. The drum's direction is chosen so the hooks take the load as struts.";
