@@ -154,24 +154,39 @@
     const starAt = s => xf(star, Sc, s);
     const dropAt = d => xf(drop, P, d, P), Qat = d => xf([Q], P, d, P)[0];
     const pawlAt = (d, b, pts = pawl) => { const q = Qat(d); return xf(pts, q, d + b, Q); };
-    const liftBy = (ph, floor, polyOf, hi) => { let best = floor; for (let j = 0; j < nP; j++) { const c = pinAt(ph, j), clear = a => sdist(c, polyOf(a)) >= rpin; if (!clear(floor)) best = Math.max(best, bis(clear, floor, floor + hi)); } return best; };
+    // a pin's place in the drop's or the pawl's own frame, so that the part's outline need not be turned for every trial
+    const back = (c, o2, a, about) => { const r = rotP([c[0] - o2[0], c[1] - o2[1]], -a); return [about[0] + r[0], about[1] + r[1]]; };
+    const inDrop = (c, d) => back(c, P, d, P), inPawl = d => { const q = Qat(d); return (c, b) => back(c, q, d + b, Q); };
+    const box = pts => [Math.min(...pts.map(q => q[0])) - rpin, Math.min(...pts.map(q => q[1])) - rpin, Math.max(...pts.map(q => q[0])) + rpin, Math.max(...pts.map(q => q[1])) + rpin];
+    const bD = box(drop), bP = box(pawl);
+    // the signed distance again, in one pass and without making arrays: it is asked for some hundred thousand times
+    const sd = (p, pts) => { let d2 = 1e9, inside = false; const x = p[0], y = p[1]; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[j], b = pts[i], ex = b[0] - a[0], ey = b[1] - a[1], fx = x - a[0], fy = y - a[1];
+      const t = Math.max(0, Math.min(1, (fx * ex + fy * ey) / (ex * ex + ey * ey || 1))), hx = fx - t * ex, hy = fy - t * ey, q = hx * hx + hy * hy; if (q < d2) d2 = q;
+      if ((a[1] > y) !== (b[1] > y) && x < a[0] + (y - a[1]) / ey * ex) inside = !inside; } return (inside ? -1 : 1) * Math.sqrt(d2); };
+    const liftBy = (ph, floor, local, pts, bx, hi) => { let best = floor; for (let j = 0; j < nP; j++) { const c = pinAt(ph, j);
+      let q = local(c, floor); if (q[0] < bx[0] || q[1] < bx[1] || q[0] > bx[2] || q[1] > bx[3]) continue;
+      const gap = a => sd(local(c, a), pts) - rpin; let x0 = floor, x1 = floor + hi, g0 = sd(q, pts) - rpin; if (g0 >= 0) continue;
+      let g1 = gap(x1); if (g1 < 0) { best = Math.max(best, bis(a => gap(a) >= 0, x0, x1)); continue; }
+      for (let i = 0; i < 40 && x1 - x0 > 1e-9 && g1 > 1e-9; i++) { let x = x1 - g1 * (x1 - x0) / (g1 - g0); if (i % 3 === 2) x = (x0 + x1) / 2; const g = gap(x); if (g < 0) { x0 = x; g0 = g; } else { x1 = x; g1 = g; } } // the lift that just clears the pin
+      best = Math.max(best, x1); } return best; };
     const gD = o.gDrop ?? 80, gP = o.gPawl ?? 30;
     const sub = (st, ph, h) => {
       let { d, b, vd, vb, s } = st;
       const d0 = Math.max(0, d - vd * h - 0.5 * gD * h * h);
-      const d2 = liftBy(ph, d0, a => dropAt(a), 0.8);         // the spring pulls the drop down; a pin may hold it up
+      const d2 = liftBy(ph, d0, inDrop, drop, bD, 0.8);         // the spring pulls the drop down; a pin may hold it up
       const falling = d2 < d - 1e-9;
-      const out = (dd, bb, ss) => { const st = starAt(ss); return pawlAt(dd, bb, tipPts).every(c => !K.pointIn(st, c[0], c[1])); };
+      const near = Ro * Ro, out = (dd, bb, ss) => { return pawlAt(dd, bb, tipPts).every(c => { if ((c[0] - Sc[0]) ** 2 + (c[1] - Sc[1]) ** 2 > near) return true; const v = rotP([c[0] - Sc[0], c[1] - Sc[1]], -ss); return sd(v, star) >= 0; }); };
       let b2 = Math.max(0, b - vb * h - 0.5 * gP * h * h);     // the pawl swings in by its weight, down to the drop's pin
-      b2 = liftBy(ph, b2, a => pawlAt(d2, a), 1.2);            // a pin under the foot swings it out
+      b2 = liftBy(ph, b2, inPawl(d2), pawl, bP, 1.2);            // a pin under the foot swings it out
       let s2 = s;
       if (!out(d2, b2, s)) {
-        if (falling) s2 = s - bis(x => out(d2, b2, s - x), 0, pS * 0.25); // held against the drop's pin, the pawl drives the star
-        else b2 = bis(a => out(d2, a, s), b2, b2 + 1);                    // rising, the flank pushes the tip out
+        if (falling) s2 = s - bis(x => out(d2, b2, s - x), 0, pS * 0.25, 24); // held against the drop's pin, the pawl drives the star
+        else b2 = bis(a => out(d2, a, s), b2, b2 + 1, 24);                    // rising, the flank pushes the tip out
       }
       return { d: d2, b: b2, vd: falling ? (d - d2) / h : 0, vb: b2 < b - 1e-9 ? (b - b2) / h : 0, s: s2 };
     };
-    const tab = tabulate(T, 900, { d: 0, b: 0, vd: 0, vb: 0, s: pS / 2 }, (st, ph, h) => { for (let i = 1; i <= 6; i++) st = sub(st, ph - h + h * i / 6, h / 6); return st; }, st => [st.d, st.b, st.s]);
+    const tab = o.memo?.tab ?? tabulate(T, 900, { d: 0, b: 0, vd: 0, vb: 0, s: pS / 2 }, (st, ph, h) => { for (let i = 1; i <= 6; i++) st = sub(st, ph - h + h * i / 6, h / 6); return st; }, st => [st.d, st.b, st.s], 1);
+    if (o.memo) o.memo.tab = tab;
     const drift = tab[tab.length - 1][2] - tab[0][2];
     const q = ph => ({ d: lookup(tab, T, ph, 0), b: lookup(tab, T, ph, 1), s: lookup(tab, T, ph, 2, drift) });
     m.baseSpeed = 0.7;
@@ -191,7 +206,7 @@
       R.arrowArc(Dc[0], Dc[1], RD + 2.5, -0.35, -1.25, 'accent');
       const f = mod(ph, T) / T * (tab.length - 1), jump = f >= i0 - 3 && f < i0 + 0.3 * (tab.length - 1), lifted = k.d > 0.003;
       if (jump) R.arrowArc(Sc[0], Sc[1], Ro + 2.5, PI + 0.9, PI + 0.1, 'accent');
-      R.text(jump ? 'the drop falls: the star jumps one point' : lifted ? 'a pin lifts the drop and the pawl' : 'the drop rests; the star stands', 4, 13.5, { size: 10.5, color: jump ? 'accent' : 'ink' });
+      R.text(jump ? 'the drop falls: the star jumps one point' : lifted ? 'a pin lifts the drop and the pawl' : 'the drop rests; the star stands', 4, 19.5, { size: 10.5, color: jump ? 'accent' : 'ink' });
       R.text('star-wheel', Sc[0], Sc[1] - Ro - 4, { size: 9.5 }); R.text('disk', Dc[0], Dc[1] - RD - 4, { size: 9.5 });
       R.text('spring', -26, -2.5, { size: 9.5 }); R.text('drop', 5, 2, { size: 9.5 }); R.text('pawl', 4, -23.5, { size: 9.5 });
     });
@@ -203,7 +218,7 @@
     m.touch('a lifted drop rests on a pin', mm => { const ph = mm.phase(), k = q(ph); if (k.d < 0.003 || q(ph - 0.01).d > k.d + 1e-5) return 0; /* resting, or falling */ const dp = dropAt(k.d); let g = 1e9; for (let j = 0; j < nP; j++) g = Math.min(g, sdist(pinAt(ph, j), dp) - rpin); return g; }, 0.08);
     m.touch('one point of the star per pin', () => drift + pS, 1e-6);
     m.measure('Star wheel', () => 'one point per pin of the disk');
-    m.setView(-31, -33, 39, 17);
+    m.setView(-31, -33, 39, 22);
     m.drawUnder(R => { if (o.debug) R.circle(Dc[0], Dc[1], rr, null, 0.4); });
   }
   /* ================= 64, 66, 67: worm-driven jumps ================= */
@@ -836,5 +851,6 @@
     m.setView(-30, -26, 36, 21);
   }
   /* ================= 63: jumping counter ================= */
-  S[63] = m => jumpCounter(m);
+  const memo = {}; // the motion, worked out once
+  S[63] = m => jumpCounter(m, { memo });
 })();

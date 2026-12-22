@@ -33,12 +33,16 @@
     m.rel('left pulley turns against the segment, rs/rp as fast', seg, L, -rs / rp, 0.03, fwd);
     m.rel('right pulley turns against the segment, rs/rp as fast', seg, Rr, -rs / rp, 0.03, fwd);
     m.touch('belt wraps the arc at both ends through the whole swing', mm => { const a = seg.body.getAngle(); return Math.max(0, PI + a - a1 + 0.05) + Math.max(0, a2 - TAU - a + 0.05); }, 0.001);
+    // the belt's length with the segment in the middle: half its arc and one run each side, the way round the outside of each pulley, the run below
+    const side = (t, P, dir, a) => { let w = dir * (-PI / 2 - Math.atan2(t[1][1] - P[1], t[1][0] - P[0])); while (w < 0) w += TAU; return a * rs + Math.hypot(t[1][0] - t[0][0], t[1][1] - t[0][1]) + w * rp; };
+    const beltL = side(t1, PR, -1, a1 - PI) + side(t2, PL, 1, TAU - a2) + 2 * xs;
     m.setView(...grow([-38, -30, 38, 34], [-xs - rp - 6, -16 - rp - 6, xs + rp + 6, 24 + 4 + 6]));
     m.analysis = {
       input: { label: 'Segment', unit: '°', fn: () => seg.body.getAngle() * deg },
       outputs: [{ label: 'Left pulley', unit: '°', fn: () => L.body.getAngle() * deg }, { label: 'Right pulley', unit: '°', fn: () => Rr.body.getAngle() * deg }],
       keys: ['travel', 'ratio'],
-      extra: [{ label: 'Pulley turns per swing of the segment', unit: '°', reduce: 'value', fn: () => 2 * swing * rs / rp, digits: 0 }]
+      extra: [{ label: 'Pulley turns per swing of the segment', unit: '°', reduce: 'value', fn: () => 2 * swing * rs / rp, digits: 0 },
+        { label: 'Belt length', unit: 'mm', reduce: 'value', fn: () => beltL, digits: 0 }]
     };
   };
   S[6].params = [

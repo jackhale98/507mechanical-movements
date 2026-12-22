@@ -48,7 +48,7 @@
     m.rel('lower wheel turns the other way, rU/rL as fast', top, bot, -rU / rL, 0.01);
     m.touch('ridges of each wheel fill the grooves of the other at the contact (no gap, no overlap)', () => { let w = 0; for (const x of xs) w = Math.max(w, Math.abs((yT - rU - dlt(x, cT)) - (yB + rL + dlt(x, cB)))); return w; }, 1e-9);
     const grow = (u, v) => [Math.min(u[0], v[0]), Math.min(u[1], v[1]), Math.max(u[2], v[2]), Math.max(u[3], v[3])], deg = 180 / PI;
-    m.setView(...grow([-38, -35, 38, 30], [-38, Math.min(-2 * rL - a - 3, -14.5 - 2 * 7 * rL / 12 - 6.5), 38, Math.max(2 * rU + a + 3, -14.5 + 2 * 7 * rU / 12 + 30)]));
+    m.setView(...grow([-38, -35, 38, 33], [-38, Math.min(-2 * rL - a - 3, -14.5 - 2 * 7 * rL / 12 - 6.5), 38, Math.max(2 * rU + a + 3, -14.5 + 2 * 7 * rU / 12 + 32.5)]));
     m.analysis = {
       input: { label: 'Upper wheel', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Lower wheel', unit: '°', fn: () => bot.body.getAngle() * deg }],

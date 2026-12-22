@@ -62,9 +62,9 @@
   };
   S[35].params = [
     { key: 'a', label: 'Ellipse, half the long axis', min: 12, max: 26, step: 0.5, value: 18, unit: 'mm' },
-    { key: 'b', label: 'Ellipse, half the short axis', min: 6, max: 24, step: 0.5, value: 11, unit: 'mm' },
-    { key: 'z', label: 'Teeth on the pinion', min: 6, max: 16, step: 1, value: 8, unit: '' },
-    { key: 'Nt', label: 'Teeth on the elliptical gear', min: 16, max: 60, step: 1, value: 30, unit: '' }
+    { key: 'b', label: 'Ellipse, half the short axis', min: 7.5, max: 17, step: 0.5, value: 11, unit: 'mm' },
+    { key: 'z', label: 'Teeth on the pinion', min: 6, max: 10, step: 1, value: 8, unit: '' },
+    { key: 'Nt', label: 'Teeth on the elliptical gear', min: 24, max: 60, step: 1, value: 30, unit: '' }
   ];
   // the pinion's pitch circle must fit the sharpest bend of the ellipse (radius b^2 / a at the ends of the long axis)
   S[35].feasible = p => p.b >= p.a ? 'The long axis must be longer than the short one.' : (() => { const h = ((p.a - p.b) / (p.a + p.b)) ** 2, L = Math.PI * (p.a + p.b) * (1 + 3 * h / (10 + Math.sqrt(4 - 3 * h))), rp = L / p.Nt / Math.PI * p.z / 2;

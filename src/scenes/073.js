@@ -420,7 +420,7 @@
       const rc = cR(ph), cx = (rc + 0.3) * Math.cos(gC), cy = (rc + 0.3) * Math.sin(gC);
       G.beginPath(); G.moveTo(-22, -21); G.quadraticCurveTo(-23, cy + 1.5, cx, cy); G.strokeStyle = R.colors.ink; G.lineWidth = R.lw(3.2); G.stroke(); G.strokeStyle = R.colors.steel; G.lineWidth = R.lw(1.6); G.stroke();
       R.rect(-30, -24, 12, 6, 'iron', 1); R.hatchRect(-30, -24, 12, 6, 1.4);
-      R.text('A', 1.5, 4.2, { size: 12 }); R.text('D', 9, -12.5, { size: 12 }); R.text('B', 1.08 * (rBase + 1.8) * Math.cos(t0 + p * 0.6), 1.08 * (rBase + 1.8) * Math.sin(t0 + p * 0.6), { size: 11 }); R.text('C', -19, -2, { size: 11 });
+      R.text('A', 1.5, 4.2, { size: 12 }); R.text('D', 12.9 * Math.cos(t0 + p / 2 + PI), 12.9 * Math.sin(t0 + p / 2 + PI), { size: 12 }); R.text('B', 1.08 * (rBase + 1.8) * Math.cos(t0 + p * 0.6), 1.08 * (rBase + 1.8) * Math.sin(t0 + p * 0.6), { size: 11 }); R.text('C', -25.5, -6, { size: 11 });
     });
     const engaged = ph => w(ph) > 0.01 && w(ph) < p - 0.01;
     m.rel('pressed by C, B drags A round with D (clockwise)', mm => -mm.phase(), mm => alpha(mm.phase()), 1, 0.02, mm => engaged(mm.phase()));

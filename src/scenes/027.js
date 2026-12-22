@@ -3,15 +3,16 @@
   'use strict';
   const K = window.SceneKit, S = K.S;
   const { TAU, PI, mod } = K;
-  /* Brown's figure: a large wheel whose face is divided by radial grooves (five) between raised sectors, and in front of it a smaller
+  /* Brown's figure: a large wheel whose face is divided by six radial grooves between raised sectors, and in front of it a smaller
      triangular wheel on its own shaft, below the large wheel's centre, with a friction-roller at each corner lying in a groove.
-     With the shafts out of line, only one roller at a time can sit in a radial groove and drive (were all three in grooves the wheels
-     would lock). So each roller drives through a third of a turn of the small wheel on the side away from the large wheel's centre,
-     sliding outward and back in its groove, and leaves it at the groove's inner end just as the next roller enters the next groove.
-     The grooves are open at their inner ends; the large wheel's shaft is behind it, so the rollers pass freely across its middle.
-     For n rollers and N grooves the hand-over needs the shaft offset e = a (sin(180/n) / tan(180/N) - cos(180/n)) (a: the rollers'
-     radius on the small wheel); for three and five that is 0.69 a. Both wheels turn the same way; the large wheel goes on one groove
-     (72 deg) for each third of a turn, so it turns at 3/5 of the small wheel's speed on average, a little faster near the hand-over.
+     The large wheel's shaft is behind it, so the rollers pass freely across its middle. With six grooves the shafts stand exactly the
+     rollers' radius a apart: a point of the small wheel's circle, rolling round at twice the large wheel's speed, then runs along a
+     straight line through the large wheel's centre (Cardan's circles), so all three rollers stay in their grooves all the time, each
+     crossing from one groove to the one opposite, and the large wheel turns at exactly half the small wheel's speed.
+     With any other number of grooves (N) only one roller can drive at a time: through a third of a turn on the side away from the large
+     wheel's centre, sliding out and back in its groove and leaving it at its open inner end just as the next enters the next groove. The
+     hand-over needs the shaft offset e = a (sin(180/n) / tan(180/N) - cos(180/n)) for n rollers, which for N = 6 is a. Both wheels turn
+     the same way; the large wheel goes on one groove for each third of a turn, so its mean speed is n / N of the small wheel's.
      The driving roller's centre is on its groove's centre line: the large wheel's angle is the roller's bearing from its centre. */
   const NR = 3;
   let memo = null;
@@ -31,8 +32,8 @@
         if (g > 0) d = Math.max(d, Math.min(g, rho - ri)); }
       return d; };
     const clash = ri => { for (let i = 0; i < 360; i++) { const f = i / 360 * 2 * st, dk = driving(f); for (let k = 0; k < NR; k++) if (k !== dk && depth(f, k, ri) > 1e-3) return true; } return false; };
-    // the sectors reach in as far as they can without touching a roller that is not driving
-    let lo = rhoH - 2 * rr, hi = rhoH + 0.01, ok = !clash(hi);
+    // the sectors reach in as far as they can without touching a roller that is not driving: with six grooves, to a point
+    let lo = w / Math.sin(PI / ng) + 0.02, hi = rhoH + 0.01, ok = !clash(hi);
     if (ok) { if (!clash(lo)) hi = lo; else for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (clash(mid)) lo = mid; else hi = mid; } }
     const ri = hi + 0.02;
     memo = { key, D: { ng, a, rr, e, w, rhoH, Rin, Rw, theta, roller, driving, depth, ri, ok: ok && ri <= rhoH, st } }; return memo.D;
@@ -67,20 +68,22 @@
       for (let j = 0; j < ng; j++) { const g = th - PI / 2 + j * TAU / ng, along = P[0] * Math.cos(g) + P[1] * Math.sin(g); if (along > 0) best = Math.min(best, Math.abs(-P[0] * Math.sin(g) + P[1] * Math.cos(g))); } return best; }, 1e-6);
     m.touch('the driving roller is within its groove (between the sectors’ inner ends and the rim)', mm => { const P = rollerW(D.driving(mm.phase())), r = Math.hypot(P[0], P[1]); return Math.max(0, ri - r - 1e-6, r + rr - Rin); }, 1e-6);
     m.touch('the other rollers never touch a sector', mm => { const f = mm.phase(), dk = D.driving(f); let d = 0; for (let k = 0; k < NR; k++) if (k !== dk) d = Math.max(d, D.depth(f, k, ri)); return d; }, 0.02);
+    if (ng === 6) m.touch('with six grooves all three rollers stay in grooves', () => { const th = big.body.getAngle(); let d = 0;
+      for (let k = 0; k < NR; k++) { const P = rollerW(k); let best = 1e9; for (let j = 0; j < 3; j++) { const g = th - PI / 2 + j * PI / 3; best = Math.min(best, Math.abs(-P[0] * Math.sin(g) + P[1] * Math.cos(g))); } d = Math.max(d, best); } return d; }, 1e-6);
     m.touch('one groove per third of a turn: the large wheel goes on ' + (360 / ng).toFixed(0) + '°, the same way', mm => D.theta(mm.phase() + 2 * D.st) - D.theta(mm.phase()) - TAU / ng, 1e-9);
     m.measure('Large wheel', mm => ((D.theta(mm.phase() + 0.01) - D.theta(mm.phase() - 0.01)) / 0.02).toFixed(2) + ' × the small wheel’s speed');
     m.setView(-Rw - 5, -Rw - 5, Rw + 5, Rw + 5);
     m.analysis = {
       input: { label: 'Triangular wheel', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Large wheel', unit: '°', fn: mm => D.theta(mm.phase()) * 180 / PI }],
-      keys: ['ratio', 'accel'], cycle: TAU,
+      keys: ng === 6 ? ['ratio'] : ['ratio', 'accel'], cycle: TAU,
       extra: [{ label: 'Offset of the shafts', unit: 'mm', reduce: 'value', fn: () => e }, { label: 'Mean speed of the large wheel', unit: '× small', reduce: 'value', fn: () => NR / ng, digits: 2 }],
-      notes: ['Each roller drives for a third of a turn; the large wheel’s speed rises and falls a little as the roller slides out and back in its groove, from ' + ((D.theta(0.005) - D.theta(-0.005)) / 0.01).toFixed(2) + ' to ' + ((D.theta(D.st - 0.006) - D.theta(D.st - 0.016)) / 0.01).toFixed(2) + ' of the small wheel’s.']
+      notes: ng === 6 ? ['With six grooves and three rollers the shafts stand as far apart as the rollers are from their own shaft. Each roller then runs straight across the large wheel, all three drive together, and the speed is steady: exactly half.']
+        : ['Only one roller drives at a time, each for a third of a turn; the large wheel’s speed rises and falls a little as the roller slides out and back in its groove, from ' + ((D.theta(0.005) - D.theta(-0.005)) / 0.01).toFixed(2) + ' to ' + ((D.theta(D.st - 0.006) - D.theta(D.st - 0.016)) / 0.01).toFixed(2) + ' of the small wheel’s.']
     };
   };
-  S[27].note = 'Brown draws all three rollers in grooves at once, which would lock the wheels with their shafts out of line. Here one roller drives at a time, through a third of a turn on the side away from the large wheel’s centre, leaving its groove at the open inner end as the next enters; for three rollers and five grooves that fixes the shafts’ offset at 0.69 of the rollers’ radius.';
   S[27].params = [
-    { key: 'ng', label: 'Grooves in the large wheel', min: 4, max: 8, step: 1, value: 5, unit: '' },
+    { key: 'ng', label: 'Grooves in the large wheel', min: 4, max: 8, step: 1, value: 6, unit: '' },
     { key: 'a', label: 'Rollers’ radius on the small wheel', min: 10, max: 20, step: 0.5, value: 15, unit: 'mm' },
     { key: 'rr', label: 'Roller radius', min: 1.2, max: 4, step: 0.1, value: 2.4, unit: 'mm' }
   ];

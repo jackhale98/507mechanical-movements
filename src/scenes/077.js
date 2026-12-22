@@ -510,14 +510,14 @@
     const rh = 14.5, n = o.holes ?? 24, ptc = TAU / n, A = [30, 1], e1 = 8.5, e2 = -6, L1 = 19;
     const P = (e, l) => [A[0] - e * Math.sin(l), A[1] + e * Math.cos(l)];   // a point of the lever at height e above A, the lever turned by l
     const tipA = (e, L, l) => { const q = cc(P(e, l), L, [0, 0], rh, e > 0 ? -1 : -1); return Math.atan2(q[1], q[0]); };
-    let Lam = 0.2, L2 = 17;
+    let Lam = 0.2, L2 = 17, hole = null; // hole: how many holes on from the first pawl the second takes hold
     const d = (e, L, lam) => tipA(e, L, lam) - tipA(e, L, -lam);
-    for (let it = 0; it < 6; it++) {
+    for (let it = 0; it < 30; it++) {
       // the stroke: the two pawls together carry the wheel one hole space... (|d1| + |d2| = ptc)
       { let lo = 0.02, hi = 0.6; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (Math.abs(d(e1, L1, mid)) + Math.abs(d(e2, L2, mid)) > ptc) hi = mid; else lo = mid; } Lam = (lo + hi) / 2; }
       // ...and the second pawl's tip lies a whole number of holes from the first's at the end of a stroke
-      const off = L => tipA(e2, L, Lam) - tipA(e1, L1, Lam), tgt = Math.round(off(L2) / ptc) * ptc;
-      { let lo = L2 - 1.5, hi = L2 + 1.5; const sg = Math.sign(off(hi) - off(lo)); for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if ((off(mid) - tgt) * sg > 0) hi = mid; else lo = mid; } L2 = (lo + hi) / 2; }
+      const off = L => tipA(e2, L, Lam) - tipA(e1, L1, Lam), tgt = (hole ??= Math.round(off(L2) / ptc)) * ptc;
+      { let lo = 14, hi = 20; const sg = Math.sign(off(hi) - off(lo)); for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if ((off(mid) - tgt) * sg > 0) hi = mid; else lo = mid; } L2 = (lo + hi) / 2; }
     }
     const th1 = l => tipA(e1, L1, l), th2 = l => tipA(e2, L2, l);
     const s1 = Math.sign(th1(Lam) - th1(-Lam));      // pawl 1 drives while the lever turns this way

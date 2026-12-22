@@ -87,13 +87,13 @@
      arm pushes the teeth so the wheel turns clockwise (Brown's arrow) while C goes down, and slides back over them while C rises.
      A click at the upper right holds the wheel on the back stroke. The rod's lower end runs straight up and down in a guide. */
   S[75] = m => {
-    const O = [0, 0], z = 30, Rr = 20, hh = 3.2, step = TAU / z;
-    const psiM = deg(152), Dl = 1.25 * step, psiHi = psiM + Dl / 2, a = 10, rP = Rr + 2.4, alpha = 0.42, Lr = 30;
+    const { z, take, over } = m.params, O = [0, 0], Rr = 20, hh = 3.2, step = TAU / z;
+    const psiM = deg(152), adv = take * step, Dl = adv + over * step, /* a little more than the teeth it takes */ psiHi = psiM + Dl / 2, a = 10, rP = Rr + 2.4, alpha = 0.42, Lr = 30;
     const rw = ratchet(z, Rr, hh, 1, [rP * Math.cos(alpha), rP * Math.sin(alpha)]);
     const psi = ph => psiM + Dl / 2 * Math.cos(ph); // the bar's long arm; decreasing = clockwise = the driving stroke
-    const W0 = psiHi - Dl + step - alpha;
-    const Wf = ph => { const k = Math.floor(ph / TAU), f = ph - k * TAU; return W0 - k * step - (f < PI ? clamp(psiHi - psi(ph) - (Dl - step), 0, step) : step); };
-    const driving = ph => { const f = mod(ph, TAU); return f > 0.02 && f < PI - 0.02 && psiHi - psi(ph) > Dl - step + 0.01; };
+    const W0 = psiHi - Dl + adv - alpha;
+    const Wf = ph => { const k = Math.floor(ph / TAU), f = ph - k * TAU; return W0 - k * adv - (f < PI ? clamp(psiHi - psi(ph) - (Dl - adv), 0, adv) : adv); };
+    const driving = ph => { const f = mod(ph, TAU); return f > 0.02 && f < PI - 0.02 && psiHi - psi(ph) > Dl - adv + 0.01; };
     const returning = ph => mod(ph, TAU) > PI + 0.02 && mod(ph, TAU) < TAU - 0.02;
     // the pawl, set out on the bar at psi = 0: pivot just outside the rim, tip in the corner of a notch a little way clockwise
     const pw = makePawl([rP, 0], [(Rr - hh) * Math.cos(-alpha), (Rr - hh) * Math.sin(-alpha)], O, Rr, Rr + 2.6);
@@ -114,7 +114,8 @@
     m.draw(rod, R => R.link(Lr, 2.4, 'iron', [0], null, []));
     m.script(rod, ph => { const e = E(ph), gg = G(ph); return { x: e[0], y: e[1], a: Math.atan2(gg[1] - e[1], gg[0] - e[0]) }; });
     const yGmax = G(0)[1] > G(PI)[1] ? G(0)[1] : G(PI)[1];
-    m.drawUnder(R => { for (const s of [-1, 1]) { R.rect(xg + s * 1.3 - (s < 0 ? 3 : 0), yGmax + 1, 3, 5, 'iron', 0.9); R.hatchRect(xg + s * 1.3 - (s < 0 ? 3 : 0), yGmax + 1, 3, 5, 1.2); } });
+    let slot = 0; for (let i = 0; i <= 24; i++) { const e = E(i / 24 * PI), g = G(i / 24 * PI); for (const y of [yGmax + 1, yGmax + 6]) slot = Math.max(slot, Math.abs(e[0] - xg) * (y - g[1]) / (e[1] - g[1])); } slot = 1.3 + slot; // room for the rod’s lean
+    m.drawUnder(R => { for (const s of [-1, 1]) { R.rect(xg + s * slot - (s < 0 ? 3 : 0), yGmax + 1, 3, 5, 'iron', 0.9); R.hatchRect(xg + s * slot - (s < 0 ? 3 : 0), yGmax + 1, 3, 5, 1.2); } });
     const state = ph => { const W = Wf(ph), poly = worldPts(rw, O, W), P = Pof(ph), b0 = pw.beta0 + psi(ph), r1 = restTip(P, pw.L, b0, pw.sgn, poly), r2 = restTip(Q, ck.L, ck.beta0, ck.sgn, poly); return { W, poly, P, r1, r2 }; };
     m.drawOver(R => { const ph = m.phase(), st = state(ph);
       if (st.r2) drawPawl(R, ck, Q, st.r2.beta, 'iron', 2.0); R.pinAt(Q[0], Q[1]);
@@ -131,7 +132,19 @@
     m.touch('click rests on the teeth', mm => { const st = state(mm.phase()); return st.r2 ? distToPoly(st.r2.tip, st.poly) : 9; }, 0.02);
     m.touch('wheel advances only while rod C goes down', mm => { const ph = mm.phase(), e = 0.01, dW = Wf(ph + e) - Wf(ph - e), dy = G(ph + e)[1] - G(ph - e)[1]; return dW < -1e-5 && dy > 1e-3 ? 1 : 0; }, 0.5);
     m.touch('rod C runs straight up and down in its guide', mm => G(mm.phase())[0] - xg, 1e-9);
+    m.touch('the wheel gains ' + (take > 1 ? take + ' teeth' : 'one tooth') + ' for each double stroke', () => Wf(TAU + 1) - Wf(1) + adv, 1e-9);
+    m.analysis = {
+      input: { label: 'Bar D', unit: '°', fn: mm => psi(mm.phase()) * 180 / PI },
+      outputs: [{ label: 'Ratchet-wheel A (clockwise)', unit: '°', fn: mm => -Wf(mm.phase()) * 180 / PI, driven: mm => driving(mm.phase()) }],
+      keys: ['travel', 'dwell'],
+      extra: [{ label: 'Teeth taken at each double stroke', unit: '', reduce: 'value', fn: () => take, digits: 0 }, { label: 'Swing of the bar', unit: '°', reduce: 'value', fn: () => Dl * 180 / PI, digits: 1 }, { label: 'Stroke of the rod C', unit: 'mm', reduce: 'value', fn: () => Math.abs(G(PI)[1] - G(0)[1]) }]
+    };
     m.setView(-36, -41, 38, 34);
     m.measure('Wheel', () => driving(m.phase()) ? 'driven by the pawl (C going down)' : returning(m.phase()) ? 'held by the click; pawl slides back over the teeth' : 'pawl taking up its slack');
   };
+  S[75].params = [
+    { key: 'z', label: 'Teeth on the ratchet-wheel A', min: 20, max: 40, step: 1, value: 30, unit: '' },
+    { key: 'take', label: 'Teeth taken at each stroke', min: 1, max: 2, step: 1, value: 1, unit: '' },
+    { key: 'over', label: 'Swing to spare, in teeth', min: 0.05, max: 0.6, step: 0.05, value: 0.25, unit: '' }
+  ];
 })();

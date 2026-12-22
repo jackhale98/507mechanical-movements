@@ -363,7 +363,7 @@
     m.drawOver(R => {
       const t = m.phase(), G = geo(t), ang = {};
       G.forEach((rp, k) => rp.spin.forEach((sp, j) => { const flow = g0[k].spin[j].L - sp.L; ang[sp.e.id] = (ang[sp.e.id] || 0) + sp.sg * flow / sp.e.r; }));
-      if (spec.ceiling) for (const c of [].concat(spec.ceilings || [spec.ceiling])) R.ground(c[1], c[2] + 2.2, c[0], c[2] + 2.2);
+      if (spec.ceiling) for (const c of [].concat(spec.ceilings || [spec.ceiling])) R.ground(c[1], c[2], c[0], c[2]);
       for (const e of Object.values(E)) if (e.hook) { const y = Y(e, t); R.line(e.x, y + e.r, e.x, e.hook, 1.6); }
       for (const e of Object.values(E)) if (e.r) { const y = Y(e, t), g = R.g; g.save(); g.translate(e.x, y); g.rotate(ang[e.id] || 0); R.circle(0, 0, e.r, e.fill || 'iron', 1.2); R.circle(0, 0, e.r - 1.1, null, 0.6); g.restore(); }
       for (const rp of G) R.rope(rp.pts, 1.1);
@@ -377,10 +377,11 @@
       for (const path of P) for (const i of [0, path.length - 1]) { const pt = path[i]; if (pt.e.r && !pt.side) { const q = endPt(path, i, t), y = Y(pt.e, t); R.line(q[0], q[1], pt.e.x, y, 1.6); R.circle(q[0], q[1], 0.9, 'paper', 1); R.circle(pt.e.x, y, Math.max(0.6, pt.e.r * 0.13), 'paper', 1); } }
       if (spec.over) spec.over(R, t, Y);
     });
-    const ma = -1 / rate[E[spec.load].grp];
+    const ma = -1 / rate[E[spec.load].grp], lengths = g0.map(({ pts }) => pts.reduce((s, q, i) => i ? s + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0, 0));
     m.measure('Hand travel per unit of load travel', () => Number.isInteger(Math.round(ma * 100) / 100) ? String(Math.round(ma)) : ma.toFixed(2));
     m.baseSpeed = 1.1;
     m.setView(...spec.view);
+    return { lengths }; // of each rope, up to the hand at its highest
   }
   const CEIL = 40;
   // 20: each cord fastened to the weight; A fixed, B and C hang from the cords above (1 + 2 + 4 = 7)
@@ -402,12 +403,20 @@
   };
 
   /* ================= batch four: 23–45 ================= */
-  // a toothed outline drawn as a thick dashed stroke, so any pitch curve becomes a gear
-  function toothed(R, pts, fill, pitch = 2.6) {
-    const g = R.g; R.poly(pts, fill, 1.1);
-    g.save(); g.lineCap = 'butt'; R.path(pts); g.setLineDash([pitch * 0.5, pitch * 0.5]); // square ends: round caps would close the spaces g.strokeStyle = R.colors.ink; g.lineWidth = 2.4; g.stroke();
-    g.setLineDash([pitch * 0.5 - R.lw(2), pitch * 0.5 + R.lw(2)]); g.lineDashOffset = -R.lw(1); g.strokeStyle = R.colors[fill] || fill; g.lineWidth = 2.4 - R.lw(2.2); g.stroke(); g.restore();
+  // a gear on any pitch curve: straight-sided teeth standing across the curve, a whole number of them (as near to `pitch` as goes).
+  // Tooth k is centred a quarter pitch past k pitches from pts[0], so two curves that roll together from their first points mesh.
+  const toothedOutlines = new WeakMap();
+  function toothedOutline(pts, pitch) {
+    let c = toothedOutlines.get(pts); if (c && c.pitch === pitch) return c.out;
+    const N = pts.length, s = [0]; let area = 0;
+    for (let i = 0; i < N; i++) { const p = pts[i], q = pts[(i + 1) % N]; s.push(s[i] + Math.hypot(q[0] - p[0], q[1] - p[1])); area += p[0] * q[1] - p[1] * q[0]; }
+    const n = Math.max(3, Math.round(s[N] / pitch)), P = s[N] / n, sg = Math.sign(area) || 1, out = []; let i = 0;
+    const at = v => { while (i < N - 1 && s[i + 1] < v) i++; while (i > 0 && s[i] > v) i--; const p = pts[i], q = pts[(i + 1) % N], u = (v - s[i]) / (s[i + 1] - s[i] || 1); return [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]; };
+    for (let k = 0; k < n; k++) { const v = (k + 0.25) * P, o = at(v), e = at(v - 0.2 * P), f = at(v + 0.2 * P), L = Math.hypot(f[0] - e[0], f[1] - e[1]) || 1, tx = (f[0] - e[0]) / L, ty = (f[1] - e[1]) / L;
+      for (const [w, h] of [[-0.35, -0.38], [-0.13, 0.32], [0.13, 0.32], [0.35, -0.38]]) out.push([o[0] + tx * w * P + sg * ty * h * P, o[1] + ty * w * P - sg * tx * h * P]); }
+    toothedOutlines.set(pts, { pitch, out }); return out;
   }
+  function toothed(R, pts, fill, pitch = 2.6) { R.poly(toothedOutline(pts, pitch), fill, 1.1); }
   function bevelElev(R, ax, half, Li, Lo, z, rot, fill) {
     const g = R.g, rx = -ax[1], ry = ax[0], ca = Math.cos(half), sa = Math.sin(half), dd = 1.25 * 1.0, ad = 1.0;
     const P = (L, c, off = 0) => [L * (ax[0] * ca + rx * sa * c) + off * (ax[0] * -sa + rx * ca * c), L * (ax[1] * ca + ry * sa * c) + off * (ax[1] * -sa + ry * ca * c)];
@@ -489,33 +498,47 @@
     const sq = [pts[0]]; for (let i = 1; i < pts.length; i++) { const [x, y] = pts[i], [px] = sq[sq.length - 1]; if (x !== px) sq.push([px, y]); sq.push([x, y]); }
     R.poly(sq, fill, 1);
   }
-  // shared timing for the clutches: in gear, sliding out, out of gear, sliding in. The driven half stops while out and is
-  // stopped for exactly a whole number of jaw pitches, so its jaws meet the gaps when it slides back in.
-  function clutchTiming(w, u = 0.8) { // durations in units u: in 3, out-slide 1, out 3, in-slide 1
-    const C = 8 * u;
-    return t => { const c = Math.floor(t / C), v = t - c * C, run = w * t, held = w * 4 * u * (c + (v > 4 * u ? 1 : 0)) + (v > 4 * u ? 0 : 0);
-      const gap = v < 3 * u ? 0 : v < 4 * u ? smooth((v - 3 * u) / u) : v < 7 * u ? 1 : 1 - smooth((v - 7 * u) / u);
-      const stopped = c * 4 * u + clamp(v - 4 * u, 0, 4 * u); // the driven half stands from the end of sliding out to the end of sliding in
-      return { run, driven: w * (t - stopped), gap, on: v < 3 * u, state: v < 3 * u ? 'in' : v < 4 * u ? 'out' : v < 7 * u ? 'off' : 'in' }; };
+  // shared timing for the clutches, in units u: in gear 3, slid out 1, the driven half runs down 1, stands 2.5, slid in till the two halves
+  // touch 0.6, rubbed up to speed 0.8, slid home 0.6. `touch` is the gap at which they touch. The driven half falls behind by exactly
+  // four jaw pitches meanwhile, so it comes up to speed just where its jaws or holes meet their fellows, and only then slides home.
+  function clutchTiming(w, u, touch) {
+    const D = [3, 1, 1, 2.5, 0.6, 0.8, 0.6], E = D.reduce((a, d) => a.concat(a[a.length - 1] + d), [0]), C = E[7] * u;
+    const half = x => { x = clamp(x, 0, 1); return x * x * x - x * x * x * x / 2; }; // the integral of smooth()
+    return t => { const c = Math.floor(t / C), v = (t - c * C) / u, on = (i, x = v) => clamp((x - E[i]) / D[i], 0, 1);
+      const lag = half(on(2)) + (clamp(v, E[3], E[5]) - E[3]) + D[5] * (on(5) - half(on(5)));
+      const gap = v < E[1] ? 0 : v < E[2] ? smooth(on(1)) : v < E[4] ? 1 : v < E[6] ? 1 - (1 - touch) * smooth(on(4)) : touch * (1 - smooth(on(6)));
+      return { run: w * t, driven: w * (t - u * (4 * c + lag)), gap, state: ['in', 'out', 'out', 'off', 'off', 'rub', 'home'].find((_, i) => v < E[i + 1]) || 'in' }; };
   }
+  // the shifting lever: a bell crank on a fixed fulcrum F, one arm up to a stud at x in the sliding collar's groove, the other (at angle
+  // `at` when the first stands upright) to the hand. It is rigid, so moving the hand end up or down carries the collar along.
+  function bellCrank(R, F, up, hand, at, x) {
+    const g = R.g, tilt = -Math.asin(clamp((x - F[0]) / up, -1, 1));
+    R.mount(F[0], F[1], 'down'); g.save(); g.translate(F[0], F[1]); g.rotate(tilt);
+    g.save(); g.rotate(at); R.link(hand, 1.7, 'steel', [hand], null, []); g.restore();
+    g.save(); g.rotate(PI / 2); R.link(up, 1.7, 'steel', [], null, []); R.circle(up, 0, 1.05, 'iron', 0.9); g.restore();
+    g.restore(); R.pinAt(F[0], F[1]);
+  }
+  // the end of a sliding half: a groove between two flanges, in which the lever's stud runs; its middle is at x0 + 3.1
+  function grooved(R, x0, fill) { R.rect(x0 + 1.5, -3.2, 3.2, 6.4, fill, 0.9); R.rect(x0, -5, 1.6, 10, fill, 1); R.rect(x0 + 4.6, -5, 1.6, 10, fill, 1); }
   function clutch(m, kind) {
-    const n = kind === 'disk' ? 2 : 3, P = TAU / n, u = 0.8, w = 4 * P / (4 * u) / 4 * 1; // driver turns a whole number of pitches while the driven half stands
-    const T = clutchTiming(P / u, u), G = 6; // slide distance
+    const n = kind === 'disk' ? 2 : 3, P = TAU / n, u = 0.8, G = 6; // G: how far the sliding half moves
+    // how far from home the halves first touch: the cone all but home, the jaws' ends (3 long), the studs' ends (4 into the disk)
+    const touch = { cone: 0.1, jaw: 3, disk: 4 }[kind], T = clutchTiming(P / u, u, touch / G);
+    const groove = { cone: 14.1, jaw: 9.1, disk: 7.1 }[kind], F = [groove + G / 2, { cone: -17, jaw: -16, disk: -18.5 }[kind]], up = -3.7 - F[1];
     m.baseSpeed = 1;
     m.drawOver(R => {
       const k = T(m.phase()), gap = G * k.gap, g = R.g, run = k.run, drv = k.driven;
       // front surfaces of parts turning positively about the shaft line move down
-      if (kind === 'cone') { // half section above the centre line, outside view below
-        R.rect(-42, -1.6, 34, 3.2, 'steel', 1); R.rect(-8 + gap, -1.6, 50 - gap, 3.2, 'steel', 1);
-        const cup = [[-20, 2], [-20, 15], [-4, 15], [-4, 11], [-12, 6], [-12, 2]];
-        const cone = [[-12 + gap + 0.15, 2], [-12 + gap + 0.15, 6], [-4 + gap + 0.15, 11], [-4 + gap, 13], [6 + gap, 13], [6 + gap, 8], [9 + gap, 8], [9 + gap, 5], [12 + gap, 5], [12 + gap, 2]];
-        R.poly(cup, 'iron', 1.1); R.hatchPoly(cup, 1.4); R.poly(cone, 'brass', 1.1); R.hatchPoly(cone, 1.4);
-        const gg = R.g; gg.save(); gg.beginPath(); gg.rect(-30, -20, 60, 18.4); gg.clip();
-        drumSide(R, -12, -1.6, 16, 30, -run / 15, { r: 15, fill: 'iron', shaft: false });
-        drumSide(R, 1 + gap, -1.6, 10, 26, -drv / 13, { r: 13, fill: 'brass', shaft: false }); gg.restore();
-        R.rect(-30, -1.6, 60, 0.01, null, 0.6); R.dash(-40, 0, 40, 0);
-        // bell-crank lever: its fork sits in the collar's groove
-        const fx = 10.5 + gap; R.line(fx, -4, fx, -14, 2.2); R.line(fx, -14, 22, -22, 2.2); R.pinAt(fx + 1.2, -14.8); R.circle(22, -22, R.lw(3.4), 'paper', 1);
+      if (kind === 'cone') { // section above the centre line, outside view below
+        // the driving shaft ends inside the left-hand disk's eye; the driven shaft starts there, and only the right-hand disk slides on it
+        drumSide(R, -28, 0, 28, 3.2, -run / 1.6, { r: 1.6, fill: 'steel', shaft: false }); drumSide(R, 14, 0, 56, 3.2, -drv / 1.6, { r: 1.6, fill: 'steel', shaft: false });
+        const left = [[-20, 1.6], [-20, 17], [-4, 17], [-4, 14.2], [-11, 13.4], [-11, 11.4], [-4, 11.4], [-4, 9], [-15, 9], [-15, 5], [-9, 5], [-9, 1.6]];
+        const right = [[1, 2.5], [1, 11.5], [-10.9, 11.5], [-10.9, 13.3], [-1, 14.4], [5, 14.4], [5, 5], [12.5, 5], [12.5, 3.2], [15.7, 3.2], [15.7, 5], [17.3, 5], [17.3, 2.5]].map(([x, y]) => [x + gap, y]);
+        g.save(); g.beginPath(); g.rect(-30, -20, 60, 18.4); g.clip(); // the outside: the rim that goes into the groove, then the left-hand disk over it
+        drumSide(R, -3 + gap, 0, 16, 28.8, -drv / 14.4, { r: 14.4, fill: 'brass', shaft: false }); R.rect(5 + gap, -5, 7.5, 10, 'brass', 1); g.translate(11.1 + gap, 0); grooved(R, 0, 'brass'); g.translate(-11.1 - gap, 0);
+        drumSide(R, -12, 0, 16, 34, -run / 17, { r: 17, fill: 'iron', shaft: false }); g.restore();
+        R.poly(left, 'iron', 1.1); R.hatchPoly(left, 1.4); R.poly(right, 'brass', 1.1); R.hatchPoly(right, 1.4);
+        R.rect(0, 1.6, 26, 0.9, 'steel', 0.8); // the feather, fixed in the shaft; the disk's eye slides along it
       } else if (kind === 'jaw') {
         R.rect(-42, -1.6, 84, 3.2, 'steel', 1);
         // the gear, driven by the pinion above, and its half of the clutch, loose on the shaft
@@ -524,24 +547,25 @@
         drumSide(R, -16, 0, 14, 16, -run / 8, { r: 8, fill: 'iron', shaft: false }); jawFace(R, -9, 1, 3, 8, run, n, false, 'iron');
         // the sliding half on the feather
         const x1 = -6 + gap; jawFace(R, x1, -1, 3, 8, drv, n, true, 'brass'); drumSide(R, x1 + 6, 0, 12, 16, -drv / 8, { r: 8, fill: 'brass', shaft: false });
-        R.rect(x1 + 12, -5, 3, 10, 'brass', 1);
-        const fx = x1 + 13.5; R.line(fx, -6, fx, -16, 2.2); R.line(fx, -16, 24, -24, 2.2); R.pinAt(fx, -16); R.circle(24, -24, R.lw(3.4), 'paper', 1);
+        grooved(R, x1 + 12, 'brass');
         drumSide(R, 32, 0, 18, 3.2, -drv / 1.6, { r: 1.6, fill: 'steel', shaft: false });
       } else { // disk clutch: two studs on the left disk enter two holes in the right disk
-        R.rect(-42, -1.6, 84, 3.2, 'steel', 1);
+        const x1 = -2 + gap, studs = near => { for (let i = 0; i < n; i++) { const b = run + i * P + PI / 2; if (Math.sin(b) >= 0 === near) R.rect(-7, 8 * Math.cos(b) - 1.2, 9, 2.4, 'steel', 0.9); } };
+        studs(false); R.rect(-42, -1.6, 84, 3.2, 'steel', 1); studs(true); // the far stud passes behind the shaft, the near one in front
         drumSide(R, -10, 0, 6, 28, -run / 14, { r: 14, fill: 'iron', shaft: false });
-        const x1 = -2 + gap;
-        // studs: seen where they are on the near half of the disk
-        for (let i = 0; i < n; i++) { const b = run + i * P + PI / 2, y = 8 * Math.cos(b), near = Math.sin(b) > -0.2;
-          if (near || gap > 0.1) R.rect(-7, y - 1.2, 4.6, 2.4, 'steel', 0.9); }
         drumSide(R, x1 + 3, 0, 6, 28, -drv / 14, { r: 14, fill: 'brass', shaft: false });
-        for (let i = 0; i < n; i++) { const b = drv + i * P + PI / 2, y = 8 * Math.cos(b); if (Math.sin(b) > -0.2) { R.g.save(); R.g.setLineDash([R.lw(3), R.lw(2)]); R.rect(x1, y - 1.3, 4.8, 2.6, null, 0.7); R.g.restore(); } }
-        const fx = x1 + 9; R.rect(x1 + 6, -5, 3, 10, 'brass', 1); R.line(fx, -6, fx, -18, 2.2); R.line(fx, -18, 24, -24, 2.2); R.pinAt(fx, -18); R.circle(24, -24, R.lw(3.4), 'paper', 1);
+        for (let i = 0; i < n; i++) { const b = drv + i * P + PI / 2, y = 8 * Math.cos(b); if (Math.sin(b) > -0.2) { g.save(); g.setLineDash([R.lw(3), R.lw(2)]); R.rect(x1, y - 1.3, 6, 2.6, null, 0.7);
+          if (gap < touch) R.line(2, y - 1.2, 2, y + 1.2, 0.7); g.restore(); } } // the holes, and the stud's end inside
+        grooved(R, x1 + 6, 'brass');
         drumSide(R, 32, 0, 18, 3.2, -drv / 1.6, { r: 1.6, fill: 'steel', shaft: false });
       }
-      R.text(k.on ? 'in gear: both halves turn together' : k.state === 'off' ? 'out of gear: the driven shaft stands' : 'sliding along its feather', 0, -27, { size: 11 });
+      bellCrank(R, F, up, 20, kind === 'disk' ? -0.3 : 0, groove + gap);
+      R.text({ in: 'in gear: both halves turn together', out: 'the lever slides it out along its feather', off: 'out of gear: the driven shaft stands', home: kind === 'cone' ? 'gripping' : 'and slides home into gear',
+        rub: { cone: 'the rim rubs in the groove and is brought up to speed', jaw: 'the jaws rub till they meet the gaps', disk: 'the disk rubs on the studs till its holes meet them' }[kind] }[k.state], 0, -28, { size: 11 });
     });
-    m.rel('in gear the driven half turns with the driver', mm => T(mm.phase()).run, mm => T(mm.phase()).driven, 1, 0.02, mm => T(mm.phase()).on);
+    m.rel('in gear the driven half turns with the driver', mm => T(mm.phase()).run, mm => T(mm.phase()).driven, 1, 0.02, mm => T(mm.phase()).state === 'in');
+    if (kind !== 'cone') m.touch('the halves only slide into one another when jaws and gaps (studs and holes) are in line', mm => { const k = T(mm.phase()); return k.gap * G < touch - 0.02 ? wrap((k.run - k.driven) * n) / n : 0; }, 0.01);
+    m.touch('the lever’s stud reaches the collar’s groove', mm => { const x = groove + G * T(mm.phase()).gap - F[0], y = F[1] + Math.sqrt(up * up - x * x); return Math.max(0, y + 3.2, -5 - y); }, 0.01); // between the bottom of the groove and its flanges’ rims
     m.setView(-44, -30, 44, 30);
   }
   // three bevels sharing their apex at `ap`: C on the upright shaft above, the two on the horizontal shaft facing each other.
@@ -576,5 +600,5 @@
   window.SCENES = S;
   // helpers shared with the other scene files (js/scenes-*.js), which add to or replace entries in window.SCENES
   window.SCENES3D = [25, 26, 28, 29, 31, 42, 43, 50, 51, 53, 95, 204, 219, 226, 234, 237, 272, 298, 299, 300, 301]; // movements with a 3D view (js/view3d.js)
-  window.SceneKit = Object.assign(window.SceneKit || {}, { S, CEIL, MechKit_rot, PI, TAU, anchorEscapement, arcPts, band, beltPair, bevelElev, bevelPair, bevelTrio, cc, clamp, clutch, clutchTiming, cones, deg, drumSide, escapementScene, fourBar, gearEdge, geneva, jawFace, loopPath, mod, pairSide, pawl, piecewise, pointIn, pulleyAt, ratchetOutline, ratchetScene, rollingGears, rollingTable, ropes, sawR, shiftScene, smooth, stages, tangentLine, thirdSystem, toothed, waterWheel, wheelLabel, wrap });
+  window.SceneKit = Object.assign(window.SceneKit || {}, { S, CEIL, MechKit_rot, PI, TAU, anchorEscapement, arcPts, band, bellCrank, beltPair, bevelElev, bevelPair, bevelTrio, cc, clamp, clutch, clutchTiming, cones, deg, drumSide, escapementScene, fourBar, gearEdge, geneva, jawFace, loopPath, mod, pairSide, pawl, piecewise, pointIn, pulleyAt, ratchetOutline, ratchetScene, rollingGears, rollingTable, ropes, sawR, shiftScene, smooth, stages, tangentLine, thirdSystem, toothed, waterWheel, wheelLabel, wrap });
 })();

@@ -245,19 +245,20 @@
       wormBelow(R, -16, 16, W[1] - r, pitch, ph / TAU * pitch + pitch / 2, mm, Rw);
       if (kind === 'weight') { G.save(); G.translate(W[0], W[1]); G.rotate(g); R.rect(0, -1, 22, 2, 'steel', 1); R.circle(27, 0, 6.5, 'iron', 1.2); G.restore(); R.text('D', W[0] + 27 * Math.cos(g), W[1] + 27 * Math.sin(g), { size: 11 }); }
       if (kind === 'tumbler') { G.save(); G.translate(W[0], W[1]); G.rotate(g); const out = arcPts(0, 0, 17, -PI * 0.62, PI * 0.62, 40), inn = arcPts(4.5, 0, 9, PI * 0.5, -PI * 0.5, 30); R.poly(out.concat(inn), 'iron', 1.2); G.restore();
-        const lp = [W[0] + 12 * Math.cos(g), W[1] + 12 * Math.sin(g)]; R.text('E', lp[0], lp[1], { size: 11 }); }
-      if (kind === 'spring') { polyAt(R, cam, W[0], W[1], g, 'iron', 1.2); const E = m._lever[0]; R.circle(E[0], E[1], rr, 'steel', 1); R.circle(E[0], E[1], 0.5, 'ink', 0.4); R.text('A', W[0] - 7 * Math.cos(g), W[1] - 7 * Math.sin(g), { size: 11 }); }
+        const lp = [W[0] + 15.2 * Math.cos(g), W[1] + 15.2 * Math.sin(g)]; R.text('E', lp[0], lp[1], { size: 11 }); }
+      if (kind === 'spring') { polyAt(R, cam, W[0], W[1], g, 'iron', 1.2); const E = m._lever[0]; R.circle(E[0], E[1], rr, 'steel', 1); R.circle(E[0], E[1], 0.5, 'ink', 0.4); R.text('A', W[0] + 7.6 * Math.cos(g + 0.95), W[1] + 7.6 * Math.sin(g + 0.95), { size: 11 }); }
       // the hollow shaft, half cut away, and the pin in the wheel's shaft which drives it
       const ring = arcPts(0, 0, rt, g, g + PI, 20).concat(arcPts(0, 0, rh, g + PI, g, 20)); polyAt(R, ring, W[0], W[1], 0, 'steel', 1);
       R.circle(W[0], W[1], rh - 0.4, 'brass', 1); const pa = pinA(ph); R.circle(W[0] + rho * Math.cos(pa), W[1] + rho * Math.sin(pa), rpin, 'iron', 1);
       R.circle(W[0], W[1], 1, 'paper', 0.9);
-      R.text('B', W[0] - r - 3, W[1] - r + 2, { size: 11 }); R.text('C', W[0] + (rho + 2.2) * Math.cos(pa), W[1] + (rho + 2.2) * Math.sin(pa), { size: 9 });
+      { const a = g + 2.4, rb = r >= 11 ? (6.8 + r - 1) / 2 : Math.max(r, 7.1) + 3; R.text('B', W[0] + rb * Math.cos(a), W[1] + rb * Math.sin(a), { size: 11 }); } // on the wheel’s face, clear of what the shaft carries
+       R.text('C', W[0] + (rho + 2.2) * Math.cos(pa), W[1] + (rho + 2.2) * Math.sin(pa), { size: 9 });
     });
     m.rel('the wheel turns one tooth per turn of the worm', mm2 => mm2.phase(), mm2 => beta(mm2.phase()), 1 / z);
     m.rel('pushed by the pin, the hollow shaft keeps pace with the wheel', mm2 => beta(mm2.phase()), mm2 => gam(mm2.phase()), 1, 0.02, mm2 => mod(beta(mm2.phase()), TAU) < PI + opt.eps - 0.01);
     m.touch('the pin stays within the cut of the hollow shaft', mm2 => { const ph = mm2.phase(), u = gam(ph) - pinA(ph); return u < dp - 1e-6 ? u - dp : u > PI - dp + 1e-6 ? u - (PI - dp) : 0; }, 0.01);
     if (kind === 'spring') m.touch('the roller stays on the cam', mm2 => { const ph = mm2.phase(), la = leverAng(ph), E = [Lp[0] + 34 * Math.cos(la), Lp[1] + 34 * Math.sin(la)]; return polyDist(E, xf(cam, W, gam(ph))) - rr; }, 0.03);
-    m.setView(Math.min(-42, -r - 6), Math.min(-22, -r - 2 * Rw - 3), Math.max(36, r + 6), Math.max(32, r + 4));
+    m.setView(Math.min(-42, -r - 6), Math.min(kind === 'weight' ? -36 : -22, -r - 2 * Rw - 3), Math.max(36, r + 6), Math.max(kind === 'weight' ? 36 : 32, r + 4));
     m.measure('Hollow shaft', () => mod(beta(m.phase()), TAU) < PI + opt.eps ? 'pushed round by the pin' : 'thrown ahead; waits for the pin');
     m.analysis = {
       input: { label: 'Worm', unit: '°', fn: mm2 => mm2.phase() * 180 / PI },

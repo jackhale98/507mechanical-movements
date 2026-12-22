@@ -16,7 +16,7 @@
   let memo = null;
   function design(p) {
     const key = [p.k, p.Rc, p.pen].join(','); if (memo && memo.key === key) return memo.D;
-    const k = Math.round(p.k), Rc = p.Rc, rpg = 0.11 * Rc + 0.1, h = 0.26 * Rc, yE = Rc + rpg - p.pen, yN = Rc + rpg + 1.0, dY = yN - yE, del = 0.35;
+    const k = Math.round(p.k), Rc = p.Rc, rpg = 0.11 * Rc + 0.1, h = Math.max(0.26 * Rc, p.pen + 0.2), /* the racks' teeth are cut deeper than D's reach */ yE = Rc + rpg - p.pen, yN = Rc + rpg + 1.0, dY = yN - yE, del = 0.35;
     const reach = b => { const yc = Rc * Math.cos(b), xc = Rc * Math.sin(b); if (yc + rpg <= yE) return -1e9; return yc >= yE ? xc + rpg : xc + Math.sqrt(rpg * rpg - (yE - yc) * (yE - yc)); };
     const bE = -Math.acos((yE - rpg) / Rc), xE = Rc * Math.sin(bE);
     let bM = 0, xM = -1e9; for (let i = 0; i <= 4000; i++) { const b = i / 4000 * 1.5; const r = reach(b); if (r > xM) { xM = r; bM = b; } }
@@ -104,5 +104,4 @@
     { key: 'Rc', label: 'Radius of D’s teeth', min: 6, max: 12, step: 0.5, value: 8.5, unit: 'mm' },
     { key: 'pen', label: 'Depth the teeth reach into a rack', min: 1, max: 3, step: 0.1, value: 1.9, unit: 'mm' }
   ];
-  S[84].feasible = p => p.pen > 0.26 * p.Rc - 0.2 ? 'The teeth would reach the bottom of the rack’s spaces.' : null;
 })();

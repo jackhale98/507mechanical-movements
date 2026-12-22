@@ -545,45 +545,53 @@
     m.setView(-22, -20, 36, 20);
   }
   function beamPawls(m, o = {}) {
-    const z = o.z ?? 36, p = TAU / z, RA = 15, h = 2, r0 = RA - h, Ap = [0, 21], Lam = o.swing ?? 0.16;
-    const pins = [[-13, 21], [11, 21]], Ls = [16.2, 17.5];
-    const pinAt = (i, l) => xf([pins[i]], Ap, l, Ap)[0];
+    const z = o.z ?? 36, nT = o.take ?? 2, p = TAU / z, RA = 15, h = 2, r0 = RA - h, Ap = [0, 21];
+    // pawl 0 hangs from the beam's right joint and lies over the wheel's top, pawl 1 from the left joint and hangs down its left side: each
+    // pulls the wheel round clockwise as its joint rises. The joints are placed so that the two pull through nearly the same arc.
+    const pins = [[11.5, 21], [-5.9, 21]], Ls = pins.map(q => Math.sqrt(q[0] ** 2 + q[1] ** 2 - r0 * r0)); // long enough to pull square to the radius
+    let Lam = 0.2;
+    const lev = t => Lam * Math.sin(t), joint = (i, t) => xf([pins[i]], Ap, lev(t), Ap)[0];
     const rOf = u => r0 + h * mod(u, p) / p;          // in the wheel's frame: a face at every multiple of p, the back rising anticlockwise
-    const tipAt = (i, l, b) => { const P = pinAt(i, l); let r = r0 + 0.2, q; for (let k = 0; k < 4; k++) { q = cc(P, Ls[i], [0, 0], r, -1); r = rOf(Math.atan2(q[1], q[0]) - b) + 0.05; } return q; };
-    const lev = t => Lam * Math.sin(t);
-    const N = 1200, T = TAU;
-    const tab = tabulate(T, N, { b: 0, k: [0, 0], init: true }, (st, t) => {
-      let b = st.b, k = st.k.slice(); const l = lev(t);
-      for (let i = 0; i < 2; i++) { const q = tipAt(i, l, b), u = Math.atan2(q[1], q[0]) - b;
-        if (st.init) k[i] = Math.floor(u / p);
-        if (u < k[i] * p) b = Math.atan2(q[1], q[0]) - k[i] * p;            // the tip drags the face in front of it (clockwise)
-        else if (u > (k[i] + 1) * p) k[i] += 1; }                           // going back, it drops into the next space
-      return { b, k, init: false }; }, st => [st.b], 4);
-    const drift = tab[tab.length - 1][0] - tab[0][0];
-    const beta = t => lookup(tab, T, t, 0, drift);
-    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const u = i * p + j / 6 * (p - 0.002); wheel.push([rOf(u) * Math.cos(u), rOf(u) * Math.sin(u)]); }
+    const tipAng = (i, t) => { const q = cc(joint(i, t), Ls[i], [0, 0], r0 + 0.05, -1); return Math.atan2(q[1], q[0]); }; // a driving tip sits at the root, against a face
+    // the swing that makes the two strokes together a whole number of teeth, and the left pawl's length that sets it down against a face
+    // just as the right one lets go: so each takes up a tooth at the very start of its stroke, and neither runs idle
+    const D = i => i ? tipAng(1, PI / 2) - tipAng(1, 3 * PI / 2) : tipAng(0, -PI / 2) - tipAng(0, PI / 2), L1 = Ls[1];
+    for (let it = 0; it < 8; it++) {
+      { let lo = 0.02, hi = 0.6; for (let i = 0; i < 40; i++) { Lam = (lo + hi) / 2; if (D(0) + D(1) > nT * p) hi = Lam; else lo = Lam; } }
+      const off = L => { Ls[1] = L; return mod(tipAng(1, PI / 2) - tipAng(0, PI / 2) + p / 2, p) - p / 2; }; let best = null; // a true zero, not the wrap of the modulus
+      for (let L = L1 - 3; L < L1 + 3; L += 0.05) { const a = off(L), b = off(L + 0.05); if (a * b <= 0 && Math.abs(a) < p / 4 && Math.abs(b) < p / 4 && (best === null || Math.abs(L - L1) < Math.abs(best - L1))) best = L; }
+      let lo = best, hi = best + 0.05; const sg = Math.sign(off(hi) - off(lo)) || 1; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (off(mid) * sg > 0) hi = mid; else lo = mid; } Ls[1] = (lo + hi) / 2; }
+    const beta = alternating({ ang: tipAng }), f0 = tipAng(0, -PI / 2), drv = t => mod(t + PI / 2, TAU) < PI ? 0 : 1, adv = [D(0), D(1)];
+    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const v = j / 6 * (p - 0.002), u = i * p + v, r = r0 + h * v / p; wheel.push([r * Math.cos(u), r * Math.sin(u)]); }
+    const tipOf = (i, t) => { const b = beta(t) + f0, E = joint(i, t), L = Ls[i], aOf = r => { const q = cc(E, L, [0, 0], r, -1); return Math.atan2(q[1] - E[1], q[0] - E[0]); };
+      const aIn = aOf(r0 + 0.02), dA = wrap(aOf(RA + 0.6) - aIn), at = x => [E[0] + L * Math.cos(aIn + dA * x), E[1] + L * Math.sin(aIn + dA * x)];
+      return at(bis(x => { const q = at(x); return Math.hypot(q[0], q[1]) >= rOf(Math.atan2(q[1], q[0]) - b) - 1e-4; }, 0, 1, 30)); }; // the pawl lies down on the teeth
+    // a pawl's body runs clear of the rim and hooks in at its end
+    const hookAt = q => { const r = Math.hypot(q[0], q[1]), k = (RA + 1.8) / r; return [q[0] * k, q[1] * k]; };
     m.baseSpeed = o.speed ?? 1.2;
-    m.drawOver(R => { const t = m.phase(), l = lev(t), b = beta(t), G = R.g;
+    m.drawOver(R => { const t = m.phase(), b = beta(t) + f0, G = R.g;
       G.save(); G.rotate(b); R.poly(wheel, 'brass', 1.1); R.circle(0, 0, r0 - 1.5, null, 0.8); for (let i = 0; i < 6; i++) { G.save(); G.rotate(i * PI / 3); R.rect(0, -0.5, r0 - 1.6, 1, 'brass', 0.6); G.restore(); } R.circle(0, 0, 2.2, 'brass', 1); G.restore();
       // the A-frame in front of the wheel
       R.poly([[-2.5, 22], [2.5, 22], [16, -19], [11, -19], [1.2, 12], [-1.2, 12], [-11, -19], [-16, -19]], 'wood', 1.1);
       R.poly([[-5.5, 2], [5.5, 2], [6.5, -1.5], [-6.5, -1.5]], 'wood', 1); R.circle(0, 0, 1.3, 'steel', 1); R.ground(-22, -19, 22, -19);
-      for (let i = 0; i < 2; i++) { const P = pinAt(i, l), q = tipAt(i, l, b); R.line(P[0], P[1], q[0], q[1], 4); R.line(P[0], P[1], q[0], q[1], 2.4, 'steel'); }
-      const e0 = pinAt(0, l), e1 = xf([[32, 21]], Ap, l, Ap)[0]; R.line(e0[0], e0[1], e1[0], e1[1], 4.2); R.line(e0[0], e0[1], e1[0], e1[1], 2.6, 'wood');
-      for (let i = 0; i < 2; i++) { const P = pinAt(i, l); R.circle(P[0], P[1], R.lw(3), 'paper', 1); } R.pinAt(Ap[0], Ap[1]);
-      R.text('A', 19, -2, { size: 12 }); R.text('B', 30, 25.5, { size: 12 });
+      for (let i = 0; i < 2; i++) { const P = joint(i, t), q = tipOf(i, t), line = [P, hookAt(q), q]; R.polyline(line, 'ink', 4); R.polyline(line, 'steel', 2.4); }
+      const e0 = joint(1, t), e1 = xf([[32, 21]], Ap, lev(t), Ap)[0]; R.line(e0[0], e0[1], e1[0], e1[1], 4.2); R.line(e0[0], e0[1], e1[0], e1[1], 2.6, 'wood');
+      for (let i = 0; i < 2; i++) { const P = joint(i, t); R.circle(P[0], P[1], R.lw(3), 'paper', 1); } R.pinAt(Ap[0], Ap[1]);
+      R.text('A', 19, -2, { size: 12 }); R.text('B', 30, 25.5 + 30 * Math.sin(lev(t)), { size: 12 });
     });
+    m.touch('the driving pawl stays against its face', mm => { const t = mm.phase(); return mod(tipAng(drv(t), t) - beta(t) - f0 + p / 2, p) - p / 2; }, 1e-6);
+    m.touch('the returning pawl never cuts into a tooth', mm => { const t = mm.phase(), q = rotP(tipOf(1 - drv(t), t), -(beta(t) + f0)); return Math.min(0, sdist(q, wheel)); }, 0.06);
+    m.touch('the pawls’ bodies run clear of the wheel', mm => { const t = mm.phase(); return Math.min(0, ...[0, 1].map(i => segDist([0, 0], joint(i, t), hookAt(tipOf(i, t))) - RA)); }, 0.01);
     m.touch('the wheel only turns one way (clockwise)', mm => Math.max(0, beta(mm.phase()) - beta(mm.phase() - 0.01)), 1e-9);
-    m.touch('a whole number of teeth per double stroke', () => { const x = drift / p; return x - Math.round(x); }, 1e-6);
-    const half = Math.round(tab.length / 2), adv1 = tab[0][0] - tab[half][0], adv2 = tab[half][0] - tab[tab.length - 1][0];
-    m.touch('both strokes drive: the wheel advances on the left pawl\u2019s stroke and on the right\u2019s', () => Math.min(adv1, adv2) > p * 0.5 ? 0 : 1, 0.5);
-    m.measure('Teeth per double stroke', () => String(Math.round(-drift / p)));
-    m.setView(-26, -21, 36, 27);
+    m.touch('a whole number of teeth per double stroke', () => beta(TAU) - beta(0) + nT * p, 1e-6);
+    m.touch('each pawl does its share: neither drives less than two fifths of the way', () => Math.max(0, 0.4 - Math.min(...adv) / (adv[0] + adv[1])), 1e-9);
+    m.measure('Teeth per double stroke', () => String(nT));
+    m.setView(-26, -21, 36, 28 + 32 * Math.sin(Lam));
     m.analysis = {
       input: { label: 'Beam B', unit: '°', fn: mm => lev(mm.phase()) * 180 / PI },
       outputs: [{ label: 'Ratchet-wheel (clockwise)', unit: '°', fn: mm => -beta(mm.phase()) * 180 / PI }],
-      keys: ['travel', 'dwell'],
-      extra: [{ label: 'Teeth per double stroke', unit: '', reduce: 'value', fn: () => Math.round(-drift / p), digits: 0 }]
+      keys: ['travel', 'dwell', 'ratio'],
+      extra: [{ label: 'Swing of the beam, each way (worked out)', unit: '°', reduce: 'value', fn: () => Lam * 180 / PI, digits: 1 }, { label: 'Share of the turn made on the right pawl’s stroke', unit: '', reduce: 'value', fn: () => adv[0] / (adv[0] + adv[1]), digits: 2 }]
     };
   }
   /* closed form: the upper arm's pawl drives while B moves right, the lower's while it moves left. Each stroke is made exactly one
@@ -603,7 +611,7 @@
       for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (off(mid) * sg > 0) hi = mid; else lo = mid; } Lp1 = (lo + hi) / 2; }
     const beta = alternating({ ang: armA });
     const f0 = tipAng(0, -PI / 2) - 0.0;     // a face under the upper pawl's tip when its stroke begins
-    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const u = i * p + j / 6 * (p - 0.002); wheel.push([rOf(u) * Math.cos(u), rOf(u) * Math.sin(u)]); }
+    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const v = j / 6 * (p - 0.002), u = i * p + v, r = r0 + h * v / p; wheel.push([r * Math.cos(u), r * Math.sin(u)]); }
     const tipOf = (i, t) => { const b = beta(t) + f0, E = armEnd(i, t), L = i ? Lp1 : Lp0, aOf = r => { const q = cc(E, L, [0, 0], r, -1); return Math.atan2(q[1] - E[1], q[0] - E[0]); };
       const aIn = aOf(r0 + 0.02), aOut = aOf(RA + 0.6), at = x => { const a = aIn + (aOut - aIn) * x; return [E[0] + L * Math.cos(a), E[1] + L * Math.sin(a)]; };
       const out = x => { const q = at(x); return Math.hypot(q[0], q[1]) >= rOf(Math.atan2(q[1], q[0]) - b) - 1e-4; }; return at(bis(out, 0, 1, 30)); }; // the pawl lies down on the teeth
@@ -737,7 +745,7 @@
       for (let i = 0; i < 400; i++) { const a = 3 + i * 0.0125, b = a + 0.0125, fa = off(a), fb = off(b); if (fa * fb <= 0 && Math.abs(fa) < p / 4 && Math.abs(fb) < p / 4) { lo = a; hi = b; break; } }
       const sg = Math.sign(off(hi) - off(lo)) || 1; for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (off(mid) * sg > 0) hi = mid; else lo = mid; } Lp1 = (lo + hi) / 2; }
     const beta = alternating({ ang: armA }), f0 = tipAt(0, -PI / 2);
-    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const u = i * p + j / 6 * (p - 0.002); wheel.push([rOf(u) * Math.cos(u), rOf(u) * Math.sin(u)]); }
+    const wheel = []; for (let i = 0; i < z; i++) for (let j = 0; j <= 6; j++) { const v = j / 6 * (p - 0.002), u = i * p + v, r = r0 + h * v / p; wheel.push([r * Math.cos(u), r * Math.sin(u)]); }
     const tipOf = (i, t) => { const b = beta(t) + f0, E = rel(armEnd(i, t)), L = Lp(i), aOf = r => { const q = cc(E, L, [0, 0], r, -1); return Math.atan2(q[1] - E[1], q[0] - E[0]); };
       const aIn = aOf(r0 + 0.02), aOut = aOf(RA + 0.6), at = x => { const a = aIn + (aOut - aIn) * x; return [E[0] + L * Math.cos(a), E[1] + L * Math.sin(a)]; };
       const q = at(bis(x => { const c = at(x); return Math.hypot(c[0], c[1]) >= rOf(Math.atan2(c[1], c[0]) - b) - 1e-4; }, 0, 1, 30)); return [q[0] + Ac[0], q[1] + Ac[1]]; };
@@ -841,7 +849,6 @@
   S[78] = m => beamPawls(m, m.params);
   S[78].params = [
     { key: 'z', label: 'Teeth on the ratchet-wheel', min: 30, max: 48, step: 1, value: 36, unit: '' },
-    { key: 'swing', label: 'Swing of the beam each way', min: 0.12, max: 0.3, step: 0.01, value: 0.16, unit: 'rad' }
+    { key: 'take', label: 'Teeth taken at each double stroke', min: 2, max: 3, step: 1, value: 2, unit: '' }
   ];
-  S[78].feasible = p => p.swing * 24 < 15 * 2 * Math.PI / p.z ? 'The beam swings too little for each pawl to pass a whole tooth: swing it further or use finer teeth.' : null;
 })();

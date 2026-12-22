@@ -268,7 +268,8 @@
     const tap = (c, La) => { const a = -c + deg(o.tapAt ?? 0) + PI / 2; return [Cc, [Cc[0] + La * Math.cos(a), Cc[1] + La * Math.sin(a)]]; }; // c: C's turning (clockwise), the tappet points up at c = 0
     // the tappet's length, D's motion, the lever's and C's notch depend only on the dimensions: worked out once (they are slow)
     const { La, tab, drift, sOf, lever, eL, Cpts, rimMax } = studGeo.get(n) || (() => {
-      const run = (La, N = 5760) => tabulate(TAU, N, { s: 0 }, (st, c) => { let s0 = st.s; const [A, B] = tap(c, La);
+      const run = (La, N = 5760) => tabulate(TAU, N, { s: 0 }, (st, c) => { let s0 = st.s; const [A, B] = tap(c, La); if (B[0] < 0.6) return st; // the tappet points away from D
+       
         for (const q of studs(s0)) if (segDist(q, A, B) < rst + wt / 2) { s0 = s0 + bis(x => studs(s0 + x).every(q2 => segDist(q2, A, B) >= rst + wt / 2), 0, pD); }
         return { s: s0 }; }, st => [st.s], 2);
       // the tappet's length is chosen so that one stroke moves D exactly one stud space
@@ -276,7 +277,7 @@
       const La = (lo + hi) / 2, tab = run(La), drift = tab[tab.length - 1][0] - tab[0][0];
       const sOf = c => lookup(tab, TAU, c, 0, drift);
       // the lever: turned clockwise (finger out) just as far as the studs require
-      const finAt = l => xf(fin, L, l, L), need = c => { const st = studs(sOf(c)), ok = l => { const f = finAt(-l); return st.every(q => sdist(q, f) >= rst); }; return bis(ok, 0, 0.5, 26); };
+      const finAt = l => xf(fin, L, l, L), need = c => { const st = studs(sOf(c)).filter(q => q[0] < 14.5 && q[1] < -5) /* those near the finger */, ok = l => { const f = finAt(-l); return st.every(q => sdist(q, f) >= rst); }; return bis(ok, 0, 0.5, 26); };
       // the studs thrust the finger out (need); the lever stays where it is left until the far side of C's notch (rimMax) brings it back.
       // The notch is shaped from rimMax: it opens before the stroke, is as deep as the deepest thrust, and ramps back after it.
       const NL = 2880, nd = Array.from({ length: NL + 1 }, (_, i) => need(i / NL * TAU));
@@ -303,7 +304,7 @@
       R.circle(Cc[0], Cc[1], 3.6, 'steel', 1); R.circle(Cc[0], Cc[1], 1.3, 'paper', 1);
       const lp = xf([[-8.9, -13.3], [-7.6, -12.2], [-2, -14.6], [0, -15.3], fin[0], fin[1], fin[2], fin[3], fin[4], [3, -18.6], [0, -19.8], [-2.4, -19.4], [-8.4, -13.8]], L, l, L);
       R.poly(lp, 'iron', 1.1); const e = eL(c); R.circle(e[0], e[1], rEnd, 'iron', 1.1); R.pinAt(L[0], L[1]);
-      R.text('A', Cc[0] + 9 * Math.cos(ta) - 2.6 * Math.sin(ta), Cc[1] + 9 * Math.sin(ta) + 2.6 * Math.cos(ta), { size: 11 }); R.text('C', Cc[0] - 6, Cc[1] - 6, { size: 12 }); R.text('D', Dc[0] + 0.5, Dc[1] - 6, { size: 12 });
+      R.text('A', Cc[0] + 6.6 * Math.cos(ta), Cc[1] + 6.6 * Math.sin(ta), { size: 11 }); R.text('C', Cc[0] - 6, Cc[1] - 6, { size: 12 }); R.text('D', Dc[0] + 0.5, Dc[1] - 6, { size: 12 });
     });
     m.touch('one stud space per turn of C', () => drift - pD, 1e-6);
     m.touch('the tappet never passes through a stud', mm => { const c = mm.phase(), [A, B] = tap(c, La); return Math.min(0, ...studs(sOf(c)).map(q => segDist(q, A, B) - rst - wt / 2)); }, 0.03);

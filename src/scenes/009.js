@@ -68,7 +68,7 @@
       input: { label: 'Upper cone', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Lower cone', unit: '°', fn: mm => thB(mm.phase()) * deg }, { label: 'Belt position along the cones', unit: 'mm', fn: mm => uOf(mm.phase()) * Lx, force: false /* no force block: the belt is shifted along the cones to choose a speed, not driven by the cone */ }],
       keys: ['ratio'], cycle: Tu,
-      extra: [{ label: 'Speed of the lower shaft, slowest', unit: '× the upper', reduce: 'value', fn: () => vmin, digits: 2 }, { label: 'fastest', unit: '× the upper', reduce: 'value', fn: () => vmax, digits: 2 },
+      extra: [{ label: 'Slowest, with the belt at the very end of the cones', unit: '× the upper', reduce: 'value', fn: () => vmin, digits: 2 }, { label: 'Fastest, at the other end', unit: '× the upper', reduce: 'value', fn: () => vmax, digits: 2 },
         { label: 'Lower cone’s swelling beyond a straight cone, most', unit: 'mm', reduce: 'value', fn: () => { let w = 0; for (let i = 0; i <= 40; i++) { const u = i / 40; w = Math.max(w, rB(u) - (rB(0) + (rB(1) - rB(0)) * u)); } return w; } }]
     };
     m.measure('Lower shaft speed', () => (rT(uOf(m.phase())) / rB(uOf(m.phase()))).toFixed(2) + ' × the upper');

@@ -25,8 +25,8 @@
     };
   };
   S[34].params = [
-    { key: 'zR', label: 'Teeth on the annular wheel', min: 24, max: 80, step: 1, value: 48, unit: '' },
-    { key: 'zP', label: 'Teeth on the pinion', min: 8, max: 60, step: 1, value: 18, unit: '' },
+    { key: 'zR', label: 'Teeth on the annular wheel', min: 28, max: 80, step: 1, value: 48, unit: '' },
+    { key: 'zP', label: 'Teeth on the pinion', min: 8, max: 38, step: 1, value: 18, unit: '' },
     { key: 'mod', label: 'Module (tooth size)', min: 0.6, max: 2, step: 0.1, value: 1.3, unit: 'mm' }
   ];
   S[34].feasible = p => p.zR - p.zP < 10 ? 'The annular wheel needs ten teeth or more than the pinion, or their tips foul each other as they leave the mesh.' : null;

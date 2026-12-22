@@ -462,7 +462,7 @@
       input: { label: 'Mutilated gear C', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Gear A', unit: '°', fn: mm => aA(mm.phase()) * 180 / PI }, { label: 'Gear B', unit: '°', fn: mm => aB(mm.phase()) * 180 / PI }],
       keys: ['travel', 'dwell', 'ratio'],
-      extra: [{ label: 'Each of A and B turns per turn of C', unit: '°', reduce: 'value', fn: () => nT * 360 / z, digits: 1 }],
+      extra: [{ label: 'Each of A and B turns per turn of C', unit: '°', reduce: 'value', fn: () => nT * 360 / z, digits: 1 }, { label: 'Teeth left on C', unit: '', reduce: 'value', fn: () => nT, digits: 0 }],
       notes: ['A and B are shown turning the same way here as numbers; seen along their common shaft line they turn opposite ways, one at a time.']
     };
   }
@@ -837,10 +837,9 @@
   /* ================= 74: mutilated bevel gear ================= */
   /* C, on an upright shaft, has teeth round a little under half its circumference. Turning steadily, its teeth pass first under A
      and turn it, then under B and turn it the other way; between, each stands. Elevation, as Brown draws it (orthographic). */
-  S[74] = m => mutBevel(m, m.params);
+  S[74] = m => mutBevel(m, { z: m.params.z, teeth: m.params.z / 2 - m.params.less });
   S[74].params = [
-    { key: 'z', label: 'Teeth on a whole gear (all three alike)', min: 16, max: 36, step: 1, value: 24, unit: '' },
-    { key: 'teeth', label: 'Teeth left on C (fewer than half)', min: 2, max: 17, step: 1, value: 11, unit: '' }
+    { key: 'z', label: 'Teeth on a whole gear (all three alike)', min: 16, max: 36, step: 2, value: 24, unit: '' },
+    { key: 'less', label: 'Teeth on C, fewer than half by', min: 1, max: 6, step: 1, value: 1, unit: '' } // one at least, or it is still in mesh with A when it meets B
   ];
-  S[74].feasible = p => p.teeth > p.z / 2 - 1 ? 'C’s teeth must cover less than half its rim, less a tooth: otherwise it would still be in mesh with A when it meets B, and the two would lock.' : null;
 })();

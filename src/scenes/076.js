@@ -498,7 +498,7 @@
       const straight = PI - l, tj = okJ(straight) ? straight : straight + bis(x => okJ(straight + x), 0, 1.5, 24); // folds downward to pass the teeth
       G.save(); G.translate(E[0], E[1]); G.rotate(tj); R.poly([[0, -0.9], [jl, -0.6], [jl, 0.6], [0, 0.9]], 'steel', 1); G.restore(); R.circle(E[0], E[1], 0.6, 'paper', 0.8);
       R.pinAt(C[0], C[1]);
-      R.text('A', Ac[0] - 1, Ac[1] - 6, { size: 12 }); R.text('B', E[0] + 1, E[1] - 4, { size: 11 }); R.text('C', C[0] + 2.5, C[1] - 3.8, { size: 11 }); if (dv > deg(9) && dv < deg(70)) R.text('D', dq[0] + 2.6, dq[1] + 2, { size: 11 });
+      R.text('A', Ac[0] - 1, Ac[1] - 6, { size: 12 }); R.text('B', E[0] + 1, E[1] - 4, { size: 11 }); R.text('C', C[0], C[1] + 3.6, { size: 11 }); if (dv > deg(9) && dv < deg(70)) R.text('D', dq[0] + 2.6, dq[1] + 2, { size: 11 });
     });
     m.touch('one tooth per turn of the large wheel', () => alpha(TAU + 1e-6) - alpha(1e-6) - p, 1e-6);
     m.touch('A only turns forwards (anticlockwise)', mm => Math.min(0, alpha(mm.phase()) - alpha(mm.phase() - 0.01)), 1e-9);

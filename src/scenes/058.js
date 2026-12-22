@@ -13,8 +13,8 @@
       const gi = own[drvPulley], wTop = v / rp, wOut = -wTop * G[gi][1] / G[gi][2];
       w.out = wOut; G.forEach((g, j) => { w['g' + j] = -wOut * g[2] / g[1]; }); w.p0 = w.g2; w.p1 = w.g1; w.p2 = w.g0; return { w, band: PX[drvPulley], label }; };
     const stg = [st(3, 'band on the loose pulley: the shaft below stands'), st(2, 'first speed: small gear drives'), st(1, 'second speed'), st(0, 'third speed: large gear drives')];
-    const big = Math.max(...G.map(g => g[2])), yLow = -C - big - 2;
-    shiftScene(m, { view: [-46, Math.min(-46, yLow - 2), 40, 42], labelY: Math.min(-44, yLow),
+    const big = Math.max(...G.map(g => g[2])), yLow = -C - big - 5;
+    shiftScene(m, { view: [-46, Math.min(-46, yLow - 3), 40, 42], labelY: Math.min(-44, yLow),
       stages: stg,
       checks: [['first speed: ' + G[0][1] + ' : ' + G[0][2], 'p2', 'out', -G[0][1] / G[0][2], s2 => s2 === 1], ['second speed: ' + G[1][1] + ' : ' + G[1][2], 'p1', 'out', -G[1][1] / G[1][2], s2 => s2 === 2],
         ['third speed: ' + G[2][1] + ' : ' + G[2][2], 'p0', 'out', -G[2][1] / G[2][2], s2 => s2 === 3]],
@@ -24,11 +24,11 @@
         PX.forEach((x, j) => drumSide(R, x, 0, 8, 2 * rp, -A('p' + j), { r: rp, shaft: false, fill: j === 3 ? 'steel' : 'iron' }));
         drumSide(R, 1.5, 30, 38, 12, -A('band'), { r: 6, shaft: false }); R.rect(-20, 29, 3, 2, 'steel', 1); R.rect(20.5, 29, 5, 2, 'steel', 1);
         const bx = pv.band + (st2.band - pv.band) * f; R.rect(bx - 3, rp, 6, 24 - rp, 'band', 1);
-        R.text('main', 0, -10, { size: 9 }); }
+        R.text('main shaft', 6, -10, { size: 9 }); }
     });
     const D = stg.map(() => 3.6), ang = (t, k) => piecewise(t, D, stg.map(q => q.w[k] || 0));
     m.analysis = {
-      input: { label: 'Driving band', unit: 'mm', fn: mm => v * mm.phase() },
+      input: { label: 'Pulley that the band is on', unit: '°', fn: mm => v * mm.phase() / rp * deg },
       outputs: [{ label: 'Shaft below', unit: '°', fn: mm => ang(mm.phase(), 'out') * deg }],
       keys: ['ratio', 'dwell'], cycle: 3.6 * stg.length,
       extra: G.map((g, j) => ({ label: ['First', 'Second', 'Third'][j] + ' speed, shaft below ÷ pulley', unit: '', reduce: 'value', fn: () => g[1] / g[2], digits: 3 }))

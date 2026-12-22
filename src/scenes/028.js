@@ -30,10 +30,10 @@
     m.measure('Speed of the small wheel', () => (rOf(m.phase()) / rw).toFixed(2) + ' × the disk');
   };
   S[28].params = [
-    { key: 'RD', label: 'Disk radius', min: 16, max: 40, step: 1, value: 28, unit: 'mm' },
+    { key: 'RD', label: 'Disk radius', min: 26, max: 48, step: 1, value: 28, unit: 'mm' },
     { key: 'rw', label: 'Small wheel radius', min: 2, max: 12, step: 0.5, value: 6, unit: 'mm' },
-    { key: 'rmin', label: 'Small wheel slid in to', min: 4, max: 30, step: 0.5, value: 8, unit: 'mm' },
-    { key: 'rmax', label: 'Small wheel slid out to', min: 6, max: 38, step: 0.5, value: 24, unit: 'mm' }
+    { key: 'rmin', label: 'Small wheel slid in to', min: 4, max: 20, step: 0.5, value: 8, unit: 'mm' },
+    { key: 'rmax', label: 'Small wheel slid out to', min: 10, max: 26, step: 0.5, value: 24, unit: 'mm' }
   ];
   S[28].feasible = p => p.rmin >= p.rmax ? 'The wheel must slide out further than it slides in.' : p.rmax + 1.5 > p.RD ? 'Slid that far out the small wheel would run off the edge of the disk.' : p.rmin < 4 ? 'The small wheel cannot come nearer the centre than the disk’s shaft.' : null;
 })();

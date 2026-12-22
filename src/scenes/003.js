@@ -21,12 +21,17 @@
     const drumAng = ph => -ph * rB / rd;
     m.rel('drum turns rB/rd as fast as the pulley, its near face running down with the belt', mm => mm.phase(), mm => drumAng(mm.phase()), -rB / rd);
     m.touch('both runs come down onto the drum', () => Math.max(0, Math.abs(G1[0] - rg - D[0]) - 8, Math.abs(G2[0] - rg - D[0]) - 8), 0.001);
+    // the belt's length: the two runs over their guides, the way round the pulley's far side, and half round the drum
+    const run = pts => pts.reduce((s, q, i) => i ? s + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0, 0), at = q => Math.atan2(q[1] - B[1], q[0] - B[0]);
+    let over = at(front[0]) - at(rear[rear.length - 1]); while (over < 0) over += 2 * PI;
+    const beltL = run(front) + run(rear) + rd + rB * over + PI * rd;
     m.setView(...grow([-40, -48, 40, 38], [G1[0] - rg - 12, D[1] - rd - 12, B[0] + rB + 4, Math.max(36, B[1] + rB) + 2]));
     m.analysis = {
       input: { label: 'Pulley', unit: '°', fn: mm => mm.phase() * deg },
       outputs: [{ label: 'Drum', unit: '°', fn: mm => drumAng(mm.phase()) * deg }],
       keys: ['ratio'],
-      extra: [{ label: 'Belt speed per turn of the pulley', unit: 'mm', reduce: 'value', fn: () => 2 * PI * rB }]
+      extra: [{ label: 'Belt speed per turn of the pulley', unit: 'mm', reduce: 'value', fn: () => 2 * PI * rB },
+        { label: 'Belt length', unit: 'mm', reduce: 'value', fn: () => beltL, digits: 0 }]
     };
   };
   S[3].params = [
