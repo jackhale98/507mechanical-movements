@@ -806,8 +806,9 @@
     const w = ph => { const f = mod(ph, TAU); if (f < phE) return 0; if (f < phR) return wDrive(f); return Math.min(0, wR + Af * (f - phR) ** 2); };
     const camA = ph => face(ph) + 0.04;
     m.baseSpeed = o.speed ?? 0.8;
-    m.drawUnder(R => { R.poly([[-3, 2], [3, 2], [13, -24], [8, -24], [0, -6], [-8, -24], [-13, -24]], 'wood', 1.1); R.rect(-24, -24, 4, 40, 'wood', 1.1); R.rect(-24, 16, 44, 3, 'wood', 1.1); R.ground(-30, -24, 26, -24);
-      R.rect(-20, ys, 6, 3, 'iron', 1); R.hatchRect(-20, ys, 6, 3, 1.1); }); // the fixed stop, on the post
+    const xP = -RW - 8, yB = RW + 2, yG = -RW - 8;   // the post's near face, the beam's underside and the floor, all clear of the wheel
+    m.drawUnder(R => { R.poly([[-3, 2], [3, 2], [13, yG], [8, yG], [0, -6], [-8, yG], [-13, yG]], 'wood', 1.1); R.rect(xP - 4, yG, 4, yB - yG, 'wood', 1.1); R.rect(xP - 4, yB, 24 - xP, 3, 'wood', 1.1); R.ground(xP - 8, yG, 32, yG);
+      R.rect(xP, ys, -14 - xP, 3, 'iron', 1); R.hatchRect(xP, ys, -14 - xP, 3, 1.1); }); // the fixed stop, on the post
     m.drawOver(R => { const ph = m.phase(), ww = w(ph), k = kap(ww), G = R.g;
       // the rope, drawn in at the bottom of the wheel and led away to the pump
       G.save(); G.setLineDash([R.lw(5), R.lw(2)]); G.lineDashOffset = -ww * RW; R.line(0, -RW - 0.4, 34, -RW - 0.4, 2.2, 'band'); G.restore(); R.text('to the pump', 26, -RW - 3.5, { size: 9 });
@@ -817,7 +818,7 @@
       // the catch B on its joint
       const pw = rotP(Pc, ww), hp = hookP(ww, k), bp = endB(ww, k); R.polyline([bp, pw, hp], 'ink', 3.6); R.polyline([bp, pw, hp], 'iron', 2.2);
       const hd = rotP([0.9, 1.2], ww + k); R.line(hp[0], hp[1], hp[0] + hd[0], hp[1] + hd[1], 2.6); R.circle(bp[0], bp[1], rB, 'iron', 1); R.circle(pw[0], pw[1], R.lw(3.4), 'paper', 1);
-      R.text('A', 11, 11, { size: 12 }); R.text('B', bp[0] - 2.2, bp[1] - 1.6, { size: 11 }); R.text('C', 2, -5, { size: 11 });
+      R.text('A', 11, 11, { size: 12 }); R.text('B', bp[0] - 3.4, bp[1], { size: 11 }); R.text('C', 2, -5, { size: 11 });
     });
     const drv = ph => { const f = mod(ph, TAU); return f > phE + 0.01 && f < phR - 0.01; };
     m.rel('hooked, the wheel goes round with the shaft (clockwise)', mm => -mm.phase(), mm => w(mm.phase()), 1, 0.12, mm => drv(mm.phase()));
@@ -825,7 +826,7 @@
     m.touch('the catch’s end never rises into the stop', mm => Math.max(0, endB(w(mm.phase()), kap(w(mm.phase())))[1] - (ys - rB)), 1e-6);
     m.touch('the wheel is back at rest before the cam comes round', () => w(TAU + phE - 0.01), 1e-9);
     m.measure('Rope drawn in each turn', () => (-wR * RW).toFixed(1));
-    m.setView(Math.min(-30, -RW - 5), Math.min(-26, -RW - 7), 36, Math.max(21, RW + 3));
+    m.setView(xP - 7, yG - 3, 36, yB + 5);
     m.analysis = {
       input: { label: 'Shaft and cam C (clockwise)', unit: '°', fn: mm => mm.phase() * 180 / PI },
       outputs: [{ label: 'Pump-rod (rope drawn in)', unit: 'mm', fn: mm => -w(mm.phase()) * RW, driven: mm => drv(mm.phase()) /* hooked to the cam; the bucket's weight returns it */ },

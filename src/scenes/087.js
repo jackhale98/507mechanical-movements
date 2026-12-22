@@ -16,7 +16,7 @@
      leave its gear, and the shaft stop, before the stud had brought F to the turning point). The cycle is found from the
      run (it repeats exactly: every reversal starts from the same pose). Geometry is laid out as Brown draws it; F's swing is 12 deg
      either side of upright. */
-  const G = { Oe: [56, 0], rStud: 1.15, Re: 11, Pg: [41, -15], L1: 17.2, w1: 1.5, L2: 7, off2: 80 * PI / 180, Pf: [0, -27], Lf: 27, Lb: 34, Lr2: 7, dr: -135 * PI / 180, swing: 12 * PI / 180, kE: 4 / 11, wD: 3, jaw: 1.2, w0: 1.6 };
+  const G = { Oe: [56, 0], rStud: 1.15, Re: 11, Pg: [41, -15], L1: 17.2, w1: 1.5, L2: 7, off2: 80 * PI / 180, Pf: [0, -27], Lf: 27, Lb: 40, Lr2: 7, dr: -135 * PI / 180, swing: 12 * PI / 180, kE: 4 / 11, wD: 3, jaw: 1.2, w0: 1.6 };
   let memo = null;
   function design(p) {
     const key = p.swing + ',' + p.rS; if (memo && memo.key === key) return memo;
@@ -91,10 +91,10 @@
       const q = D.Q(s.lam); g.save(); g.translate(q[0], q[1]); g.rotate(Math.atan2(A2[1] - q[1], A2[0] - q[0])); R.link(D.Lrod, 1.4, 'steel', [0, D.Lrod], null, []); g.restore();
       g.save(); g.translate(Pf[0], Pf[1]); g.rotate(s.lam); R.link(Lb, 2, 'iron', [0], null, []); R.circle(Lb, 0, 3.6, 'iron', 1.2); g.rotate(G.dr); R.link(Lr2, 2, 'iron', [0, Lr2], null, []); g.restore();
       R.pinAt(Pf[0], Pf[1]);
-      R.text('B', -RD - 5, 8, { size: 12 }); R.text('C', RD + 4, 8, { size: 12 }); R.text('D', x, 7.2, { size: 11 }); R.text('E', Oe[0] + Re + 3, Re, { size: 12 }); R.text('G', Pg[0] - 4, Pg[1] - 2, { size: 12 });
-      const fb = [Pf[0] + Lb * Math.cos(s.lam), Pf[1] + Lb * Math.sin(s.lam)]; R.text('F', fb[0] + 6, fb[1] + 3, { size: 12 });
+      R.text('B', -RD - 5, 8, { size: 12 }); R.text('C', RD + 4, 8, { size: 12 }); R.text('D', x, 6.7, { size: 11 }); R.text('E', Oe[0] + Re + 3, Re, { size: 12 }); R.text('G', Pg[0] - 4, Pg[1] - 2, { size: 12 });
+      const fb = [Pf[0] + Lb * Math.cos(s.lam), Pf[1] + Lb * Math.sin(s.lam)]; R.text('F', fb[0], fb[1] + 5.8, { size: 12 });
       R.arrowArc(Oe[0], Oe[1], Re + 3, s.eV > 0 ? PI * 0.2 : PI * 0.8, s.eV > 0 ? PI * 0.8 : PI * 0.2);
-      R.text(x > D.gD - jaw ? 'D in gear with C' : x < -(D.gD - jaw) ? 'D in gear with B: reversed' : 'D crossing over: the shaft coasts', 14, 21, { size: 10 });
+      R.text(x > D.gD - jaw ? 'D in gear with C' : x < -(D.gD - jaw) ? 'D in gear with B: reversed' : 'D crossing over: the shaft coasts', 36, 20, { size: 10 });
     });
     // ---- what must hold
     const st = () => D.at(m.phase());
@@ -115,7 +115,7 @@
     };
   };
   S[87].params = [
-    { key: 'swing', label: 'Swing of F either side of upright', min: 8, max: 16, step: 0.5, value: 12, unit: '°' },
+    { key: 'swing', label: 'Swing of F either side of upright', min: 8, max: 14, step: 0.5, value: 12, unit: '°' },
     { key: 'rS', label: 'Radius of the stud on E', min: 6.5, max: 8.8, step: 0.1, value: 7.6, unit: 'mm' }
   ];
   S[87].feasible = p => { const D = design(p); return D.ok ? null : 'With these settings the stud cannot throw F over: it would jam against G.'; };
