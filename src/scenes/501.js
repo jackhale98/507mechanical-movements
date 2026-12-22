@@ -51,7 +51,7 @@
       g.save(); g.translate(xd, yd); g.rotate(a); R.circle(0, 0, rp, 'brass', 1); R.line(0, 0, 0, rp, 0.8); g.restore();
       R.rect(xf - rs * 0.8, yfl, rs * 1.6, 1.2, 'paper', 0.9);
       g.save(); g.translate(xd, yd); g.rotate(a); R.line(0, -4, 0, Rd - 4, 1.4); R.poly([[0, Rd - 3], [-0.9, Rd - 5.4], [0.9, Rd - 5.4]], 'ink', 0.2); g.restore(); R.circle(xd, yd, 0.9, 'paper', 0.8);
-      R.text('air: ' + p(t).toFixed(2) + ' in of mercury', 28, Y(Hb) - 4, { size: 9 });
+      R.text('air: ' + p(t).toFixed(2) + ' in of mercury', 34, Y(Hb) - 4, { size: 9 });
       R.dash(xl - rl, HS(t) * U1, xs + rs + 2, HS(t) * U1); });
     // ---- what must hold
     m.touch('the column above the short leg’s level is the air’s pressure in inches of mercury', mm => HL(mm.phase()) - HS(mm.phase()) - p(mm.phase()), 1e-9);
