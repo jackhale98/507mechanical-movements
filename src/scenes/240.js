@@ -87,6 +87,9 @@
     m.touch('the tips ride the backs of the teeth outward as the wheel turns the free way, but for the fall, and never go below the roots', mm => { const a = drops(mm.phase()), b = drops(mm.phase() + 1e-4), f = poses(mm.phase() + 1e-4).r; let w = 0;
       a.forEach((v, i) => { if (!f[i].falling && f[i] && mod(mm.phase() - pw[i].go, step) > fallT) w = Math.max(w, v - b[i]); if (v < Rw - h - 1e-6) w = 9; }); return w; }, 1e-9);
     m.rel('the wheel turns steadily anticlockwise (the free way)', mm => mm.phase(), wh, 1, 1e-6);
+    // turned back, the wheel gives only till a tooth's face meets the stop that dropped last
+    m.hold = ph => Math.max(...pw.map(s => { const u = mod(ph - s.go, step); return u < fallT ? ph : ph - u + fallT; }));
+    m.measure('Wheel', () => m.held ? 'turned back: held by the stops' : 'turning the free way');
     m.measure('Clicks per turn', () => z + ' from each stop');
     m.analysis = { force: false /* no force block: a stop. The click or detent is lifted by the teeth against its spring and carries no load, so the input does no useful work on it */,
       input: { label: 'Wheel', unit: '°', fn: () => W(m.phase()) * 180 / PI },

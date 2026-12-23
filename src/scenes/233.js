@@ -60,7 +60,9 @@
     m.draw(clk, R => { R.poly(G.clickL, 'steel', 1.1); R.circle(0, 0, 0.6, 'paper', 1); });
     m.script(clk, t => ({ x: Q2[0], y: Q2[1], a: clkAng(t) }));
     m.addPin(clk, m.ground, Q2[0], Q2[1]);
-    m.drawOver(R => { const t = m.phase(), u = t - Math.floor(t / C) * C; R.text(u < T[0] ? 'the wheel is turned a pin on: the roller and the click ride over' : 'held: the roller between two pins, the click’s face against a pin', 4, -20.5, { size: 10 });
+    // turned back, the wheel gives only till the click's face meets the last pin it passed
+    m.hold = t => { const n = Math.floor(t / C + 1e-9); return t - n * C < T[0] - 1e-6 ? n * C : n * C + T[0]; };
+    m.drawOver(R => { const t = m.phase(), u = t - Math.floor(t / C) * C; R.text(m.held ? 'turned back: the click’s face holds the wheel' : u < T[0] ? 'the wheel is turned a pin on: the roller and the click ride over' : 'held: the roller between two pins, the click’s face against a pin', 4, -20.5, { size: 10 });
       if (u < T[0]) R.arrowArc(0, 0, Rd + 1.6, 1.0, 1.9); });
     // ---- what must hold
     m.touch('neither stop ever enters a pin', mm => { const t = mm.phase(), w = wAt(t); return Math.max(0, G.rolOver(rolAng(t), w), G.clkOver(clkAng(t), w)); }, 0.02);

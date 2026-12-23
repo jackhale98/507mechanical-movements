@@ -281,10 +281,17 @@
         this.applyScripts(H);
         this.world.step(H, 24, 12);
         this.acc -= H; n++;
-        if (this.playing && !this.driver) this.t += H * this.speed * this.dir * this.baseSpeed;
+        if (this.playing && !this.driver) this.turn(H * this.speed * this.dir * this.baseSpeed);
       }
       this.snapScripts();
       for (const tr of this.trails) { const p = tr.part.body.getWorldPoint(tr.l); const last = tr.pts[tr.pts.length - 1]; if (!last || Math.hypot(p.x - last[0], p.y - last[1]) > 0.25) { tr.pts.push([p.x, p.y]); if (tr.pts.length > tr.max) tr.pts.shift(); } }
+    }
+    // move the phase on by d. A scene that a catch keeps from going back gives hold: the phase it can be turned back to from ph, no further
+    // (held: it stands there). oneWay (set by the page, see ONEWAY in notes.js): it is not to be turned back at all
+    turn(d) {
+      const on = d * (this.baseSpeed < 0 ? -1 : 1) >= 0; if (this.oneWay && !on) return;
+      if (on || !this.hold) { this.t += d; if (d) this.held = false; return; }
+      const stop = this.hold(this.t); this.held = this.t + d <= stop; this.t = Math.max(stop, this.t + d);
     }
     applyScripts(h) {
       if (!this.scripts.length) return;
@@ -511,7 +518,7 @@
     reset(params) {
       if (params) this.params = params;
       const m = new Mech(paramsOf(this.build, this.params)); this.m = m;
-      this.build(m, window.MechKit);
+      this.build(m, window.MechKit); m.oneWay = !!this.opts.oneWay;
       if (this.opts.reduced) m.playing = false;
       m.settle(this.opts.settle ?? 90);
       if (this.state) { m.speed = this.state.speed; m.dir = this.state.dir; m.playing = this.state.playing; }
@@ -543,7 +550,7 @@
       };
       const move = e => {
         if (mj) mj.setTarget(pt(e));
-        else if (scrub && !this.m.driver) { const dx = e.clientX - scrub.x; scrub.x = e.clientX; this.m.t += dx * 0.012; }
+        else if (scrub && !this.m.driver) { const dx = e.clientX - scrub.x; scrub.x = e.clientX; this.m.turn(dx * 0.012); }
         else if (scrub && this.m.driver) { const dx = e.clientX - scrub.x, now = performance.now(), dt = Math.max(8, now - scrub.t) / 1000; scrub.x = e.clientX; scrub.t = now; const j = this.m.driveJoint; j.enableMotor(true); j.setMotorSpeed(Math.max(-12, Math.min(12, dx / dt * 0.02))); }
       };
       const up = () => {

@@ -36142,7 +36142,9 @@
     m.draw(clk, R => { R.poly(G.clickL, 'steel', 1.1); R.circle(0, 0, 0.6, 'paper', 1); });
     m.script(clk, t => ({ x: Q2[0], y: Q2[1], a: clkAng(t) }));
     m.addPin(clk, m.ground, Q2[0], Q2[1]);
-    m.drawOver(R => { const t = m.phase(), u = t - Math.floor(t / C) * C; R.text(u < T[0] ? 'the wheel is turned a pin on: the roller and the click ride over' : 'held: the roller between two pins, the click’s face against a pin', 4, -20.5, { size: 10 });
+    // turned back, the wheel gives only till the click's face meets the last pin it passed
+    m.hold = t => { const n = Math.floor(t / C + 1e-9); return t - n * C < T[0] - 1e-6 ? n * C : n * C + T[0]; };
+    m.drawOver(R => { const t = m.phase(), u = t - Math.floor(t / C) * C; R.text(m.held ? 'turned back: the click’s face holds the wheel' : u < T[0] ? 'the wheel is turned a pin on: the roller and the click ride over' : 'held: the roller between two pins, the click’s face against a pin', 4, -20.5, { size: 10 });
       if (u < T[0]) R.arrowArc(0, 0, Rd + 1.6, 1.0, 1.9); });
     // ---- what must hold
     m.touch('neither stop ever enters a pin', mm => { const t = mm.phase(), w = wAt(t); return Math.max(0, G.rolOver(rolAng(t), w), G.clkOver(clkAng(t), w)); }, 0.02);
@@ -36619,7 +36621,9 @@
     m.draw(det, R => { R.poly(G.DET, 'steel', 1.1); R.circle(0, 0, 0.6, 'paper', 1); });
     m.script(det, t => ({ x: Q2[0], y: Q2[1], a: detAng(t) }));
     m.addPin(det, m.ground, Q2[0], Q2[1]);
-    m.drawOver(R => { const t = m.phase(), u = t - Math.floor(t / C) * C; R.text(u < T[0] ? 'turned a tooth on: the click and the detent ride over' : 'held: the detent fills a space, the click’s face stands against a tooth', 4, -20.5, { size: 10 });
+    // turned back, the wheel gives only till the click's face meets the last tooth it passed
+    m.hold = t => { const n = Math.floor(t / C + 1e-9); return t - n * C < T[0] - 1e-6 ? n * C : n * C + T[0]; };
+    m.drawOver(R => { const t = m.phase(), u = t - Math.floor(t / C) * C; R.text(m.held ? 'turned back: the click’s face holds the wheel' : u < T[0] ? 'turned a tooth on: the click and the detent ride over' : 'held: the detent fills a space, the click’s face stands against a tooth', 4, -20.5, { size: 10 });
       if (u < T[0]) R.arrowArc(0, 0, Rt + 3, 0.5, -0.4); });
     m.touch('neither stop ever enters a tooth', mm => { const t = mm.phase(), w = wAt(t); return Math.max(G.clawOver(clawAng(t), w), G.detOver(detAng(t), w)); }, 0.02);
     m.touch('the click rests on the gear (touching)', mm => { const t = mm.phase(); return G.clawOver(clawAng(t) - 0.01, wAt(t)) > 0 ? 0 : 1; }, 1e-9);
@@ -36724,6 +36728,9 @@
     m.touch('the tips ride the backs of the teeth outward as the wheel turns the free way, but for the fall, and never go below the roots', mm => { const a = drops(mm.phase()), b = drops(mm.phase() + 1e-4), f = poses(mm.phase() + 1e-4).r; let w = 0;
       a.forEach((v, i) => { if (!f[i].falling && f[i] && mod(mm.phase() - pw[i].go, step) > fallT) w = Math.max(w, v - b[i]); if (v < Rw - h - 1e-6) w = 9; }); return w; }, 1e-9);
     m.rel('the wheel turns steadily anticlockwise (the free way)', mm => mm.phase(), wh, 1, 1e-6);
+    // turned back, the wheel gives only till a tooth's face meets the stop that dropped last
+    m.hold = ph => Math.max(...pw.map(s => { const u = mod(ph - s.go, step); return u < fallT ? ph : ph - u + fallT; }));
+    m.measure('Wheel', () => m.held ? 'turned back: held by the stops' : 'turning the free way');
     m.measure('Clicks per turn', () => z + ' from each stop');
     m.analysis = { force: false /* no force block: a stop. The click or detent is lifted by the teeth against its spring and carries no load, so the input does no useful work on it */,
       input: { label: 'Wheel', unit: '°', fn: () => W(m.phase()) * 180 / PI },

@@ -73,7 +73,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .seg.sizes button{font-family:var(--serif);display:grid;place-items:center}
 .iconbtn.spin svg{animation:spin 0.9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.toast{box-shadow:0 8px 28px rgba(0,0,0,.3);position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);padding:8px 8px 8px 16px;background:var(--ink);color:var(--film);border-radius:24px;font-size:calc(15px * var(--ts));box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.toast{box-shadow:0 8px 28px rgba(0,0,0,.3);position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;background:var(--ink);color:var(--film);border-radius:24px;font-size:calc(15px * var(--ts));box-shadow:0 6px 20px rgba(0,0,0,.18);width:max-content;max-width:min(calc(100vw - 32px),520px)}
 .toast .textbtn.strong{color:var(--film);border-color:color-mix(in srgb,var(--film) 40%,transparent)}
 
 .feature{display:flex;flex-direction:column;position:relative;margin:4px var(--pad) 14px;height:clamp(190px,52vw,270px);background:var(--sheet);border:1px solid var(--rule);border-radius:6px;text-decoration:none;overflow:hidden;
@@ -171,6 +171,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .controls .play svg{width:22px;height:22px;fill:currentColor;stroke:none}
 .controls .sec{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;border:1px solid var(--rule);flex:none}
 .controls .sec svg{width:20px;height:20px}
+.controls .sec[aria-disabled=true]{opacity:.38}
 .controls .sec[aria-pressed=true]{background:var(--brass-soft);border-color:var(--brass)}
 .speeds{display:flex;margin-left:auto;border:1px solid var(--rule);border-radius:22px;overflow:hidden;height:44px}
 .speeds button{min-width:44px;padding:0 8px;font:500 calc(17px * var(--ts)) var(--cond);color:var(--ink2);font-variant-numeric:tabular-nums}

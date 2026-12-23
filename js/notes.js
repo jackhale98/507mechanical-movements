@@ -74,3 +74,39 @@ window.NOTES = {
   300: "Brown gives no working detail. Here the pallet is a half-round plate square to its arbor, turning in its own plane. Its straight edge alternately covers the point where one wheel's teeth cross that plane, then the other's. It is set a little to one side of the wheels' centre, where the teeth move slantwise downward. A tooth that is let in rides its ramp over the straight edge and presses it down (the impulse). The next tooth, on the other wheel, stops against the plate's flat side. That rest is dead: a push along the arbor cannot turn the plate, so there is no recoil.",
   301: "The side view of No. 300, seen along the pallet's arbor. Brown gives no working detail. Here the pallet is a half-round plate square to its arbor, turning in its own plane. Its straight edge alternately covers the point where one wheel's teeth cross that plane, then the other's. It is set a little to one side of the wheels' centre, where the teeth move slantwise downward. A tooth that is let in rides its ramp over the straight edge and presses it down (the impulse). The next tooth, on the other wheel, stops against the plate's flat side. That rest is dead: a push along the arbor cannot turn the plate, so there is no recoil."
 };
+
+/* Movements that can't be run backwards, and why (shown when the reverse button, switched off for them, is pressed). Others with a catch or pawl
+   can be turned back as far as it lets them: see hold in mech.js (233, 239, 240) and No. 412. */
+window.ONEWAY = {};
+for (const [why, ...ns] of [
+  ["Worked either way, the lever only goes to and fro, and the pawls still drive the wheel on. So there is no running it backwards.", 77, 78, 82, 206, 225, 232, 235, 236, 271, 389],
+  ["Worked either way, the rod only goes to and fro, and the pawls still drive the wheel on. So there is no running it backwards.", 75, 79, 83, 116, 121, 155],
+  ["Worked either way, the lever only goes to and fro, and the pawls still carry the bar on. So there is no running it backwards.", 80],
+  ["The shaft only rocks to and fro, and the pawls turn the upright shaft the same way at either stroke. So there is no running it backwards.", 49],
+  ["The arm only swings to and fro, and its pawl takes the wheel on one way only. So there is no running it backwards.", 237],
+  ["The beam only rocks to and fro, and the pawls drive the shaft the same way whichever way it began. So there is no running it backwards.", 360, 390],
+  ["Whichever way the crank is turned, the catch only takes the ratchet-wheel on, never back. So there is no running it backwards.", 284, 370],
+  ["The grip takes hold of the rim on one stroke only, and the ratchet keeps the wheel from turning back. So there is no running it backwards.", 280],
+  ["The pawls grip the rim on one stroke and trail on the other. To turn the wheel the other way the small crank E is thrown over, as the drawing shows.", 415],
+  ["The drawing already shows both ways, one after the other. Run backwards, the arms would seem to grip and slip the wrong way about.", 267],
+  ["Cocking the hammer turns the cylinder on; as the hammer falls the dog slips back over the ratchet. The cylinder never turns back.", 277],
+  ["The click keeps wheel A from turning back, so the small wheel, turned the other way, would only jam its tooth against it.", 241],
+  ["The pawls stop the capstan turning back. The drawing shows how little it gives at the end of each pull.", 491],
+  ["The stud has to meet the tappet from this side, and the ratchet only counts one way.", 76],
+  ["The springs press the catch into the ratchet-wheel this way round only.", 73],
+  ["The step on the cam takes hold of the stops one way round only; turned back, it slips away from them.", 88],
+  ["The catch is lifted and dropped again at set points of the cam’s turn, which come right only this way round.", 217, 218],
+  ["The driver lifts and lets go this way round only: the jump comes from a spring or a weight, which can’t be made to jump back.", 63, 64, 66, 67],
+  ["The wipers lift the hammer this way round only. Turned back, they would come down on it from the wrong side and jam.", 72, 353],
+  ["The wipers lift the stamp this way round only. Turned back, they would come down on it from the wrong side and jam.", 85],
+  ["The stamp falls by its own weight after the teeth have let it go. Turned back, they would drive it down against the die.", 351],
+  ["The gear pushes the rack one way and the spring sends it back. Turned the other way, the gear would push the rack against its stop.", 81],
+  ["The cam winds the rope up and the pump’s weight runs it back, once the catch has been knocked off. It can’t run the other way about.", 86],
+  ["The lever falls over by its own weight to shift the clutch, and can’t fall back up.", 87],
+  ["Weights throw the valves over as each one is let go, and can’t throw them back.", 181, 182, 183, 184],
+  ["The weight falls when it is let go, and can’t fall back up.", 247, 251],
+  ["If the rope breaks, the platform falls on to its pawls; it can’t fall back up.", 278],
+  ["The hooks catch the studs one way round only, and the shock of it can’t be undone.", 253],
+  ["This is a clock’s maintaining work: its weight drives it one way, and the clicks hold it from going back.", 320, 321],
+  ["An escapement can’t run backwards: its weight or spring drives the wheel one way, and each beat lets one more tooth go by.", 234, 238, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 396, 402]
+]) for (const n of ns) window.ONEWAY[n] = why;

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const VERSION = 'mm507-v64';
+  const VERSION = 'mm507-v65';
   const REPO = 'https://github.com/jackhale98/507mechanical-movements';
   const MV = window.MOVEMENTS, FAM = window.FAMILIES, TAGS = window.TAGS, SC = window.SCENES || {};
   const S3N = new Set(window.SCENES3D || []);
@@ -236,7 +236,7 @@
       ${has3 ? '<div class="stage s3d" id="stage3d" hidden></div>' : ''}</div>
       ${anim || has3 ? `<div class="controls" id="ctl" ${anim ? '' : 'hidden'}>
         <button class="play" type="button" id="playB" aria-label="Pause">${I.pause}</button>
-        <button class="sec" type="button" id="revB" aria-pressed="false" aria-label="Run backwards">${I.rev}</button>
+        <button class="sec" type="button" id="revB" data-n="${n}" aria-pressed="false" aria-label="Run backwards"${oneWay(n) ? ` aria-disabled="true" title="${oneWay(n)}"` : ''}>${I.rev}</button>
         <button class="sec" type="button" id="resetB" aria-label="Back to start">${I.reset}</button>
         <div class="speeds" role="group" aria-label="Speed">${speedsHTML(prefs.speed)}</div>
       </div>
@@ -301,11 +301,12 @@
   function watchThumbs() { document.querySelectorAll('#list .th[data-fig]').forEach(el => { if (thumbIO) thumbIO.observe(el); else thumbStyle(el, byN(+el.dataset.fig)); }); }
   function thumbStyle(el, m) { const [, , w, h] = m.q, k = 56 / Math.max(w, h); el.setAttribute('style', figStyle(m) + `;width:${Math.round(w * k)}px;height:${Math.round(h * k)}px`); }
   let ctl = { playing: true, speed: 1, dir: 1 }, view3 = null;
+  const oneWay = n => (window.ONEWAY || {})[n]; // why a movement can't be run backwards, if it can't
   function mountPlayer(n, q) {
     const cv = $('#cv'), T = window.Tune;
     // a parametric movement starts with the dimensions in its address (#no-92?r=10&l=40), if they work
     const init = T && SC[n].params ? T.initial(SC[n], q) : null;
-    try { player = new MechKit.Player(cv, SC[n], { reduced, params: init && init.params }); }
+    try { player = new MechKit.Player(cv, SC[n], { reduced, params: init && init.params, oneWay: !!oneWay(n) }); }
     catch (e) { console.error(e); $('#stage').innerHTML = '<div class="still">This animation failed to load.</div>'; return; }
     Object.assign(player.m, { speed: ctl.speed, dir: ctl.dir, playing: ctl.playing });
     buildReads();
@@ -360,7 +361,7 @@
     const apply = () => { if (player) Object.assign(player.m, { speed: ctl.speed, dir: ctl.dir, playing: ctl.playing }); playB.innerHTML = ctl.playing ? I.pause : I.play; playB.setAttribute('aria-label', ctl.playing ? 'Pause' : 'Play'); revB.setAttribute('aria-pressed', ctl.dir < 0); };
     syncCtl = apply; apply();
     playB.onclick = togglePlay;
-    revB.onclick = () => { ctl.dir *= -1; apply(); };
+    revB.onclick = () => { const why = oneWay(+revB.dataset.n); if (why) return toast(why); ctl.dir *= -1; apply(); };
     $('#resetB').onclick = () => { if (view3) { view3.reset && view3.reset(); } else if (player) { player._state = { speed: ctl.speed, dir: ctl.dir, playing: ctl.playing }; player.reset(); buildReads(); if (tune) { tune.frame(player.m, true); if (reduced) player.renderOnce(); } } };
     detail.querySelector('.speeds').addEventListener('click', e => { const b = e.target.closest('[data-speed]'); if (!b) return; ctl.speed = prefs.speed = +b.dataset.speed; store.set('prefs', prefs); apply(); detail.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   }
@@ -509,7 +510,7 @@
     try { await navigator.clipboard.writeText(url); toast('Link to No. ' + n + ' copied.'); }
     catch (e) { window.prompt('Copy this link', url); }
   }
-  const toast = (text, btn, onBtn) => { $('#toastText').textContent = text; const b = $('#toastBtn'); b.hidden = !btn; b.textContent = btn || ''; b.onclick = onBtn; $('#toast').hidden = false; if (!btn) setTimeout(() => { $('#toast').hidden = true; }, 2600); };
+  let toastT = 0; const toast = (text, btn, onBtn) => { $('#toastText').textContent = text; const b = $('#toastBtn'); b.hidden = !btn; b.textContent = btn || ''; b.onclick = onBtn; $('#toast').hidden = false; clearTimeout(toastT); if (!btn) toastT = setTimeout(() => { $('#toast').hidden = true; }, Math.max(2600, text.length * 65)); };
   let reloading = false;
   const reloadNow = () => { if (reloading) return; reloading = true; location.reload(); };
   const swOK = 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost');
