@@ -47,7 +47,7 @@
       return deep ? worst : false; }
     let nHit = 0; const hit = (a, t) => (nHit++, contact(a, t, false)), eps = cfg.eps || p / 45, tiny = 1e-9;
     let trouble = 0;
-    const bis = (lo, hi, t) => { for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo - tiny; };
+    const bis = (lo, hi, t) => { for (let i = 0; i < 19; i++) { const mid = (lo + hi) / 2; if (hit(mid, t)) hi = mid; else lo = mid; } return lo - tiny; };
     function settle(a, t) {
       const h0 = hit(a, t); if (!h0 && hit(a + 2e-7, t)) return a;     // still held where it was
       if (h0) { let n = 1; while (n < 600 && hit(a - n * eps, t)) n++; if (n >= 600) { trouble++; return a; } return bis(a - n * eps, a - (n - 1) * eps, t); }   // driven back: it stays against the piece
@@ -55,18 +55,19 @@
       return bis(lo, lo + eps, t); }
     let a = cfg.a0 || 0; const periods = [];
     for (let rep = 0; rep < (cfg.reps || 10); rep++) { const tab = new Float64Array(N + 1); for (let i = 0; i <= N; i++) { a = settle(a, rep + i / N); tab[i] = a; } periods.push(tab);
-      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 1e-7 && rep >= 2) break; } }
+      if (rep >= 1) { const pr = periods[rep - 1], adv = tab[N] - tab[0]; let e = 0; for (let i = 0; i <= N; i++) e = Math.max(e, Math.abs(tab[i] - pr[i] - adv)); if (e < 1e-7) break; } }
     const tab = periods[periods.length - 1], prev = periods[periods.length - 2], adv = tab[N] - tab[0], nT = Math.round(adv / p);
     let repErr = 0; for (let i = 0; i <= N; i++) repErr = Math.max(repErr, Math.abs(tab[i] - prev[i] - adv));
     const ex = adv - nT * p, tabP = Float64Array.from(tab); { let i0 = 1; while (i0 < N && Math.abs(tab[i0] - tab[i0 - 1]) < 1e-6) i0++; for (let i = i0; i <= N; i++) tabP[i] -= ex * (i - i0 + 1) / (N - i0 + 1); }
     // let go, the wheel takes a little time to run on to its next contact (cfg.run of a swing, gathering speed), where the contact alone would
     // have it there at once
-    let drop = 0; if (cfg.run) { const T0 = Float64Array.from(tabP), M = Math.round(cfg.run * N), at = i => T0[i % N] + Math.floor(i / N) * nT * p;
+    // (cfg.run: the parts of a swing to try, the slowest first, till the wheel keeps out of the pallets' way)
+    const T0 = Float64Array.from(tabP); let drop = 0, worst = 0; for (const run of cfg.run || [0]) { tabP.set(T0); if (run) { const M = Math.round(run * N), at = i => T0[i % N] + Math.floor(i / N) * nT * p;
       for (let i = 0; i < N; i++) { const J = at(i + 1) - at(i); if (J < p / 30) continue; drop = Math.max(drop, J);
         for (let j = 1; j < M; j++) { const k = i + j, a = Math.min(at(k), at(i) + J * (j / M) ** 2), w = Math.floor(k / N); tabP[k % N] = a - w * nT * p; if (k % N === 0) tabP[N] = tabP[0] + nT * p; } } }
-    const aAt = t => { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; };
+      worst = 0; for (let i = 0; i < N; i += 2) { const u = (i + 0.5) / N; worst = Math.max(worst, contact(aAt(u), u, true)); } if (worst < 0.018) break; }
+    function aAt(t) { const k = Math.floor(t), f = (t - k) * N, i = Math.min(N - 1, Math.floor(f)), v = f - i; return k * nT * p + tabP[i] * (1 - v) + tabP[i + 1] * v; }
     let rec = 0, hi = -1e9; for (let i = 0; i <= N; i++) { hi = Math.max(hi, tab[i]); rec = Math.max(rec, hi - tab[i]); }
-    let worst = 0; for (let i = 0; i < N; i += 2) { const u = (i + 0.5) / N; worst = Math.max(worst, contact(aAt(u), u, true)); }
     let still = 0; for (let i = 0; i < N; i++) if (Math.abs(tabP[i + 1] - tabP[i]) < 1e-5) still++;
     return { drop, nHit, p, N, aAt, tab: tabP, adv, nT, repErr, trouble, rec, worst, still: still / N, contact, ms: Date.now() - t0, periods: periods.length };
   }
@@ -103,7 +104,7 @@
     const tooth = [pol(rr - 0.4, a0 - p / 2), pol(rr, a0 - p / 2), pol(Rt, a0), pol(rr, a0 + p / 2), pol(rr - 0.4, a0 + p / 2)];
     const th = t => (off + amp * (1 - Math.cos(TAU * t)) / 2) * D;                         // from Brown's pose, anticlockwise and back
     const pose = t => ({ x: A[0], y: A[1], a: th(t) });
-    const E = escCached([amp, Rt, off, cRot].join(), () => { let e; for (const run of [0.04, 0.02, 0.01, 0]) { e = escRun({ z, sgn: 1, tooth, rr, Rt: Rt + 0.01, pose, pieces: [pB, pC], N: 360, a0: -0.02, run }); if (e.worst < 0.018) break; } return e; }); // the free runs as slow as leaves the wheel out of the pallets' way
+    const E = escCached([amp, Rt, off, cRot].join(), () => escRun({ z, sgn: 1, tooth, rr, Rt: Rt + 0.01, pose, pieces: [pB, pC], N: 360, a0: -0.02, run: [0.04, 0.02, 0.01, 0] }));
     m.baseSpeed = 1 / 2.4;
     const star = []; for (let k = 0; k < z; k++) { star.push(pol(Rt, a0 + k * p), pol(rr, a0 + (k + 0.5) * p)); }
     const wheel = m.kin(0, 0, 0, 1); wheel.label = 'star wheel D';
