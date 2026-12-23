@@ -59,8 +59,8 @@
     m.touch('the tappet stands where it turns the wheel exactly one tooth per pass', () => { const u0 = rho * Math.sin(PI / n); return (Math.atan2(h, -u0) - Math.atan2(h, u0)) - TAU / n; }, 1e-9);
     m.rel('the nut moves p/(2π) along the screw per radian the screw turns', mm => Psi(mm.phase()), mm => rN(mm.phase()), -p / TAU, 0.01, mm => !backward(mm.phase()) && !backward(mm.phase() - 0.05));
     m.touch('the guide-bar follows the wrist: x = r·cos θ (stroke twice the radius)', mm => bar.body.getPosition().x - rN(mm.phase()) * Math.cos(sA(mm.phase())), 1e-6);
-    m.measure('Guide-bar stroke', () => (2 * Math.abs(rN(m.phase()))).toFixed(1) + ' (changes by ' + (2 * p / n).toFixed(1) + ' each turn)');
-    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Guide-bar', unit: 'mm', fn: mm => wrist(mm.phase())[0] }, { force: false /* no force block: the nut's feed along the screw: a change of setting, not a load */, label: 'Wrist radius', unit: 'mm', fn: mm => rN(mm.phase()) }], keys: ['travel'], cycle: 2 * N * TAU,
+    m.measure('Guide-bar stroke', () => (2 * Math.abs(rN(m.phase()))).toFixed(1) + ' mm (changes by ' + (2 * p / n).toFixed(1) + ' mm each turn)');
+    m.analysis = { input: { label: 'Disk', unit: '°', fn: mm => mm.phase() * 180 / PI }, outputs: [{ label: 'Guide-bar', unit: 'mm', fn: mm => wrist(mm.phase())[0] }, { force: false /* no force block: the nut's feed along the screw: a change of setting, not a load */, label: 'Wrist radius', unit: 'mm', fn: mm => rN(mm.phase()) }], keys: ['travel'], cycle: 2 * N * TAU, samples: 2 * N * 120 /* the cycle is many turns: 3° a sample */,
       notes: ['The whole cycle: the nut goes in to the far end of the screw and comes back.'] };
     m.setView(-Rd - 4, -Rd - 12, Rd + 62, Rd + 6);
   };

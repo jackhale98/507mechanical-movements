@@ -12,14 +12,14 @@
      for it then: every circle has a pin on the pinion's line at each whole turn). The pinion's rim at the back takes the pins, so its
      near side runs the other way. Kinematic, closed-form in the phase. */
   const pinWheel = (o = {}) => m => {
-    const q = o.pitch ?? 5.2, Ns = o.slots ?? 10, Nk = o.pins ?? [o.n1 ?? 18, o.n2 ?? 24, o.n3 ?? 30], rk = Nk.map(n => n * q / TAU), rd = Ns * q / TAU, wd = 3.6, Rw = rk[2] + 4.5;
+    const q = o.pitch ?? 5.2, Ns = o.slots ?? 10, Nk = o.pins ?? [o.n1, o.n1 + o.d2, o.n1 + o.d2 + o.d3], rk = Nk.map(n => n * q / TAU), rd = Ns * q / TAU, wd = 3.6, Rw = rk[2] + 4.5;
     const seq = [0, 1, 2, 1], Tturn = 1, Tshift = 0.45; // in phase units: one wheel turn per engaged stage
     m.baseSpeed = o.speed ?? 0.28;
     const lens = []; for (let i = 0; i < seq.length; i++) lens.push(Tturn, Tshift);
     const per = seq.length * (Tturn + Tshift);
     // wheel angle (clockwise), drum angle and pinion position, cumulated over whole periods
     const perDrum = seq.reduce((a, k) => a + Nk[k] / Ns, 0) * -TAU; // drum turn per period
-    const state = ph => { const c = Math.floor(ph / per), u = ph - c * per; let th = -c * seq.length * TAU, psi = c * perDrum, t = 0;
+    const state = ph => { const c = Math.floor(ph / per), u = ph - c * per; let th = -c * seq.length * TAU, psi = PI + c * perDrum /* a slot at the back at the start, for an odd number too */, t = 0;
       for (let i = 0; i < seq.length; i++) { const k = seq[i], k2 = seq[(i + 1) % seq.length];
         if (u < t + Tturn) { const f = (u - t) / Tturn; return { th: th - TAU * f, psi: psi - TAU * f * Nk[k] / Ns, x: -rk[k], k, on: true }; }
         th -= TAU; psi -= TAU * Nk[k] / Ns; t += Tturn;
@@ -55,7 +55,7 @@
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Wheel', unit: '°', fn: mm => -St(mm.phase()).th * deg },
-      outputs: [{ label: 'Pinion', unit: '°', fn: mm => -St(mm.phase()).psi * deg }, { force: false /* no force block: shifting the pinion selects the speed: not a drive */, label: 'Pinion along its shaft', unit: 'mm', fn: mm => St(mm.phase()).x }],
+      outputs: [{ label: 'Pinion', unit: '°', fn: mm => (PI - St(mm.phase()).psi) * deg }, { force: false /* no force block: shifting the pinion selects the speed: not a drive */, label: 'Pinion along its shaft', unit: 'mm', fn: mm => St(mm.phase()).x }],
       keys: ['ratio'],
       extra: Nk.map((n, k) => ({ label: 'Speed on the ' + ['inner', 'middle', 'outer'][k] + ' circle', unit: '', reduce: 'value', fn: () => n / Ns, digits: 2 })),
       cycle: per, notes: ['A cycle: a turn of the wheel on each circle (inner, middle, outer, middle), the wheel standing while the pinion is slid.']
@@ -63,14 +63,11 @@
   };
   S[208] = m => pinWheel(m.params)(m);
   S[208].params = [
-    { key: 'n1', label: 'Pins in the inner circle', min: 8, max: 40, step: 1, value: 18, unit: '' },
-    { key: 'n2', label: 'Pins in the middle circle', min: 10, max: 46, step: 1, value: 24, unit: '' },
-    { key: 'n3', label: 'Pins in the outer circle', min: 12, max: 52, step: 1, value: 30, unit: '' },
+    { key: 'n1', label: 'Pins in the inner circle', min: 12, max: 36, step: 1, value: 18, unit: '' },
+    { key: 'd2', label: 'More in the middle circle, by', min: 5, max: 12, step: 1, value: 6, unit: 'pins' },
+    { key: 'd3', label: 'More again in the outer circle, by', min: 5, max: 12, step: 1, value: 6, unit: 'pins' },
     { key: 'slots', label: 'Slots in the pinion', min: 6, max: 16, step: 1, value: 10, unit: '' },
     { key: 'pitch', label: 'Spacing of the pins', min: 3.5, max: 7, step: 0.1, value: 5.2, unit: 'mm' }
   ];
-  S[208].feasible = p => { const r = n => n * p.pitch / (2 * Math.PI);
-    if (!(p.n1 < p.n2 && p.n2 < p.n3)) return 'The circles must have more pins the further out they are.';
-    if (r(p.n2) - r(p.n1) < 2.6 || r(p.n3) - r(p.n2) < 2.6) return 'Two circles of pins are too close together for the pinion to take one without the other.';
-    if (r(p.n1) - 3.6 < 6) return 'The inner circle is too near the hub for the pinion.'; return null; };
+  S[208].feasible = p => p.n1 * p.pitch / (2 * Math.PI) - 3.6 < 6 ? 'The inner circle is too near the hub for the pinion: more pins in it, or a wider spacing.' : null;
 })();

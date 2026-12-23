@@ -43,6 +43,21 @@
     for (let k = 0; k < 4; k++) { tip = cc(P, L, O, r, side); const t = Math.atan2(tip[1] - O[1], tip[0] - O[0]) - W; r = sawR(t, z, R, h); }
     return Math.atan2(tip[1] - P[1], tip[0] - P[0]);
   }
+  /* the arm of Nos. 203 and 210: a hooked band (centre Cs, mean radius Rs, half width hw, from angle s0 to s1) swelling at its lower end into
+     a boss of radius h round the pivot (the origin), with a hollow curve between the boss and the band's inner edge. Returns its outline as
+     overlapping polygons; hookArmDraw strokes them all and then fills them all, so only the outline of the whole is seen. */
+  function hookArm(Cs, Rs, hw, s0, s1, h) {
+    const on = (r, t) => [Cs[0] + r * Math.cos(t), Cs[1] + r * Math.sin(t)], sP = PI + mod(Math.atan2(Cs[1], Cs[0]), TAU); // towards the pivot
+    const quad = (A, B, C) => { const o = []; for (let i = 0; i <= 12; i++) { const t = i / 12, u = 1 - t; o.push([u * u * A[0] + 2 * u * t * B[0] + t * t * C[0], u * u * A[1] + 2 * u * t * B[1] + t * t * C[1]]); } return o; };
+    const cap = arcPts(...on(Rs, s0), hw, s0, s0 - PI, 14), band = cap.concat(arcPts(Cs[0], Cs[1], Rs - hw, s0, s1, 40), arcPts(Cs[0], Cs[1], Rs + hw, s1, s0, 40));
+    let lo = sP - 2.4, hi = sP; for (let i = 0; i < 30; i++) { const t = (lo + hi) / 2, q = on(Rs - hw, t); if (Math.hypot(q[0], q[1]) > h + 5.5) lo = t; else hi = t; }
+    const Pi = on(Rs - hw, lo), b1 = Math.atan2(Pi[1], Pi[0]) - 0.35, H = [h * Math.cos(b1), h * Math.sin(b1)], Po = on(Rs + hw, s1), b0 = Math.atan2(Po[1], Po[0]), b2 = b0 + (b0 < 0 ? TAU : 0) - TAU + 1.25, L = Math.hypot(...Po) * 0.38, H2 = [h * Math.cos(b2), h * Math.sin(b2)];
+    const web = [on(Rs + hw - 0.3, s1 - 0.06), Po]; // out of the band, tangent to it, and into the boss, tangent to that
+    for (let i = 1; i <= 16; i++) { const t = i / 16, u = 1 - t, A = [Po[0] - L * Math.sin(s1), Po[1] + L * Math.cos(s1)], B = [H2[0] + L * Math.sin(b2), H2[1] - L * Math.cos(b2)]; web.push([0, 1].map(k => u * u * u * Po[k] + 3 * u * u * t * A[k] + 3 * u * t * t * B[k] + t * t * t * H2[k])); }
+    web.push(...arcPts(0, 0, h, b2, b1, 30), ...quad(H, [H[0] - 4.5 * Math.sin(b1), H[1] + 4.5 * Math.cos(b1)], Pi), ...arcPts(Cs[0], Cs[1], Rs - hw + 0.3, lo + 0.02, s1 - 0.06, 16));
+    return [band, web];
+  }
+  function hookArmDraw(R, shapes, fill) { const g = R.g; shapes.forEach(q => R.poly(q, fill, 2.4)); shapes.forEach(q => { R.path(q); g.fillStyle = R.col(fill); g.fill(); }); }
   function wheelLabel(R, m, x, y, s) { R.text(s, x, y, { size: 12 }); }
   // directed common tangent from circle 1 to circle 2; signed radii (+ anticlockwise wrap, - clockwise; 0 for a point)
   function tangentLine(c1, R1, c2, R2) {
@@ -617,5 +632,5 @@
   window.SCENES = S;
   // helpers shared with the other scene files (js/scenes-*.js), which add to or replace entries in window.SCENES
   window.SCENES3D = [25, 26, 28, 29, 31, 42, 43, 50, 51, 53, 95, 204, 219, 226, 234, 237, 272, 298, 299, 300, 301]; // movements with a 3D view (js/view3d.js)
-  window.SceneKit = Object.assign(window.SceneKit || {}, { S, CEIL, MechKit_rot, PI, TAU, anchorEscapement, arcPts, band, bellCrank, beltPair, bevelElev, bevelPair, bevelTrio, cc, clamp, clutch, clutchTiming, cones, deg, drumSide, escapementScene, fourBar, gearEdge, geneva, jawFace, loopPath, mod, pairSide, pawl, piecewise, pointIn, pulleyAt, ratchetOutline, ratchetScene, rollingGears, rollingTable, ropes, sawR, shiftScene, smooth, stages, tangentLine, thirdSystem, toothed, waterWheel, wheelLabel, wrap, below, bucketLoad, levelFor, polyArea, num, onePiece, probe, escWhy });
+  window.SceneKit = Object.assign(window.SceneKit || {}, { S, CEIL, MechKit_rot, PI, TAU, anchorEscapement, arcPts, band, bellCrank, beltPair, bevelElev, bevelPair, bevelTrio, cc, clamp, clutch, clutchTiming, cones, deg, drumSide, escapementScene, fourBar, gearEdge, geneva, jawFace, loopPath, mod, pairSide, pawl, piecewise, pointIn, pulleyAt, ratchetOutline, ratchetScene, rollingGears, rollingTable, ropes, sawR, shiftScene, smooth, stages, tangentLine, thirdSystem, toothed, waterWheel, wheelLabel, wrap, below, bucketLoad, levelFor, polyArea, num, onePiece, probe, escWhy, hookArm, hookArmDraw });
 })();

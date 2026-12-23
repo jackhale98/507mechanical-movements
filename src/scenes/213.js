@@ -14,7 +14,7 @@
      Kinematics: the notches are radial slots; while the pin is in one, the stop-wheel's angle is the pin's bearing from its centre.
      The pin enters and leaves at the rim, at bearings 2b apart, so the notches are spaced 2b: cos b = (d^2 + Ru^2 - a^2) / (2 d Ru). */
   S[213] = m => {
-    const p = m.params, k = Math.round(p.k), d = p.d, Ru = p.Ru, a = p.a, rp = 0.8, U = [0, d];
+    const p = m.params, k = Math.round(p.k), Ru = p.Ru, a = p.a, d = a + Ru - p.pen, rp = 0.8, U = [0, d];
     const b = Math.acos((d * d + Ru * Ru - a * a) / (2 * d * Ru)), step = 2 * b;
     const fe = Math.acos((a * a + d * d - Ru * Ru) / (2 * a * d));                 // arbor angle (from the line of centres) at which the pin crosses the rim
     const fc = Math.acos((a * a + d * d - (Ru + rp) * (Ru + rp)) / (2 * a * d));   // ... at which the pin's edge first meets the rim
@@ -70,14 +70,14 @@
   S[213].note = 'Brown gives no description. Read from his figure: a pin on the winding arbor’s ratchet wheel carries the notched wheel on one notch each turn and is stopped by its plain rim after the last; the slit makes the notched wheel a split ring that grips its stud and holds it between turns.';
   S[213].params = [
     { key: 'k', label: 'Notches (turns allowed)', min: 2, max: 6, step: 1, value: 4, unit: '' },
-    { key: 'd', label: 'Distance between the centres', min: 18, max: 26, step: 0.5, value: 21, unit: 'mm' },
     { key: 'Ru', label: 'Radius of the stop-wheel', min: 10, max: 16, step: 0.5, value: 13, unit: 'mm' },
-    { key: 'a', label: 'Radius of the pin on the arbor', min: 7, max: 13, step: 0.25, value: 10, unit: 'mm' }
+    { key: 'a', label: 'Radius of the pin on the arbor', min: 7, max: 13, step: 0.25, value: 10, unit: 'mm' },
+    { key: 'pen', label: 'Pin reaches into the stop-wheel by', min: 1.5, max: 4, step: 0.25, value: 2, unit: 'mm' }
   ];
   S[213].feasible = p => {
-    const pen = p.Ru - (p.d - p.a); if (pen < 1.4) return 'The pin would hardly reach into the stop-wheel: bring the wheels closer or set the pin further out.';
-    if (p.d - p.a < 0.48 * p.Ru + 2.5) return 'The notches would cut into the stop-wheel’s hole.';
-    const b = Math.acos((p.d * p.d + p.Ru * p.Ru - p.a * p.a) / (2 * p.d * p.Ru)); if (2 * b * p.k > 1.6 * PI) return 'So many notches, so widely spaced, would leave no plain rim to stop the pin.';
+    const d = p.a + p.Ru - p.pen;
+    if (p.Ru - p.pen < 0.48 * p.Ru + 2.5) return 'The notches would cut into the stop-wheel’s hole.';
+    const b = Math.acos((d * d + p.Ru * p.Ru - p.a * p.a) / (2 * d * p.Ru)); if (2 * b * p.k > 1.6 * PI) return 'So many notches, so widely spaced, would leave no plain rim to stop the pin.';
     return null;
   };
 })();

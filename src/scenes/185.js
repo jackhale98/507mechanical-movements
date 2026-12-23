@@ -19,7 +19,7 @@
     const e = o.e ?? 3.5, adv = (o.advDeg ?? 0) * PI / 180, L = o.L ?? 42, O = o.O ?? [4 + L, -16], c = o.c ?? 7.8, Rl = o.Rl ?? L, dS = o.dS ?? 0;
     const H = o.H ?? [-24, 17], Ls = o.Ls ?? 28, Lh = o.Lh ?? 33.5, Lhd = o.Lhandle ?? 38;
     const Rp = o.Rp ?? [-4, 0.5], Ld = o.Ld ?? 18.8, Lu = o.Lu ?? 9, yV = o.yV ?? 8.5, Lv = o.Lv ?? 6, rs = o.rs ?? 6;
-    const uMax = c - 1.6, hold = 1.5 * TAU, move = 0.5 * TAU, seq = [2, 1, 0, -1, -2, -1, 0, 1];
+    const uMax = c - 1.6, uFull = uMax - 0.15 /* full gear leaves the die this clear of the slot's end */, hold = 1.5 * TAU, move = 0.5 * TAU, seq = [2, 1, 0, -1, -2, -1, 0, 1];
     m.baseSpeed = o.speed ?? 2.6;
     const arc = u => [Rl - Rl * Math.cos(u / Rl), Rl * Math.sin(u / Rl)]; // slot centre line in the link's frame, u = arc length from the middle
     const TL = arc(c), BL = arc(-c), SL = [-dS, 0];
@@ -46,12 +46,12 @@
       const u = Rl * Math.atan2(dl[1], Rl - dl[0]);
       return { th, h, Ef, Eb, Hp, st, T: W(st, TL), B: W(st, BL), Sd: W(st, SL), Cw, D: Dd, u, rho, U, V };
     };
-    // lever setting for each notch: mid gear puts the die at the middle of the link; full gear brings it to uMax at the worst crank angle
+    // lever setting for each notch: mid gear puts the die at the middle of the link; full gear brings it to uFull at the worst crank angle
     const key = JSON.stringify([e, adv, L, c, Rl, dS]); let ca = CACHE.get(key);
     const uRange = h => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 24; i++) { const p = pose(i / 24 * TAU, h); lo = Math.min(lo, p.u); hi = Math.max(hi, p.u); } return [lo, hi]; };
     // lever settings (memoised on the dimensions: the bisections cost a few thousand poses)
     if (!ca) { let a = -1.2, b = 0.8; for (let i = 0; i < 22; i++) { const mid = (a + b) / 2, r = uRange(mid); if ((r[0] + r[1]) / 2 > 0) a = mid; else b = mid; }
-      const h0 = (a + b) / 2; let lo = 0, hi = 0.8; for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2, r1 = uRange(h0 - mid), r2 = uRange(h0 + mid); if (Math.max(Math.abs(r1[0]), Math.abs(r1[1]), Math.abs(r2[0]), Math.abs(r2[1])) < uMax) lo = mid; else hi = mid; }
+      const h0 = (a + b) / 2; let lo = 0, hi = 0.8; for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2, r1 = uRange(h0 - mid), r2 = uRange(h0 + mid); if (Math.max(Math.abs(r1[0]), Math.abs(r1[1]), Math.abs(r2[0]), Math.abs(r2[1])) < uFull) lo = mid; else hi = mid; }
       ca = { h0, dh: lo / 2 }; CACHE.set(key, ca); }
     const h0 = ca.h0, dh = ca.dh, hk = k => h0 - k * dh; // lowering the link (lever's short arm down) is forward gear: the die nearer the forward rod's end
     const sched = ph => { const per = hold + move, j = Math.floor(ph / per), f = ph - j * per, k0 = seq[mod(j, seq.length)], k1 = seq[mod(j + 1, seq.length)];
@@ -128,7 +128,7 @@
     m.draw(hang, R => R.link(Lh, 1.8, 'steel', [0, Lh], null, []));
     m.script(hang, ph => { const q = P(ph); return { x: q.Hp[0], y: q.Hp[1], a: Math.atan2(q.Sd[1] - q.Hp[1], q.Sd[0] - q.Hp[0]) }; });
 
-    const names = { 2: 'full forward gear', 1: 'forward, cutting off early', 0: 'mid gear: the valve all but stands', '-1': 'backward, cutting off early', '-2': 'full backward gear' };
+    const names = { 2: 'full forward gear', 1: 'forward, cutting off early', 0: adv > 0.03 ? 'mid gear: the valve moves only by the advance' : 'mid gear: the valve all but stands', '-1': 'backward, cutting off early', '-2': 'full backward gear' };
     /* For legibility the link and die, which are small at the scale of the whole gear, are repeated enlarged in a circle below, with the
        shaft's direction of turning and the names of the parts. */
     const F0 = pose(0, h0).st.slice(0, 2), Mi = 2, Ri = 25, Ci = [F0[0] + 22, -57];
@@ -144,27 +144,28 @@
       g.save(); g.beginPath(); g.arc(Ci[0], Ci[1], Ri, 0, TAU); g.fillStyle = R.col('paper'); g.fill(); g.clip();
       const px = R.px; R.px = px / Mi; g.translate(Ci[0], Ci[1]); g.scale(Mi, Mi); g.translate(-F[0], -F[1]); redraw(R); R.px = px; g.restore();
       R.circle(Ci[0], Ci[1], Ri, null, 1.6); R.text('link and die, enlarged', Ci[0] - Ri - 3, Ci[1] - 12, { size: 9.5, align: 'right' }); R.text('(rocker and hanger light)', Ci[0] - Ri - 3, Ci[1] - 17.5, { size: 9, align: 'right' });
-      R.text('reversing lever', -42, 28, { size: 9.5 }); R.text('rocker', 3.5, 3.5, { size: 9.5, align: 'left' });
-      R.text('eccentric rods', 26, -25, { size: 9.5 }); R.text('hanger', -15, -9, { size: 9.5 });
+      R.text('reversing lever', -42, 28, { size: 9.5 }); R.text('hanger', 5.6, 5, { size: 9.5, align: 'left' });
+      R.text('eccentric rods', 24, -9.5, { size: 9.5 }); R.text('rocker', Rp[0] - 5.5, -9, { size: 9.5, align: 'right' });
       R.text(s.held ? names[s.k] : 'lever moved to the next notch', -64, -38, { size: 11, align: 'left' }); });
     m.measure('Valve travel', () => { const s = sched(m.phase()); if (!s.held) return '—'; const t = travel[s.k]; return (t[1] - t[0]).toFixed(2) + ' (full gear ' + (travel[2][1] - travel[2][0]).toFixed(2) + ')'; });
 
     // ---- checks
     m.touch('the eccentric rods and the hanger keep their lengths', mm => { const q = P(mm.phase());
       return Math.max(Math.abs(Math.hypot(q.T[0] - q.Ef[0], q.T[1] - q.Ef[1]) - L), Math.abs(Math.hypot(q.B[0] - q.Eb[0], q.B[1] - q.Eb[1]) - L), Math.abs(Math.hypot(q.Sd[0] - q.Hp[0], q.Sd[1] - q.Hp[1]) - Lh)); }, 1e-4);
-    m.touch('the die stays on the centre line of the slot, within its ends', mm => { const q = P(mm.phase()); return Math.abs(Math.hypot(q.D[0] - q.Cw[0], q.D[1] - q.Cw[1]) - Rl) + Math.max(0, Math.abs(q.u) - uMax); }, 1e-3);
+    m.touch('the die stays on the centre line of the slot, within its ends', mm => { const q = P(mm.phase()); return Math.abs(Math.hypot(q.D[0] - q.Cw[0], q.D[1] - q.Cw[1]) - Rl) + Math.max(0, Math.abs(q.u) - uMax); }, 1e-3).why = 'The eccentrics throw too far for so short a link: the block would run off the end of its slot.';
     // valve against the forward eccentric's centre: by the rocker it moves the opposite way, scaled by Lu/Ld and by the die's place on the link
-    const xf = mm => ecc(mm.phase())[0][0], vx = mm => P(mm.phase()).V[0];
+    const xE = (mm, k) => ecc(mm.phase())[k][0] - O[0], vx = mm => P(mm.phase()).V[0];
     // compared over the two windows of each turn with the sign of the eccentric's stroke folded out, so the sums do not cancel
-    const sg = mm => Math.sign(Math.cos(mm.phase())), xfs = mm => sg(mm) * xf(mm), vxs = mm => sg(mm) * vx(mm);
+    const sg = mm => Math.sign(Math.cos(mm.phase())), vxs = mm => sg(mm) * vx(mm);
     // first-order link theory: the die takes the share (c + u)/2c of the forward rod's motion and (c - u)/2c of the backward one's; with the
     // eccentrics opposite (no advance) that is (u/c) times the forward eccentric's, reversed by the rocker in the ratio Lu/Ld. Compared where
     // the rods' angularity term (in quadrature) has no slope: within 15 degrees of the crank's dead points.
     const steep = mm => Math.abs(Math.cos(mm.phase())) > 0.966;
     for (const k of [2, 1, -1, -2]) { const u = (pose(0, hk(k)).u + pose(PI, hk(k)).u) / 2, kr = -(Lu / Ld) * (u / c);
-      m.rel(names[k].split(',')[0] + ': the valve moves ' + (kr < 0 ? 'against' : 'with') + ' the forward eccentric, ' + Math.abs(kr).toFixed(2) + ' times (link theory, within 15%)', xfs, vxs, kr, 0.15, mm => { const s = sched(mm.phase()); return s.held && s.k === k && steep(mm); }); }
+      const xs = mm => sg(mm) * ((c + u) * xE(mm, 0) + (c - u) * xE(mm, 1)) / (2 * u); // the share of both eccentrics, in terms of the forward one's
+      m.rel(names[k].split(',')[0] + ': the valve moves ' + (kr < 0 ? 'against' : 'with') + ' the forward eccentric, ' + Math.abs(kr).toFixed(2) + ' times (link theory, within 15%)', xs, vxs, kr, 0.15, mm => { const s = sched(mm.phase()); return s.held && s.k === k && steep(mm); }); }
     const vmid = (travel[0][0] + travel[0][1]) / 2, full = travel[2][1] - travel[2][0];
-    m.touch('mid gear: the valve barely moves (only by the rods\' angularity: under a third of the full-gear travel)', mm => { const s = sched(mm.phase()); return s.held && s.k === 0 ? Math.max(0, Math.abs(vx(mm) - vmid) - full / 3 / 2) : 0; }, 1e-6);
+    m.touch('mid gear: the valve barely moves (only by the rods\' angularity, under a third of the full-gear travel, and the angular advance)', mm => { const s = sched(mm.phase()); return s.held && s.k === 0 ? Math.max(0, Math.abs(vx(mm) - vmid) - full / 3 / 2 - 1.1 * e * Math.sin(adv) * Lu / Ld) : 0; }, 1e-6);
     m.setView(-66, -83, Math.max(64, O[0] + rs + e + 8), 31);
     const deg = 180 / PI;
     m.analysis = {
@@ -184,5 +185,5 @@
     { key: 'c', label: 'Half-length of the link', min: 5, max: 11, step: 0.1, value: 7.8, unit: 'mm' },
     { key: 'advDeg', label: 'Angular advance of the eccentrics', min: 0, max: 30, step: 1, value: 0, unit: '°' }
   ];
-  S[185].feasible = p => p.e >= p.c - 2 ? 'The eccentrics throw further than the link is long: the link would swing over.' : null;
+  S[185].feasible = p => p.e >= p.c - 2.4 ? 'The eccentrics throw too far for so short a link: the block would run off the end of its slot.' : null;
 })();

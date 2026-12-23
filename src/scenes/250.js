@@ -8,7 +8,7 @@
      the wheels round the other way, at its radius over theirs; the rubbing of a journal in a bearing becomes the rolling of rims.
      The shaft's place is fixed by the two contacts: its centre is rs + Rw from both wheels' centres. */
   const fn = (o = {}) => m => {
-    const P = Object.assign({}, m.params, o), Rw = P.Rw, rs = P.rs, d = P.d, Rp = P.Rp, w = o.w ?? -0.8;
+    const P = Object.assign({}, m.params, o), Rw = P.Rw, rs = P.rs, d = P.d, Rp = P.Rp, w = o.w ?? -0.8, rj = 2.2; // rj: the wheels' studs
     const yW = -Math.sqrt((rs + Rw) ** 2 - d * d), CL = [-d, yW], CR = [d, yW], O = [0, 0];
     m.baseSpeed = 1;
     const shaft = m.kin(0, 0, 0, 0); shaft.label = 'shaft and pulley';
@@ -26,7 +26,7 @@
     m.drawOver(R => { R.poly(fr, 'iron', 1.2);
       R.poly([[-d + 1, yW - 4], [-d + 6, yW - 4], [-2.5, yW - 7.5], [-d + 1, yW - 9]], 'paper', 1); R.poly([[d - 1, yW - 4], [d - 6, yW - 4], [2.5, yW - 7.5], [d - 1, yW - 9]], 'paper', 1);
       const arch = [[-d + 1, yF + 0.01]].concat(K.arcPts(0, yF, d - 1, PI, PI * 0.55, 12), K.arcPts(0, yF, d - 1, PI * 0.45, 0, 12), [[d - 1, yF + 0.01]]); R.poly(arch, 'paper', 1);
-      for (const C of [CL, CR]) { R.circle(C[0], C[1], 2.2, 'steel', 1.1); R.circle(C[0], C[1], 0.8, 'ink', 0.5); }
+      for (const C of [CL, CR]) { R.circle(C[0], C[1], rj, 'steel', 1.1); R.circle(C[0], C[1], 0.8, 'ink', 0.5); }
       R.ground(-d - Rw - 3, yF, d + Rw + 3, yF);
       R.arrowArc(0, 0, Rp + 1.8, w < 0 ? 2.2 : 0.9, w < 0 ? 0.9 : 2.2);
     });
@@ -36,7 +36,10 @@
     m.measure('Wheels', () => (rs / Rw).toFixed(3) + ' × the shaft’s speed, the other way');
     m.analysis = { force: false /* no force block: an anti-friction bearing. The wheels or rollers carry the shaft's weight and roll with it but transmit no torque */, input: { label: 'Shaft', unit: '°', fn: () => -shaft.body.getAngle() * 180 / PI }, outputs: [{ label: 'Each wheel', unit: '°', fn: () => wl.body.getAngle() * 180 / PI }], keys: ['ratio'],
       extra: [{ label: 'Angle between the two contacts, at the shaft', unit: '°', reduce: 'value', fn: () => 2 * Math.atan2(d, -yW) * 180 / PI,
-        warn: v => v > 150 ? 'The wheels are so far apart that the shaft is nearly wedged between them.' : v < 50 ? 'The wheels are so close that the shaft may roll off sideways under a side pull.' : null }] };
+        warn: v => v > 150 ? 'The wheels are so far apart that the shaft is nearly wedged between them.' : v < 50 ? 'The wheels are so close that the shaft may roll off sideways under a side pull.' : null },
+        // on a plain bearing friction acts at the shaft's radius under the load W; here at the studs' radius under two loads of W / (2 cos γ), slowed rs / Rw
+        { label: 'Rubbing left, of a plain bearing’s', unit: '%', reduce: 'value', fn: () => 100 * rj / Rw * (rs + Rw) / -yW, digits: 0 }],
+      notes: ['The rubbing is only moved, from the shaft to the wheels’ studs, where it is slower and has the wheels’ leverage against it: friction’s drag on the shaft falls to stud radius ÷ wheel radius, a little more for the spread of the two contacts. The rolling of the rims is taken as free.'] };
     m.setView(...(o.view || [-d - Rw - 4, yF - 3, d + Rw + 4, Math.max(Rp, 0) + 4]));
   };
   S[250] = fn();

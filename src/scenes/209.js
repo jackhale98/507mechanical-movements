@@ -50,7 +50,8 @@
     m.draw(e2, R => { R.poly(out2, 'steel', 1.1); R.circle(0, 0, 1.9, 'steel', 1); R.circle(0, 0, 0.9, 'paper', 1); });
     m.script(e2, ph => ({ x: F2[0], y: F2[1], a: Q(ph).t2 }));
     m.addPin(e1, m.ground, F1[0], F1[1]); m.addPin(e2, m.ground, F2[0], F2[1]);
-    m.drawOver(R => { const f = mod(m.phase(), TAU); R.text(f < PI ? 'the toothed halves in gear' : 'the plain halves roll by contact', -c, a + 0.5, { size: 11, align: 'left' }); });
+    const reach = a * (1 + e) + mo; // how far either ellipse sweeps from its pin
+    m.drawOver(R => { const f = mod(m.phase(), TAU); R.text(f < PI ? 'the toothed halves in gear' : 'the plain halves roll by contact', a, -reach - 3.5, { size: 11 }); });
 
     // checks
     m.touch('the contact lies on both ellipses: radii from the two pins add up to 2a', mm => { const v = Q(mm.phase()), l2 = rot([v.P[0] - F2[0], v.P[1] - F2[1]], -v.t2), r2 = Math.hypot(l2[0], l2[1]);
@@ -59,13 +60,12 @@
     for (const [nm, ph] of [['at the moment shown (far end on near end)', 0.0], ['half a turn later', PI]]) { const v = pose(ph), k = -v.r1 / v.r2;
       m.rel(nm + ': the right ellipse turns r1/r2 = ' + (-k).toFixed(2) + ' times as fast, the other way', e1, e2, k, 0.02, mm => Math.abs(K.wrap(mm.phase() - ph)) < 0.02); }
     m.measure('Speed ratio', () => { const v = Q(m.phase()); return (v.r1 / v.r2).toFixed(2) + ' (from ' + ((1 - e) / (1 + e)).toFixed(2) + ' to ' + ((1 + e) / (1 - e)).toFixed(2) + ')'; });
-    m.setView(-a * 1.05 - c, -a - 3, 2 * a + a + c + 1, a + 2.5);
+    m.setView(-reach - 1.5, -reach - 6, 2 * a + reach + 1.5, reach + 1.5);
     const deg = 180 / PI;
     m.analysis = {
       input: { label: 'Left ellipse', unit: '°', fn: mm => -th1(mm.phase()) * deg },
       outputs: [{ label: 'Right ellipse', unit: '°', fn: mm => { const v = Q(mm.phase()); return v.t2 * deg; } }],
-      keys: ['ratio', 'accel'],
-      extra: [{ label: 'Speed ratio', unit: '', reduce: 'range', fn: mm => { const v = Q(mm.phase()); return v.r1 / v.r2; } }]
+      keys: ['ratio', 'accel']
     };
   };
   S[209] = m => ellipses(m.params)(m);

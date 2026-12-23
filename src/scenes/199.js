@@ -78,7 +78,7 @@
   S[199].params = [
     { key: 'rp', label: 'Pitch radius of the pins', min: 4, max: 12, step: 0.1, value: 7, unit: 'mm' },
     { key: 'zf', label: 'Pin spaces in a full circle', min: 8, max: 20, step: 1, value: 12, unit: '' },
-    { key: 'pins', label: 'Pins', min: 2, max: 9, step: 1, value: 5, unit: '' }
+    { key: 'pins', label: 'Pins', min: 2, max: 7, step: 1, value: 5, unit: '' }
   ];
   S[199].feasible = p => p.pins >= p.zf / 2 ? 'The pins must cover less than half the pinion, or it would drive both racks at once.' : 2 * Math.PI * p.rp / p.zf < 2.4 ? 'The pins would be too close together.' : null;
 })();

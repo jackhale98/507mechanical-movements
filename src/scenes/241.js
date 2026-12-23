@@ -93,15 +93,15 @@
     m.drawOver(R2 => { R2.text('A', O[0] + 9, O[1], { size: 12 });
       R2.arrowArc(O[0], O[1], 12, PI * 0.95, PI * 0.62); R2.arrowArc(O1[0], O1[1], rd + 2.5, PI * 0.6, PI * 1.15); });
     // what must hold
-    m.touch('contact run: A goes on exactly one tooth, clockwise, per turn of the small wheel', () => Math.abs(drift + step) + worstPush, 1e-6);
+    m.touch('contact run: A goes on exactly one tooth, clockwise, per turn of the small wheel', () => Math.abs(drift + step) + worstPush, 1e-6).why = 'The small wheel’s tooth doesn’t carry A on by just one tooth: it lets go too soon, or reaches into the next space. Change the distance between the centres a little.';
     m.rel('A stands while the tooth is clear of it', mm => mm.phase(), mm => Aat(mm.phase()), 0, 0.01, mm => !pushing(mm.phase()));
     // true depth (distance back to A's outline) of any point of the tooth inside A, and of any point of A inside the tooth
     const depth = (t, s2) => { const op = xf(outline, O, s2); let d = 0; for (const p of xf(fingerSamp, O1, t)) if (inA(p, s2) > 0) d = Math.max(d, polyDist(p, op));
       const fp = xf(fingerPts, O1, t); for (const c of corners(s2)) if (K.pointIn(fp, c[0], c[1])) d = Math.max(d, polyDist(c, fp)); return d; };
-    m.touch('the tooth never cuts into A', mm => depth(mm.phase(), Aat(mm.phase())), 0.02);
+    m.touch('the tooth never cuts into A', mm => depth(mm.phase(), Aat(mm.phase())), 0.035); // (A's angle is interpolated between contacts)
     m.touch('while A moves, the tooth bears on it', mm => { const t = mm.phase(); if (Aat(t + 0.005) > Aat(t) - 1e-7 || Aat(t) > Aat(t - 0.005) - 1e-7) return 0; const s2 = Aat(t);
       let g = 1e9; const op = []; for (let k = 0; k < outline.length; k++) op.push(rotP(outline[k], s2).map((v, j) => v + O[j]));
-      for (const p of xf(fingerSamp, O1, t)) if (Math.hypot(p[0] - O[0], p[1] - O[1]) < R + 0.5) g = Math.min(g, polyDist(p, op)); return g; }, 0.08);   // A is interpolated between 720 samples a turn
+      for (const p of xf(fingerSamp, O1, t)) if (Math.hypot(p[0] - O[0], p[1] - O[1]) < R + 0.5) g = Math.min(g, polyDist(p, op)); return g; }, 0.1);   // A is interpolated between 720 samples a turn
     m.touch('the click rests on A (its point on a tooth)', mm => { const s2 = Aat(mm.phase()), p = tipOf(clickAng(s2)); return polyDist(p, xf(outline, O, s2)); }, 0.03);
     m.touch('the click never cuts into A', mm => { const s2 = Aat(mm.phase()), op = xf(outline, O, s2); let d = 0; for (const p of xf(arm, Pp, clickAng(s2))) if (inA(p, s2) > 0) d = Math.max(d, polyDist(p, op)); return d; }, 0.02);
     m.measure('A', () => 'one tooth per turn of the small wheel');

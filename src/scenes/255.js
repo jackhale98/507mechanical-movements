@@ -14,9 +14,9 @@
      Brown draws the pulley edge-on, the shaft across the figure: a face for the flat belt between two flanges, which keep the belt from running
      off as it wanders sideways. Shown here with a face view beside it so the turning and the belt's run can be seen. */
   S[255] = m => {
-    const F = [-22, 6], Rp = 12, Rf = 15, X = 24, fw = 5, flw = 1.6, bw = 7.6; // face width 2*fw = 10, belt 7.6 wide
+    const P = m.params, Rp = P.Rp ?? 12, fw = (P.face ?? 10) / 2, bw = P.bw ?? 7.6, Rf = Rp + 3, F = [-22, 6], X = 24, flw = 1.6;
     const w = 0.9, th = t => w * t, clear = fw - bw / 2;
-    const side = t => clear * Math.sin(0.37 * t) * 1.25; // the belt wanders sideways...
+    const side = t => clear * Math.sin(0.36 * t) * 1.25; // the belt wanders sideways...
     const zb = t => clamp(side(t), -clear, clear); // ...but the flanges stop it
     m.baseSpeed = 1;
     const pul = m.kin(F[0], F[1], 0, 1); pul.label = 'pulley';
@@ -42,6 +42,15 @@
     });
     m.rel('belt moves with the pulley face (Rp per radian)', mm => th(mm.phase()), mm => th(mm.phase()) * Rp, Rp, 0.01);
     m.touch('belt stays between the flanges', mm => Math.max(0, Math.abs(zb(mm.phase())) + bw / 2 - fw), 0.001);
-    m.setView(-44, -44, 50, 36);
+    m.measure('Belt', () => { const z = zb(m.phase()); return Math.abs(z) > clear - 0.02 ? 'against a flange' : 'running clear of the flanges'; });
+    m.analysis = { cycle: TAU / w, input: { label: 'Pulley', unit: '°', fn: () => pul.body.getAngle() * 180 / PI }, outputs: [{ label: 'Belt, driven', unit: 'mm', fn: mm => th(mm.phase()) * Rp }], keys: ['ratio'],
+      extra: [{ label: 'Belt’s side play between the flanges', unit: 'mm', reduce: 'value', fn: () => 2 * clear, digits: 1 }, { label: 'Belt travel per turn', unit: 'mm', reduce: 'value', fn: () => TAU * Rp }] };
+    m.setView(-44, -44, 50, Math.max(36, F[1] + Rf + 15));
   };
+  S[255].params = [
+    { key: 'Rp', label: 'Pulley face, radius', min: 8, max: 18, step: 0.5, value: 12, unit: 'mm' },
+    { key: 'face', label: 'Face, between the flanges', min: 6, max: 18, step: 0.2, value: 10, unit: 'mm' },
+    { key: 'bw', label: 'Belt width', min: 3, max: 10, step: 0.2, value: 7.6, unit: 'mm' }
+  ];
+  S[255].feasible = p => p.bw > p.face - 0.4 ? 'The belt is too wide to lie between the flanges.' : null;
 })();

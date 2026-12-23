@@ -11,7 +11,7 @@
      until the friction lifts D clear of the stop and holds it level (the reading is taken: the friction's moment = W × L); then
      slackened again. D turns about the shaft's centre, as it must, the blocks being clamped round the pulley. */
   const fn = (o = {}) => m => {
-    const P = Object.assign({}, m.params, o), Rp = P.Rp, yB = Rp + 3.2, th = 2.4, Lh = P.L, xs = P.xs, w = o.w ?? 0.8, T = o.period ?? 10, drop = o.drop ?? 0.035;
+    const P = Object.assign({}, m.params, o), Rp = P.Rp, yB = Rp + 3.2, th = 2.4, Lh = P.L, xs = P.xs, W = P.W, rpm = P.n, w = o.w ?? 0.8, T = o.period ?? 10, drop = o.drop ?? 0.035;
     const hang = 36, panW = 30;
     // height of D's underside (or top) at horizontal position x when D is turned by a about the shaft
     const lineAt = (y0, x, a) => { const u = (x + y0 * Math.sin(a)) / Math.cos(a); return u * Math.sin(a) + y0 * Math.cos(a); };
@@ -44,7 +44,7 @@
     m.script(pan, t => { const h = hook(t); return { x: h[0], y: h[1] - hang, a: 0 }; });
     m.drawUnder(R => { R.rect(xs - 2.5, yC - 4, 5, 4, 'iron', 1); R.hatchRect(xs - 2.5, yC - 4, 5, 4, 1); R.rect(xs - 2.5, yC2, 5, 4, 'iron', 1); R.hatchRect(xs - 2.5, yC2, 5, 4, 1); });
     m.drawOver(R => { const t = m.phase(), u = mod(t, T);
-      R.text('A', -1, Rp + 1.6, { size: 9 }); R.text('D', (xs + Rp) / 2, yB + th + 3.4, { size: 11 }); R.text('C', xs + 5, yC - 2, { size: 10 }); R.text('C', xs + 5, yC2 + 2, { size: 10 }); R.text('B', Lh - 9, hook(t)[1] - hang + 7, { size: 11 });
+      R.text('A', 0, Rp * 0.6, { size: 9 }); R.text('D', (xs + Rp) / 2, yB + th + 3.4, { size: 11 }); R.text('C', xs + 5, yC - 2, { size: 10 }); R.text('C', xs + 5, yC2 + 2, { size: 10 }); R.text('B', Lh - 9, hook(t)[1] - hang + 7, { size: 11 });
       R.arrowArc(0, 0, Rp - 1.6, -0.9, 0.2);
       R.text(floating(t) ? 'D floats level: friction moment = W × L' : grip(t) > 0.01 && u < 6 ? 'nuts screwed down: the friction drags D up' : grip(t) > 0.01 ? 'nuts slackened' : 'nuts slack: D lies on the lower stop', Lh / 2, yB - hang - 6, { size: 10 });
     });
@@ -53,10 +53,12 @@
     m.touch('D never passes the stops', mm => { const a = lever.body.getAngle(); return Math.max(0, yC - lineAt(yB, xs, a)) + Math.max(0, lineAt(yB + th, xs, a) - yC2); }, 1e-6);
     m.touch('with the nuts slack, D rests on the lower stop', mm => grip(mm.phase()) < 0.01 ? lineAt(yB, xs, lever.body.getAngle()) - yC : 0, 1e-6);
     m.touch('the scale hangs plumb from the end of D', mm => { const h = hook(mm.phase()), p = pan.body.getPosition(); return Math.abs(p.x - h[0]) + Math.abs(h[1] - p.y - hang); }, 1e-6);
-    m.measure('Useful effect', () => 'W × 2π L × revolutions');
+    const moment = W * 9.81 * Lh / 1000, power = moment * rpm * TAU / 60;
+    m.measure('Useful effect, D level', () => power.toFixed(1) + ' W (W × 2πL × revolutions)');
     m.setView(...(o.view || [-14, yB - hang - 9, Math.max(86, Lh + panW / 2 + 4), Math.max(20, yB + th + 9)]));
     m.analysis = { cycle: T, input: { label: 'Time in the cycle', unit: 's', fn: mm => mod(mm.phase(), T) }, outputs: [{ label: 'Lever D', unit: '°', fn: () => lever.body.getAngle() * 180 / PI }],
-      keys: ['travel', 'dwell'], extra: [{ label: 'Lever arm L (shaft to the scale)', unit: 'mm', reduce: 'value', fn: () => Lh }],
+      keys: ['travel', 'dwell'], extra: [{ label: 'Lever arm L (shaft to the scale)', unit: 'mm', reduce: 'value', fn: () => Lh }, { label: 'Friction’s moment, D level (W × L)', unit: 'N·m', reduce: 'value', fn: () => moment },
+        { label: 'Work taken up per turn (W × 2πL)', unit: 'J', reduce: 'value', fn: () => moment * TAU }, { label: 'Useful effect, at ' + rpm + ' turns a minute', unit: 'W', reduce: 'value', fn: () => power }],
       notes: ['While D floats level the friction\u2019s moment equals W × L; the work absorbed per turn is W × 2πL.'] };
   };
   S[244] = fn();
@@ -64,7 +66,9 @@
   S[244].params = [
     { key: 'Rp', label: 'Pulley A radius', min: 4, max: 10, step: 0.1, value: 6, unit: 'mm' },
     { key: 'L', label: 'Lever arm, shaft to the scale', min: 40, max: 90, step: 0.5, value: 67.5, unit: 'mm' },
-    { key: 'xs', label: 'Stops, from the shaft', min: 20, max: 60, step: 0.5, value: 45, unit: 'mm' }
+    { key: 'xs', label: 'Stops, from the shaft', min: 20, max: 60, step: 0.5, value: 45, unit: 'mm' },
+    { key: 'W', label: 'Weight in the scale', min: 1, max: 50, step: 1, value: 10, unit: 'kg' },
+    { key: 'n', label: 'Speed of the shaft, turns a minute', min: 20, max: 600, step: 10, value: 120, unit: '' }
   ];
   S[244].feasible = p => p.xs > p.L - 4 ? 'The stops must stand between the pulley and the scale.' : p.xs < p.Rp + 10 ? 'The stops are too near the pulley.' : null;
 })();

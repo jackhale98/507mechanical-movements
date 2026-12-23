@@ -15,7 +15,7 @@
      Brown's edge view beside it. The chain is ordinary link chain: every other link stands in the plane of the wheel and drops into the slot of
      a forked tooth; the links between lie flat across the rim between the teeth, so the teeth drive the chain link by link. */
   S[254] = m => {
-    const W = [-14, 6], N = 10, p = 5.5, Rp = N * 2 * p / TAU, Rr = Rp - 2.6, Rt = Rp + 3.2, ybot = -46, h = W[1] - ybot;
+    const P = m.params, N = P.N ?? 10, p = P.p ?? 5.5, W = [-14, 6], Rp = N * 2 * p / TAU, Rr = Rp - 2.6, Rt = Rp + 3.2, ybot = Math.min(-46, W[1] - Rt - 26), h = W[1] - ybot;
     const w = 0.5, th = t => -w * t; // clockwise: the chain rises on the left, runs over the top and goes down on the right
     const T0 = PI + h / Rp; // a standing link sits in every fork
     const Lpath = 2 * h + PI * Rp;
@@ -45,7 +45,7 @@
       // the fork's prongs stand in front of the link they hold
       const a = th(t); for (let j = 0; j < N; j++) { const ang = a + T0 + j * TAU / N; g.save(); g.translate(W[0], W[1]); g.rotate(ang); R.poly(prong, 'iron', 0.9); g.restore(); }
       // Brown's edge view: the rim from the side, forked teeth seen on the near half
-      const X = 36, Y = W[1], fw = 3;
+      const X = Math.max(36, W[0] + Rt + 17), Y = W[1], fw = 3;
       R.rect(X - 14, Y - 1.6, 28, 3.2, 'steel', 1);
       R.rect(X - fw - 2, Y - 4.5, 2 * fw + 4, 9, 'iron', 1);
       R.rect(X - fw, Y - Rr, 2 * fw, 2 * Rr, 'iron', 1.1);
@@ -58,6 +58,14 @@
     m.touch('every link on the wheel that stands upright sits in a fork', mm => { const t = mm.phase(), sh = mod(shiftOf(t), 2 * p); let worst = 0;
       for (let k = -2; k * p < Lpath; k += 2) { const sg = sh + k * p; if (sg < h + 0.5 || sg > h + PI * Rp - 0.5) continue; const a = PI - (sg - h) / Rp;
         const off = mod(a - (th(t) + T0) + PI / N, TAU / N) - PI / N; worst = Math.max(worst, Math.abs(off) * Rp); } return worst; }, 0.01);
-    m.setView(-38, -46, 52, 30);
+    m.measure('Chain travel per turn', () => 2 * N + ' links (' + (2 * N * p).toFixed(0) + ' mm)');
+    m.analysis = { input: { label: 'Sprocket, clockwise', unit: '°', fn: () => -wheel.body.getAngle() * 180 / PI }, outputs: [{ label: 'Chain, driven', unit: 'mm', fn: mm => shiftOf(mm.phase()) }], keys: ['ratio'],
+      extra: [{ label: 'Pitch radius', unit: 'mm', reduce: 'value', fn: () => Rp }, { label: 'Links gone over in a turn', unit: '', reduce: 'value', fn: () => 2 * N, digits: 0 }],
+      notes: ['The chain is taken as lying on the pitch circle; bending only at its joints, it really moves a little unevenly, less so the more links there are to the round (see No. 227).'] };
+    m.setView(Math.min(-38, W[0] - Rt - 7), ybot, Math.max(36, W[0] + Rt + 17) + 16, Math.max(30, W[1] + Rt + 6));
   };
+  S[254].params = [
+    { key: 'N', label: 'Forked teeth', min: 7, max: 16, step: 1, value: 10, unit: '' },
+    { key: 'p', label: 'Link pitch', min: 4.5, max: 7, step: 0.25, value: 5.5, unit: 'mm' }
+  ];
 })();

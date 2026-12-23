@@ -14,13 +14,16 @@
      pitch ellipse (36 of them), and B's teeth are phased to fall between them. */
   const ellipticIdler = (o = {}) => m => {
     const q = Object.assign({}, o, m.params), ea = q.a ?? 22, eb = q.b ?? 16, ex = -(q.off ?? 6.6), NC = q.zC ?? 36, zB = q.zB ?? 12;
-    const zA = o.zA ?? 24, zW = o.zW ?? 22, mAW = o.mAW ?? 1.5, rA = mAW * zA / 2, rW = mAW * zW / 2, L = rA + rW;
+    const zA = o.zA ?? 24, zW = o.zW ?? 22;
     const D = [0, 0], aA = (o.angA ?? 143) * PI / 180;
     // C's pitch ellipse, in C's frame (D at the origin), by arc length
     const NS = 4096, tab = [], E = t => [ex + ea * Math.cos(t), eb * Math.sin(t)];
     let per = 0; for (let i = 0; i <= NS; i++) { const t = i / NS * TAU; if (i) { const p = E(t), q = E((i - 1) / NS * TAU); per += Math.hypot(p[0] - q[0], p[1] - q[1]); } tab.push(per); }
     const pitch = per / NC, mC = pitch / PI, rB = zB * pitch / TAU;
     const dA = q.dA ?? ea - ex + rB + 12, A = [D[0] + dA * Math.cos(aA), D[1] + dA * Math.sin(aA)]; // A stands clear of C's far end
+    // the arm must be long enough to bring B to C's lowest side: A's and B's wheels are made larger where C's throw needs it
+    let near = Infinity; for (let i = 0; i < 180; i++) { const t = i / 180 * TAU, e = E(t), l = Math.hypot(eb * Math.cos(t), ea * Math.sin(t)); near = Math.min(near, Math.hypot(e[0] + rB * eb * Math.cos(t) / l, e[1] + rB * ea * Math.sin(t) / l)); }
+    const mAW = Math.max(o.mAW ?? 1.5, 1.1 * (dA - near) * 2 / (zA + zW)), rA = mAW * zA / 2, rW = mAW * zW / 2, L = rA + rW;
     const tOf = s => { s = mod(s, per); let lo = 0, hi = NS; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (tab[mid] <= s) lo = mid; else hi = mid; } return (lo + (s - tab[lo]) / (tab[hi] - tab[lo])) / NS * TAU; };
     const sOf = t => { const u = mod(t, TAU) / TAU * NS, i = Math.min(NS - 1, Math.floor(u)); return tab[i] + (tab[i + 1] - tab[i]) * (u - i); };
     const tau = t => Math.atan2(eb * Math.cos(t), -ea * Math.sin(t)); // tangent direction (anticlockwise)
@@ -74,7 +77,8 @@
     m.draw(wB, R => { const g = R.g; g.save(); g.globalAlpha = 0.85; R.gearBody(oW, rW, mAW, 'steel', 'solid', 1.2); g.restore(); R.poly(oB, 'brass', 1.1); R.circle(0, 0, 1.3, 'iron', 0.8); });
     m.script(wB, ph => { const p = P(ph); return { x: p.Bc[0], y: p.Bc[1], a: p.thB }; });
     m.drawOver(R => { R.pinAt(D[0], D[1]); R.text('C', D[0] + ex * 0.5, D[1] - eb * 0.45, { size: 11 });
-      const p = P(m.phase()); R.text('A', A[0], A[1] - rA * 0.45, { size: 11 }); R.text('D', D[0] + 3.2, D[1] + 3.2, { size: 10 }); });
+      const p = P(m.phase()); R.text('A', A[0], A[1] + rA * 0.45, { size: 11 }); R.text('B', p.Bc[0], p.Bc[1] + (rB + rW) / 2, { size: 11 });
+      for (const [s, t] of [['g', PI / 2], ['h', -PI / 2]]) { const e = E(t), n = nrm(t), w = rot([e[0] + (rB + 5.6) * n[0], e[1] + (rB + 5.6) * n[1]], m.phase()); R.text(s, D[0] + w[0], D[1] + w[1], { size: 10 }); } R.text('D', D[0] + 3.2, D[1] + 3.2, { size: 10 }); });
     // checks
     m.touch('B\'s centre stays on the groove line, rB from C\'s pitch ellipse', mm => { const p = P(mm.phase()), q = rot([p.Bc[0] - D[0], p.Bc[1] - D[1]], -mm.phase()), e = E(p.t); return Math.abs(Math.hypot(q[0] - e[0], q[1] - e[1]) - rB); }, 1e-6);
     m.touch('the arm reaches B all round (A to B stays rA + rW)', mm => { const p = P(mm.phase()); return Math.abs(Math.hypot(p.Bc[0] - A[0], p.Bc[1] - A[1]) - L); }, 1e-6);
@@ -91,12 +95,13 @@
       keys: ['ratio', 'accel'],
       extra: [{ label: 'Mean turns of A per turn of C', unit: '', reduce: 'value', fn: () => mean, digits: 3 }]
     };
-    m.setView(A[0] - rA - 4, -ea - Math.abs(ex) - rB - 6, ea + Math.abs(ex) + rB + rW + 4, A[1] + rA + 5);
+    let x1 = 0, y1 = A[1] + rA; for (let i = 0; i < 60; i++) { const b = P(i / 60 * TAU).Bc; x1 = Math.max(x1, b[0] + rW); y1 = Math.max(y1, b[1] + rW); }
+    const rm = ea + Math.abs(ex) + rB + 6; m.setView(A[0] - rA - 4, -rm, Math.max(rm, x1 + 4), y1 + mAW + 3);
   };
   S[221] = ellipticIdler();
   S[221].params = [
     { key: 'a', label: 'Elliptical wheel, half the long axis', min: 12, max: 34, step: 0.5, value: 22, unit: 'mm' },
-    { key: 'b', label: 'Elliptical wheel, half the short axis', min: 8, max: 34, step: 0.5, value: 16, unit: 'mm' },
+    { key: 'b', label: 'Elliptical wheel, half the short axis', min: 9, max: 28, step: 0.5, value: 16, unit: 'mm' },
     { key: 'off', label: 'Centre D, off the middle along the long axis', min: 0, max: 14, step: 0.5, value: 6.6, unit: 'mm' },
     { key: 'zB', label: 'Teeth, pinion B', min: 8, max: 18, step: 1, value: 12, unit: '' }
   ];

@@ -63,8 +63,7 @@
       input: { label: 'Lower scroll', unit: '°', fn: mm => phi1(mm.phase()) * deg },
       outputs: [{ label: 'Upper scroll', unit: '°', fn: mm => chi(mm.phase()) * deg }],
       keys: ['ratio', 'accel'],
-      extra: [{ label: 'Speed ratio, upper : lower', unit: '', reduce: 'range', fn: mm => { const rr = r(mod(phi1(mm.phase()), TAU)); return rr / (d - rr); } },
-        { label: 'Centre distance', unit: 'mm', reduce: 'value', fn: () => d }],
+      extra: [{ label: 'Centre distance', unit: 'mm', reduce: 'value', fn: () => d }],
       notes: ['The ratio rises steadily through the turn and drops back where the steps meet.']
     };
   };

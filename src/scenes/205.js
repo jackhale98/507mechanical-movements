@@ -34,11 +34,16 @@
       return tin <= tout && tout > 0 ? Math.max(0, tin) : Infinity; };
     const orient = poly => { let s = 0; for (let i = 0; i < poly.length; i++) { const A = poly[i], B = poly[(i + 1) % poly.length]; s += A[0] * B[1] - B[0] * A[1]; } return s > 0 ? poly : poly.slice().reverse(); }; // make anticlockwise (edge normals (ey, -ex) point out)
     const carve = (which, a0) => { const rho = new Float64Array(NR); for (let i = 0; i < NR; i++) rho[i] = pear(i / NR * TAU - a0);
-      for (let s = 0; s < 1440; s++) { const ph = s / 1440 * TAU, ps = psi(ph) + (which ? PI : 0);
-        for (const t of series(ph, which)) { const loc = orient(t.map(q => { const x = q[0] - P[0], y = q[1] - P[1], c = Math.cos(-ps), sn = Math.sin(-ps); return [x * c - y * sn, x * sn + y * c]; }));
+      const NS = 720, at = new Float64Array(NR).fill(-1), inCam = ph => { const ps = psi(ph) + (which ? PI : 0), c = Math.cos(-ps), sn = Math.sin(-ps); // the teeth near by, in the cam's frame
+        return series(ph, which).map(t => orient(t.map(q => { const x = q[0] - P[0], y = q[1] - P[1]; return [x * c - y * sn, x * sn + y * c]; }))); };
+      for (let s = 0; s < NS; s++) { const ph = s / NS * TAU;
+        for (const loc of inCam(ph)) {
           let lo = Infinity, hi = -Infinity; const a0r = Math.atan2(loc[0][1], loc[0][0]); for (const q of loc) { const t = a0r + K.wrap(Math.atan2(q[1], q[0]) - a0r); lo = Math.min(lo, t); hi = Math.max(hi, t); }
           if (hi - lo > PI) { lo = 0; hi = TAU; }
-          for (let j = Math.floor(lo / TAU * NR) - 1; j <= Math.ceil(hi / TAU * NR) + 1; j++) { const i = mod(j, NR), h = rayHit(i / NR * TAU, loc); if (h < rho[i]) rho[i] = Math.max(1.6, h - 0.04); } } }
+          for (let j = Math.floor(lo / TAU * NR) - 1; j <= Math.ceil(hi / TAU * NR) + 1; j++) { const i = mod(j, NR), h = rayHit(i / NR * TAU, loc); if (h < rho[i]) { rho[i] = h; at[i] = s; } } } }
+      // each ray's deepest cut, found again between the steps (else the edge would be jagged), and the clearance
+      const near = Array.from({ length: 8 * NS }, () => null), fine = k => near[k = mod(k, 8 * NS)] || (near[k] = inCam(k / 8 / NS * TAU));
+      for (let i = 0; i < NR; i++) { if (at[i] < 0) continue; const a = i / NR * TAU; for (let k = -8; k <= 8; k++) for (const loc of fine(at[i] * 8 + k)) rho[i] = Math.min(rho[i], rayHit(a, loc)); rho[i] = Math.max(1.6, rho[i] - 0.04); }
       const pts = []; for (let i = 0; i < NR; i++) { const a = i / NR * TAU; pts.push([rho[i] * Math.cos(a), rho[i] * Math.sin(a)]); } return pts; };
     const a0 = o.lobeAt ?? 1.8; // where the pear's lobe points in the cam's frame (tuned so the lobe meets its teeth)
     const key = JSON.stringify([N, R, d, tw, hub, lobeC, lobeR, a0]); let cams = CACHE.get(key); // the carving costs a few hundred ms: once per set of dimensions

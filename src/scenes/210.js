@@ -11,7 +11,7 @@
      so it is turned at a steady speed through 100 degrees and back (eased at the ends). The bar's speed, for the same speed of the shaft,
      changes all the way; it is checked against the velocity relation (P - Cs).(dP - dCs) = 0 at two angles. */
   const slotBar = (o = {}) => m => {
-    const Cs = o.Cs ?? [1.8, 16.8], Rs = o.Rs ?? 20.7, xb = o.xb ?? 6.3, s0 = (o.slot0 ?? 48) * PI / 180, s1 = (o.slot1 ?? 229) * PI / 180;
+    const Cs = o.Cs ?? [1.8, 16.8], Rs = o.Rs ?? 20.7, xb = o.xb ?? 6.3;
     const thLo = (o.from ?? -105) * PI / 180, thHi = (o.to ?? -5) * PI / 180, a = 0.12;
     m.baseSpeed = o.speed ?? 0.5;
     const ease = u => u < a ? u * u / (2 * a) / (1 - a) : u > 1 - a ? 1 - (1 - u) * (1 - u) / (2 * a) / (1 - a) : (u - a / 2) / (1 - a);
@@ -20,14 +20,14 @@
     const rot = (q, t) => [q[0] * Math.cos(t) - q[1] * Math.sin(t), q[0] * Math.sin(t) + q[1] * Math.cos(t)];
     const pose = ph => { const t = th(ph), C = rot(Cs, t), dx = xb - C[0], y = C[1] + Math.sqrt(Rs * Rs - dx * dx); return { t, C, P: [xb, y], u: Math.atan2(y - C[1], dx) - t }; };
     let memo = null; const Q = ph => { if (!memo || memo.ph !== ph) memo = { ph, v: pose(ph) }; return memo.v; };
-    const yTop = pose(0).P[1], yBot = pose(1).P[1];
+    // the slot's ends: Brown's, or further on if the pin travels further
+    let s0 = 48 * PI / 180, s1 = 229 * PI / 180; for (let i = 0; i <= 90; i++) { const u = mod(pose(i / 90).u, TAU); s0 = Math.min(s0, u - 0.06); s1 = Math.max(s1, u + 0.06); }
     // the arm: a band along the slot, from the hub round to the right, and the hub
     const band = (r0, r1, a0, a1, n = 50) => { const o2 = []; for (let i = 0; i <= n; i++) { const t = a0 + (a1 - a0) * i / n; o2.push([Cs[0] + r1 * Math.cos(t), Cs[1] + r1 * Math.sin(t)]); }
       for (let i = n; i >= 0; i--) { const t = a0 + (a1 - a0) * i / n; o2.push([Cs[0] + r0 * Math.cos(t), Cs[1] + r0 * Math.sin(t)]); } return o2; };
-    const hook = band(Rs - 4.4, Rs + 4.4, s0 - 0.16, s1 + 0.14), slot = band(Rs - 1.3, Rs + 1.3, s0, s1);
+    const hook = K.hookArm(Cs, Rs, 4.4, s0, s1 + 0.14, 9.5), slot = band(Rs - 1.3, Rs + 1.3, s0, s1);
     const arm = m.kin(0, 0, 0, 2); arm.label = 'curved slotted arm';
-    m.draw(arm, R => { const g = R.g; R.poly(hook, 'iron', 1.2);
-      g.beginPath(); g.arc(0, 0, 8, PI * 0.95, PI * 2.45); g.lineTo(Cs[0] + (Rs - 4.4) * Math.cos(s1 + 0.14), Cs[1] + (Rs - 4.4) * Math.sin(s1 + 0.14)); g.closePath(); R.fillStroke('iron', 1.2);
+    m.draw(arm, R => { const g = R.g; K.hookArmDraw(R, hook, 'iron');
       R.path(slot); g.fillStyle = R.colors.paper; g.fill(); R.poly(slot, null, 1);
       for (const s of [s0, s1]) { g.beginPath(); g.arc(Cs[0] + Rs * Math.cos(s), Cs[1] + Rs * Math.sin(s), 1.3, 0, TAU); g.fillStyle = R.colors.paper; g.fill(); }
       R.circle(0, 0, 4.4, 'iron', 1.1); R.circle(0, 0, 2.8, 'steel', 1); R.hatchPoly(K.arcPts(0, 0, 2.8, 0, TAU, 20), 0.8); });
@@ -47,7 +47,8 @@
       // (the sign of the stroke is folded out, so the to and the fro do not cancel in the sums)
       const sg = mm => mod(mm.phase(), 2) < 1 ? -1 : 1;
       m.rel('with the arm at ' + dg + '°: the bar moves ' + k.toFixed(2) + ' per radian of the shaft (' + (k > 0 ? 'up as it turns anticlockwise' : 'down as it turns anticlockwise') + ')', mm => sg(mm) * arm.body.getAngle(), mm => sg(mm) * bar.body.getPosition().y, k, 0.03, mm => steady(mm.phase()) && Math.abs(th(mm.phase()) - t) < 0.03); }
-    m.measure('Bar speed per radian of the shaft', () => 'from ' + Math.abs(rate(thHi)).toFixed(1) + ' to ' + Math.abs(rate(thLo)).toFixed(1));
+    let r0 = Infinity, r1 = 0; for (let i = 0; i <= 200; i++) { const r = Math.abs(rate(thLo + (thHi - thLo) * i / 200)); r0 = Math.min(r0, r); r1 = Math.max(r1, r); } // the fastest is in mid-swing
+    m.measure('Bar speed per radian of the shaft', () => Math.abs(rate(th(m.phase()))).toFixed(1) + ' mm (from ' + r0.toFixed(1) + ' to ' + r1.toFixed(1) + ' through the swing)');
     m.setView(-30, -34, 44, 48);
     const deg = 180 / PI;
     m.analysis = {

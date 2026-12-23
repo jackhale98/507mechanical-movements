@@ -51,7 +51,6 @@
     m.draw(strap, R => { const th = lev(m.phase()), p = path(th, rhoOf(th)); R.polyline(p.pts, 'ink', (bt + 0.45) / R.px); R.polyline(p.pts, 'wood', bt / R.px); });
     m.drawOver(R => { const t = m.phase();
       R.pinAt(B[0], B[1]);
-      R.text('B', B[0] + 2, B[1] - 4.5, { size: 10 });
       R.text(held(t) ? 'lever down: the strap grips, the wheel is held' : pull(t) > 0.01 && pull(t) < 0.99 ? (mod(t, T) < 4 ? 'lever pulled down: the strap closes on the wheel' : 'lever let go: the strap slackens') : 'lever up: the strap stands clear of the wheel', 14 * k, -Rw - 9, { size: 10 });
       if (Math.abs(sp.w(t)) > 0.05) R.arrowArc(C[0], C[1], 0.68 * Rw, 2.2, 1.5);
     });
@@ -62,13 +61,20 @@
     m.touch('while the lever is down the strap lies on the rim', mm => held(mm.phase()) ? rhoOf(lev(mm.phase())) - rho0 : 0, 1e-6);
     m.touch('the handle going down closes the strap (and up opens it)', mm => { const t = mm.phase(), a = lev(t), b = lev(t + 0.02); if (Math.abs(a - b) < 1e-6) return 0;
       const dy = at(H0, b)[1] - at(H0, a)[1], dr = rhoOf(b) - rhoOf(a); return Math.sign(dy) === Math.sign(dr) ? 0 : 1; }, 0.5);
-    m.measure('Strap clearance', () => (rhoOf(lev(m.phase())) - rho0).toFixed(2));
+    // the grip, for a steady pull square to the handle: the strap's two runs bear on the lever at their distances from the fulcrum, and on the
+    // rim the tight end (below: the wheel drags the strap upward on its left side) pulls e^(friction × wrap) times the slack one
+    const GF = 200, mu = 0.3, grips = (() => { const p = path(thG, rho0).pts, n = p.length, dir = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+      const u = dir(p[0], p[1]), l = dir(p[n - 1], p[n - 2]), arm = (q, d) => Math.abs((q[0] - B[0]) * d[1] - (q[1] - B[1]) * d[0]); let wrapA = 0; for (let i = 1; i + 2 < n; i++) wrapA += Math.abs(K.wrap(Math.atan2(p[i + 1][1], p[i + 1][0]) - Math.atan2(p[i][1], p[i][0])));
+      const e = Math.exp(mu * wrapA), slackT = GF * P.H / (arm(p[0], u) + e * arm(p[n - 1], l)); return { wrap: wrapA, ratio: e, torque: slackT * (e - 1) * rho0 / 1000 }; })();
+    m.measure('Strap clearance', () => (rhoOf(lev(m.phase())) - rho0).toFixed(2) + ' mm');
     m.setView(...(o.view || [Math.min(-28, -Rw - 6), Math.min(-36, -Rw - 14), Math.max(58, at(H0, thR)[0] + 5, at(H0, thG)[0] + 5), Math.max(30, Rw + 8, at(H0, thR)[1] + 5)]));
     m.analysis = { cycle: T, input: { label: 'Time in the cycle', unit: 's', fn: mm => mod(mm.phase(), T) },
       outputs: [{ label: 'Strap clearance', unit: 'mm', fn: mm => rhoOf(lev(mm.phase())) - rho0 }, { label: 'Handle end, height', unit: 'mm', fn: mm => at(H0, lev(mm.phase()))[1] }],
       keys: ['travel', 'dwell'],
       extra: [{ label: 'Lever swing from free to gripping', unit: '°', reduce: 'value', fn: () => (thR - thG) * 180 / PI,
-        warn: v => v > 40 ? 'The lever must swing ' + v.toFixed(0) + '° before the strap grips: too much slack for the arms.' : null }],
+        warn: v => v > 40 ? 'The lever must swing ' + v.toFixed(0) + '° before the strap grips: too much slack for the arms.' : null },
+        { label: 'Strap laps the wheel for', unit: '°', reduce: 'value', fn: () => grips.wrap * 180 / PI, digits: 0 }, { label: 'Pull at its tight end ÷ slack end (friction 0.3)', unit: '×', reduce: 'value', fn: () => grips.ratio, digits: 2 },
+        { label: 'Holding torque, for ' + GF + ' N on the handle', unit: 'N·m', reduce: 'value', fn: () => grips.torque }],
       notes: ['The strap\u2019s ends are pinned to the lever on short arms, so a long pull on the handle takes up only a little slack, with a large purchase.'] };
   };
   S[242] = fn();

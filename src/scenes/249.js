@@ -11,20 +11,19 @@
   const fn = (o = {}) => m => {
     const P = Object.assign({}, m.params, o), Rb = P.Rb, rp = P.rp, rb = rp * 0.65, sw = P.swing * PI / 180, th = Rb * 0.12, Ro = Rb + 2.5, w = o.w ?? 0.9;
     const beta = Math.asin(rp / Rb) + sw + 3 * PI / 180;          // half-angle of the hole in the socket's top
-    const yCut = -0.72 * Rb, Ri = Rb - th, L = 3.2 * Rb, lugX = 2 * Rb + 3, lugH = 0.23 * Rb;
+    const yCut = -0.72 * Rb, Ri = Rb - th, L = 3.2 * Rb, lugX = 2 * Rb + 3, lugH = 0.23 * Rb, aLug = Math.asin(lugH / Ro); // where the lugs leave the round
     const ang = t => sw * Math.sin(w * t);
     // the ball and its pipe (right half; the left is its mirror), in the ball's own frame
     const ballHalf = s => { const aB = Math.atan2(yCut, Math.sqrt(Rb * Rb - yCut * yCut)), aT = Math.acos(rp / Rb), iT = Math.sqrt(Ri * Ri - rb * rb), iB = Math.sqrt(Ri * Ri - yCut * yCut);
       const pts = K.arcPts(0, 0, Rb, aB, aT, 30).concat([[rp, L], [rb, L], [rb, iT]], K.arcPts(0, 0, Ri, Math.atan2(iT, rb), Math.atan2(yCut, iB), 30));
       return pts.map(([x, y]) => [s * x, y]); };
     // the socket halves with their lugs; the lower half runs into the lower pipe
-    const upper = s => { const a0 = PI / 2 - beta; return K.arcPts(0, 0, Ro, 0, a0, 20).concat(K.arcPts(0, 0, Rb, a0, 0, 20), [[lugX, 0], [lugX, lugH], [Ro - 0.5, lugH]]).map(([x, y]) => [s * x, y]); };
+    const upper = s => { const a0 = PI / 2 - beta; return K.arcPts(0, 0, Ro, aLug, a0, 20).concat(K.arcPts(0, 0, Rb, a0, 0, 20), [[lugX, 0], [lugX, lugH]]).map(([x, y]) => [s * x, y]); };
     const lower = s => { const aO = -Math.acos(rp / Ro), aI = -Math.acos(rb / Rb);
-      return [[Ro - 0.5, -lugH], [lugX, -lugH], [lugX, 0], [Rb, 0]].concat(K.arcPts(0, 0, Rb, 0, aI, 24), [[rb, -L], [rp, -L]], K.arcPts(0, 0, Ro, aO, 0, 24)).map(([x, y]) => [s * x, y]); };
+      return [[lugX, -lugH], [lugX, 0], [Rb, 0]].concat(K.arcPts(0, 0, Rb, 0, aI, 24), [[rb, -L], [rp, -L]], K.arcPts(0, 0, Ro, aO, -aLug, 24)).map(([x, y]) => [s * x, y]); };
     m.baseSpeed = 1;
     const ball = m.kin(0, 0, 0, 1); ball.label = 'ball and upper pipe';
-    m.draw(ball, R => { for (const s of [-1, 1]) { const h = ballHalf(s); R.poly(h, 'brass', 1.1); R.hatchPoly(h, 1.2); R.poly(h, null, 1.1); }
-      R.line(-Math.sqrt(Ri * Ri - yCut * yCut), yCut, Math.sqrt(Ri * Ri - yCut * yCut), yCut, 0.6); });
+    m.draw(ball, R => { for (const s of [-1, 1]) { const h = ballHalf(s); R.poly(h, 'brass', 1.1); R.hatchPoly(h, 1.2); R.poly(h, null, 1.1); } });
     m.script(ball, t => ({ x: 0, y: 0, a: ang(t) }));
     m.drawOver(R => { const g = R.g;
       for (const s of [-1, 1]) for (const h of [upper(s), lower(s)]) { R.poly(h, 'iron', 1.1); R.hatchPoly(h, 1.5); R.poly(h, null, 1.1); }

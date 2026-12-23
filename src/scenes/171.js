@@ -84,7 +84,7 @@
         R.circle(cx, cy, Ri, null, 1.6); R.text(I.name, cx, cy + Ri + 6, { size: 9.5 }); }
       R.text(geared ? (ahead ? 'link over to the first eccentric:' : 'link over to the second eccentric:') : 'the link is being', Cx, 26 - Ri - 9, { size: 11 });
       R.text(geared ? (ahead ? 'running ahead' : 'running astern') : 'thrown over', Cx, 26 - Ri - 20, { size: 11 });
-      R.text('eccentric rods', -9, 150, { size: 9.5, align: 'right' }); R.text('link', -48, 86, { size: 9.5 }); R.text('curved slide', -30, 66, { size: 9.5 });
+      R.text('eccentric rods', -16, 150, { size: 9.5, align: 'right' }); R.text('link', -48, 86, { size: 9.5 }); R.text('curved slide', -30, 66, { size: 9.5 });
     });
     // checks
     m.touch('the eccentric rods keep their length', mm => { const L = link(mm.phase()), p1 = toW(L.s, L.y, L.b, [-h, hp + slotY(h)]), p2 = toW(L.s, L.y, L.b, [h, hp + slotY(h)]); return Math.max(Math.abs(Math.hypot(p1[0] - L.E1[0], p1[1] - L.E1[1]) - Le), Math.abs(Math.hypot(p2[0] - L.E2[0], p2[1] - L.E2[1]) - Le)); }, 1e-4);

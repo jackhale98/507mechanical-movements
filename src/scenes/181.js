@@ -85,15 +85,15 @@
             g.save(); g.rotate(ta); R.poly([[3, -1], [tl - 1.2, -0.8], [tl + 0.4, 0], [tl - 1.2, 0.8], [3, 1]], 'steel', 1); g.restore(); }
           R.circle(0, 0, 2.4, 'steel', 1); R.hatchPoly(K.arcPts(0, 0, 2.4, 0, TAU, 16), 1); });
         return h; };
-      const hL = handle(L, 1, 'lower handle'), hU = handle(U, -1, 'upper handle');
+      const hL = handle(L, 1, 'handle on the lower shaft'), hU = handle(U, -1, 'handle on the upper shaft');
       m.script(hL, t => ({ x: L[0], y: L[1], a: st(t).kL })); m.script(hU, t => ({ x: U[0], y: U[1], a: st(t).kU }));
       // valve rods from the short arms, and labels
       m.drawOver(R => { const s = st(m.phase());
         for (const [S0, k, sg, lab] of [[L, s.kL, 1, 'lower steam, upper eduction'], [U, s.kU, -1, 'upper steam, lower eduction']]) {
           const e = rot([11, -sg * 4], k), x = S0[0] + e[0], y = S0[1] + e[1]; R.line(x, y, x, y + sg * -0 + (sg > 0 ? -22 : 22) * 1, 1.4); R.circle(x, y, R.lw(3.2), 'paper', 1);
           lab.split(', ').forEach((w, i) => R.text(w + (i ? ' valves' : ','), 38, S0[1] + (sg > 0 ? -13 : 19) - i * 6, { size: 8.5, align: 'left' })); }
-        R.text(s.kL < -kc + 1e-3 ? 'lower handle up: its valves shut' : 'lower handle down: its valves open', 30, -44, { size: 9.5 });
-        R.text(s.kU > kc - 1e-3 ? 'upper handle down: its valves shut' : 'upper handle up: its valves open', 30, 44, { size: 9.5 }); });
+        R.text(s.kL < -kc + 1e-3 ? 'handle on the lower shaft up: its valves shut' : 'handle on the lower shaft down: its valves open', 30, -44, { size: 9.5 });
+        R.text(s.kU > kc - 1e-3 ? 'handle on the upper shaft down: its valves shut' : 'handle on the upper shaft up: its valves open', 30, 44, { size: 9.5 }); });
       // ---- what must hold
       const tapOver = t => { const s = st(t), u = D.under(s.kL), y = s.y; const x0 = Math.max(ROD, u[0][0]), x1 = Math.min(ROD + TW, u[1][0]); if (x1 <= x0) return 0; const yAt = x => u[0][1] + (u[1][1] - u[0][1]) * (x - u[0][0]) / (u[1][0] - u[0][0]); return Math.max(0, y - Math.min(yAt(x0), yAt(x1))); };
       const tapUnder = t => { const s = st(t), u = D.under(-s.kU), y = -(s.y - TH); const x0 = Math.max(ROD, u[0][0]), x1 = Math.min(ROD + TW, u[1][0]); if (x1 <= x0) return 0; const yAt = x => u[0][1] + (u[1][1] - u[0][1]) * (x - u[0][0]) / (u[1][0] - u[0][0]); return Math.max(0, y - Math.min(yAt(x0), yAt(x1))); };
@@ -110,11 +110,11 @@
           if (s.kU < kc - 1e-3) { const q = D.toeU(s.kU), r = Math.hypot(q[0] - L[0], q[1] - L[1]), a = Math.atan2(q[1] - L[1], q[0] - L[0]) - s.kL; if (r < D.rq && K.wrap(a - D.ph) < kc - 1e-6 && K.wrap(a - D.ph) > -0.5) d = Math.max(d, D.rq - r); }
           if (s.kL > -kc + 1e-3) { const q = D.toeL(s.kL), r = Math.hypot(q[0] - U[0], q[1] - U[1]), a = Math.atan2(q[1] - U[1], q[0] - U[0]) - s.kU; if (r < D.rq && K.wrap(-a - D.ph) < kc - 1e-6 && K.wrap(-a - D.ph) > -0.5) d = Math.max(d, D.rq - r); } return d; }, 0.02);
       }
-      m.measure('Piston', mm => { const s = st(mm.phase()), v = s.y - st(mm.phase() - 0.01).y; return v > 0 ? 'ascending' : 'descending'; });
+      m.measure('Piston', mm => { const s = st(mm.phase()), v = st(mm.phase() + 0.01).y - s.y; return v > 0 ? 'ascending' : 'descending'; });
       m.setView(-30, -48, 62, 48);
       m.analysis = {
         input: { label: 'Time', unit: 's', fn: mm => mm.phase() }, cycle: D.T,
-        outputs: [{ label: 'Tappet', unit: 'mm', fn: mm => st(mm.phase()).y }, { label: 'Lower handle (up +)', unit: '°', fn: mm => -st(mm.phase()).kL * 180 / PI }, { label: 'Upper handle (down +)', unit: '°', fn: mm => st(mm.phase()).kU * 180 / PI }],
+        outputs: [{ label: 'Tappet', unit: 'mm', fn: mm => st(mm.phase()).y }, { label: 'Handle on the lower shaft (up +)', unit: '°', fn: mm => -st(mm.phase()).kL * 180 / PI }, { label: 'Handle on the upper shaft (down +)', unit: '°', fn: mm => st(mm.phase()).kU * 180 / PI }],
         keys: ['travel', 'dwell'],
         notes: ['Each handle turns ' + (kc * 180 / PI).toFixed(1) + '° from open to shut; the valves change over at the end of each stroke, as the struck handle is caught and the other let go.']
       };

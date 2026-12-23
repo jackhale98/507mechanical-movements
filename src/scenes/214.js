@@ -13,7 +13,7 @@
   const fingerStop = (o = {}) => m => {
     const q = Object.assign({}, o, m.params), z1 = q.z1 ?? 12, z2 = q.z2 ?? 10, mo = q.module ?? 3, r1 = mo * z1 / 2, r2 = mo * z2 / 2, d = r1 + r2;
     const A = [-d / 2, 0], B = [d / 2, 0];
-    const L1 = q.L1 ?? 0.66 * d, L2 = q.L2 ?? 0.62 * d, hub = q.hub ?? 4;
+    const L1 = (q.f1 ?? 66) / 100 * d, L2 = (q.f2 ?? 62) / 100 * d, hub = q.hub ?? 4;
     // the right wheel's angle from the left's (external gears: opposite ways; teeth interleaved as mech.js mesh())
     const th2 = t1 => PI - PI / z2 - z1 / z2 * t1;
     // finger outline in its arbor's frame: a round boss tapering to a point along +x
@@ -80,11 +80,11 @@
   S[214].params = [
     { key: 'z1', label: 'Teeth, left (winding) wheel', min: 6, max: 24, step: 1, value: 12, unit: '' },
     { key: 'z2', label: 'Teeth, right wheel', min: 6, max: 24, step: 1, value: 10, unit: '' },
-    { key: 'L1', label: 'Left finger, length', min: 8, max: 40, step: 0.5, value: 21.8, unit: 'mm' },
-    { key: 'L2', label: 'Right finger, length', min: 8, max: 40, step: 0.5, value: 20.5, unit: 'mm' }
+    { key: 'f1', label: 'Left finger, of the distance between the arbors', min: 46, max: 84, step: 1, value: 66, unit: '%' },
+    { key: 'f2', label: 'Right finger, of the same', min: 42, max: 84, step: 1, value: 62, unit: '%' }
   ];
-  S[214].feasible = p => { const d = 1.5 * (p.z1 + p.z2);
-    if (p.L1 + p.L2 < d + 2) return `The fingers together (${(p.L1 + p.L2).toFixed(1)} mm) don’t reach across the ${d.toFixed(1)} mm between the arbors, so they never meet and nothing stops the winding. Lengthen them.`;
-    if (p.L1 > d - 5 || p.L2 > d - 5) return 'A finger is long enough to strike the other wheel’s arbor. Shorten it to less than the distance between the arbors less the boss.';
+  S[214].feasible = p => { const d = 1.5 * (p.z1 + p.z2), L1 = p.f1 / 100 * d, L2 = p.f2 / 100 * d;
+    if (L1 + L2 < d + 2) return `The fingers together (${(L1 + L2).toFixed(1)} mm) don’t reach across the ${d.toFixed(1)} mm between the arbors, so they never meet and nothing stops the winding. Lengthen them.`;
+    if (L1 > d - 5 || L2 > d - 5) return 'A finger is long enough to strike the other wheel’s arbor. Shorten it to less than the distance between the arbors less the boss.';
     return null; };
 })();
