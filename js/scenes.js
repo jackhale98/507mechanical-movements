@@ -36564,10 +36564,17 @@
      stop's angle is the lowest it can fall to without entering a tooth (worked out by contact at every position of the gear). */
   const z = 20, pitch = TAU / z, Rt = 17.5, Rr = 13.5;
   const gearPts = (() => { const o = []; for (let k = 0; k < z; k++) { const c = PI / 2 + k * pitch; for (const [a, r] of [[-0.5, Rr], [-0.3, Rr], [-0.2, Rt], [0.2, Rt], [0.3, Rr]]) o.push([r * Math.cos(c + a * pitch), r * Math.sin(c + a * pitch)]); } return o; })();
-  const gearD = (() => { const o = []; for (let i = 0; i < gearPts.length; i++) { const a = gearPts[i], b = gearPts[(i + 1) % gearPts.length], n = Math.max(1, Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / 0.12)); for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; })();
+  const lerpPts = (a, b) => { const n = Math.max(1, Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / 0.12)); return Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); };
+  // the gear's outline tooth by tooth (5 corners each), closely dotted; and one tooth's sector, with the edges about it, for testing a point
+  const teethD = Array.from({ length: z }, (_, k) => [0, 1, 2, 3, 4].flatMap(i => lerpPts(gearPts[5 * k + i], gearPts[(5 * k + i + 1) % gearPts.length])));
+  const chain = [...gearPts.slice(-5), ...gearPts.slice(0, 11)], sector = [[0, 0], ...gearPts.slice(0, 6)];
+  const inGear = (x, y, w) => { // how deep a point stands inside the gear turned by w: 0 outside
+    const k = Math.floor((Math.atan2(y, x) - w - PI / 2) / pitch + 0.5), q = rot([x, y], -w - k * pitch); if (!inPoly(sector, q[0], q[1])) return 0;
+    let d = 1e9; for (let i = 1; i < chain.length; i++) d = Math.min(d, edgeDist([chain[i - 1], chain[i]], q[0], q[1])); return d; };
   const pl = (r, d) => [r * Math.cos(d * D), r * Math.sin(d * D)];
   const Q1 = [-22, 8.5], Q2 = [30, 12];
   const memo = new Map();
+  const last = f => { let w0 = NaN, v; return w => w === w0 ? v : (v = f(w), w0 = w, v); }; // the same instant is asked for several times over
   function design(p) {
     const key = [p.face].join(); if (memo.has(key)) return memo.get(key);
     const tipR = Rr + 0.6;
@@ -36578,10 +36585,11 @@
     const dens = P => { const o = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / 0.12)); for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
     const mk = (shape, Q) => { const sD = dens(shape); return (f, w) => { // overlap depth of the stop (turned f about Q) with the gear (turned w)
       const W = shape.map(q => { const r = rot(q, f); return [Q[0] + r[0], Q[1] + r[1]]; }), WD = sD.map(q => { const r = rot(q, f); return [Q[0] + r[0], Q[1] + r[1]]; });
-      const G = gearPts.map(q => rot(q, w)); let d = 0;
-      for (const q of WD) { const r = hyp(q[0], q[1]); if (r > Rt || r < Rr - 1) continue; if (inPoly(G, q[0], q[1])) d = Math.max(d, edgeDist(G, q[0], q[1])); }
+      let d = 0;
+      for (const q of WD) { const r = hyp(q[0], q[1]); if (r > Rt || r < Rr - 1) continue; d = Math.max(d, inGear(q[0], q[1], w)); }
       const bx = Math.min(...W.map(q => q[0])) - 0.1, bX = Math.max(...W.map(q => q[0])) + 0.1, by = Math.min(...W.map(q => q[1])) - 0.1, bY = Math.max(...W.map(q => q[1])) + 0.1;
-      for (const q0 of gearD) { const q = rot(q0, w); if (q[0] < bx || q[0] > bX || q[1] < by || q[1] > bY) continue; if (inPoly(W, q[0], q[1])) d = Math.max(d, edgeDist(W, q[0], q[1])); }
+      for (let k = 0; k < z; k++) { const c = PI / 2 + k * pitch + w, cx = 15.5 * Math.cos(c), cy = 15.5 * Math.sin(c); if (cx < bx - 4 || cx > bX + 4 || cy < by - 4 || cy > bY + 4) continue; // a tooth far from the stop
+        for (const q0 of teethD[k]) { const q = rot(q0, w); if (q[0] < bx || q[0] > bX || q[1] < by || q[1] > bY) continue; if (inPoly(W, q[0], q[1])) d = Math.max(d, edgeDist(W, q[0], q[1])); } }
       return d; }; };
     const clawOver = mk(CLAW, Q1), detOver = mk(DET, Q2);
     // where a stop comes to rest, let fall (dir) from the angle start: the least turn at which a corner of either meets an edge of the other
@@ -36591,7 +36599,7 @@
         for (let i = 0, j = E.length - 1; i < E.length; j = i++) { const p = E[j], dx = E[i][0] - p[0], dy = E[i][1] - p[1], A = dx * dx + dy * dy, B = p[0] * dx + p[1] * dy, C = p[0] * p[0] + p[1] * p[1] - rr, d = B * B - A * C; if (d < 0) continue;
           for (const u of [(-B - Math.sqrt(d)) / A, (-B + Math.sqrt(d)) / A]) { if (u < 0 || u > 1) continue; const t = mod(s * (Math.atan2(p[1] + u * dy, p[0] + u * dx) - av), TAU); if (t < best) best = t; } } } };
       const lim = Math.max(...shape.map(q => hyp(...q))) + 0.1, near = G.filter(q => hyp(...q) < lim); sweep(S1, G, dir); sweep(near, S1, -dir); return start + dir * (best - 1e-7); };
-    const R = { CLAW, DET, clawOver, detOver, claw: w => fall(CLAW, Q1, 0.25, -1, w), det: w => fall(DET, Q2, -0.25, 1, w) };
+    const R = { CLAW, DET, clawOver, detOver, claw: last(w => fall(CLAW, Q1, 0.25, -1, w)), det: last(w => fall(DET, Q2, -0.25, 1, w)) };
     memo.set(key, R); return R;
   }
   S[239] = m => {
@@ -44705,7 +44713,10 @@
       const sa = rP * (ang(s3[0], PP_, PI) + thP(t)) + Math.hypot(s3[1][0] - s3[0][0], s3[1][1] - s3[0][1]);
       return { len: sa + rw * wr + Math.hypot(s4[1][0] - s4[0][0], s4[1][1] - s4[0][1]) + rp * (ang(s4[1], P_, PI) - thp(t)), sa, tw: ang(s3[1], w, -1) }; };
     const LW = sideW(yW0, 0).len, Lw = sidew(yw0, 0).len;
-    const solve = (f, L, y0) => { let lo = y0 - 40, hi = y0 + 18; for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (f(mid) > L) lo = mid; else hi = mid; } return (lo + hi) / 2; };
+    // the hanging pulley's height that makes the rope's length right: the length falls steadily as the pulley rises, so regula falsi (Illinois) finds it in a few steps
+    const solve = (f, L, y0) => { let a = y0 - 40, b = y0 + 18, fa = f(a) - L, fb = f(b) - L, y = y0;
+      if (fa <= 0) return a; if (fb > 0) return b;
+      for (let i = 0; i < 60; i++) { y = b - fb * (b - a) / (fb - fa); const v = f(y) - L; if (Math.abs(v) < 1e-10 || b - a < 1e-12) break; if (v > 0) { a = y; fa = v; fb /= 2; } else { b = y; fb = v; fa /= 2; } } return y; };
     const cacheT = { t: NaN };
     const pose = t => { if (cacheT.t === t) return cacheT; const yW = solve(y => sideW(y, t).len, LW, yW0), yw = solve(y => sidew(y, t).len, Lw, yw0), A = sideW(yW, t), B = sidew(yw, t);
       Object.assign(cacheT, { t, yW, yw, aW: A.tW - A.sc / rW, aw: B.tw + B.sa / rw }); return cacheT; };

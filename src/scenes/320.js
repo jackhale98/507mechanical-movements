@@ -32,7 +32,10 @@
       const sa = rP * (ang(s3[0], PP_, PI) + thP(t)) + Math.hypot(s3[1][0] - s3[0][0], s3[1][1] - s3[0][1]);
       return { len: sa + rw * wr + Math.hypot(s4[1][0] - s4[0][0], s4[1][1] - s4[0][1]) + rp * (ang(s4[1], P_, PI) - thp(t)), sa, tw: ang(s3[1], w, -1) }; };
     const LW = sideW(yW0, 0).len, Lw = sidew(yw0, 0).len;
-    const solve = (f, L, y0) => { let lo = y0 - 40, hi = y0 + 18; for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (f(mid) > L) lo = mid; else hi = mid; } return (lo + hi) / 2; };
+    // the hanging pulley's height that makes the rope's length right: the length falls steadily as the pulley rises, so regula falsi (Illinois) finds it in a few steps
+    const solve = (f, L, y0) => { let a = y0 - 40, b = y0 + 18, fa = f(a) - L, fb = f(b) - L, y = y0;
+      if (fa <= 0) return a; if (fb > 0) return b;
+      for (let i = 0; i < 60; i++) { y = b - fb * (b - a) / (fb - fa); const v = f(y) - L; if (Math.abs(v) < 1e-10 || b - a < 1e-12) break; if (v > 0) { a = y; fa = v; fb /= 2; } else { b = y; fb = v; fa /= 2; } } return y; };
     const cacheT = { t: NaN };
     const pose = t => { if (cacheT.t === t) return cacheT; const yW = solve(y => sideW(y, t).len, LW, yW0), yw = solve(y => sidew(y, t).len, Lw, yw0), A = sideW(yW, t), B = sidew(yw, t);
       Object.assign(cacheT, { t, yW, yw, aW: A.tW - A.sc / rW, aw: B.tw + B.sa / rw }); return cacheT; };
